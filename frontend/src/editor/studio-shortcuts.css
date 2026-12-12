@@ -1,0 +1,107 @@
+/* ───────── Shortcut overview (kuerzel design): groups in columns that never split, one cap per key ───────── */
+.ks-body {
+  columns: 3 var(--af-rail);
+  column-gap: var(--af-space-10);
+  padding: var(--af-space-2) var(--af-space-6) 0;
+  font: var(--af-type-ui);
+}
+.ks-group {
+  break-inside: avoid;
+  padding-bottom: var(--af-space-5);
+}
+.ks-group h3 {
+  margin: 0 0 var(--af-space-1);
+  padding-bottom: var(--af-space-2);
+  border-bottom: var(--af-border);
+  font: var(--af-type-ui-strong);
+}
+.ks-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ks-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--af-space-3);
+  padding: var(--af-space-1) var(--af-space-2);
+  margin: 0 calc(-1 * var(--af-space-2));
+  border-radius: var(--af-radius-sm);
+  transition: opacity var(--af-dur-base);
+}
+.ks-row:hover {
+  background: var(--af-hover);
+}
+.ks-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-wrap: balance;
+}
+.ks-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--af-space-1);
+  margin-top: calc(-1 * var(--af-space-0));
+  font: var(--af-type-meta);
+  color: var(--af-text-3);
+}
+/* a hint wraps only between its phrases ("mit ⇧ 10 %," | "mit ⌥ 0,1 %"), never inside one */
+.ks-ph {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--af-space-1);
+  white-space: nowrap;
+}
+.ks-hint .kc {
+  height: var(--af-space-4);
+  min-width: var(--af-space-4);
+  font: var(--af-type-caption);
+  padding: 0 var(--af-space-1);
+}
+.ks-keys {
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-1);
+  flex: none;
+  min-height: var(--af-space-6);
+}
+.ks-or {
+  color: var(--af-text-3);
+  font: var(--af-type-meta);
+  padding: 0 var(--af-space-0);
+}
+/* single keys off: the rows that stop working step back */
+.ks-single-off .ks-row[data-single] {
+  opacity: var(--af-disabled-opacity);
+}
+.ks-foot {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--af-space-6);
+}
+.ks-foot af-switch {
+  max-width: var(--af-dialog-lg);
+}
+/* the close line takes the shared .kc-closehint style (keycaps.ts), the same as the panel's own list */
+.ks-closehint {
+  flex: none;
+}
+#app[data-size="narrow"] .ks-closehint {
+  display: none;
+}
+#app[data-size="medium"] .ks-body {
+  columns: 2;
+  column-gap: var(--af-space-8);
+}
+/* phone: a bottom sheet, one column, the list scrolls inside, the switch stays in reach */
+#app[data-size="narrow"] .ks-body {
+  columns: 1;
+}
+#app[data-size="narrow"] .ks-row {
+  padding-block: var(--af-space-2);
+}

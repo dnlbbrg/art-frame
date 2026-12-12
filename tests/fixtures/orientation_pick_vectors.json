@@ -1,0 +1,12 @@
+{
+  "about": "Which pictures a shuffle on a frame draws from (scheduler.preferred_pool and suggestion-logic.ts preferredPool). images are [width, height]; pool lists the indexes drawn from.",
+  "cases": [
+    { "name": "landscape frame takes the landscape pictures", "frame": "landscape", "images": [[3024, 4032], [4032, 3024], [3024, 4032], [1600, 900], [3024, 4032]], "pool": [1, 3] },
+    { "name": "portrait frame takes the portrait pictures", "frame": "portrait", "images": [[3024, 4032], [4032, 3024], [3024, 4032], [1600, 900], [3024, 4032]], "pool": [0, 2, 4] },
+    { "name": "square pictures fit both", "frame": "landscape", "images": [[3024, 4032], [2000, 2000], [4032, 3024]], "pool": [1, 2] },
+    { "name": "a picture without a size fits both", "frame": "portrait", "images": [[0, 0], [4032, 3024], [3024, 4032]], "pool": [0, 2] },
+    { "name": "one fitting picture alone would repeat: all of them", "frame": "landscape", "images": [[3024, 4032], [4032, 3024], [3024, 4032]], "pool": [0, 1, 2] },
+    { "name": "no fitting picture: all of them", "frame": "landscape", "images": [[3024, 4032], [3000, 4000]], "pool": [0, 1] },
+    { "name": "every picture fits", "frame": "portrait", "images": [[3024, 4032], [3000, 4000]], "pool": [0, 1] }
+  ]
+}

@@ -1,0 +1,949 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to SwitchBot",
+        "description": "Art Frame Studio puts images from your library on your SwitchBot AI Art Frames, schedules changes and shows what hangs where.\n\n**Where to find token and secret:**\n1. Open the SwitchBot app (version 6.24 or newer), tap **Profile**, then **Preferences** and **About**.\n2. Tap **App Version** quickly 5 to 15 times. **Developer Options** appear.\n3. Open Developer Options, copy the token and the secret and paste them here.\n\n[SwitchBot's guide with pictures]({token_help_url})\n\n[Token and secret step by step]({help_step_2_get_token_and_secret_from_the_switchbot_app})",
+        "data": {
+          "token": "Token",
+          "secret": "Secret"
+        },
+        "data_description": {
+          "token": "The long string from Developer Options.",
+          "secret": "Shown in Developer Options right below the token."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "data": {
+              "daily_share": "Daily request share"
+            },
+            "data_description": {
+              "daily_share": "How many of the SwitchBot account's 10\u202f000 daily requests Art Frame Studio may use. The rest is left for the SwitchBot integration and the app. You can change it later in the options.\n\n[What the daily share does]({help_daily_share_of_requests})"
+            }
+          }
+        },
+        "submit": "Connect"
+      },
+      "frames": {
+        "title": "Frames found",
+        "description": "Token and secret work. Art Frame Studio sets up these frames:\n\n{frame_list}\n\n{other_devices}\n\n[What happens to the frames found]({help_step_3_frames_found})",
+        "submit": "Next"
+      },
+      "no_frames": {
+        "title": "No frame in your account",
+        "description": "Signing in worked, but the SwitchBot cloud reports no AI Art Frame. {other_devices}\n\nCheck in the SwitchBot app:\n\n1. The frame is added there.\n2. Its cloud service is on in the frame's settings.\n3. It belongs to the account you connected here.\n\n[No frame found]({help_no_frame_found})",
+        "menu_options": {
+          "rescan": "Search again",
+          "finish": "Finish without frames"
+        },
+        "menu_option_descriptions": {
+          "rescan": "After you added the frame in the app.",
+          "finish": "Frames added later appear after reloading the integration."
+        }
+      },
+      "app_account": {
+        "title": "Connect the app account?",
+        "description": "With your SwitchBot app account Art Frame Studio can do more:\n- show the albums on your frames with thumbnails\n- save every image of a full frame before making room\n- show image titles on 2nd generation frames\n\nThe access only reads. Everything else works the same without it.\n\n[What the app account unlocks]({help_step_4_what_the_app_account_unlocks}) · [Without an app account]({help_without_an_app_account})",
+        "menu_options": {
+          "app_login": "Connect the app account (recommended)",
+          "finish": "Later"
+        },
+        "menu_option_descriptions": {
+          "app_login": "Email and password of the SwitchBot app.",
+          "finish": "You can do this any time in the integration's options."
+        }
+      },
+      "app_login": {
+        "title": "Sign in to the app account",
+        "description": "The same email and password as in the SwitchBot app. Accounts that sign in with a verification code are not supported.\n\nLeave both fields empty to finish without the app account.\n\n[Two-factor sign-in]({help_two_factor_sign_in})",
+        "data": {
+          "app_email": "Email",
+          "app_password": "Password"
+        },
+        "data_description": {
+          "app_email": "The address you sign in to the SwitchBot app with.",
+          "app_password": "Only sent to SwitchBot to sign in, never stored."
+        },
+        "submit": "Sign in"
+      },
+      "app_done": {
+        "title": "App account connected",
+        "description": "Signed in as {app_email}. Your frames currently hold:\n\n{album_list}",
+        "submit": "Finish setup"
+      },
+      "reauth_confirm": {
+        "title": "Reconnect SwitchBot",
+        "description": "SwitchBot no longer accepts the saved token of **{account}**. This usually follows a sign out and sign in in the SwitchBot app, which creates a new token.\n\n1. Open the SwitchBot app (version 6.24 or newer), tap **Profile**, then **Preferences** and **About**.\n2. Tap **App Version** quickly 5 to 15 times. **Developer Options** appear.\n3. Open Developer Options, copy the token and the secret and paste them here.\n\n[SwitchBot's guide with pictures]({token_help_url})\n\n[Renew token and secret]({help_renew_token_and_secret})",
+        "data": {
+          "token": "Token",
+          "secret": "Secret"
+        },
+        "data_description": {
+          "token": "The long string from Developer Options.",
+          "secret": "Shown in Developer Options right below the token."
+        },
+        "submit": "Check and save"
+      },
+      "reauth_app": {
+        "title": "Sign in to the app again",
+        "description": "The saved app login of {app_email} no longer works. Enter the password once. It is only used to sign in and is not stored: Home Assistant keeps the sign-in token only.\n\n[Sign in to the app account again]({help_sign_in_to_the_app_account_again})",
+        "data": {
+          "app_password": "Password"
+        },
+        "submit": "Sign in",
+        "data_description": {
+          "app_password": "Only sent to SwitchBot to sign in, never stored."
+        }
+      },
+      "reconfigure": {
+        "title": "Change token and secret",
+        "description": "Enter the new token and secret for **{account}**. Your library, walls and slideshows stay as they are.\n\n[SwitchBot's guide with pictures]({token_help_url})\n\n[Renew token and secret]({help_renew_token_and_secret})",
+        "data": {
+          "token": "Token",
+          "secret": "Secret"
+        },
+        "data_description": {
+          "token": "The long string from Developer Options.",
+          "secret": "Shown in Developer Options right below the token."
+        },
+        "submit": "Check and save"
+      },
+      "other_account": {
+        "title": "This token belongs to another account",
+        "description": "Token and secret work, but none of the frames Art Frame Studio knows is in this SwitchBot account:\n\n{known_frames}\n\nMost likely the token was copied in another account of the SwitchBot app. If you use it anyway, Art Frame Studio controls the frames of this account, and the frames above can no longer be reached until you enter the token of their account again. Library, walls and slideshows stay as they are.",
+        "menu_options": {
+          "save": "Use this account",
+          "retry": "Enter another token"
+        },
+        "menu_option_descriptions": {
+          "save": "Art Frame Studio switches to this account and reloads.",
+          "retry": "Back to token and secret. Nothing is saved."
+        }
+      }
+    },
+    "progress": {
+      "connecting": "Connecting to the SwitchBot cloud and looking for frames\u00a0…\n\nFirst the signature is checked, then the device list is read and finally the status of each frame. This usually takes a few seconds.",
+      "checking": "Checking token and secret with the SwitchBot cloud\u00a0…",
+      "app_connecting": "Signing in to the SwitchBot app account and reading your frames' albums\u00a0…"
+    },
+    "error": {
+      "share_out_of_range": "Enter a value between 1\u202f000 and 9\u202f500 in steps of 100. SwitchBot allows 10\u202f000 requests a day. The rest stays for other integrations.",
+      "invalid_auth": "Token or secret not accepted. Copy both again from the SwitchBot app: Profile, Preferences, About, Developer Options. After signing out and in again in the app, a new token applies.\n\n[More on this]({help_token_or_secret_is_not_accepted})",
+      "cannot_connect": "SwitchBot cloud not reachable. Home Assistant gets no answer from it right now. Usually the internet connection or a short outage at SwitchBot is the cause. Try again in a minute.\n\n[More on this]({help_switchbot_cloud_not_reachable})",
+      "rate_limited": "The SwitchBot cloud takes no more requests for now. This account reached its daily limit of 10\u202f000 requests. The limit is expected to reset around midnight, then you submit the form again.\n\n[More on this]({help_daily_limit_reached_during_setup})",
+      "clock_skew": "Home Assistant's clock is about {skew_minutes} minutes off. Token and secret are fine. The SwitchBot cloud rejects every request with a wrong time, though. Home Assistant OS sets its clock from the internet, a restart of the host usually helps. Then submit the form again.\n\n[Fixing the Home Assistant clock]({help_the_home_assistant_clock_is_wrong})",
+      "app_invalid_auth": "The email or password is not accepted. Check them by signing in to the SwitchBot app with them.\n\n[More on this]({help_the_app_account_cannot_be_connected})",
+      "app_two_factor": "This app account cannot be connected: it signs in with a verification code, which the integration cannot enter. Leave both fields empty to finish without the app account.\n\n[More on this]({help_two_factor_sign_in})",
+      "app_cannot_connect": "The SwitchBot app's sign-in service does not answer right now. Try again in a minute or leave both fields empty to continue without the app account.\n\n[More on this]({help_the_app_account_cannot_be_connected})",
+      "app_incomplete": "Fill in both fields to connect the app account. Leave both empty to finish without it.",
+      "unknown": "Something unexpected happened. The details are in the [log]({logs_url}) under {logger}. Please try again.\n\n[What you can do then]({help_something_unexpected_happened}) · [Diagnostics and log]({help_diagnostics_and_log})",
+      "reauth_app_two_factor": "SwitchBot now asks this app account for a verification code, which the integration cannot enter. Close this dialog and disconnect the app account in the integration's options. Everything else keeps running without it.",
+      "reauth_app_cannot_connect": "The SwitchBot app's sign-in service does not answer right now. Try again in a minute. Until then everything else keeps running.",
+      "missing_credentials": "Token or secret is empty. Copy both from the SwitchBot app: Profile, Preferences, About, Developer Options.",
+      "account_limit": "SwitchBot refuses this token right now, although it worked a short while ago. SwitchBot answers like this once the account reached its daily limit. Wait until the limit resets (expected around midnight), then submit the form again."
+    },
+    "abort": {
+      "already_configured": "This SwitchBot account is already set up.",
+      "reauth_successful": "Token and secret are renewed. Art Frame Studio reconnects.",
+      "reconfigure_successful": "Token and secret are changed. Art Frame Studio reconnects.",
+      "reauth_app_successful": "The app sign-in is renewed. Art Frame Studio reconnects."
+    },
+    "create_entry": {
+      "default": "Done. **Art Frames** is now in the sidebar. Set up your walls there and send the first image.\n\n[Open Art Frames]({panel_url})"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "online": {
+        "name": "Online"
+      },
+      "asleep": {
+        "name": "Asleep",
+        "state": {
+          "on": "Asleep",
+          "off": "Awake"
+        }
+      },
+      "cloud": {
+        "name": "SwitchBot cloud"
+      },
+      "app_login": {
+        "name": "App login"
+      }
+    },
+    "button": {
+      "next": {
+        "name": "Next image"
+      },
+      "previous": {
+        "name": "Previous image"
+      },
+      "flip": {
+        "name": "Turn upside down"
+      }
+    },
+    "event": {
+      "image": {
+        "name": "Image",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "shown": "Shown",
+              "replaced": "Replaced",
+              "failed": "Failed"
+            }
+          }
+        }
+      }
+    },
+    "image": {
+      "current": {
+        "name": "Current image",
+        "state_attributes": {
+          "reported_may_lag": {
+            "name": "Cloud may lag behind the frame"
+          }
+        }
+      }
+    },
+    "number": {
+      "rotation_interval": {
+        "name": "Rotation interval"
+      }
+    },
+    "select": {
+      "rotation_album": {
+        "name": "Rotation album"
+      },
+      "orientation": {
+        "name": "Orientation",
+        "state": {
+          "portrait": "Portrait",
+          "landscape": "Landscape"
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Battery"
+      },
+      "battery_runtime": {
+        "name": "Battery runtime",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "estimate": "Estimate",
+              "lower_bound": "At least",
+              "collecting": "Collecting data",
+              "rising": "Level rising",
+              "not_draining": "No measurable use",
+              "stale": "No new readings",
+              "no_history": "No reading yet"
+            }
+          }
+        }
+      },
+      "album_count": {
+        "name": "Images on frame"
+      },
+      "last_change": {
+        "name": "Last image change"
+      },
+      "delivery_state": {
+        "name": "Delivery",
+        "state": {
+          "queued": "Queued",
+          "preparing": "Preparing",
+          "backing_up": "Backing up",
+          "evicting": "Making room",
+          "uploading": "Uploading",
+          "confirming": "Frame picking up",
+          "shown": "Shown",
+          "replaced": "Replaced",
+          "unconfirmed": "Not confirmed",
+          "failed": "Failed",
+          "cancelled": "Cancelled",
+          "expired": "Not delivered"
+        }
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "display_mode": {
+        "name": "Display mode"
+      },
+      "data_age": {
+        "name": "Data age"
+      },
+      "api_calls": {
+        "name": "API calls today",
+        "state_attributes": {
+          "status_reads": {
+            "name": "Status polls"
+          },
+          "commands": {
+            "name": "Commands"
+          },
+          "confirmations": {
+            "name": "Confirmations"
+          },
+          "app_calls": {
+            "name": "App calls"
+          }
+        }
+      },
+      "api_budget": {
+        "name": "Daily budget",
+        "state": {
+          "ok": "Within budget",
+          "warning": "Running low",
+          "exhausted": "Used up"
+        },
+        "state_attributes": {
+          "used": {
+            "name": "Used"
+          },
+          "daily_share": {
+            "name": "Daily share"
+          },
+          "remaining": {
+            "name": "Remaining"
+          }
+        }
+      },
+      "library_images": {
+        "name": "Images in library"
+      }
+    },
+    "switch": {
+      "rotation": {
+        "name": "Rotation"
+      },
+      "sleep": {
+        "name": "Sleep mode"
+      },
+      "sleep_home": {
+        "name": "Sleep mode"
+      },
+      "sleep_plan": {
+        "name": "Sleep time {name}"
+      }
+    }
+  },
+  "exceptions": {
+    "command_failed": {
+      "message": "The frame command failed: {error}"
+    },
+    "rotation_needs_album": {
+      "message": "Choose a rotation album before turning the rotation on."
+    },
+    "source_needs_album": {
+      "message": "Choose at least one album as the source."
+    },
+    "frame_source_needs_frame": {
+      "message": "Pictures on the frame work for a single frame only, not for a wall."
+    },
+    "frame_source_unsupported": {
+      "message": "{frame} cannot step to its next picture by command."
+    },
+    "frame_source_in_order": {
+      "message": "Pictures on the frame only go in order."
+    },
+    "unknown_album": {
+      "message": "This album does not exist any more."
+    },
+    "not_loaded": {
+      "message": "Art Frame Studio is not set up or still loading."
+    },
+    "no_target": {
+      "message": "Choose at least one frame, area or place."
+    },
+    "place_not_found": {
+      "message": "This place does not exist."
+    },
+    "place_empty": {
+      "message": "This place has no frames."
+    },
+    "unsupported_for_frame": {
+      "message": "{frame} does not support this action."
+    },
+    "image_not_found": {
+      "message": "This image is not in the library."
+    },
+    "invalid_image": {
+      "message": "The file is not a usable image or is too large."
+    },
+    "album_not_found": {
+      "message": "This album does not exist."
+    },
+    "album_empty": {
+      "message": "This album has no images."
+    },
+    "api_error": {
+      "message": "SwitchBot reported a problem: {error}"
+    },
+    "delete_needs_app": {
+      "message": "Deleting on a frame needs the app account, so every other image can be saved first."
+    },
+    "backup_failed": {
+      "message": "The frame's images could not all be saved first, so nothing was deleted."
+    },
+    "unknown_frame": {
+      "message": "This frame is unknown."
+    },
+    "invalid_mounting": {
+      "message": "Mounting must be 0, 90, 180 or 270 degrees."
+    },
+    "invalid_url": {
+      "message": "Only public http and https addresses can be imported."
+    },
+    "download_failed": {
+      "message": "The image could not be downloaded."
+    },
+    "image_too_large": {
+      "message": "The picture is {size} MB. The limit is 40 MB."
+    },
+    "no_image_source": {
+      "message": "Give exactly one of image, media or URL."
+    },
+    "media_unresolvable": {
+      "message": "This media item cannot be opened."
+    },
+    "not_an_image": {
+      "message": "This media item is not an image."
+    },
+    "setup_model_gen1": {
+      "message": "AI Art Frame, 1st generation"
+    },
+    "setup_model_gen2": {
+      "message": "AI Art Frame, 2nd generation"
+    },
+    "setup_model_unknown": {
+      "message": "{device_type}, unknown generation"
+    },
+    "setup_online": {
+      "message": "online"
+    },
+    "setup_offline": {
+      "message": "offline, reports at its next wake up"
+    },
+    "setup_state_unknown": {
+      "message": "status not readable right now"
+    },
+    "setup_battery": {
+      "message": "battery {battery}\u00a0%"
+    },
+    "setup_other_one": {
+      "message": "1 other SwitchBot device is not used here."
+    },
+    "setup_other_other": {
+      "message": "{count} other SwitchBot devices are not used here."
+    },
+    "setup_album_one": {
+      "message": "1 image"
+    },
+    "setup_album_other": {
+      "message": "{count} images"
+    },
+    "setup_album_unknown": {
+      "message": "album not readable right now"
+    },
+    "image_too_large_unknown": {
+      "message": "The picture is larger than 40 MB."
+    },
+    "image_too_many_pixels": {
+      "message": "The picture has {mp} megapixels. The limit is 80 megapixels."
+    },
+    "image_too_many_pixels_unknown": {
+      "message": "The picture has more than 80 megapixels."
+    },
+    "disk_full": {
+      "message": "There is not enough free space on the server. Below 1 GB free Art Frame Studio takes no new pictures."
+    },
+    "sleep_until_past": {
+      "message": "The end must be in the future."
+    },
+    "sleep_until_far": {
+      "message": "The end can be at most one year away."
+    },
+    "store_too_new": {
+      "message": "The saved data {store} comes from a newer version of Art Frame Studio. Install that version again or restore a backup."
+    },
+    "cannot_receive": {
+      "message": "{frame} cannot receive images."
+    },
+    "image_in_trash": {
+      "message": "The image is in the trash."
+    },
+    "file_unreadable": {
+      "message": "The file cannot be read."
+    },
+    "nothing_to_update": {
+      "message": "There is nothing to change."
+    },
+    "cannot_change_itself": {
+      "message": "{frame} cannot change images by itself."
+    },
+    "overview_holds_all": {
+      "message": "The overview always holds every frame."
+    },
+    "area_too_small": {
+      "message": "The marked area is too small."
+    },
+    "measure_too_short": {
+      "message": "The measured line is too short."
+    },
+    "measure_out_of_range": {
+      "message": "The measured wall is not between 0.5 and 20 m wide."
+    },
+    "plain_wall_no_photo": {
+      "message": "The plain wall has no photo."
+    },
+    "unknown_background": {
+      "message": "This background does not exist."
+    },
+    "shipped_background_fixed": {
+      "message": "A shipped background cannot be changed."
+    },
+    "overview_keeps_name": {
+      "message": "The overview keeps its name."
+    },
+    "overview_not_deletable": {
+      "message": "The overview cannot be deleted."
+    },
+    "frame_placed_twice": {
+      "message": "A frame can be placed only once per place."
+    },
+    "background_needs_name": {
+      "message": "A background needs a name."
+    },
+    "budget_exceeded": {
+      "message": "With this rotation the frames would need about {projected} requests a day, more than the {limit} the daily share leaves after the reserve. Choose a longer interval or fewer frames."
+    },
+    "invalid_rotation": {
+      "message": "The rotation is not valid: {error}"
+    },
+    "invalid_rotation_mode": {
+      "message": "Invalid slideshow mode {mode}."
+    },
+    "invalid_rotation_source": {
+      "message": "Invalid picture source {source}."
+    },
+    "invalid_rotation_order": {
+      "message": "The order {order} is not known. Choose shuffle or sequential."
+    },
+    "unknown_target_type": {
+      "message": "The target type {target_type} is not known. Choose a frame or a place."
+    },
+    "invalid_sleep_plan": {
+      "message": "The sleep plan is not valid: {error}"
+    },
+    "invalid_time": {
+      "message": "The time {value} is not valid. Use a date and time such as 2026-12-24T18:00:00."
+    },
+    "invalid_only_when": {
+      "message": "The entity {entity} cannot be used as a condition."
+    },
+    "media_all": {
+      "message": "All images"
+    },
+    "media_albums": {
+      "message": "Albums"
+    },
+    "media_upload": {
+      "message": "Uploaded"
+    },
+    "media_media_source": {
+      "message": "From media sources"
+    },
+    "media_frames": {
+      "message": "From frames"
+    },
+    "media_now": {
+      "message": "On the frames now"
+    },
+    "media_untitled": {
+      "message": "Image from {date}"
+    },
+    "media_more": {
+      "message": "More in the Art Frame Studio panel: {count}"
+    },
+    "logbook_slept": {
+      "message": "slept"
+    },
+    "logbook_slept_skipped": {
+      "message": "slept, {skipped} planned changes skipped"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Art Frame Studio settings",
+        "description": "App account: not connected. Without it, albums and the backup before making room stay off, and nothing is ever deleted on a frame.\n\nDaily share: {daily_share} requests per day.\n\n[What the app account unlocks]({help_step_4_what_the_app_account_unlocks}) · [Daily share and reserve]({help_daily_share_and_reserve})",
+        "menu_options": {
+          "app_login": "Connect the app account",
+          "daily_share": "Change the daily request share"
+        }
+      },
+      "init_app": {
+        "title": "Art Frame Studio settings",
+        "description": "App account: {app_email}.\n\nDaily share: {daily_share} requests per day.\n\n[Change or disconnect the app account]({help_change_or_disconnect_the_app_account}) · [Daily share and reserve]({help_daily_share_and_reserve})",
+        "menu_options": {
+          "app_login": "Use another app account",
+          "app_disconnect": "Disconnect the app account",
+          "daily_share": "Change the daily request share"
+        }
+      },
+      "app_login": {
+        "title": "Sign in to the app account",
+        "description": "The same email and password as in the SwitchBot app. The sign-in is tested before it is saved. Accounts that sign in with a verification code are not supported.\n\n[Two-factor sign-in]({help_two_factor_sign_in})",
+        "data": {
+          "app_email": "Email",
+          "app_password": "Password"
+        },
+        "data_description": {
+          "app_email": "The address you sign in to the SwitchBot app with.",
+          "app_password": "Only sent to SwitchBot to sign in, never stored."
+        },
+        "submit": "Check and save"
+      },
+      "app_disconnect": {
+        "title": "Disconnect the app account?",
+        "description": "{app_email} will be disconnected. Albums and the backup before making room are off afterwards. The images on the frames stay as they are.\n\n[More on this]({help_change_or_disconnect_the_app_account})",
+        "submit": "Disconnect"
+      },
+      "daily_share": {
+        "title": "Daily request share",
+        "description": "The SwitchBot account allows 10\u202f000 requests a day. Art Frame Studio uses at most this many. The rest is left for the SwitchBot integration and the app.\n\n[Daily share and reserve]({help_daily_share_and_reserve}) · [How often the frames are polled]({help_how_often_the_frames_are_polled})",
+        "data": {
+          "daily_share": "Daily share"
+        },
+        "data_description": {
+          "daily_share": "Between 1\u202f000 and 9\u202f500 in steps of 100. More requests mean more frequent status reads and faster confirmations."
+        },
+        "submit": "Save"
+      }
+    },
+    "progress": {
+      "app_connecting": "Signing in to the SwitchBot app account\u00a0…"
+    },
+    "error": {
+      "share_out_of_range": "Enter a value between 1\u202f000 and 9\u202f500 in steps of 100. SwitchBot allows 10\u202f000 requests a day. The rest stays for other integrations.",
+      "app_invalid_auth": "The email or password is not accepted. Check them by signing in to the SwitchBot app with them.\n\n[More on this]({help_the_app_account_cannot_be_connected})",
+      "app_two_factor": "This app account cannot be connected: it signs in with a verification code, which the integration cannot enter. Everything else keeps running without it.\n\n[More on this]({help_two_factor_sign_in})",
+      "app_cannot_connect": "The SwitchBot app's sign-in service does not answer right now. Try again in a minute. Until then nothing changes.\n\n[More on this]({help_the_app_account_cannot_be_connected})",
+      "unknown": "Something unexpected happened. The details are in the [log]({logs_url}) under {logger}. Please try again.\n\n[What you can do then]({help_something_unexpected_happened})"
+    }
+  },
+  "issues": {
+    "frame_full": {
+      "title": "{frame} is full",
+      "description": "The album on {frame} is full with ten images. Nothing is deleted there without a saved copy. Connect the app account in the integration's options or remove an image in the SwitchBot app.\n\n[Frame full]({help_frame_full_or_error_402_and_7301})"
+    },
+    "app_auth_failed": {
+      "title": "App account sign in failed",
+      "fix_flow": {
+        "step": {
+          "login": {
+            "title": "Sign in to the app account again",
+            "description": "SwitchBot no longer accepts the saved app account sign in. Until you sign in again, the albums on your frames and the backup before making room are unavailable. Everything else keeps working.\n\n[App sign-in expired]({help_app_sign_in_expired}) · [All notices under Repairs]({help_notices_under_repairs})",
+            "data": {
+              "app_email": "Email",
+              "app_password": "Password"
+            },
+            "data_description": {
+              "app_email": "The address you sign in to the SwitchBot app with.",
+              "app_password": "Only sent to SwitchBot to sign in, never stored."
+            }
+          }
+        },
+        "error": {
+          "app_invalid_auth": "The email or password is not accepted. Check them by signing in to the SwitchBot app with them.",
+          "app_two_factor": "This app account cannot be connected: it signs in with a verification code, which the integration cannot enter. Everything else keeps running without it.",
+          "app_cannot_connect": "The SwitchBot app's sign-in service does not answer right now. Try again in a minute.",
+          "unknown": "Something unexpected happened. The details are in the Home Assistant log. Please try again.\n\n[More on this]({help_something_unexpected_happened})"
+        }
+      }
+    },
+    "clock_skew": {
+      "title": "Home Assistant's clock is off",
+      "description": "SwitchBot rejects every request because the clock of Home Assistant is off by about {skew_minutes} minutes. Your token is fine, there is nothing to change in the SwitchBot app. Fix the system time: on Home Assistant OS the clock sets itself over the internet, a host restart usually helps. Art Frame Studio retries on its own and removes this notice once the time is right.\n\n[Fixing the Home Assistant clock]({help_the_home_assistant_clock_is_wrong})"
+    },
+    "budget_exhausted": {
+      "title": "Today's request budget is used up",
+      "description": "Art Frame Studio used {used} of its {share} daily requests today. Updates and changes pause until the daily limit resets, expected around midnight. You can raise the daily request share in the integration's options.\n\n[Request budget used up]({help_request_budget_used_up})"
+    },
+    "library_retained_after_removal": {
+      "title": "Your library is still here",
+      "description": "Art Frame Studio is removed. Its settings, slideshows, counters and the app login are deleted. Your images still sit in {path} (count: {count}). If you no longer need them, delete the folder. Pictures on your frames stay in the SwitchBot cloud. Delete them in the SwitchBot app, or with the action “Delete from frame” while Art Frame Studio is set up.\n\n[The library after removal]({help_the_library_is_still_there_after_removal}) · [Remove Art Frame Studio]({help_remove_art_frame_studio})"
+    },
+    "storage_low": {
+      "title": "Little storage left on the server",
+      "description": "Less than 5 GB are free on the server. Below 1 GB Art Frame Studio takes no new pictures. Empty the library trash or free space on the server.\n\n[No space on the server]({help_no_space_on_the_server})"
+    },
+    "library_large_for_backup": {
+      "title": "The library makes backups large",
+      "description": "The library takes {size} GB and is fully part of every Home Assistant backup. Check that your backup target has enough space.\n\n[Library and backup]({help_the_library_makes_backups_large})"
+    },
+    "rotation_never_runs": {
+      "title": "Slideshow “{rotation}” never changes the picture",
+      "description": "The sleep times of {frames} cover every time window of this slideshow. Shorten a sleep time or change the time windows.\n\n[A slideshow never changes]({help_a_schedule_never_changes})"
+    },
+    "quiet_hours_widened": {
+      "title": "Sleep times now apply to more than one slideshow",
+      "description": "The quiet hours of {plans} are now sleep times that apply to the whole frame. So these slideshows no longer change the picture in those hours either: {rotations}. Review them in the panel under Slideshows.\n\n[More on this]({help_quiet_hours_now_apply_to_several_schedules})"
+    },
+    "deprecated_quiet_hours_fields": {
+      "title": "Quiet hours fields are deprecated",
+      "description": "An automation passes quiet_hours_start or quiet_hours_end to artframe_studio.start_rotation. They still work but will be removed. Set sleep times in the panel under Slideshows instead.\n\n[More on this]({help_deprecated_quiet_hours_fields})"
+    },
+    "store_too_new": {
+      "title": "Saved data from a newer version",
+      "description": "The saved data {store} was written by a newer version of Art Frame Studio. This version cannot read it and does not start, so nothing gets overwritten. Install the newer version again, or restore a backup made with this version."
+    }
+  },
+  "selector": {
+    "fit": {
+      "options": {
+        "cover": "Fill (crop)",
+        "contain": "Fit (with border)"
+      }
+    },
+    "order": {
+      "options": {
+        "shuffle": "Shuffle",
+        "sequential": "In order"
+      }
+    },
+    "which": {
+      "options": {
+        "oldest": "Oldest",
+        "newest": "Newest",
+        "random": "Random"
+      }
+    }
+  },
+  "services": {
+    "show_image": {
+      "name": "Show image",
+      "description": "Show an image on frames or places. Give exactly one of image, media or URL.",
+      "fields": {
+        "place_id": {
+          "name": "Place",
+          "description": "Also address every frame of this place."
+        },
+        "image_id": {
+          "name": "Library image",
+          "description": "ID of an image in the library."
+        },
+        "media_content_id": {
+          "name": "Media item",
+          "description": "An image from the media browser, for example from the library. Only administrators may use this."
+        },
+        "url": {
+          "name": "Web address",
+          "description": "Public http or https address of an image. Only administrators may use this."
+        },
+        "fit": {
+          "name": "Fit",
+          "description": "Fill crops the image, Fit shows all of it with a border."
+        }
+      }
+    },
+    "show_random": {
+      "name": "Show random image",
+      "description": "Show a random image of an album.",
+      "fields": {
+        "place_id": {
+          "name": "Place",
+          "description": "Also address every frame of this place."
+        },
+        "album_id": {
+          "name": "Album",
+          "description": "ID of the library album."
+        },
+        "fit": {
+          "name": "Fit",
+          "description": "Fill crops the image, Fit shows all of it with a border."
+        }
+      }
+    },
+    "show_temporarily": {
+      "name": "Show temporarily",
+      "description": "Show an image for a while, then bring back what was there before.",
+      "fields": {
+        "place_id": {
+          "name": "Place",
+          "description": "Also address every frame of this place."
+        },
+        "image_id": {
+          "name": "Library image",
+          "description": "ID of an image in the library."
+        },
+        "media_content_id": {
+          "name": "Media item",
+          "description": "An image from the media browser, for example from the library. Only administrators may use this."
+        },
+        "url": {
+          "name": "Web address",
+          "description": "Public http or https address of an image. Only administrators may use this."
+        },
+        "fit": {
+          "name": "Fit",
+          "description": "Fill crops the image, Fit shows all of it with a border."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long the image stays."
+        }
+      }
+    },
+    "restore": {
+      "name": "Restore previous image",
+      "description": "Bring back the image shown before a temporary one.",
+      "fields": {
+        "place_id": {
+          "name": "Place",
+          "description": "Also address every frame of this place."
+        }
+      }
+    },
+    "next": {
+      "name": "Next image",
+      "description": "Show the next image of the frame's own album.",
+      "fields": {
+        "place_id": {
+          "name": "Place",
+          "description": "Also address every frame of this place."
+        }
+      }
+    },
+    "previous": {
+      "name": "Previous image",
+      "description": "Show the previous image of the frame's own album.",
+      "fields": {
+        "place_id": {
+          "name": "Place",
+          "description": "Also address every frame of this place."
+        }
+      }
+    },
+    "import_media": {
+      "name": "Import image",
+      "description": "Copy an image from the media browser or a web address into the library.",
+      "fields": {
+        "media_content_id": {
+          "name": "Media item",
+          "description": "An image from the media browser, for example from the library."
+        },
+        "url": {
+          "name": "Web address",
+          "description": "Public http or https address of an image."
+        },
+        "album_id": {
+          "name": "Album",
+          "description": "Add the image to this album."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Title of the new image."
+        }
+      }
+    },
+    "start_rotation": {
+      "name": "Start rotation",
+      "description": "Change the image on a slideshow from an album.",
+      "fields": {
+        "place_id": {
+          "name": "Place",
+          "description": "Also address every frame of this place."
+        },
+        "album_id": {
+          "name": "Album",
+          "description": "ID of the library album."
+        },
+        "interval_minutes": {
+          "name": "Interval",
+          "description": "Minutes between changes. At least 15."
+        },
+        "order": {
+          "name": "Order",
+          "description": "Shuffle without repeats, or in album order."
+        },
+        "quiet_hours_start": {
+          "name": "Quiet hours start",
+          "description": "Deprecated, use sleep times in the panel. No changes from this time."
+        },
+        "quiet_hours_end": {
+          "name": "Quiet hours end",
+          "description": "Deprecated, use sleep times in the panel. Changes resume at this time."
+        }
+      }
+    },
+    "stop_rotation": {
+      "name": "Stop rotation",
+      "description": "Pause the slideshow. Its settings are kept.",
+      "fields": {
+        "place_id": {
+          "name": "Place",
+          "description": "Also address every frame of this place."
+        }
+      }
+    },
+    "delete_from_frame": {
+      "name": "Delete from frame",
+      "description": "Delete one image on the frame. Only works with the app account, after every other image has a saved copy.",
+      "fields": {
+        "place_id": {
+          "name": "Place",
+          "description": "Also address every frame of this place."
+        },
+        "which": {
+          "name": "Which",
+          "description": "Which image to delete."
+        }
+      }
+    },
+    "sleep": {
+      "name": "Sleep",
+      "description": "Put frames, places or the whole home to sleep: no scheduled image change happens until the end time, or until woken when none is given. Sending an image by hand still works.",
+      "fields": {
+        "place_id": {
+          "name": "Place",
+          "description": "Also address every frame of this place."
+        },
+        "until": {
+          "name": "Until",
+          "description": "When the frames wake up, at most one year ahead. Leave empty to sleep until woken."
+        }
+      }
+    },
+    "wake": {
+      "name": "Wake",
+      "description": "End every sleep hold that reaches these frames. Weekly sleep times stay as they are.",
+      "fields": {
+        "place_id": {
+          "name": "Place",
+          "description": "Also address every frame of this place."
+        }
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "battery_runs_out": "{entity_name} lasts less than {below} days"
+    },
+    "extra_fields": {
+      "below": "Days"
+    }
+  },
+  "system_health": {
+    "info": {
+      "version": "Integration version",
+      "bundle": "Panel bundle",
+      "ha_version": "Home Assistant version"
+    }
+  }
+}

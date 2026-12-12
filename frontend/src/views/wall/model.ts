@@ -1,0 +1,142 @@
+/** Small pure rules of the wall screen: which place shows, ordering places, which frames can be added. */
+import type { BackgroundEntry, FrameEntry, Place, SleepHold, SleepPlan } from "../../api/contract";
+import { DAY_MIN, minutesOf, weekdayOf } from "../schedules/logic";
+import { clockMin, planSpansOn, reaches } from "../schedules/sleep-logic";
+
+export function sortedPlaces(places: readonly Place[]): Place[] {
+  return [...places].sort((a, b) => a.order - b.order);
+}
+
+/**
+ * The overview ("Übersicht", the place with `default_name`): a view of every frame, not a room.
+ * Frames neither leave nor join it by hand and it is never renamed or deleted; moving, turning and the default spot
+ * stay.
+ */
+export function isOverview(place: Place | undefined): boolean {
+  return !!place?.default_name;
+}
+
+/** The place the route asks for, else the first one, else empty. */
+export function resolvePlaceId(places: readonly Place[], wanted: string | undefined): string {
+  const sorted = sortedPlaces(places);
+  return sorted.find((p) => p.id === wanted)?.id ?? sorted[0]?.id ?? "";
+}
+
+/** Re-exported for the wall views; it lives in the contract so `geometry.ts` stays a leaf of the entry chunk. */
+export { PLAIN_BACKGROUND } from "../../api/contract";
+
+/** The name of a new own wall photo: `base`, then "`base` 2", "`base` 3" …, so two uploads never share a caption. */
+export function ownPhotoName(backgrounds: readonly BackgroundEntry[], base: string): string {
+  const taken = new Set(backgrounds.filter((b) => !b.shipped).flatMap((b) => (typeof b.name === "string" ? [b.name] : Object.values(b.name))));
+  let n = 1;
+  while (taken.has(n === 1 ? base : `${base} ${n}`)) n += 1;
+  return n === 1 ? base : `${base} ${n}`;
+}
+
+/** New `order` values after moving one place one step; only places whose position changed are listed. */
+export function reorderPlan(places: readonly Place[], id: string, dir: -1 | 1): { id: string; order: number }[] {
+  const list = sortedPlaces(places);
+  const from = list.findIndex((p) => p.id === id);
+  const to = from + dir;
+  if (from < 0 || to < 0 || to >= list.length) return [];
+  const moved = [...list];
+  const [item] = moved.splice(from, 1);
+  moved.splice(to, 0, item!);
+  return moved.flatMap((p, index) => (list[index]?.id === p.id && p.order === index ? [] : [{ id: p.id, order: index }]));
+}
+
+/**
+ * Frames that can be added to a place: those not on it yet. Frames that hang on no place at all
+ * come first, because they are the ones the user most likely wants to place.
+ */
+export function addableFrames(frames: readonly FrameEntry[], places: readonly Place[], placeId: string): { unplaced: FrameEntry[]; others: FrameEntry[] } {
+  const here = new Set(places.find((p) => p.id === placeId)?.placements.map((p) => p.device_id));
+  const anywhere = new Set(places.flatMap((p) => p.placements.map((x) => x.device_id)));
+  const free = frames.filter((f) => !here.has(f.info.device_id));
+  return {
+    unplaced: free.filter((f) => !anywhere.has(f.info.device_id)),
+    others: free.filter((f) => anywhere.has(f.info.device_id)),
+  };
+}
+
+/** True when another place (or album) already uses this name (case and surrounding spaces ignored). */
+export function nameTaken(name: string, places: readonly { id: string; name: string }[], exceptId = ""): boolean {
+  const wanted = name.trim().toLocaleLowerCase();
+  return places.some((p) => p.id !== exceptId && p.name.trim().toLocaleLowerCase() === wanted);
+}
+
+/**
+ * Which tiles of a horizontal strip to draw: the ones in view plus `buffer` on each side, with the
+ * width of everything left out before and after. Tiles all have the same size, so no measuring.
+ */
+export function visibleTiles(
+  scrollLeft: number,
+  viewport: number,
+  tile: number,
+  gap: number,
+  count: number,
+  buffer = 2,
+): { start: number; end: number; before: number; after: number } {
+  const step = tile + gap;
+  const first = Math.max(0, Math.floor(scrollLeft / step) - buffer);
+  const last = Math.min(count, Math.ceil((scrollLeft + viewport) / step) + buffer);
+  const start = Math.min(first, count);
+  const end = Math.max(start, last);
+  return { start, end, before: start * step, after: Math.max(0, (count - end) * step) };
+}
+
+/**
+ * Time left until the request budget starts over at local midnight, as `h:mm` for copy such as
+ * "Senden geht ab 0:00 wieder (in 9:41 Std.)". Rounded up to the next minute, never `0:00`.
+ */
+export function untilMidnight(nowMs: number): string {
+  const now = new Date(nowMs);
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+  const minutes = Math.max(1, Math.ceil((midnight - nowMs) / 60_000));
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** What the wall line says about a rest: `until` as "7:00" (null: all day), plus how a hold phrases it. */
+export interface Rest {
+  until: string | null;
+  /** Set when a hold, not a plan, is why the frame rests: open until woken, until a clock time today, or until a date. */
+  hold?: "open" | "time" | "date";
+  /** The return date of a hold with `hold === "date"`. */
+  on?: Date;
+  /** True for the away hold (the schedules page names it "Abwesend bis ..."). */
+  away?: boolean;
+}
+
+/**
+ * When the frame wakes: a hold that reaches it wins over plans (away over the open hold, as `sleepMode` does). Else
+ * `until` is the end of the plan rest it is in right now ("7:00"; a rest that runs on past midnight is followed into
+ * the next day), or null when it rests all day. Null result: it is awake.
+ */
+export function restsUntil(deviceId: string, places: readonly Place[], plans: readonly SleepPlan[], nowMs: number, holds: readonly SleepHold[] = []): Rest | null {
+  const live = holds.filter((h) => (h.until === null || Date.parse(h.until) > nowMs) && reaches(h, deviceId, [...places]));
+  const hold = live.find((h) => h.source === "away") ?? live[0];
+  if (hold) {
+    const away = hold.source === "away";
+    // an away hold always has a return date, so only the date branch below carries the away flag
+    if (hold.until === null) return { until: null, hold: "open" };
+    const end = new Date(hold.until);
+    const sameDay = end.toDateString() === new Date(nowMs).toDateString();
+    if (sameDay && !away) return { until: clockMin(minutesOf(end)), hold: "time" };
+    return { until: null, hold: "date", on: end, ...(away ? { away } : {}) };
+  }
+  const now = new Date(nowMs);
+  const day = weekdayOf(now);
+  const minute = minutesOf(now);
+  const spans = (d: number) => planSpansOn([...plans], deviceId, [...places], d);
+  const span = spans(day).find((s) => minute >= s.start && minute < s.end);
+  if (!span) return null;
+  if (span.start === 0 && span.end === DAY_MIN) return { until: null };
+  let end = span.end;
+  // a rest that reaches midnight goes on with the next day's rest that starts at 0:00
+  for (let d = 1; end === DAY_MIN && d <= 7; d++) {
+    const next = spans((day + d) % 7).find((x) => x.start === 0);
+    if (!next) break;
+    end = next.end;
+  }
+  return { until: clockMin(end % DAY_MIN) };
+}

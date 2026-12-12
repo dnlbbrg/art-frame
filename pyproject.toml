@@ -1,0 +1,57 @@
+[project]
+name = "artframe-studio"
+version = "0.1.0"
+requires-python = ">=3.14"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore::DeprecationWarning"]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+# Code blocks in the design docs are annotated excerpts, not source.
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "PL", "D", "C90"]
+ignore = [
+  "D203",    # conflicts with D211 (no blank line before a class docstring), which we keep
+  "D213",    # conflicts with D212 (summary on the first docstring line), which we keep
+  "D107",    # __init__ is described by the class docstring
+  "PLR0911", # validators and decoders return early per case; one exit would nest deeper
+  "PLR0913", # Home Assistant callbacks and setup constructors take their collaborators by name
+  "PLR2004", # HTTP status codes and pixel sizes read clearer inline than as named constants
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+# Tests: no docstrings, long parametrised helpers and bare asserts are the point.
+"tests/**" = ["D", "PLR", "S101", "C901"]
+# Above complexity 10 today, each a dispatcher over a closed set of cases (one branch per
+# event kind, error status, form field or folder); split when the next case is added.
+"custom_components/artframe_studio/app_login.py" = ["C901"]         # _setup_app: app login states
+"custom_components/artframe_studio/api/openapi.py" = ["C901"]       # _request: vendor status codes
+"custom_components/artframe_studio/delivery.py" = ["C901"]          # _process_once: delivery outcomes
+"custom_components/artframe_studio/http.py" = ["C901"]              # upload views: multipart fields
+"custom_components/artframe_studio/media_source.py" = ["C901"]      # async_browse_media: folder kinds
+"custom_components/artframe_studio/serializable.py" = ["C901"]       # _decode: type shapes
+"custom_components/artframe_studio/places.py" = ["C901"]            # _free_spot, update_background
+"custom_components/artframe_studio/places_geometry.py" = ["C901"]    # _free_spot: candidate search
+"custom_components/artframe_studio/scheduler.py" = ["C901"]         # _pick: rotation order modes
+"custom_components/artframe_studio/websocket.py" = ["C901"]         # ws_subscribe, _push_collection
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["custom_components"]
+combine-as-imports = true
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+ignore_missing_imports = true
+packages = ["custom_components.artframe_studio"]

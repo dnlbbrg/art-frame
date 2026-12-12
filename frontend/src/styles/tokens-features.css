@@ -1,0 +1,74 @@
+/* Navigation and feature tokens of the light theme, split from tokens.css (same :host, appended after it by base.ts). */
+:host {
+  /* navigation */
+  --af-dur-title: 140ms;
+  --af-nav-hold: 120ms;
+  --af-nav-dwell: 60ms;
+  --af-shift-sibling: 12px;
+  --af-shift-push: 24px;
+  --af-shift-under: 8px;
+  --af-shift-tab: 8px;
+  --af-shift-menu: 4px;
+  --af-shift-toast: 12px;
+  --af-dur-pulse: 2000ms; /* skeleton pulse under reduced shimmer */
+  --af-dur-band: 1600ms; /* delivery band */
+  --af-stagger: 30ms; /* list insert */
+  --af-stagger-chart: 12ms; /* chart columns and bars growing in one after the other */
+  --af-chart-dim: 0.4; /* the other marks of a chart while one is read out */
+  --af-dim-stale: 0.6;
+  --af-dur-reduced: 120ms;
+  --af-exit: 0.75;
+  --af-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --af-ease-std: cubic-bezier(0.25, 1, 0.5, 1);
+  --af-ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --af-ease-inout: cubic-bezier(0.65, 0, 0.35, 1);
+  --af-ease-linear: linear;
+
+  /* ---- 12. Feature tokens: every length is an alias of a scale step above, so a view never needs a literal.
+     Each lives here once, one name per concept ---- */
+  /* wall labels: a card on the user's wall photo, so theme independent. Ink is the label on a light wall,
+     paper on a dark one. Contrast is measured against the label's own ground */
+  --af-wall-label-ink: var(--_ink-black);
+  --af-wall-label-ink-text: var(--_ink-white); /* 21:1 */
+  --af-wall-label-ink-text-2: #b3b3b3; /* 10.0:1 */
+  --af-wall-label-ink-danger: #ff6b61; /* the panel red on a dark wall, 7.5:1 */
+  --af-wall-label-ink-quiet: #a3a3a3; /* hollow waiting square */
+  --af-wall-label-paper: var(--_ink-white);
+  --af-wall-label-paper-text: #212121; /* 16.1:1 */
+  --af-wall-label-paper-text-2: #474747; /* 9.3:1 */
+  --af-wall-label-paper-danger: #b21318; /* the panel red on a light wall, 7.0:1 */
+  --af-wall-label-paper-quiet: #5c5c5c; /* hollow waiting square */
+  --af-wall-label-shadow: 0 1px 2px rgb(0 0 0 / 0.3); /* contact shadow, also on the mark */
+  --af-wall-label-edge-ink: 0 0 0 var(--af-line-w) rgb(255 255 255 / 0.55); /* replaces the shadow on a mixed wall */
+  --af-wall-label-edge-paper: 0 0 0 var(--af-line-w) rgb(0 0 0 / 0.45);
+  --af-wall-label-gap: var(--af-space-2); /* label to bezel, 6 px snapped */
+  --af-wall-label-max: 18rem;
+  --af-wall-mark: #b21318; /* the offline mark, fill or outline, the panel red */
+  --af-wall-mark-ring: var(--_ink-white);
+  --af-wall-mark-size: var(--af-space-3);
+
+  /* library tiles  */
+  --af-tile-hover-mask: 0.06; /* the picture darkens under a fine pointer */
+  --af-tile-pressed-mask: 0.14;
+  --af-tile-select-inset: var(--af-space-2); /* a chosen picture steps in on all sides */
+  --af-tile-action: var(--af-thumb-xs); /* Send and More squares on a hovered tile */
+  --af-tile-gap: var(--af-space-3);
+  --af-tile-row-gap: var(--af-space-2);
+  --af-row-target: 216px; /* target row height of the justified rows, wide, mirrored by SIZE.rowTarget */
+  --af-row-target-medium: 184px; /* mirrored by SIZE.rowTargetMedium */
+  --af-row-target-narrow: 0.42; /* share of the grid width, mirrored by SIZE.rowTargetNarrow */
+  --af-row-target-pinch: 0.26; /* the same after a pinch to five columns */
+
+  /* sleep: the day line of the schedules page */
+  --af-tl-name: 168px; /* names column, a feature width and not a scale step */
+  --af-tl-fig: 176px; /* figures column */
+  --af-tl-row: var(--af-space-12); /* one frame in the day line */
+  --af-tl-run: var(--af-rule-w); /* a run of sending */
+  --af-tl-rest: var(--af-space-1); /* a rest */
+  --af-tl-tick: var(--af-space-3); /* an hour tick */
+
+  /* battery: the forecast track (track geometry) */
+  --af-track-h: var(--af-icon-lg);
+  --af-track-tick-w: var(--af-rule-w);
+  --af-track-tick-h: var(--af-icon-sm);
+}

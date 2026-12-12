@@ -1,0 +1,103 @@
+{
+  "backgrounds": [
+    {
+      "id": "wand-akustik",
+      "file": "wand-akustik.jpg",
+      "source": "Provided by the author",
+      "license": "Apache-2.0, as the rest of this repository",
+      "width_mm": 4400,
+      "width_basis": "Measured on the wall plane: ceiling to floor at the wall is 869 px; a 2.5 m room gives 348 px per metre, so the photo shows about 4.4 m. Checks: the skirting board at the window is 24 px, 6.9 cm (6 to 8 cm is usual); the record bench of eight cubes (two 147 cm cube shelves, 294 cm) spans 1126 px, 383 px per metre on its front about 40 cm nearer the camera.",
+      "name": {"de": "Akustikwand", "en": "Slat wall"},
+      "default_slots": [
+        {"x": 0.15, "y": 0.33, "width": 0.08},
+        {"x": 0.43, "y": 0.33, "width": 0.08},
+        {"x": 0.735, "y": 0.45, "width": 0.07},
+        {"x": 0.34, "y": 0.575, "width": 0.07},
+        {"x": 0.64, "y": 0.575, "width": 0.07},
+        {"x": 0.15, "y": 0.02, "width": 0.08}
+      ],
+      "free_areas": [
+        {"x": 0.15, "y": 0.03, "w": 0.1, "h": 0.57},
+        {"x": 0.15, "y": 0.27, "w": 0.15, "h": 0.33},
+        {"x": 0.405, "y": 0.03, "w": 0.1, "h": 0.66},
+        {"x": 0.745, "y": 0.03, "w": 0.1, "h": 0.66},
+        {"x": 0.15, "y": 0.445, "w": 0.695, "h": 0.155},
+        {"x": 0.27, "y": 0.445, "w": 0.575, "h": 0.245}
+      ]
+    },
+    {
+      "id": "wand-sideboard",
+      "file": "wand-sideboard.jpg",
+      "source": "Provided by the author",
+      "license": "Apache-2.0, as the rest of this repository",
+      "width_mm": 4100,
+      "width_basis": "Measured on the wall plane, where frames hang: the round mirror is 412 px across and the skirting board 24 px tall. A 110 cm mirror (80 to 120 cm is common) gives 375 px per metre, so the photo shows about 4.1 m, and the skirting board then measures 6.4 cm (6 to 8 cm is usual). The lowboard front (947 px, about 40 cm nearer the camera, so about 12 % larger) then measures about 2.2 m, inside the usual 160 to 240 cm. The earlier 2.9 m took the lowboard as 180 cm on the wall plane, which made the mirror 78 cm and the skirting 4.6 cm.",
+      "name": {"de": "Sideboard mit Spiegel", "en": "Sideboard with mirror"},
+      "default_slots": [
+        {"x": 0.08, "y": 0.03, "width": 0.08},
+        {"x": 0.72, "y": 0.03, "width": 0.08},
+        {"x": 0.08, "y": 0.275, "width": 0.08},
+        {"x": 0.72, "y": 0.275, "width": 0.08},
+        {"x": 0.08, "y": 0.52, "width": 0.08},
+        {"x": 0.72, "y": 0.52, "width": 0.08}
+      ],
+      "free_areas": [
+        {"x": 0.045, "y": 0.015, "w": 0.32, "h": 0.52},
+        {"x": 0.045, "y": 0.015, "w": 0.22, "h": 0.675},
+        {"x": 0.657, "y": 0.015, "w": 0.213, "h": 0.675},
+        {"x": 0.395, "y": 0.555, "w": 0.475, "h": 0.135}
+      ]
+    },
+    {
+      "id": "wand-regal",
+      "file": "wand-regal.jpg",
+      "source": "Provided by the author",
+      "license": "Apache-2.0, as the rest of this repository",
+      "width_mm": 2000,
+      "width_basis": "The open shelf cabinet spans 729 of 1536 px. The 19 cm ribbed vase in it (162 px) and the 37 to 41 cm classic lava lamp on it (345 px) give about 850 px per metre, so the cabinet is about 86 cm wide; the wall stands about 40 cm behind its front (about 12 % smaller there, 750 px per metre), so the photo shows about 2.0 m. Rechecked 2026-12-12: unchanged.",
+      "name": {"de": "Esszimmer", "en": "Dining room"},
+      "default_slots": [
+        {"x": 0.05, "y": 0.03, "width": 0.105},
+        {"x": 0.8, "y": 0.03, "width": 0.105},
+        {"x": 0.05, "y": 0.345, "width": 0.105},
+        {"x": 0.8, "y": 0.345, "width": 0.105},
+        {"x": 0.05, "y": 0.66, "width": 0.105},
+        {"x": 0.8, "y": 0.66, "width": 0.105}
+      ],
+      "free_areas": [
+        {"x": 0.015, "y": 0.015, "w": 0.18, "h": 0.97},
+        {"x": 0.625, "y": 0.015, "w": 0.36, "h": 0.465},
+        {"x": 0.715, "y": 0.015, "w": 0.27, "h": 0.97}
+      ]
+    },
+    {
+      "id": "wand-dachschraege",
+      "file": "wand-dachschraege.jpg",
+      "source": "Provided by the author",
+      "license": "Apache-2.0, as the rest of this repository",
+      "width_mm": 4000,
+      "width_basis": "Measured on the wall plane: the floor to ceiling window is 905 px tall (frame top to floor); at 2.35 m that is 384 px per metre, so the photo shows about 4.0 m. Checks: the skirting board is 20 px, 5.2 cm; the picture ledge spans 752 px, 1.96 m; the lowboard front (865 px, about 12 % larger for being 40 cm nearer) measures about 2.0 m; the speaker on its stand stands about 89 cm. The earlier 3.2 m took the lowboard as 180 cm on the wall plane, which made the window 1.9 m tall and the skirting 4.2 cm.",
+      "name": {"de": "Dachschräge", "en": "Attic wall"},
+      "default_slots": [
+        {"x": 0.42, "y": 0.17, "width": 0.08},
+        {"x": 0.6, "y": 0.3, "width": 0.08},
+        {"x": 0.225, "y": 0.015, "width": 0.08},
+        {"x": 0.225, "y": 0.325, "width": 0.08},
+        {"x": 0.44, "y": 0.555, "width": 0.08},
+        {"x": 0.64, "y": 0.555, "width": 0.08}
+      ],
+      "free_areas": [
+        {"x": 0.22, "y": 0.015, "w": 0.11, "h": 0.455},
+        {"x": 0.22, "y": 0.08, "w": 0.18, "h": 0.39},
+        {"x": 0.22, "y": 0.13, "w": 0.23, "h": 0.34},
+        {"x": 0.22, "y": 0.18, "w": 0.285, "h": 0.29},
+        {"x": 0.22, "y": 0.225, "w": 0.33, "h": 0.245},
+        {"x": 0.22, "y": 0.27, "w": 0.38, "h": 0.2},
+        {"x": 0.22, "y": 0.32, "w": 0.43, "h": 0.15},
+        {"x": 0.22, "y": 0.37, "w": 0.48, "h": 0.1},
+        {"x": 0.425, "y": 0.53, "w": 0.38, "h": 0.185},
+        {"x": 0.905, "y": 0.5, "w": 0.08, "h": 0.4}
+      ]
+    }
+  ]
+}

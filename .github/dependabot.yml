@@ -1,0 +1,46 @@
+# Dependency updates for the public repository. Dependabot over Renovate: GitHub-native, free on public
+# repositories, no app to install. Minor and patch updates come grouped, every major alone; nothing automerges.
+# Each pull request is checked locally (git hooks) before it is merged by hand.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "06:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 3
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "06:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 3
+    groups:
+      pip-minor-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  # Keeps the SHA-pinned actions in .github/workflows current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "06:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 3
+    groups:
+      actions:
+        patterns: ["*"]

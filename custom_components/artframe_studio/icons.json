@@ -1,0 +1,131 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "online": {
+        "default": "mdi:cloud-check-outline",
+        "state": {
+          "off": "mdi:cloud-off-outline"
+        }
+      },
+      "cloud": {
+        "default": "mdi:cloud-check-outline",
+        "state": {
+          "off": "mdi:cloud-off-outline"
+        }
+      },
+      "app_login": {
+        "default": "mdi:account-check-outline",
+        "state": {
+          "on": "mdi:account-alert-outline"
+        }
+      }
+    },
+    "button": {
+      "next": {
+        "default": "mdi:skip-next"
+      },
+      "previous": {
+        "default": "mdi:skip-previous"
+      },
+      "flip": {
+        "default": "mdi:flip-vertical"
+      }
+    },
+    "event": {
+      "image": {
+        "default": "mdi:image-check-outline"
+      }
+    },
+    "image": {
+      "current": {
+        "default": "mdi:image-frame"
+      }
+    },
+    "number": {
+      "rotation_interval": {
+        "default": "mdi:timer-sand"
+      }
+    },
+    "select": {
+      "rotation_album": {
+        "default": "mdi:image-album"
+      },
+      "orientation": {
+        "default": "mdi:phone-rotate-landscape"
+      }
+    },
+    "sensor": {
+      "album_count": {
+        "default": "mdi:image-multiple-outline"
+      },
+      "last_change": {
+        "default": "mdi:image-sync-outline"
+      },
+      "delivery_state": {
+        "default": "mdi:image-sync-outline"
+      },
+      "display_mode": {
+        "default": "mdi:monitor-image"
+      },
+      "data_age": {
+        "default": "mdi:clock-outline"
+      },
+      "api_calls": {
+        "default": "mdi:counter"
+      },
+      "api_budget": {
+        "default": "mdi:gauge-low",
+        "state": {
+          "warning": "mdi:gauge",
+          "exhausted": "mdi:gauge-full"
+        }
+      },
+      "library_images": {
+        "default": "mdi:image-multiple"
+      }
+    },
+    "switch": {
+      "rotation": {
+        "default": "mdi:image-auto-adjust"
+      }
+    }
+  },
+  "services": {
+    "show_image": {
+      "service": "mdi:image-frame"
+    },
+    "show_random": {
+      "service": "mdi:shuffle-variant"
+    },
+    "show_temporarily": {
+      "service": "mdi:timer-outline"
+    },
+    "restore": {
+      "service": "mdi:backup-restore"
+    },
+    "next": {
+      "service": "mdi:skip-next"
+    },
+    "previous": {
+      "service": "mdi:skip-previous"
+    },
+    "import_media": {
+      "service": "mdi:image-plus"
+    },
+    "sleep": {
+      "service": "mdi:power-sleep"
+    },
+    "wake": {
+      "service": "mdi:alarm"
+    },
+    "start_rotation": {
+      "service": "mdi:play-circle-outline"
+    },
+    "stop_rotation": {
+      "service": "mdi:stop-circle-outline"
+    },
+    "delete_from_frame": {
+      "service": "mdi:image-remove"
+    }
+  }
+}

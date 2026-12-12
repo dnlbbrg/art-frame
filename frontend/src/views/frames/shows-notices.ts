@@ -1,0 +1,79 @@
+/**
+ * Pure logic of the notices under the section row of "what a frame shows". No DOM in here.
+ * Re-exported by `shows-logic.ts`.
+ */
+import type { Album, FrameEntry, FrameSleep } from "../../api/contract";
+import { formatClock, t } from "../../i18n";
+import { whenPhrase } from "../schedules/describe";
+import { slideshowConflict } from "./logic";
+import { albumIdsOf, effectiveRotation, missingAlbumIds, quote, sourcePool, type Shows } from "./shows-logic";
+import "./shows-strings";
+
+/** "bis 18:00" today, "bis morgen um 7:00" later: the clock time of an end. */
+function untilText(at: Date, now: Date): string {
+  const same = at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth() && at.getDate() === now.getDate();
+  return same ? formatClock(at) : whenPhrase(at, now).replace(/^um /, "");
+}
+
+type NoticeKind = "deletedAll" | "deletedSome" | "empty" | "never" | "budget" | "asleep" | "off" | "offline" | "slideshow";
+
+export interface ShowsNotice {
+  kind: NoticeKind;
+  tone: "warning" | "neutral";
+  text: string;
+  /** One small action at most: "resume", "change", "add" (pictures), "sleep" (the sleep times). */
+  action: "resume" | "change" | "add" | "sleep" | null;
+  /** Help topic shown next to the text, when there is one. */
+  help?: "help.frame.gen1Rotation" | "help.frame.slideshow";
+}
+
+export interface NoticeInput {
+  shows: Shows;
+  albums: readonly Album[];
+  entry: FrameEntry;
+  frameName: string;
+  sleep: FrameSleep | undefined;
+  budgetExhausted: boolean;
+  isAdmin: boolean;
+  now: Date;
+  libraryTotal: number | null;
+  frameAlbumCount: number | null;
+}
+
+const MOST = 2;
+
+/** The notices under the section row, most urgent first and at most two. */
+export function showsNotices(i: NoticeInput): ShowsNotice[] {
+  const out: ShowsNotice[] = [];
+  const r = effectiveRotation(i.shows);
+  const runs = !!r && r.enabled && r.mode === "rotate";
+  if (r && r.mode === "rotate" && r.source === "albums") {
+    const ids = albumIdsOf(r);
+    const missing = missingAlbumIds(r, i.albums);
+    if (ids.length > 0 && missing.length === ids.length) out.push({ kind: "deletedAll", tone: "warning", text: t("shows.state.deletedAll"), action: i.isAdmin ? "change" : null });
+    else if (missing.length > 0) out.push({ kind: "deletedSome", tone: "neutral", text: t("shows.state.deleted", { n: missing.length }), action: i.isAdmin ? "change" : null });
+    if (missing.length < ids.length) {
+      const pool = sourcePool(r, i.albums, [], null, null);
+      if (pool.total === 0) {
+        const live = ids.filter((id) => !missing.includes(id));
+        const only = live.length === 1 ? i.albums.find((a) => a.id === live[0]) : undefined;
+        out.push({ kind: "empty", tone: "warning", text: only ? t("shows.state.emptyAlbum", { name: quote(only.name) }) : t("shows.state.emptyAlbums"), action: i.isAdmin ? "add" : null });
+      }
+    }
+  }
+  if (r && r.mode === "rotate" && r.source === "library" && i.libraryTotal === 0) out.push({ kind: "empty", tone: "warning", text: t("shows.state.emptyLibrary"), action: i.isAdmin ? "add" : null });
+  if (r && r.mode === "rotate" && r.source === "frame" && i.frameAlbumCount !== null && i.frameAlbumCount < 2)
+    out.push({ kind: "empty", tone: "warning", text: t("shows.state.emptyFrame"), action: null });
+  if (runs && i.sleep?.dead_rotation_ids.includes(r.id)) out.push({ kind: "never", tone: "warning", text: t("shows.state.never"), action: i.isAdmin ? "sleep" : null });
+  if (runs && i.budgetExhausted) out.push({ kind: "budget", tone: "warning", text: t("shows.state.budget", { exhausted: t("term.budgetExhausted") }), action: null });
+  if (runs && i.sleep?.asleep) {
+    out.push({ kind: "asleep", tone: "neutral", text: i.sleep.until ? t("shows.state.asleep", { when: untilText(new Date(i.sleep.until), i.now) }) : t("shows.state.asleepOpen"), action: null });
+  }
+  // a manual pause is noticed by the frame page itself (schedule_paused), not repeated here
+  if (r && r.mode === "rotate" && !r.enabled) out.push({ kind: "off", tone: "neutral", text: t("shows.state.paused"), action: i.isAdmin ? "resume" : null });
+  if (i.entry.status?.online === false) out.push({ kind: "offline", tone: "neutral", text: t("shows.state.offline", { frame: i.frameName }), action: null });
+  if (slideshowConflict(i.entry)) {
+    out.push({ kind: "slideshow", tone: "warning", text: t("shows.state.ownSlideshow"), action: null, help: i.entry.info.generation === 1 ? "help.frame.gen1Rotation" : "help.frame.slideshow" });
+  }
+  return out.slice(0, MOST);
+}

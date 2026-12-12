@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in Art Frame Studio does not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste a SwitchBot token or secret, an app account password, a signed or presigned URL
+        (anything with `authSig=` or `X-Amz-` in it) or a device serial.** The diagnostics file redacts these;
+        check it before you attach it. Security problems go through a private advisory (see SECURITY.md).
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.12.1"
+    validations:
+      required: true
+  - type: input
+    id: integration_version
+    attributes:
+      label: Art Frame Studio version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Settings, Devices and services, Art Frame Studio, three dots, "Download diagnostics". Attach the file here after checking it.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Debug log
+      description: See MANUAL.md section 9 for how to turn on debug logging.
+      render: text

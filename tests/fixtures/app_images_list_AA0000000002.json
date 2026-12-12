@@ -1,0 +1,102 @@
+{
+ "resultCode": 100,
+ "data": {
+  "urlExpires": 1200,
+  "images": [
+   {
+    "id": 158490,
+    "angle": 0,
+    "status": 0,
+    "imageIndex": 135,
+    "mainImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/main/main_upload_44e9b372.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "thumbnailImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/thumbnail/thumbnail_upload_44e9b372.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "imageUniqueId": "",
+    "fileTitle": "",
+    "fileDesc": "",
+    "metaData": {
+     "createMethod": "openapi"
+    }
+   },
+   {
+    "id": 158460,
+    "angle": 0,
+    "status": 1,
+    "imageIndex": 128,
+    "mainImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/main/main_upload_104baaf1.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "thumbnailImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/thumbnail/thumbnail_upload_104baaf1.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "imageUniqueId": "",
+    "fileTitle": "",
+    "fileDesc": "",
+    "metaData": {
+     "createMethod": "openapi"
+    }
+   },
+   {
+    "id": 47795,
+    "angle": 0,
+    "status": 1,
+    "imageIndex": 58,
+    "mainImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/main/main_1778869807311.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "thumbnailImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/thumbnail/thumbnail_1778869807311.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "imageUniqueId": "",
+    "fileTitle": "",
+    "fileDesc": ""
+   },
+   {
+    "id": 47793,
+    "angle": 0,
+    "status": 1,
+    "imageIndex": 171,
+    "mainImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/main/main_1778869748827.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "thumbnailImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/thumbnail/thumbnail_1778869748827.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "imageUniqueId": "",
+    "fileTitle": "",
+    "fileDesc": ""
+   },
+   {
+    "id": 47791,
+    "angle": 0,
+    "status": 1,
+    "imageIndex": 178,
+    "mainImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/main/main_1778869706495.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "thumbnailImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/thumbnail/thumbnail_1778869706495.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "imageUniqueId": "",
+    "fileTitle": "",
+    "fileDesc": ""
+   },
+   {
+    "id": 47789,
+    "angle": 0,
+    "status": 1,
+    "imageIndex": 193,
+    "mainImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/main/main_1778869610784.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "thumbnailImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/thumbnail/thumbnail_1778869610784.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "imageUniqueId": "",
+    "fileTitle": "",
+    "fileDesc": ""
+   },
+   {
+    "id": 47787,
+    "angle": 0,
+    "status": 1,
+    "imageIndex": 176,
+    "mainImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/main/main_1778869548227.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "thumbnailImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/thumbnail/thumbnail_1778869548227.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "imageUniqueId": "",
+    "fileTitle": "",
+    "fileDesc": ""
+   },
+   {
+    "id": 47785,
+    "angle": 0,
+    "status": 1,
+    "imageIndex": 224,
+    "mainImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/main/main_1778869495571.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "thumbnailImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000002/thumbnail/thumbnail_1778869495571.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "imageUniqueId": "",
+    "fileTitle": "",
+    "fileDesc": ""
+   }
+  ]
+ }
+}

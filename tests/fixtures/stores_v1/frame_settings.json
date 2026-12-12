@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "artframe_studio.frame_settings",
+  "data": {
+    "AA0000000001": {
+      "mounting": 90,
+      "mat_percent": 5.0,
+      "cloud": {
+        "name": "Frame one",
+        "type": "AI Art Frame"
+      }
+    },
+    "AA0000000003": {
+      "cloud": {
+        "name": "Frame two",
+        "type": "AI Art Frame 2"
+      }
+    }
+  }
+}

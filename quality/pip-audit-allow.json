@@ -1,0 +1,9 @@
+{
+  "_doc": "Advisories scripts/gate-push.sh passes to pip-audit as --ignore-vuln. Each entry names a reason and an expiry; review it when Home Assistant core moves its pin.",
+  "allow": [
+    { "id": "PYSEC-2026-4403", "package": "orjson", "reason": "HA core pin", "expires": "2027-06-30" },
+    { "id": "PYSEC-2026-4404", "package": "orjson", "reason": "HA core pin", "expires": "2027-06-30" },
+    { "id": "PYSEC-2026-4405", "package": "orjson", "reason": "HA core pin", "expires": "2027-06-30" },
+    { "id": "PYSEC-2026-4406", "package": "orjson", "reason": "HA core pin", "expires": "2027-06-30" }
+  ]
+}

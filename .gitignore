@@ -1,0 +1,27 @@
+.venv
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+node_modules
+frontend/dist/
+.DS_Store
+
+# Home Assistant test harness output
+tests/testing_config/
+
+# Secrets and local material never enter the repository
+.env
+.env.*
+*.pem
+*.key
+*.log
+
+# Test and lab output
+coverage/
+frontend/coverage/
+.lab-out/
+frontend/.lab-out/

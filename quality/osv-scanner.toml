@@ -1,0 +1,23 @@
+# osv-scanner config for scripts/gate-push.sh (osv-scanner scan source --config quality/osv-scanner.toml).
+# Only dev-only advisories of the vitest toolchain are ignored; none of these packages reach the bundle.
+# Each entry expires; review it with the vitest major update.
+
+[[IgnoredVulns]]
+id = "GHSA-5gmw-xhrv-c9v3"
+ignoreUntil = 2027-03-31
+reason = "tinypool via vitest, dev-only, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-85c8-ppgw-ccpr"
+ignoreUntil = 2027-03-31
+reason = "tinypool via vitest, dev-only, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-82fw-gwwq-j7x9"
+ignoreUntil = 2027-03-31
+reason = "vitest and @vitest/mocker, dev-only, not shipped"
+
+[[IgnoredVulns]]
+id = "GHSA-qxg6-89mg-rqv8"
+ignoreUntil = 2027-03-31
+reason = "@vitest/mocker, dev-only, not shipped"

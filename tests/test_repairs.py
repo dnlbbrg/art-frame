@@ -1,0 +1,193 @@
+"""Tests for the repair issues and the app login fix flow."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from datetime import timedelta
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, patch
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.storage import Store
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+import pytest
+from pytest_homeassistant.components.repairs import (
+    process_repair_fix_flow,
+    start_repair_fix_flow,
+)
+from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
+
+from custom_components.artframe_studio import repairs
+from custom_components.artframe_studio.api.errors import ApiAuthError, ApiUnavailableError
+from custom_components.artframe_studio.const import CONF_APP_EMAIL, CONF_APP_PASSWORD, DOMAIN
+from custom_components.artframe_studio.scheduler import RotationScheduler
+from tests.module_fakes import Spy, config_dir, devices_mock, make_entry, mock_deps, spy
+
+__all__ = ["config_dir", "devices_mock", "mock_deps", "spy"]
+
+LOGIN = "custom_components.artframe_studio.api.app.AppClient.login"
+
+
+@pytest.fixture(autouse=True)
+def platforms() -> Iterator[None]:
+    with (
+        patch(
+            "homeassistant.config_entries.ConfigEntries.async_forward_entry_setups",
+            new=AsyncMock(),
+        ),
+        patch(
+            "homeassistant.config_entries.ConfigEntries.async_unload_platforms",
+            new=AsyncMock(return_value=True),
+        ),
+    ):
+        yield
+
+
+def test_issue_helpers_create_and_clear(hass: HomeAssistant) -> None:
+    registry = ir.async_get(hass)
+    repairs.async_raise_frame_full(hass, "AA01", "Hallway")
+    issue = registry.async_get_issue(DOMAIN, "frame_full_AA01")
+    assert issue is not None and {
+        k: v for k, v in issue.translation_placeholders.items() if not k.startswith("help_")
+    } == {"frame": "Hallway"}
+    assert not issue.is_fixable
+    repairs.async_clear_frame_full(hass, "AA01")
+    assert registry.async_get_issue(DOMAIN, "frame_full_AA01") is None
+
+    repairs.async_raise_budget_exhausted(hass, 4600, 5000)
+    issue = registry.async_get_issue(DOMAIN, "budget_exhausted")
+    assert issue is not None and {
+        k: v for k, v in issue.translation_placeholders.items() if not k.startswith("help_")
+    } == {"used": "4600", "share": "5000"}
+    repairs.async_clear_budget_exhausted(hass)
+    assert registry.async_get_issue(DOMAIN, "budget_exhausted") is None
+
+
+def test_every_repair_links_its_manual_section(hass: HomeAssistant) -> None:
+    """Each raised repair carries a learn-more link to MANUAL.md#repair-<translation key>."""
+    entry = make_entry()
+    repairs.async_raise_frame_full(hass, "dev1", "Frame")
+    repairs.async_raise_never_runs(hass, "r1", "Rotation", "Frame")
+    repairs.async_raise_quiet_hours_widened(hass, "p", "r")
+    repairs.async_raise_deprecated_quiet_hours(hass)
+    repairs.async_raise_app_auth_failed(hass, entry)
+    repairs.async_raise_budget_exhausted(hass, 1, 2)
+    repairs.async_raise_storage_low(hass)
+    repairs.async_raise_library_large_for_backup(hass, 3)
+    repairs.async_raise_clock_skew(hass, 4)
+    repairs.async_raise_library_retained(hass, "/media", 5)
+    issues = [i for i in ir.async_get(hass).issues.values() if i.domain == DOMAIN]
+    assert len(issues) == 10
+    for issue in issues:
+        assert issue.learn_more_url == (
+            "https://github.com/dnlbbrg/art-frame/blob/main/MANUAL.md"
+            f"#repair-{issue.translation_key}"
+        ), issue.issue_id
+
+
+async def _broken_app_entry(hass: HomeAssistant):
+    entry = make_entry(**{CONF_APP_EMAIL: "me@example.com", CONF_APP_PASSWORD: "old"})
+    entry.add_to_hass(hass)
+    with patch(LOGIN, new=AsyncMock(side_effect=ApiAuthError("bad"))):
+        await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def test_fix_flow_renews_app_login(
+    hass: HomeAssistant, hass_client, spy: Spy, config_dir, devices_mock: AiohttpClientMocker
+) -> None:
+    entry = await _broken_app_entry(hass)
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    issue_id = repairs.app_auth_issue_id(entry.entry_id)
+
+    flow = await start_repair_fix_flow(client, DOMAIN, issue_id)
+    assert flow["step_id"] == "login"
+    # Only the password is missing: the form fills in the account's email.
+    fields = {f["name"]: f for f in flow["data_schema"]}
+    assert fields[CONF_APP_EMAIL]["description"] == {"suggested_value": "me@example.com"}
+    with patch(LOGIN, new=AsyncMock(side_effect=ApiAuthError("still bad"))):
+        flow = await process_repair_fix_flow(
+            client, flow["flow_id"], {CONF_APP_EMAIL: "me@example.com", CONF_APP_PASSWORD: "x"}
+        )
+    assert flow["errors"] == {"base": "app_invalid_auth"}
+    with patch(LOGIN, new=AsyncMock(side_effect=ApiUnavailableError("down"))):
+        flow = await process_repair_fix_flow(
+            client, flow["flow_id"], {CONF_APP_EMAIL: "me@example.com", CONF_APP_PASSWORD: "x"}
+        )
+    assert flow["errors"] == {"base": "app_cannot_connect"}
+    assert CONF_APP_PASSWORD not in entry.options
+
+    with patch(LOGIN, new=AsyncMock()):
+        flow = await process_repair_fix_flow(
+            client, flow["flow_id"], {CONF_APP_EMAIL: "me@example.com", CONF_APP_PASSWORD: "new"}
+        )
+        await hass.async_block_till_done()
+    assert flow["type"] == "create_entry"
+    assert CONF_APP_PASSWORD not in entry.options
+    assert entry.options[CONF_APP_EMAIL] == "me@example.com"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+
+
+# ------------------------------------------------------------------------- never runs
+
+
+def _runtime_for(rotations: list[Any], dead: set[str]) -> Any:
+    listeners: list[Any] = []
+    scheduler = SimpleNamespace(
+        rotations=lambda: rotations,
+        targets_of=lambda r: [r.target_id],
+        never_runs=lambda r, d: r.id in dead,
+        async_add_listener=lambda fn: listeners.append(fn) or (lambda: None),
+        sleep=SimpleNamespace(
+            async_add_listener=lambda fn: listeners.append(fn) or (lambda: None), migrated=[]
+        ),
+    )
+    frames = {"F1": SimpleNamespace(name="Rahmen 1")}
+    library = SimpleNamespace(albums=AsyncMock(return_value=[]))
+    return SimpleNamespace(scheduler=scheduler, frames=frames, library=library), listeners
+
+
+async def test_rotation_never_runs_issue_raised_and_cleared(hass: HomeAssistant) -> None:
+    from custom_components.artframe_studio.models import Rotation  # noqa: PLC0415
+    from custom_components.artframe_studio.sleep_repairs import _start_sleep  # noqa: PLC0415
+
+    rotation = Rotation("r1", "frame", "F1", "A", 60, [], "shuffle", True)
+    dead: set[str] = {"r1"}
+    runtime, listeners = _runtime_for([rotation], dead)
+    entry = SimpleNamespace(async_on_unload=lambda unsub: None)
+    await _start_sleep(hass, entry, runtime)  # type: ignore[arg-type]
+    registry = ir.async_get(hass)
+    assert registry.async_get_issue(DOMAIN, repairs.never_runs_issue_id("r1")) is not None
+    dead.clear()
+    for listener in listeners:
+        listener()
+    assert registry.async_get_issue(DOMAIN, repairs.never_runs_issue_id("r1")) is None
+
+
+async def test_away_hold_does_not_raise_never_runs(hass: HomeAssistant) -> None:
+    from custom_components.artframe_studio.models import Rotation  # noqa: PLC0415
+    from tests.sleep_support import make_sleep  # noqa: PLC0415
+    from tests.test_scheduler import FakePlaces  # noqa: PLC0415
+
+    store = Store(hass, 1, "artframe_studio.repairs_never_runs")
+    sleep = make_sleep(hass, store, FakePlaces(), ("F1",))
+    scheduler = RotationScheduler(
+        hass,
+        store,
+        {"F1": SimpleNamespace(history=list, current=lambda: None)},  # type: ignore[dict-item]
+        SimpleNamespace(),  # type: ignore[arg-type]
+        SimpleNamespace(),
+        FakePlaces(),  # type: ignore[arg-type]
+        sleep=sleep,
+    )
+    rotation = Rotation("r1", "frame", "F1", "A", 60, [], "shuffle", True)
+    scheduler._rotations = {"r1": rotation}
+    await sleep.add_hold(("home", None), dt_util.utcnow() + timedelta(days=5), "away")
+    assert sleep.asleep("F1", dt_util.now())
+    # An away hold ends, so it never makes a rotation "never run".
+    assert not scheduler.never_runs(rotation, "F1")

@@ -1,0 +1,44 @@
+{
+  "pictures": [
+    {
+      "file": "budapest-planter.jpg",
+      "id": "8-28P8Kal_g",
+      "title": {"de": "Kübel in Budapest", "en": "Planter in Budapest"},
+      "orientation": "portrait",
+      "photographer": "Daniel Boberg",
+      "photographer_url": "https://unsplash.com/@dbbrg",
+      "source_url": "https://unsplash.com/photos/8-28P8Kal_g",
+      "licence": "Unsplash"
+    },
+    {
+      "file": "beach-from-above.jpg",
+      "id": "ohZ4mqPDKJs",
+      "title": {"de": "Strand von oben", "en": "Beach from above"},
+      "orientation": "landscape",
+      "photographer": "Daniel Boberg",
+      "photographer_url": "https://unsplash.com/@dbbrg",
+      "source_url": "https://unsplash.com/photos/ohZ4mqPDKJs",
+      "licence": "Unsplash"
+    },
+    {
+      "file": "kitten.jpg",
+      "id": "ys6uwkSC6MI",
+      "title": {"de": "Kätzchen", "en": "Kitten"},
+      "orientation": "portrait",
+      "photographer": "Daniel Boberg",
+      "photographer_url": "https://unsplash.com/@dbbrg",
+      "source_url": "https://unsplash.com/photos/ys6uwkSC6MI",
+      "licence": "Unsplash"
+    },
+    {
+      "file": "corbusierhaus.jpg",
+      "id": "PnA-Id-xazc",
+      "title": {"de": "Corbusierhaus", "en": "Corbusierhaus"},
+      "orientation": "landscape",
+      "photographer": "Daniel Boberg",
+      "photographer_url": "https://unsplash.com/@dbbrg",
+      "source_url": "https://unsplash.com/photos/PnA-Id-xazc",
+      "licence": "Unsplash"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "artframe_studio.sleep",
+  "data": {
+    "migrated_quiet_hours": true,
+    "plans": [
+      {
+        "id": "s1",
+        "name": "Night",
+        "origin_rotation_id": null,
+        "target_type": "home",
+        "target_id": null,
+        "windows": [
+          {
+            "days": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "start": "22:00",
+            "end": "07:00"
+          }
+        ],
+        "enabled": true
+      }
+    ],
+    "holds": [
+      {
+        "id": "h1",
+        "target_type": "frame",
+        "target_id": "AA0000000001",
+        "until": null,
+        "source": "switch",
+        "created_at": "2026-12-01T09:30:00+00:00"
+      }
+    ],
+    "skipped": {
+      "AA0000000001": {
+        "2026-12-01": 2
+      }
+    }
+  }
+}

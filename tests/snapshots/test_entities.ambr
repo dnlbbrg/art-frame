@@ -1,0 +1,711 @@
+# serializer version: 1
+# name: test_entities_snapshot_gen1_gen2[registry]
+  list([
+    tuple(
+      'binary_sensor.hall_asleep',
+      'AA0000000001_asleep',
+      'asleep',
+      'None',
+      None,
+    ),
+    tuple(
+      'binary_sensor.hall_online',
+      'AA0000000001_online',
+      'online',
+      'None',
+      None,
+    ),
+    tuple(
+      'binary_sensor.hub_switchbot_cloud',
+      'hub_cloud',
+      'cloud',
+      'diagnostic',
+      None,
+    ),
+    tuple(
+      'binary_sensor.living_room_asleep',
+      'AA0000000002_asleep',
+      'asleep',
+      'None',
+      None,
+    ),
+    tuple(
+      'binary_sensor.living_room_online',
+      'AA0000000002_online',
+      'online',
+      'None',
+      None,
+    ),
+    tuple(
+      'button.hall_next_image',
+      'AA0000000001_next',
+      'next',
+      'None',
+      None,
+    ),
+    tuple(
+      'button.hall_previous_image',
+      'AA0000000001_previous',
+      'previous',
+      'None',
+      None,
+    ),
+    tuple(
+      'button.hall_turn_upside_down',
+      'AA0000000001_flip',
+      'flip',
+      'config',
+      None,
+    ),
+    tuple(
+      'button.living_room_next_image',
+      'AA0000000002_next',
+      'next',
+      'None',
+      None,
+    ),
+    tuple(
+      'button.living_room_previous_image',
+      'AA0000000002_previous',
+      'previous',
+      'None',
+      None,
+    ),
+    tuple(
+      'button.living_room_turn_upside_down',
+      'AA0000000002_flip',
+      'flip',
+      'config',
+      None,
+    ),
+    tuple(
+      'event.hall_image',
+      'AA0000000001_image',
+      'image',
+      'None',
+      None,
+    ),
+    tuple(
+      'event.living_room_image',
+      'AA0000000002_image',
+      'image',
+      'None',
+      None,
+    ),
+    tuple(
+      'image.hall_current_image',
+      'AA0000000001_current',
+      'current',
+      'None',
+      None,
+    ),
+    tuple(
+      'image.living_room_current_image',
+      'AA0000000002_current',
+      'current',
+      'None',
+      None,
+    ),
+    tuple(
+      'number.hall_rotation_interval',
+      'AA0000000001_rotation_interval',
+      'rotation_interval',
+      'config',
+      None,
+    ),
+    tuple(
+      'number.living_room_rotation_interval',
+      'AA0000000002_rotation_interval',
+      'rotation_interval',
+      'config',
+      None,
+    ),
+    tuple(
+      'select.hall_orientation',
+      'AA0000000001_orientation',
+      'orientation',
+      'config',
+      None,
+    ),
+    tuple(
+      'select.hall_rotation_album',
+      'AA0000000001_rotation_album',
+      'rotation_album',
+      'config',
+      None,
+    ),
+    tuple(
+      'select.living_room_orientation',
+      'AA0000000002_orientation',
+      'orientation',
+      'config',
+      None,
+    ),
+    tuple(
+      'select.living_room_rotation_album',
+      'AA0000000002_rotation_album',
+      'rotation_album',
+      'config',
+      None,
+    ),
+    tuple(
+      'sensor.hall_battery',
+      'AA0000000001_battery',
+      'battery',
+      'None',
+      None,
+    ),
+    tuple(
+      'sensor.hall_battery_runtime',
+      'AA0000000001_battery_runtime',
+      'battery_runtime',
+      'None',
+      None,
+    ),
+    tuple(
+      'sensor.hall_data_age',
+      'AA0000000001_data_age',
+      'data_age',
+      'diagnostic',
+      None,
+    ),
+    tuple(
+      'sensor.hall_delivery',
+      'AA0000000001_delivery_state',
+      'delivery_state',
+      'None',
+      None,
+    ),
+    tuple(
+      'sensor.hall_firmware',
+      'AA0000000001_firmware',
+      'firmware',
+      'diagnostic',
+      None,
+    ),
+    tuple(
+      'sensor.hall_last_image_change',
+      'AA0000000001_last_change',
+      'last_change',
+      'None',
+      None,
+    ),
+    tuple(
+      'sensor.hub_api_calls_today',
+      'hub_api_calls',
+      'api_calls',
+      'diagnostic',
+      None,
+    ),
+    tuple(
+      'sensor.hub_daily_budget',
+      'hub_api_budget',
+      'api_budget',
+      'diagnostic',
+      None,
+    ),
+    tuple(
+      'sensor.hub_images_in_library',
+      'hub_library_images',
+      'library_images',
+      'None',
+      None,
+    ),
+    tuple(
+      'sensor.living_room_battery',
+      'AA0000000002_battery',
+      'battery',
+      'None',
+      None,
+    ),
+    tuple(
+      'sensor.living_room_battery_runtime',
+      'AA0000000002_battery_runtime',
+      'battery_runtime',
+      'None',
+      None,
+    ),
+    tuple(
+      'sensor.living_room_data_age',
+      'AA0000000002_data_age',
+      'data_age',
+      'diagnostic',
+      None,
+    ),
+    tuple(
+      'sensor.living_room_delivery',
+      'AA0000000002_delivery_state',
+      'delivery_state',
+      'None',
+      None,
+    ),
+    tuple(
+      'sensor.living_room_display_mode',
+      'AA0000000002_display_mode',
+      'display_mode',
+      'diagnostic',
+      None,
+    ),
+    tuple(
+      'sensor.living_room_firmware',
+      'AA0000000002_firmware',
+      'firmware',
+      'diagnostic',
+      None,
+    ),
+    tuple(
+      'sensor.living_room_images_on_frame',
+      'AA0000000002_album_count',
+      'album_count',
+      'None',
+      None,
+    ),
+    tuple(
+      'sensor.living_room_last_image_change',
+      'AA0000000002_last_change',
+      'last_change',
+      'None',
+      None,
+    ),
+    tuple(
+      'switch.hall_rotation',
+      'AA0000000001_rotation',
+      'rotation',
+      'None',
+      None,
+    ),
+    tuple(
+      'switch.hall_sleep_mode',
+      'AA0000000001_sleep',
+      'sleep',
+      'None',
+      None,
+    ),
+    tuple(
+      'switch.hub_sleep_mode',
+      'hub_sleep',
+      'sleep_home',
+      'None',
+      None,
+    ),
+    tuple(
+      'switch.living_room_rotation',
+      'AA0000000002_rotation',
+      'rotation',
+      'None',
+      None,
+    ),
+    tuple(
+      'switch.living_room_sleep_mode',
+      'AA0000000002_sleep',
+      'sleep',
+      'None',
+      None,
+    ),
+  ])
+# ---
+# name: test_entities_snapshot_gen1_gen2[states]
+  list([
+    tuple(
+      'binary_sensor.hall_asleep',
+      'off',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Asleep',
+        'plan_ids': list([
+        ]),
+        'reason': list([
+        ]),
+        'until': None,
+      }),
+    ),
+    tuple(
+      'binary_sensor.hall_online',
+      'on',
+      dict({
+        <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'connectivity',
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Online',
+      }),
+    ),
+    tuple(
+      'binary_sensor.hub_switchbot_cloud',
+      'on',
+      dict({
+        <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'connectivity',
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hub SwitchBot cloud',
+      }),
+    ),
+    tuple(
+      'binary_sensor.living_room_asleep',
+      'off',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Asleep',
+        'plan_ids': list([
+        ]),
+        'reason': list([
+        ]),
+        'until': None,
+      }),
+    ),
+    tuple(
+      'binary_sensor.living_room_online',
+      'on',
+      dict({
+        <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'connectivity',
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Online',
+      }),
+    ),
+    tuple(
+      'button.hall_next_image',
+      'unknown',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Next image',
+      }),
+    ),
+    tuple(
+      'button.hall_previous_image',
+      'unknown',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Previous image',
+      }),
+    ),
+    tuple(
+      'button.hall_turn_upside_down',
+      'unknown',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Turn upside down',
+      }),
+    ),
+    tuple(
+      'button.living_room_next_image',
+      'unknown',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Next image',
+      }),
+    ),
+    tuple(
+      'button.living_room_previous_image',
+      'unknown',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Previous image',
+      }),
+    ),
+    tuple(
+      'button.living_room_turn_upside_down',
+      'unknown',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Turn upside down',
+      }),
+    ),
+    tuple(
+      'event.hall_image',
+      'unknown',
+      dict({
+        <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
+        <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+          'shown',
+          'replaced',
+          'failed',
+        ]),
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Image',
+      }),
+    ),
+    tuple(
+      'event.living_room_image',
+      'unknown',
+      dict({
+        <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
+        <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+          'shown',
+          'replaced',
+          'failed',
+        ]),
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Image',
+      }),
+    ),
+    tuple(
+      'image.hall_current_image',
+      '2026-12-10T12:00:00+00:00',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Current image',
+        'reported_may_lag': True,
+      }),
+    ),
+    tuple(
+      'image.living_room_current_image',
+      '2026-12-10T12:00:00+00:00',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Current image',
+        'reported_may_lag': True,
+      }),
+    ),
+    tuple(
+      'number.hall_rotation_interval',
+      '60',
+      dict({
+        <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'duration',
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Rotation interval',
+        <NumberEntityCapabilityAttribute.MAX: 'max'>: 1440,
+        <NumberEntityCapabilityAttribute.MIN: 'min'>: 15,
+        <NumberEntityCapabilityAttribute.MODE: 'mode'>: <NumberMode.BOX: 'box'>,
+        <NumberEntityCapabilityAttribute.STEP: 'step'>: 1,
+        <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfTime.MINUTES: 'min'>,
+      }),
+    ),
+    tuple(
+      'number.living_room_rotation_interval',
+      '60',
+      dict({
+        <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'duration',
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Rotation interval',
+        <NumberEntityCapabilityAttribute.MAX: 'max'>: 1440,
+        <NumberEntityCapabilityAttribute.MIN: 'min'>: 15,
+        <NumberEntityCapabilityAttribute.MODE: 'mode'>: <NumberMode.BOX: 'box'>,
+        <NumberEntityCapabilityAttribute.STEP: 'step'>: 1,
+        <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfTime.MINUTES: 'min'>,
+      }),
+    ),
+    tuple(
+      'select.hall_orientation',
+      'portrait',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Orientation',
+        <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+          'portrait',
+          'landscape',
+        ]),
+      }),
+    ),
+    tuple(
+      'select.hall_rotation_album',
+      'unknown',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Rotation album',
+        <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+          'Summer',
+          'Winter',
+        ]),
+      }),
+    ),
+    tuple(
+      'select.living_room_orientation',
+      'portrait',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Orientation',
+        <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+          'portrait',
+          'landscape',
+        ]),
+      }),
+    ),
+    tuple(
+      'select.living_room_rotation_album',
+      'unknown',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Rotation album',
+        <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+          'Summer',
+          'Winter',
+        ]),
+      }),
+    ),
+    tuple(
+      'sensor.hall_battery',
+      '77',
+      dict({
+        <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'battery',
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Battery',
+        <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+        <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
+      }),
+    ),
+    tuple(
+      'sensor.hall_battery_runtime',
+      'unknown',
+      dict({
+        <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'duration',
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Battery runtime',
+        <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+        <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfTime.DAYS: 'd'>,
+      }),
+    ),
+    tuple(
+      'sensor.hall_delivery',
+      'unknown',
+      dict({
+        <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Delivery',
+        <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+          'queued',
+          'preparing',
+          'backing_up',
+          'evicting',
+          'uploading',
+          'confirming',
+          'shown',
+          'replaced',
+          'unconfirmed',
+          'failed',
+          'cancelled',
+          'expired',
+        ]),
+      }),
+    ),
+    tuple(
+      'sensor.hall_firmware',
+      '1.2.3',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Firmware',
+      }),
+    ),
+    tuple(
+      'sensor.hall_last_image_change',
+      '2026-12-10T12:00:00+00:00',
+      dict({
+        <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'timestamp',
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Last image change',
+      }),
+    ),
+    tuple(
+      'sensor.hub_api_calls_today',
+      '0',
+      dict({
+        'commands': 0,
+        'confirmations': 0,
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hub API calls today',
+        <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+        'status_reads': 0,
+      }),
+    ),
+    tuple(
+      'sensor.hub_daily_budget',
+      'ok',
+      dict({
+        'daily_share': 1000,
+        <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hub Daily budget',
+        <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+          'ok',
+          'warning',
+          'exhausted',
+        ]),
+        'remaining': 1000,
+        'used': 0,
+      }),
+    ),
+    tuple(
+      'sensor.hub_images_in_library',
+      '0',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hub Images in library',
+        <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      }),
+    ),
+    tuple(
+      'sensor.living_room_battery',
+      '77',
+      dict({
+        <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'battery',
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Battery',
+        <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+        <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
+      }),
+    ),
+    tuple(
+      'sensor.living_room_battery_runtime',
+      'unknown',
+      dict({
+        <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'duration',
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Battery runtime',
+        <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+        <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfTime.DAYS: 'd'>,
+      }),
+    ),
+    tuple(
+      'sensor.living_room_delivery',
+      'unknown',
+      dict({
+        <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Delivery',
+        <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+          'queued',
+          'preparing',
+          'backing_up',
+          'evicting',
+          'uploading',
+          'confirming',
+          'shown',
+          'replaced',
+          'unconfirmed',
+          'failed',
+          'cancelled',
+          'expired',
+        ]),
+      }),
+    ),
+    tuple(
+      'sensor.living_room_display_mode',
+      '1',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Display mode',
+      }),
+    ),
+    tuple(
+      'sensor.living_room_firmware',
+      '1.2.3',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Firmware',
+      }),
+    ),
+    tuple(
+      'sensor.living_room_images_on_frame',
+      '0',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Images on frame',
+        <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      }),
+    ),
+    tuple(
+      'sensor.living_room_last_image_change',
+      '2026-12-10T12:00:00+00:00',
+      dict({
+        <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'timestamp',
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Last image change',
+      }),
+    ),
+    tuple(
+      'switch.hall_rotation',
+      'off',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Rotation',
+      }),
+    ),
+    tuple(
+      'switch.hall_sleep_mode',
+      'off',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Sleep mode',
+      }),
+    ),
+    tuple(
+      'switch.hub_sleep_mode',
+      'off',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hub Sleep mode',
+      }),
+    ),
+    tuple(
+      'switch.living_room_rotation',
+      'off',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Rotation',
+      }),
+    ),
+    tuple(
+      'switch.living_room_sleep_mode',
+      'off',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Sleep mode',
+      }),
+    ),
+  ])
+# ---

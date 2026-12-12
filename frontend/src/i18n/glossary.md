@@ -1,0 +1,77 @@
+# Glossary
+
+One word per concept, everywhere in the panel. Screens use the shared `term.*` keys in `de.json` and
+`en.json` instead of their own copies; `test/glossary.test.ts` fails when a forbidden synonym appears
+anywhere in `src/`.
+
+| Concept | German | English | Key | Never use |
+|---|---|---|---|---|
+| Crop mode: picture covers the frame | Füllen | Fill | `term.fit.cover` | Ausfüllen, Zuschneiden (as the mode name) |
+| Crop mode: whole picture with a background | Einpassen | Fit | `term.fit.contain` | Ganzes Bild, Whole image |
+| Show only for a limited time | Nur vorübergehend | Only for a while | `term.temporary` | Nur für eine Weile, Temporarily only |
+| No frame known yet | Noch keine Rahmen | No frames yet | `term.noFrames` | Keine Rahmen gefunden, No frames found |
+| Daily request share of the SwitchBot cloud | Abrufbudget, Abrufe | Request budget, requests | `term.budget` | Tageskontingent, Tagesbudget, Kontingent, Limit, daily budget, quota |
+| Budget used up | Abrufbudget für heute aufgebraucht | Today's request budget is used up | `term.budgetExhausted` | Tageskontingent ist aufgebraucht |
+| A sent picture on its way | Auftrag, Aufträge | Job, jobs | `delivery.summary` | Lieferung, Übertragung (as a noun for the job) |
+| The device | Rahmen | Frame | `nav.frames` | Bilderrahmen (inside the panel), Gerät (in titles) |
+| A wall photo with frames hung on it (`place` in the code and the API) | Wand, Wände ("+ Wand", "Neue Wand", "Wand löschen") | Wall, walls | `wall.*`, `sched.ed.places` | Ort, Orte, place (on screen) |
+| Picture in the library | Bild | Image | | Foto (unless it is the wall photo) |
+| Frame confirmed it shows the picture | Angezeigt seit 6:17 (summary: angezeigt) | Showing since 6:17 (summary: showing) | `frame.showingSince`, `frames.state.shown` | online (for a picture state), bestätigt |
+| Cloud reported a picture the frame's own slideshow may have replaced | Gemeldet 6:17 (summary: gemeldet) | Reported 6:17 (summary: reported) | `frame.cloudReportedAt`, `frames.state.reported` | Zuletzt um 6:17 von der Cloud gemeldet (on cards and the wall), Gemeldet um |
+| Status older than three polls | Ohne Meldung seit 16 Min. (summary: ohne Meldung) | Not reported for 16 min (summary: not reported) | `frame.stale`, `frames.state.stale` | Keine Meldung seit, Stand vor 4 Min., Status vor 4 Min. abgefragt, ohne aktuelle Meldung |
+| Frame never reported a picture | Noch ohne Bild (summary: noch ohne Bild) | No picture yet (summary: with no picture yet) | `frame.noImage`, `frames.state.none` | Noch kein Bild, ohne Bild |
+| A job on its way to the frame | its step on the card ("Hochladen", "Rahmen holt ab"), summary: im Wechsel | the step, summary: changing | `phase.*.label`, `frames.state.changing` | angezeigt or gemeldet for a frame mid job |
+| A job past its expected range | Dauert zu lang (summary: dauert zu lang) | Taking too long | `phase.stuck.label`, `frames.state.stuck` | |
+| A temporary show | Voriges Bild um 6:17 (summary: vorübergehend) | Previous picture at 6:17 (summary: on a temporary picture) | `frame.temporaryBack`, `frames.state.temporary` | |
+| Section and editor about what a frame shows | Diashow, „Diashow auf Flur“ | Slideshow, "Slideshow on Hallway" | `shows.title`, `shows.ed.title` | Anzeige, Wiedergabe, Bildwechsel (as the heading) |
+| Where the pictures come from | Quelle | Source | `shows.ed.source` | Herkunft, Galerie |
+| One or more library albums as source | Alben | Albums | `shows.source.albums` | Sammlung |
+| Every live library picture as source | Ganze Bibliothek | Whole library | `shows.source.library` | Alle Bilder (as the source name) |
+| The frame's own pictures as source | Bilder auf dem Rahmen | Pictures on the frame | `shows.source.frame` | Rahmenalbum, Gerätespeicher |
+| How the frame changes | Diashow (Aus, Zufällig, Der Reihe nach) | Slideshow (Off, Shuffled, In order) | `shows.ed.mode` | Art (that stays the schedules editor's Intervall/Zeitfenster), Wechselart |
+| One picture stays | Aus | Off | `shows.mode.static` | Fest, Standbild, Pausiert (that is a pause) |
+| Random without repeat | Zufällig | Shuffled | `shows.mode.shuffle` (same words as `sched.ed.shuffle`) | Shuffle, Zufallsmodus |
+| Album order | Der Reihe nach | In order | `shows.mode.sequential` (same as `sched.ed.sequential`) | Sequenziell, Chronologisch |
+| Time between two changes | Wechsel alle | Change every | `sched.ed.interval` | Intervallzeit, Takt |
+| No time limit | Ganztägig | All day | `shows.time.allDay` | Immer, Rund um die Uhr |
+| Limited to a daily span | Zwischen | Between | `shows.time.between` | Gültig zwischen |
+| A setting only this frame has | Eigene Einstellung | Own setting | `shows.from.own` | Überschreibung, Override |
+| Setting coming from a wall | Einstellung der Wand Wohnzimmer | Set by the wall Living room | `shows.from.wall` | geerbt, vererbt |
+| A step with the frame's `next` command | weiterschalten | step on | `shows.source.frameMeta` | blättern |
+| The frame's own vendor slideshow | die eigene Diashow des Rahmens (never just "Diashow") | the frame's own slideshow | `shows.state.ownSlideshow` | Diashow alone for the vendor feature |
+| Our rotation of pictures on a frame | Diashow | slideshow | `sched.title`, `shows.title` | Zeitplan, Zeigt, Rotation |
+| Frame unreachable | Offline seit 6:17 | Offline since 6:17 | `frame.offlineSince` | nicht erreichbar (on a card) |
+| When the status was last fetched (detail only) | Zuletzt abgefragt um 6:17 | Last checked at 6:17 | `frames.checkedAt` | Status vor 4 Min. abgefragt, Status gerade abgefragt |
+| Keep a change the user made (editor, wall, frame settings, request budget share, first run) | Speichern, Speichert …, Gespeichert, Nicht gespeichert | Save, Saving …, Saved, Not saved | `term.save`, `term.saving`, `term.saved`, `term.saveFailed` | Sichern, Gesichert, Sichert …, Nicht gesichert (for a user's change) |
+| Copy the frames' own pictures into the library | Sichern, gesichert (phase "Sichern", "Alles gesichert") | Back up, saved | `phase.backing_up.*`, `lib.sync.*` | Speichern for the backup |
+| Leave a mode | Fertig (secondary button) | Done | | Schließen for a mode, a black primary "Fertig" |
+| A period in which a frame does not change its picture | Ruhezeit, Ruhezeiten | Sleep time, sleep times | `sched.sleep.*` | Ruhephase, Pausenzeit, Schlafenszeit |
+| The open hold that stops every change until woken | Ruhemodus | Sleep | `sched.sleep.*` | Pausenmodus, Standby (for the hold) |
+| How long the battery lasts from now | Restlaufzeit (in a sentence: "reicht etwa bis 12. Februar") | Remaining runtime | `frames.battery.*` | Batteriedauer |
+| Mat board built into a Gen 1 frame | Passepartout (frame facts only) | Mat board | `frames.mat` | Weißer Rand |
+| White border Art Frame Studio adds to the picture when sending | Weißer Rand | White border | `frames.settings.mat` | Passepartout, Randabstand |
+| Group of frames from Home Assistant's area | Raum | Room | `frames.room.none` | Zimmer |
+| Level of the home, groups the rooms | Etage | Floor | `frames.floor.none` | Stockwerk, Geschoss |
+| The place that always shows every frame | Übersicht | Overview | `DEFAULT_PLACE_NAMES` (`data/store.ts`) | Alle Rahmen (as its name) |
+
+Frame states: one word per state and a clock time (only a stale status says how long it has been silent), the short form on cards, wall labels and the
+first run, the long explanation of a report ("Die Cloud hat dieses Bild um 6:17 gemeldet. Die eigene
+Diashow kann es gewechselt haben.") only in the frame detail. The page summary counts each frame under the state its card shows, running jobs included
+("4 Rahmen: 2 angezeigt und 2 gemeldet.", "4 Rahmen: 1 gemeldet, 2 im Wechsel und 1 dauert zu lang."), also next to an
+offline frame ("Die anderen 3 Rahmen: 1 angezeigt und 2 gemeldet."): the summary never calls a frame "online"
+and never counts a frame mid job as "angezeigt". Where an unknown picture came from ("Bild aus der
+SwitchBot-App") is said in the detail only. The overview ("Übersicht") is no Ort of a frame:
+the detail never says "an der Wand Übersicht".
+
+The Übersicht (all frames, cannot be deleted): the place the backend keeps with every frame of the integration. A new frame joins it on a
+free spot at the next start, a gone one leaves it. It offers no "Vom Ort entfernen" (menu, right click
+menu, Entf key, side panel), no "Rahmen hinzufügen", no "Umbenennen" and no "Ort löschen"; moving,
+"Drehen", "Auf Standardplatz", "Hintergrund" and the order stay. A room is a place of its own ("Ort"):
+there frames are added and removed by hand.
+
+"Diashow" is our rotation. The vendor's feature is always "die eigene Diashow des Rahmens", never a bare
+"Diashow", so a reader can tell the two apart in one sentence (`test/glossary.test.ts`).
+
+Writing rules: du, sentence case, real umlauts, no dashes as punctuation, no comma before "und".
+German numbers group thousands with a no-break space (`formatNumber`: "1 840", "84 %",
+"12 s").

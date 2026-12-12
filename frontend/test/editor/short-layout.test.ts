@@ -1,0 +1,100 @@
+// @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import "../../src/components/af-send-button";
+import type { AfSendButton } from "../../src/components/af-send-button";
+import "../../src/editor/strings";
+import { isShort, mountStudio, studioMarkup } from "../../src/editor/engine";
+import { defaultRecipe } from "../../src/editor/recipe";
+import { studioTargets } from "../../src/editor/targets";
+import { setLanguage } from "../../src/i18n";
+
+const css = readFileSync(join(__dirname, "../../src/editor/studio.css"), "utf8");
+const short = (part: string): string => css.match(new RegExp(`^#app\\[data-size="narrow"\\]\\[data-short\\] ${part} \\{([^}]*)\\}`, "m"))?.[1] ?? "";
+
+describe("short layout rule", () => {
+  it("applies to phones whose panel is too short for the full console, and not to the sizes that stay as they were", () => {
+    expect(isShort(320, 568)).toBe(true);
+    expect(isShort(390, 664)).toBe(true);
+    expect(isShort(390, 844)).toBe(false);
+    expect(isShort(1440, 900)).toBe(false);
+    expect(isShort(390, 0)).toBe(false);
+  });
+
+  it("shrinks levels 1 to 3 to 44, 52, 40 and 48 and drops the foot", () => {
+    expect(short("\\.foot")).toContain("display: none");
+    expect(short("\\.lv1")).toContain("height: var(--af-control-h-lg)");
+    expect(short("\\.lv2")).toContain("calc(var(--af-space-12) + var(--af-space-1))");
+    expect(short("\\.lv3")).toContain("grid-template-rows: var(--af-space-10) var(--af-space-12)");
+  });
+});
+
+/** The editor mounted for real in happy-dom; the panel is sized by stubbing the layout getters, the resize observer is driven by hand. */
+const observers: (() => void)[] = [];
+let size = { w: 390, h: 844 };
+function mount(w: number, h: number): { root: ShadowRoot; resize: (w: number, h: number) => void } {
+  size = { w, h };
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => size.w });
+  Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => size.h });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = host.attachShadow({ mode: "open" });
+  const tpl = document.createElement("template");
+  tpl.innerHTML = studioMarkup();
+  root.append(tpl.content);
+  const { targets, active } = studioTargets([], []);
+  mountStudio({
+    root, id: "i", title: "Titel", src: "", origW: 400, origH: 300, targets, target: active, recipe: defaultRecipe(), draft: null, rev: 0,
+    save: async () => 1, latest: async () => ({ recipe: defaultRecipe(), rev: 1, by: null }), send: async () => undefined, close() {}, discarded() {}, openFrame() {},
+  });
+  return { root, resize: (nw, nh) => { size = { w: nw, h: nh }; observers.at(-1)!(); } };
+}
+
+describe("short layout wiring", () => {
+  beforeEach(() => {
+    setLanguage("de");
+    observers.length = 0;
+    vi.stubGlobal("ResizeObserver", class { cb: () => void; constructor(cb: () => void) { this.cb = cb; } observe(el: Element): void { if (el.id === "app") observers.push(this.cb); } disconnect(): void {} });
+  });
+  afterEach(() => {
+    document.body.replaceChildren();
+    vi.unstubAllGlobals();
+  });
+  const state = (root: ShadowRoot) => ({
+    short: root.querySelector("#app")!.hasAttribute("data-short"),
+    foot: root.querySelector("#foot")!.children.length,
+    actionsIn: root.querySelector("#actions")!.parentElement!.className,
+    compact: root.querySelector<AfSendButton>("#btnSend")!.compact,
+  });
+
+  it.each([[320, 568], [390, 664]])("at %i x %i the foot merges into the top bar and Senden reads Senden", (w, h) => {
+    expect(state(mount(w, h).root)).toEqual({ short: true, foot: 0, actionsIn: "tb-r", compact: true });
+  });
+
+  it("keeps 390 x 844 on the narrow foot with the full send label", () => {
+    expect(state(mount(390, 844).root)).toEqual({ short: false, foot: 1, actionsIn: "foot", compact: false });
+  });
+
+  it("follows the panel height when it changes (the Safari bars come and go)", () => {
+    const { root, resize } = mount(390, 844);
+    resize(390, 664);
+    expect(state(root)).toEqual({ short: true, foot: 0, actionsIn: "tb-r", compact: true });
+    resize(390, 844);
+    expect(state(root)).toEqual({ short: false, foot: 1, actionsIn: "foot", compact: false });
+  });
+});
+
+describe("af-send-button compact", () => {
+  it("shows the bare word and keeps the target in the accessible name, resting and busy", async () => {
+    const el = document.createElement("af-send-button") as AfSendButton;
+    el.targets = [{ id: "bl", name: "Büro links", orientation: "portrait" }];
+    el.compact = true;
+    document.body.append(el);
+    await el.updateComplete;
+    const cell = el.shadowRoot!.querySelectorAll(".cell > span");
+    expect([...cell].map((s) => s.textContent!.trim())).toEqual(["Senden", "Sendet"]);
+    expect(el.shadowRoot!.querySelector(".split")!.getAttribute("aria-label")).toBe("An Büro links senden");
+    el.remove();
+  });
+});

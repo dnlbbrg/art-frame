@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "artframe_studio.rotations",
+  "data": {
+    "rotations": [
+      {
+        "id": "r1",
+        "target_type": "place",
+        "target_id": "p1",
+        "album_id": "al1",
+        "interval_minutes": 60,
+        "windows": [],
+        "order": "shuffle",
+        "enabled": true,
+        "name": "Morning",
+        "only_when": null
+      }
+    ],
+    "played": {
+      "r1:AA0000000001": [
+        "0f3c2a1b9e8d4c7a"
+      ]
+    },
+    "last_run": {
+      "r1:AA0000000001": "2026-12-01T09:30:00+00:00"
+    },
+    "paused": {}
+  }
+}

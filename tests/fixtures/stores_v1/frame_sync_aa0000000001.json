@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "artframe_studio.frame_sync_aa0000000001",
+  "data": {
+    "entries": {
+      "7": {
+        "image_id": "0f3c2a1b9e8d4c7a",
+        "object_key": "u/1/obj.jpg",
+        "missing": 0,
+        "missing_at": null
+      }
+    },
+    "current": "0f3c2a1b9e8d4c7a",
+    "synced_at": "2026-12-01T09:30:00+00:00"
+  }
+}

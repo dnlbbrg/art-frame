@@ -1,0 +1,205 @@
+"""Websocket tests for rotation source, mode and cost."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+import pytest
+
+from custom_components.artframe_studio import wire
+from custom_components.artframe_studio.models import (
+    Capability,
+    Rotation,
+    Support,
+)
+from tests.panel_support import FakeRuntime, setup_panel
+from tests.test_websocket import call
+
+
+@pytest.fixture
+async def rt(hass: HomeAssistant, tmp_path: Path) -> FakeRuntime:
+    """Return the installed fake runtime."""
+    return await setup_panel(hass, tmp_path)
+
+
+# ----------------------------------------------------------- source, mode and cost
+
+ROTATION = {
+    "id": "r1",
+    "target_type": "frame",
+    "target_id": "F1",
+    "album_id": "",
+    "interval_minutes": 60,
+    "windows": [],
+    "order": "shuffle",
+    "enabled": True,
+}
+
+
+async def _upsert(client: Any, **fields: Any) -> dict[str, Any]:
+    return await call(
+        client,
+        {"type": "artframe_studio/rotation/upsert", "rotation": {**ROTATION, **fields}},
+    )
+
+
+async def test_upsert_legacy_payload_normalizes(
+    hass: HomeAssistant, rt: FakeRuntime, hass_ws_client
+) -> None:
+    album = await rt.library.create_album("A")
+    client = await hass_ws_client(hass)
+    reply = await _upsert(client, album_id=album.id)
+    assert reply["success"]
+    assert reply["result"]["album_ids"] == [album.id]
+    assert (reply["result"]["source"], reply["result"]["mode"]) == ("albums", "rotate")
+    assert reply["result"]["replaces_place"] is False
+    # Several albums: the first one is mirrored into album_id, a repeat is dropped.
+    other = await rt.library.create_album("B")
+    reply = await _upsert(client, album_ids=[other.id, album.id, other.id])
+    assert reply["result"]["album_ids"] == [other.id, album.id]
+    assert reply["result"]["album_id"] == other.id
+
+
+async def test_upsert_rejects_frame_source_on_a_wall(
+    hass: HomeAssistant, rt: FakeRuntime, hass_ws_client
+) -> None:
+    place = await rt.places.create("Wall", "wand-akustik")
+    client = await hass_ws_client(hass)
+    reply = await _upsert(
+        client,
+        target_type="place",
+        target_id=place.id,
+        source="frame",
+        order="sequential",
+    )
+    assert not reply["success"]
+    assert reply["error"]["translation_key"] == "frame_source_needs_frame"
+
+
+async def test_upsert_rejects_frame_source_shuffled(
+    hass: HomeAssistant, rt: FakeRuntime, hass_ws_client
+) -> None:
+    client = await hass_ws_client(hass)
+    shuffled = await _upsert(client, source="frame", order="shuffle")
+    assert shuffled["error"]["translation_key"] == "frame_source_in_order"
+    accepted = await _upsert(client, source="frame", order="sequential")
+    assert accepted["success"]
+    assert (accepted["result"]["album_id"], accepted["result"]["album_ids"]) == ("", [])
+
+
+async def test_upsert_rejects_frame_source_without_next(
+    hass: HomeAssistant, rt: FakeRuntime, hass_ws_client
+) -> None:
+    frame = rt.frames["F1"]
+    rt.frames["F1"] = replace(
+        frame, capabilities={**frame.capabilities, Capability.NEXT_PREVIOUS: Support.UNVERIFIED}
+    )
+    client = await hass_ws_client(hass)
+    reply = await _upsert(client, source="frame", order="sequential")
+    assert reply["error"]["translation_key"] == "frame_source_unsupported"
+    assert reply["error"]["translation_placeholders"] == {"frame": "Frame F1"}
+    assert rt.scheduler.rotations() == []
+
+
+async def test_upsert_albums_source_without_album(
+    hass: HomeAssistant, rt: FakeRuntime, hass_ws_client
+) -> None:
+    client = await hass_ws_client(hass)
+    assert (await _upsert(client))["error"]["translation_key"] == "source_needs_album"
+    assert (await _upsert(client, album_ids=[]))["error"]["translation_key"] == "source_needs_album"
+    # The library as a source needs no album.
+    assert (await _upsert(client, source="library"))["success"]
+
+
+async def test_upsert_unknown_album_in_album_ids(
+    hass: HomeAssistant, rt: FakeRuntime, hass_ws_client
+) -> None:
+    album = await rt.library.create_album("A")
+    client = await hass_ws_client(hass)
+    reply = await _upsert(client, album_ids=[album.id, "ghost"])
+    assert reply["error"]["translation_key"] == "unknown_album"
+    assert rt.scheduler.rotations() == []
+
+
+async def test_upsert_static_keeps_a_deleted_album(
+    hass: HomeAssistant, rt: FakeRuntime, hass_ws_client
+) -> None:
+    client = await hass_ws_client(hass)
+    reply = await _upsert(client, mode="static", album_ids=["ghost"], replaces_place=True)
+    assert reply["success"]
+    assert reply["result"]["album_ids"] == ["ghost"]
+    assert reply["result"]["replaces_place"] is True
+    bad_mode = await _upsert(client, mode="dance", album_ids=["ghost"])
+    assert not bad_mode["success"]
+    bad_source = await _upsert(client, source="cloud")
+    assert not bad_source["success"]
+
+
+async def test_preview_per_interval_shape_and_fits(
+    hass: HomeAssistant, rt: FakeRuntime, hass_ws_client
+) -> None:
+    album = await rt.library.create_album("A")
+    rt.scheduler.share = 1500
+    client = await hass_ws_client(hass)
+    draft = {**ROTATION, "album_id": album.id, "interval_minutes": 45}
+    reply = await call(
+        client, {"type": "artframe_studio/rotation/preview_usage", "rotation": draft}
+    )
+    rows = reply["result"]["per_interval"]
+    # Every preset and the draft's own interval, slowest last.
+    assert [r["minutes"] for r in rows] == [15, 30, 45, 60, 180, 360, 720, 1440]
+    assert reply["result"]["calls_per_change"] == 11
+    by_minutes = {r["minutes"]: r for r in rows}
+    assert by_minutes[60]["requests_per_day"] == 24 * 11
+    assert by_minutes[60]["changes_per_day"] == {"F1": 24.0}
+    assert by_minutes[60]["dwell_minutes"] == {"F1": 60}
+    assert by_minutes[15]["dwell_minutes"] == {"F1": 15}
+    # The limit is 1000: 15 minutes (96 changes) is too much, an hour fits.
+    assert by_minutes[15]["fits"] is False
+    assert by_minutes[60]["fits"] is True
+    assert by_minutes[60]["projected"] == 192 + 24 * 11
+
+
+async def test_preview_static_has_no_cost(
+    hass: HomeAssistant, rt: FakeRuntime, hass_ws_client
+) -> None:
+    client = await hass_ws_client(hass)
+    reply = await call(
+        client,
+        {
+            "type": "artframe_studio/rotation/preview_usage",
+            "rotation": {**ROTATION, "mode": "static", "album_ids": ["ghost"]},
+        },
+    )
+    assert reply["success"]
+    assert reply["result"]["per_interval"] == []
+    assert reply["result"]["calls_per_change"] == 0
+
+
+async def test_preview_frame_source_costs_two_calls_a_change(
+    hass: HomeAssistant, rt: FakeRuntime, hass_ws_client
+) -> None:
+    client = await hass_ws_client(hass)
+    reply = await call(
+        client,
+        {
+            "type": "artframe_studio/rotation/preview_usage",
+            "rotation": {**ROTATION, "source": "frame", "order": "sequential"},
+        },
+    )
+    assert reply["result"]["calls_per_change"] == 2
+    row = next(r for r in reply["result"]["per_interval"] if r["minutes"] == 60)
+    assert row["requests_per_day"] == 24 * 2
+
+
+async def test_never_runs_ignores_static(hass: HomeAssistant, rt: FakeRuntime) -> None:
+    rt.scheduler.never_runs = lambda rotation, device_id: True  # type: ignore[method-assign]
+    static = Rotation(**{**ROTATION, "mode": "static", "album_id": "A"})  # type: ignore[arg-type]
+    await rt.scheduler.upsert(static)
+    assert wire.never_runs(rt) == []
+    assert wire.frame_sleep(rt, "F1")["dead_rotation_ids"] == []
+    await rt.scheduler.upsert(replace(static, mode="rotate"))
+    assert wire.never_runs(rt) == [{"rotation_id": "r1", "device_ids": ["F1"]}]

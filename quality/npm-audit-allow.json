@@ -1,0 +1,7 @@
+{
+  "_doc": "High or critical npm advisories accepted by scripts/npm-audit-gate.mjs, each with a reason and an expiry.",
+  "allow": [
+    { "id": "GHSA-5gmw-xhrv-c9v3", "package": "tinypool", "reason": "dev-only: vitest worker pool, never shipped in the bundle; fixed by vitest 5 (major update)", "expires": "2027-03-31" },
+    { "id": "GHSA-85c8-ppgw-ccpr", "package": "tinypool", "reason": "dev-only: vitest worker pool, never shipped in the bundle; fixed by vitest 5 (major update)", "expires": "2027-03-31" }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "artframe_studio.places",
+  "data": {
+    "places": [
+      {
+        "id": "p1",
+        "name": "Living room",
+        "background_id": "wand-akustik",
+        "placements": [
+          {
+            "device_id": "AA0000000001",
+            "x": 0.1,
+            "y": 0.1,
+            "width": 0.2,
+            "rotation": 0
+          }
+        ],
+        "order": 0,
+        "default_name": false,
+        "wall_width_mm": 3000.0,
+        "wall_width_set": false,
+        "free_areas_fit": false
+      }
+    ],
+    "backgrounds": {
+      "own-1": {
+        "name": "Hall",
+        "revision": 1
+      }
+    }
+  }
+}

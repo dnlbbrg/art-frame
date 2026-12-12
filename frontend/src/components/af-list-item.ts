@@ -1,0 +1,244 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import { property, state } from "lit/decorators.js";
+import { customElement } from "../define";
+import { AfElement, baseStyles, emit } from "../styles/base";
+import "./af-icon";
+import { radioStops, rovingNext } from "./roving";
+
+/**
+ * The one list row. Slots: `leading` (picture or icon), the default slot (title),
+ * `meta` (second line), `trailing` (value, switch, chip, chevron) and `detail` (shown when expanded).
+ * Renders a link with `href`, a button otherwise, and nothing interactive with `static`.
+ * Selected is one indicator, the red rule on the leading edge: an always present pseudo-element that
+ * only changes opacity, so the row never shifts and nothing is painted behind it.
+ * `radio` rows inside a `role="radiogroup"` rove: one tab stop, the arrow keys move and choose.
+ */
+@customElement("af-list-item")
+export class AfListItem extends AfElement {
+  static override styles = [
+    baseStyles,
+    css`
+      :host {
+        display: block;
+      }
+      .row {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: var(--af-lead-gap);
+        width: 100%;
+        min-height: var(--af-row-h);
+        padding: var(--af-row-pad-y) var(--af-row-inset);
+        border: 0;
+        background: transparent;
+        color: var(--af-text);
+        font: var(--af-type-ui);
+        text-align: left;
+        text-decoration: none;
+        cursor: pointer;
+        transition: var(--af-state-transition);
+        -webkit-tap-highlight-color: transparent;
+      }
+      :host([density="compact"]) .row {
+        min-height: var(--af-control-h);
+        padding-block: var(--af-space-1);
+      }
+      div.row {
+        cursor: default;
+      }
+      .row::before {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: var(--af-rule-w);
+        background: var(--af-selected-rule);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity var(--af-dur-state) var(--af-ease-state);
+      }
+      :host([selected]) .row::before {
+        opacity: 1;
+      }
+      :host([selected]) .row {
+        font: var(--af-type-ui-strong);
+      }
+      @media (hover: hover) {
+        a.row:hover,
+        button.row:hover:not([aria-disabled="true"]) {
+          background-color: var(--af-layer-hover);
+        }
+      }
+      a.row:active,
+      button.row:active:not([aria-disabled="true"]) {
+        background-color: var(--af-layer-pressed);
+      }
+      :host([disabled]) .row {
+        opacity: var(--af-disabled-opacity);
+        cursor: not-allowed;
+      }
+      .body {
+        flex: 1;
+        min-width: 0;
+        display: grid;
+      }
+      .title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .meta {
+        color: var(--af-text-2);
+        font: var(--af-type-meta);
+      }
+      .check {
+        flex: none;
+        width: var(--af-lead-w);
+        height: var(--af-lead-w);
+      }
+      .tail {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: var(--af-space-2);
+        color: var(--af-text-2);
+        font: var(--af-type-meta);
+      }
+      .chevron {
+        transition: transform var(--af-dur-base) var(--af-ease-std);
+      }
+      :host([expanded]) .chevron {
+        transform: rotate(180deg);
+      }
+      .panel {
+        display: grid;
+        grid-template-rows: 0fr;
+        visibility: hidden;
+        transition:
+          grid-template-rows var(--af-dur-base) var(--af-ease-std),
+          visibility 0s var(--af-ease-linear) var(--af-dur-base);
+      }
+      :host([expanded]) .panel {
+        grid-template-rows: 1fr;
+        visibility: visible;
+        transition-delay: 0s;
+      }
+      .inner {
+        min-height: 0;
+        overflow: hidden;
+        padding-inline: var(--af-row-inset);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .panel,
+        .chevron {
+          transition: none;
+        }
+      }
+    `,
+  ];
+
+  /** A link row. */
+  @property() href = "";
+  /** No interaction: an info row. */
+  @property({ type: Boolean }) static = false;
+  @property({ type: Boolean }) checkable = false;
+  /** One choice of a radiogroup: `selected` is exposed as role radio with aria-checked instead of aria-current. */
+  @property({ type: Boolean, reflect: true }) radio = false;
+  @property({ type: Boolean, reflect: true }) checked = false;
+  @property({ type: Boolean }) expandable = false;
+  @property({ type: Boolean, reflect: true }) expanded = false;
+  @property({ type: Boolean, reflect: true }) selected = false;
+  @property({ type: Boolean, reflect: true }) disabled = false;
+  @property({ reflect: true }) density: "default" | "compact" = "default";
+  /** The tab stop of a radiogroup (set by the group, see `syncStops`). */
+  @state() private stop = true;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.addEventListener("keydown", this.onKey);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.removeEventListener("keydown", this.onKey);
+  }
+
+  protected override updated(): void {
+    if (this.radio) this.syncStops();
+  }
+
+  private radios(): AfListItem[] {
+    const group = this.closest('[role="radiogroup"]');
+    return group ? [...group.querySelectorAll<AfListItem>("af-list-item[radio]")] : [this];
+  }
+
+  private syncStops(): void {
+    const radios = this.radios();
+    const stops = radioStops(radios);
+    radios.forEach((r, i) => (r.stop = stops[i] ?? false));
+  }
+
+  private readonly onKey = (e: KeyboardEvent): void => {
+    if (!this.radio || this.disabled) return;
+    const radios = this.radios().filter((r) => !r.disabled);
+    const next = rovingNext(e.key, radios.indexOf(this), radios.length);
+    if (next < 0) return;
+    e.preventDefault();
+    const row = radios[next]?.renderRoot.querySelector<HTMLElement>(".row");
+    row?.focus();
+    row?.click();
+  };
+
+  private onClick(e: MouseEvent): void {
+    if (this.disabled) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (this.checkable) {
+      this.checked = !this.checked;
+      emit(this, "af-toggle", { checked: this.checked });
+    }
+    if (this.expandable) {
+      this.expanded = !this.expanded;
+      emit(this, "af-expand", { expanded: this.expanded });
+    }
+    emit(this, "af-activate");
+  }
+
+  private content(): TemplateResult {
+    return html`${this.checkable ? html`<span class="check">${this.checked ? html`<af-icon name="check"></af-icon>` : nothing}</span>` : nothing}
+      <slot name="leading"></slot>
+      <span class="body"><span class="title"><slot></slot></span><span class="meta"><slot name="meta"></slot></span></span>
+      <span class="tail"><slot name="trailing"></slot>${this.expandable ? html`<af-icon class="chevron" name="chevron-down"></af-icon>` : nothing}</span>`;
+  }
+
+  override render(): TemplateResult {
+    const inert = this.disabled;
+    const row = this.static
+      ? html`<div class="row">${this.content()}</div>`
+      : this.href && !inert
+        ? html`<a class="row" href=${this.href} aria-current=${this.selected ? "true" : nothing} @click=${this.onClick}>${this.content()}</a>`
+        : html`<button
+            class="row"
+            type="button"
+            role=${this.radio ? "radio" : this.checkable ? "checkbox" : nothing}
+            aria-checked=${this.radio ? String(this.selected) : this.checkable ? String(this.checked) : nothing}
+            aria-expanded=${this.expandable ? String(this.expanded) : nothing}
+            aria-current=${this.selected && !this.radio ? "true" : nothing}
+            aria-disabled=${inert ? "true" : "false"}
+            tabindex=${this.radio && !this.stop ? "-1" : nothing}
+            @click=${this.onClick}
+          >
+            ${this.content()}
+          </button>`;
+    return html`${row}${this.expandable
+      ? html`<div class="panel" ?inert=${!this.expanded}><div class="inner"><slot name="detail"></slot></div></div>`
+      : nothing}`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "af-list-item": AfListItem;
+  }
+}

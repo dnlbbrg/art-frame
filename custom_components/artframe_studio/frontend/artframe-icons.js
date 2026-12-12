@@ -1,0 +1,1 @@
+import{M as o,B as c,I as n}from"./chunks/mark-CT7j5GF2.js";const a={getIcon:async t=>({path:t===o?c:""}),getIconList:async()=>[{name:o}]},s=window;s.customIcons??={};s.customIcons[n]=a;export{a as artframeIcons};

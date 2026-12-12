@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Art Frame Studio lab</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #fff; }
+      body.dark { background: #111; }
+      body:not(.unbounded):not(.ha) artframe-studio-panel { display: block; height: 100vh; }
+      /* ?unbounded=1 mounts the panel like Home Assistant does: no height from the page */
+      body.unbounded { height: auto; }
+      /* ?ha=1 emulates Home Assistant's panel frame: the sidebar on the left (wide), an app bar
+         above and the panel area below it. With ?unbounded=1 the area gives the panel no height. */
+      body.ha { display: flex; height: 100vh; overflow: hidden; }
+      .ha-sidebar { flex: none; width: 256px; background: #f3f3f3; border-right: 1px solid #ddd; }
+      body.dark .ha-sidebar { background: #1c1c1c; border-color: #333; }
+      body.ha-narrow .ha-sidebar { display: none; }
+      .ha-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+      .ha-bar { flex: none; height: 56px; background: #e8e8e8; border-bottom: 1px solid #ccc; }
+      body.dark .ha-bar { background: #222; border-color: #333; }
+      .ha-panel { flex: 1; min-height: 0; position: relative; }
+      body.ha.unbounded .ha-panel { flex: none; height: auto; }
+      body.ha.unbounded { overflow: auto; }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      // Stands in for Home Assistant: mounts the panel with the four properties HA sets.
+      const q = new URLSearchParams(location.search);
+      // The mock shows the demo photographs in lab/demo (served by lab-common.mjs), never generated art.
+      globalThis.__afDemo = await (await fetch("/artframe_studio_static/demo/pictures.json")).json();
+      const dark = q.get("dark") === "1";
+      const ha = q.get("ha") === "1";
+      // History mode (/lab/...): the panel lives under its URL, pushes history entries and follows
+      // back and forward like inside Home Assistant. At "/" the route comes from ?path=.
+      const historyMode = location.pathname === "/lab" || location.pathname.startsWith("/lab/");
+      const currentPath = () => (historyMode ? location.pathname.slice(4) || "/wall" : q.get("path") || "/wall");
+      document.body.classList.toggle("dark", dark);
+      document.body.classList.toggle("unbounded", q.get("unbounded") === "1");
+      document.body.classList.toggle("ha", ha);
+      document.body.classList.toggle("ha-narrow", innerWidth < 870);
+      const narrow = innerWidth < 600;
+      await import("/artframe_studio_static/artframe-studio.js");
+      const panel = document.createElement("artframe-studio-panel");
+      panel.hass = {
+        themes: { darkMode: dark },
+        locale: { language: q.get("lang") || "de", time_format: "24" },
+        language: q.get("lang") || "de",
+        user: { is_admin: true },
+        connected: true,
+      };
+      panel.narrow = narrow;
+      panel.panel = { config: { mock: true } };
+      panel.route = { prefix: "/lab", path: currentPath() };
+      // Like Home Assistant's router: once the address lives under the panel's prefix, back and
+      // location-changed hand the panel its new route (also in a lab started at "/?path=", whose
+      // editor probes push panel addresses).
+      const follow = () => {
+        const p = location.pathname;
+        if (p === "/lab" || p.startsWith("/lab/")) panel.route = { prefix: "/lab", path: p.slice(4) || "/wall" };
+      };
+      window.addEventListener("location-changed", follow);
+      window.addEventListener("popstate", follow);
+      if (ha) {
+        const sidebar = document.createElement("div");
+        sidebar.className = "ha-sidebar";
+        const main = document.createElement("div");
+        main.className = "ha-main";
+        const bar = document.createElement("div");
+        bar.className = "ha-bar";
+        const area = document.createElement("div");
+        area.className = "ha-panel";
+        area.append(panel);
+        main.append(bar, area);
+        document.body.append(sidebar, main);
+      } else {
+        // sidebar=1 leaves room for HA's expanded sidebar (256 px), so the panel is as wide as inside HA.
+        if (q.get("sidebar") === "1") panel.style.cssText = "margin-left: 256px; width: calc(100vw - 256px)";
+        document.body.append(panel);
+      }
+    </script>
+  </body>
+</html>

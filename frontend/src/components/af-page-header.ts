@@ -1,0 +1,80 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import { property } from "lit/decorators.js";
+import { customElement } from "../define";
+import { SizeController } from "../data/layout";
+import { AfElement, baseStyles } from "../styles/base";
+
+/**
+ * Page header: the page title on the left, one fact line under it
+ * only when it carries information, actions right-aligned on the title's baseline. On narrow the
+ * title lives in the toolbar: the heading stays for screen readers and the fact line shows only
+ * when it reports a problem (`problem`).
+ */
+@customElement("af-page-header")
+export class AfPageHeader extends AfElement {
+  static override styles = [
+    baseStyles,
+    css`
+      :host {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: var(--af-space-6);
+        margin-bottom: var(--af-head-gap);
+      }
+      h1 {
+        margin: 0;
+        font: var(--af-type-page);
+        text-wrap: balance;
+      }
+      .fact {
+        margin-top: var(--af-space-1);
+        color: var(--af-text-2);
+        font: var(--af-type-meta);
+      }
+      .actions {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: var(--af-space-2);
+      }
+      :host([narrow]) {
+        margin-bottom: var(--af-space-4);
+      }
+      :host([narrow]) h1 {
+        position: absolute;
+        width: var(--af-line-w);
+        height: var(--af-line-w);
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    `,
+  ];
+
+  @property() heading = "";
+  @property() fact = "";
+  /** The fact reports a problem: shown on narrow too. */
+  @property({ type: Boolean }) problem = false;
+  private readonly size = new SizeController(this);
+
+  override render(): TemplateResult | typeof nothing {
+    const narrow = this.size.value === "narrow";
+    this.toggleAttribute("narrow", narrow);
+    const showFact = this.fact && (!narrow || this.problem);
+    if (narrow && !showFact) {
+      return html`<h1>${this.heading}</h1>`;
+    }
+    return html`<div>
+        <h1>${this.heading}</h1>
+        ${showFact ? html`<div class="fact">${this.fact}</div>` : nothing}
+      </div>
+      <div class="actions"><slot></slot></div>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "af-page-header": AfPageHeader;
+  }
+}

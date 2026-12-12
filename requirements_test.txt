@@ -1,0 +1,7 @@
+pytest-homeassistant==2026.12.1
+aioresponses==0.7.8
+freezegun==1.5.5
+hypothesis==6.170.40
+
+ruff==0.17.6
+mypy==2.4.1

@@ -1,0 +1,1265 @@
+{
+ "about": "Expected output of span(low, high, lang) in days, from the reference model (tests/battery_copy_text.py). The panel's TypeScript port reads this file too, so both round the same way. Regenerate only when the copy rules change.",
+ "cases": [
+  {
+   "low": 0.2,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 1 Tag"
+  },
+  {
+   "low": 0.2,
+   "high": 0.2,
+   "lang": "de",
+   "text": "etwa 1 Tag"
+  },
+  {
+   "low": 0.2,
+   "high": 0.26,
+   "lang": "de",
+   "text": "etwa 1 Tag"
+  },
+  {
+   "low": 0.2,
+   "high": 0.4,
+   "lang": "de",
+   "text": "etwa 1 Tag"
+  },
+  {
+   "low": 0.2,
+   "high": 2.0,
+   "lang": "de",
+   "text": "1 bis 2 Tage"
+  },
+  {
+   "low": 0.5,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 1 Tag"
+  },
+  {
+   "low": 0.5,
+   "high": 0.5,
+   "lang": "de",
+   "text": "etwa 1 Tag"
+  },
+  {
+   "low": 0.5,
+   "high": 0.65,
+   "lang": "de",
+   "text": "etwa 1 Tag"
+  },
+  {
+   "low": 0.5,
+   "high": 1.0,
+   "lang": "de",
+   "text": "etwa 1 Tag"
+  },
+  {
+   "low": 0.5,
+   "high": 5.0,
+   "lang": "de",
+   "text": "1 bis 5 Tage"
+  },
+  {
+   "low": 1,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 1 Tag"
+  },
+  {
+   "low": 1,
+   "high": 1,
+   "lang": "de",
+   "text": "etwa 1 Tag"
+  },
+  {
+   "low": 1,
+   "high": 1.3,
+   "lang": "de",
+   "text": "1 bis 2 Tage"
+  },
+  {
+   "low": 1,
+   "high": 2,
+   "lang": "de",
+   "text": "1 bis 2 Tage"
+  },
+  {
+   "low": 1,
+   "high": 10,
+   "lang": "de",
+   "text": "1 bis 10 Tage"
+  },
+  {
+   "low": 1.0001,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 1 Tag"
+  },
+  {
+   "low": 1.0001,
+   "high": 1.0001,
+   "lang": "de",
+   "text": "1 bis 2 Tage"
+  },
+  {
+   "low": 1.0001,
+   "high": 1.3001,
+   "lang": "de",
+   "text": "1 bis 2 Tage"
+  },
+  {
+   "low": 1.0001,
+   "high": 2.0002,
+   "lang": "de",
+   "text": "1 bis 3 Tage"
+  },
+  {
+   "low": 1.0001,
+   "high": 10.001,
+   "lang": "de",
+   "text": "1 bis 11 Tage"
+  },
+  {
+   "low": 2.5,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 2 Tage"
+  },
+  {
+   "low": 2.5,
+   "high": 2.5,
+   "lang": "de",
+   "text": "2 bis 3 Tage"
+  },
+  {
+   "low": 2.5,
+   "high": 3.25,
+   "lang": "de",
+   "text": "2 bis 4 Tage"
+  },
+  {
+   "low": 2.5,
+   "high": 5.0,
+   "lang": "de",
+   "text": "2 bis 5 Tage"
+  },
+  {
+   "low": 2.5,
+   "high": 25.0,
+   "lang": "de",
+   "text": "2 Tage bis 4 Wochen"
+  },
+  {
+   "low": 6.99,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 6 Tage"
+  },
+  {
+   "low": 6.99,
+   "high": 6.99,
+   "lang": "de",
+   "text": "6 bis 7 Tage"
+  },
+  {
+   "low": 6.99,
+   "high": 9.087,
+   "lang": "de",
+   "text": "6 bis 10 Tage"
+  },
+  {
+   "low": 6.99,
+   "high": 13.98,
+   "lang": "de",
+   "text": "6 bis 14 Tage"
+  },
+  {
+   "low": 6.99,
+   "high": 69.9,
+   "lang": "de",
+   "text": "6 Tage bis 3 Monate"
+  },
+  {
+   "low": 7,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 7 Tage"
+  },
+  {
+   "low": 7,
+   "high": 7,
+   "lang": "de",
+   "text": "etwa 7 Tage"
+  },
+  {
+   "low": 7,
+   "high": 9.1,
+   "lang": "de",
+   "text": "7 bis 10 Tage"
+  },
+  {
+   "low": 7,
+   "high": 14,
+   "lang": "de",
+   "text": "7 Tage bis 2 Wochen"
+  },
+  {
+   "low": 7,
+   "high": 70,
+   "lang": "de",
+   "text": "7 Tage bis 3 Monate"
+  },
+  {
+   "low": 13.99,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 13 Tage"
+  },
+  {
+   "low": 13.99,
+   "high": 13.99,
+   "lang": "de",
+   "text": "13 bis 14 Tage"
+  },
+  {
+   "low": 13.99,
+   "high": 18.187,
+   "lang": "de",
+   "text": "13 Tage bis 3 Wochen"
+  },
+  {
+   "low": 13.99,
+   "high": 27.98,
+   "lang": "de",
+   "text": "13 Tage bis 4 Wochen"
+  },
+  {
+   "low": 13.99,
+   "high": 139.9,
+   "lang": "de",
+   "text": "13 Tage bis 5 Monate"
+  },
+  {
+   "low": 14,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 2 Wochen"
+  },
+  {
+   "low": 14,
+   "high": 14,
+   "lang": "de",
+   "text": "etwa 2 Wochen"
+  },
+  {
+   "low": 14,
+   "high": 18.2,
+   "lang": "de",
+   "text": "2 bis 3 Wochen"
+  },
+  {
+   "low": 14,
+   "high": 28,
+   "lang": "de",
+   "text": "2 bis 4 Wochen"
+  },
+  {
+   "low": 14,
+   "high": 140,
+   "lang": "de",
+   "text": "2 Wochen bis 5 Monate"
+  },
+  {
+   "low": 14.0001,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 2 Wochen"
+  },
+  {
+   "low": 14.0001,
+   "high": 14.0001,
+   "lang": "de",
+   "text": "2 bis 3 Wochen"
+  },
+  {
+   "low": 14.0001,
+   "high": 18.2001,
+   "lang": "de",
+   "text": "2 bis 3 Wochen"
+  },
+  {
+   "low": 14.0001,
+   "high": 28.0002,
+   "lang": "de",
+   "text": "2 bis 5 Wochen"
+  },
+  {
+   "low": 14.0001,
+   "high": 140.001,
+   "lang": "de",
+   "text": "2 Wochen bis 5 Monate"
+  },
+  {
+   "low": 20,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 2 Wochen"
+  },
+  {
+   "low": 20,
+   "high": 20,
+   "lang": "de",
+   "text": "2 bis 3 Wochen"
+  },
+  {
+   "low": 20,
+   "high": 26.0,
+   "lang": "de",
+   "text": "2 bis 4 Wochen"
+  },
+  {
+   "low": 20,
+   "high": 40,
+   "lang": "de",
+   "text": "2 bis 6 Wochen"
+  },
+  {
+   "low": 20,
+   "high": 200,
+   "lang": "de",
+   "text": "2 Wochen bis 7 Monate"
+  },
+  {
+   "low": 27.9,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 3 Wochen"
+  },
+  {
+   "low": 27.9,
+   "high": 27.9,
+   "lang": "de",
+   "text": "3 bis 4 Wochen"
+  },
+  {
+   "low": 27.9,
+   "high": 36.27,
+   "lang": "de",
+   "text": "3 bis 6 Wochen"
+  },
+  {
+   "low": 27.9,
+   "high": 55.8,
+   "lang": "de",
+   "text": "3 bis 8 Wochen"
+  },
+  {
+   "low": 27.9,
+   "high": 279.0,
+   "lang": "de",
+   "text": "3 Wochen bis 10 Monate"
+  },
+  {
+   "low": 28,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 4 Wochen"
+  },
+  {
+   "low": 28,
+   "high": 28,
+   "lang": "de",
+   "text": "etwa 4 Wochen"
+  },
+  {
+   "low": 28,
+   "high": 36.4,
+   "lang": "de",
+   "text": "4 bis 6 Wochen"
+  },
+  {
+   "low": 28,
+   "high": 56,
+   "lang": "de",
+   "text": "4 Wochen bis 2 Monate"
+  },
+  {
+   "low": 28,
+   "high": 280,
+   "lang": "de",
+   "text": "4 Wochen bis 10 Monate"
+  },
+  {
+   "low": 55.99,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 7 Wochen"
+  },
+  {
+   "low": 55.99,
+   "high": 55.99,
+   "lang": "de",
+   "text": "7 bis 8 Wochen"
+  },
+  {
+   "low": 55.99,
+   "high": 72.787,
+   "lang": "de",
+   "text": "7 Wochen bis 3 Monate"
+  },
+  {
+   "low": 55.99,
+   "high": 111.98,
+   "lang": "de",
+   "text": "7 Wochen bis 4 Monate"
+  },
+  {
+   "low": 55.99,
+   "high": 559.9,
+   "lang": "de",
+   "text": "7 Wochen bis 19 Monate"
+  },
+  {
+   "low": 56,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 1 Monat"
+  },
+  {
+   "low": 56,
+   "high": 56,
+   "lang": "de",
+   "text": "1 bis 2 Monate"
+  },
+  {
+   "low": 56,
+   "high": 72.8,
+   "lang": "de",
+   "text": "1 bis 3 Monate"
+  },
+  {
+   "low": 56,
+   "high": 112,
+   "lang": "de",
+   "text": "1 bis 4 Monate"
+  },
+  {
+   "low": 56,
+   "high": 560,
+   "lang": "de",
+   "text": "1 bis 19 Monate"
+  },
+  {
+   "low": 90,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 2 Monate"
+  },
+  {
+   "low": 90,
+   "high": 90,
+   "lang": "de",
+   "text": "2 bis 3 Monate"
+  },
+  {
+   "low": 90,
+   "high": 117.0,
+   "lang": "de",
+   "text": "2 bis 4 Monate"
+  },
+  {
+   "low": 90,
+   "high": 180,
+   "lang": "de",
+   "text": "2 bis 6 Monate"
+  },
+  {
+   "low": 90,
+   "high": 900,
+   "lang": "de",
+   "text": "2 Monate bis 3 Jahre"
+  },
+  {
+   "low": 400,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 13 Monate"
+  },
+  {
+   "low": 400,
+   "high": 400,
+   "lang": "de",
+   "text": "13 bis 14 Monate"
+  },
+  {
+   "low": 400,
+   "high": 520.0,
+   "lang": "de",
+   "text": "13 bis 18 Monate"
+  },
+  {
+   "low": 400,
+   "high": 800,
+   "lang": "de",
+   "text": "13 Monate bis 3 Jahre"
+  },
+  {
+   "low": 400,
+   "high": 4000,
+   "lang": "de",
+   "text": "13 Monate bis 11 Jahre"
+  },
+  {
+   "low": 729.9,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 23 Monate"
+  },
+  {
+   "low": 729.9,
+   "high": 729.9,
+   "lang": "de",
+   "text": "23 bis 24 Monate"
+  },
+  {
+   "low": 729.9,
+   "high": 948.87,
+   "lang": "de",
+   "text": "23 Monate bis 3 Jahre"
+  },
+  {
+   "low": 729.9,
+   "high": 1459.8,
+   "lang": "de",
+   "text": "23 Monate bis 4 Jahre"
+  },
+  {
+   "low": 729.9,
+   "high": 7299.0,
+   "lang": "de",
+   "text": "23 Monate bis 20 Jahre"
+  },
+  {
+   "low": 730,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 2 Jahre"
+  },
+  {
+   "low": 730,
+   "high": 730,
+   "lang": "de",
+   "text": "etwa 2 Jahre"
+  },
+  {
+   "low": 730,
+   "high": 949.0,
+   "lang": "de",
+   "text": "2 bis 3 Jahre"
+  },
+  {
+   "low": 730,
+   "high": 1460,
+   "lang": "de",
+   "text": "2 bis 4 Jahre"
+  },
+  {
+   "low": 730,
+   "high": 7300,
+   "lang": "de",
+   "text": "2 bis 20 Jahre"
+  },
+  {
+   "low": 800,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 2 Jahre"
+  },
+  {
+   "low": 800,
+   "high": 800,
+   "lang": "de",
+   "text": "2 bis 3 Jahre"
+  },
+  {
+   "low": 800,
+   "high": 1040.0,
+   "lang": "de",
+   "text": "2 bis 3 Jahre"
+  },
+  {
+   "low": 800,
+   "high": 1600,
+   "lang": "de",
+   "text": "2 bis 5 Jahre"
+  },
+  {
+   "low": 800,
+   "high": 8000,
+   "lang": "de",
+   "text": "2 bis 22 Jahre"
+  },
+  {
+   "low": 1095,
+   "high": null,
+   "lang": "de",
+   "text": "mindestens 3 Jahre"
+  },
+  {
+   "low": 1095,
+   "high": 1095,
+   "lang": "de",
+   "text": "etwa 3 Jahre"
+  },
+  {
+   "low": 1095,
+   "high": 1423.5,
+   "lang": "de",
+   "text": "3 bis 4 Jahre"
+  },
+  {
+   "low": 1095,
+   "high": 2190,
+   "lang": "de",
+   "text": "3 bis 6 Jahre"
+  },
+  {
+   "low": 1095,
+   "high": 10950,
+   "lang": "de",
+   "text": "3 bis 30 Jahre"
+  },
+  {
+   "low": 0.2,
+   "high": null,
+   "lang": "en",
+   "text": "at least 1 day"
+  },
+  {
+   "low": 0.2,
+   "high": 0.2,
+   "lang": "en",
+   "text": "about 1 day"
+  },
+  {
+   "low": 0.2,
+   "high": 0.26,
+   "lang": "en",
+   "text": "about 1 day"
+  },
+  {
+   "low": 0.2,
+   "high": 0.4,
+   "lang": "en",
+   "text": "about 1 day"
+  },
+  {
+   "low": 0.2,
+   "high": 2.0,
+   "lang": "en",
+   "text": "1 to 2 days"
+  },
+  {
+   "low": 0.5,
+   "high": null,
+   "lang": "en",
+   "text": "at least 1 day"
+  },
+  {
+   "low": 0.5,
+   "high": 0.5,
+   "lang": "en",
+   "text": "about 1 day"
+  },
+  {
+   "low": 0.5,
+   "high": 0.65,
+   "lang": "en",
+   "text": "about 1 day"
+  },
+  {
+   "low": 0.5,
+   "high": 1.0,
+   "lang": "en",
+   "text": "about 1 day"
+  },
+  {
+   "low": 0.5,
+   "high": 5.0,
+   "lang": "en",
+   "text": "1 to 5 days"
+  },
+  {
+   "low": 1,
+   "high": null,
+   "lang": "en",
+   "text": "at least 1 day"
+  },
+  {
+   "low": 1,
+   "high": 1,
+   "lang": "en",
+   "text": "about 1 day"
+  },
+  {
+   "low": 1,
+   "high": 1.3,
+   "lang": "en",
+   "text": "1 to 2 days"
+  },
+  {
+   "low": 1,
+   "high": 2,
+   "lang": "en",
+   "text": "1 to 2 days"
+  },
+  {
+   "low": 1,
+   "high": 10,
+   "lang": "en",
+   "text": "1 to 10 days"
+  },
+  {
+   "low": 1.0001,
+   "high": null,
+   "lang": "en",
+   "text": "at least 1 day"
+  },
+  {
+   "low": 1.0001,
+   "high": 1.0001,
+   "lang": "en",
+   "text": "1 to 2 days"
+  },
+  {
+   "low": 1.0001,
+   "high": 1.3001,
+   "lang": "en",
+   "text": "1 to 2 days"
+  },
+  {
+   "low": 1.0001,
+   "high": 2.0002,
+   "lang": "en",
+   "text": "1 to 3 days"
+  },
+  {
+   "low": 1.0001,
+   "high": 10.001,
+   "lang": "en",
+   "text": "1 to 11 days"
+  },
+  {
+   "low": 2.5,
+   "high": null,
+   "lang": "en",
+   "text": "at least 2 days"
+  },
+  {
+   "low": 2.5,
+   "high": 2.5,
+   "lang": "en",
+   "text": "2 to 3 days"
+  },
+  {
+   "low": 2.5,
+   "high": 3.25,
+   "lang": "en",
+   "text": "2 to 4 days"
+  },
+  {
+   "low": 2.5,
+   "high": 5.0,
+   "lang": "en",
+   "text": "2 to 5 days"
+  },
+  {
+   "low": 2.5,
+   "high": 25.0,
+   "lang": "en",
+   "text": "2 days to 4 weeks"
+  },
+  {
+   "low": 6.99,
+   "high": null,
+   "lang": "en",
+   "text": "at least 6 days"
+  },
+  {
+   "low": 6.99,
+   "high": 6.99,
+   "lang": "en",
+   "text": "6 to 7 days"
+  },
+  {
+   "low": 6.99,
+   "high": 9.087,
+   "lang": "en",
+   "text": "6 to 10 days"
+  },
+  {
+   "low": 6.99,
+   "high": 13.98,
+   "lang": "en",
+   "text": "6 to 14 days"
+  },
+  {
+   "low": 6.99,
+   "high": 69.9,
+   "lang": "en",
+   "text": "6 days to 3 months"
+  },
+  {
+   "low": 7,
+   "high": null,
+   "lang": "en",
+   "text": "at least 7 days"
+  },
+  {
+   "low": 7,
+   "high": 7,
+   "lang": "en",
+   "text": "about 7 days"
+  },
+  {
+   "low": 7,
+   "high": 9.1,
+   "lang": "en",
+   "text": "7 to 10 days"
+  },
+  {
+   "low": 7,
+   "high": 14,
+   "lang": "en",
+   "text": "7 days to 2 weeks"
+  },
+  {
+   "low": 7,
+   "high": 70,
+   "lang": "en",
+   "text": "7 days to 3 months"
+  },
+  {
+   "low": 13.99,
+   "high": null,
+   "lang": "en",
+   "text": "at least 13 days"
+  },
+  {
+   "low": 13.99,
+   "high": 13.99,
+   "lang": "en",
+   "text": "13 to 14 days"
+  },
+  {
+   "low": 13.99,
+   "high": 18.187,
+   "lang": "en",
+   "text": "13 days to 3 weeks"
+  },
+  {
+   "low": 13.99,
+   "high": 27.98,
+   "lang": "en",
+   "text": "13 days to 4 weeks"
+  },
+  {
+   "low": 13.99,
+   "high": 139.9,
+   "lang": "en",
+   "text": "13 days to 5 months"
+  },
+  {
+   "low": 14,
+   "high": null,
+   "lang": "en",
+   "text": "at least 2 weeks"
+  },
+  {
+   "low": 14,
+   "high": 14,
+   "lang": "en",
+   "text": "about 2 weeks"
+  },
+  {
+   "low": 14,
+   "high": 18.2,
+   "lang": "en",
+   "text": "2 to 3 weeks"
+  },
+  {
+   "low": 14,
+   "high": 28,
+   "lang": "en",
+   "text": "2 to 4 weeks"
+  },
+  {
+   "low": 14,
+   "high": 140,
+   "lang": "en",
+   "text": "2 weeks to 5 months"
+  },
+  {
+   "low": 14.0001,
+   "high": null,
+   "lang": "en",
+   "text": "at least 2 weeks"
+  },
+  {
+   "low": 14.0001,
+   "high": 14.0001,
+   "lang": "en",
+   "text": "2 to 3 weeks"
+  },
+  {
+   "low": 14.0001,
+   "high": 18.2001,
+   "lang": "en",
+   "text": "2 to 3 weeks"
+  },
+  {
+   "low": 14.0001,
+   "high": 28.0002,
+   "lang": "en",
+   "text": "2 to 5 weeks"
+  },
+  {
+   "low": 14.0001,
+   "high": 140.001,
+   "lang": "en",
+   "text": "2 weeks to 5 months"
+  },
+  {
+   "low": 20,
+   "high": null,
+   "lang": "en",
+   "text": "at least 2 weeks"
+  },
+  {
+   "low": 20,
+   "high": 20,
+   "lang": "en",
+   "text": "2 to 3 weeks"
+  },
+  {
+   "low": 20,
+   "high": 26.0,
+   "lang": "en",
+   "text": "2 to 4 weeks"
+  },
+  {
+   "low": 20,
+   "high": 40,
+   "lang": "en",
+   "text": "2 to 6 weeks"
+  },
+  {
+   "low": 20,
+   "high": 200,
+   "lang": "en",
+   "text": "2 weeks to 7 months"
+  },
+  {
+   "low": 27.9,
+   "high": null,
+   "lang": "en",
+   "text": "at least 3 weeks"
+  },
+  {
+   "low": 27.9,
+   "high": 27.9,
+   "lang": "en",
+   "text": "3 to 4 weeks"
+  },
+  {
+   "low": 27.9,
+   "high": 36.27,
+   "lang": "en",
+   "text": "3 to 6 weeks"
+  },
+  {
+   "low": 27.9,
+   "high": 55.8,
+   "lang": "en",
+   "text": "3 to 8 weeks"
+  },
+  {
+   "low": 27.9,
+   "high": 279.0,
+   "lang": "en",
+   "text": "3 weeks to 10 months"
+  },
+  {
+   "low": 28,
+   "high": null,
+   "lang": "en",
+   "text": "at least 4 weeks"
+  },
+  {
+   "low": 28,
+   "high": 28,
+   "lang": "en",
+   "text": "about 4 weeks"
+  },
+  {
+   "low": 28,
+   "high": 36.4,
+   "lang": "en",
+   "text": "4 to 6 weeks"
+  },
+  {
+   "low": 28,
+   "high": 56,
+   "lang": "en",
+   "text": "4 weeks to 2 months"
+  },
+  {
+   "low": 28,
+   "high": 280,
+   "lang": "en",
+   "text": "4 weeks to 10 months"
+  },
+  {
+   "low": 55.99,
+   "high": null,
+   "lang": "en",
+   "text": "at least 7 weeks"
+  },
+  {
+   "low": 55.99,
+   "high": 55.99,
+   "lang": "en",
+   "text": "7 to 8 weeks"
+  },
+  {
+   "low": 55.99,
+   "high": 72.787,
+   "lang": "en",
+   "text": "7 weeks to 3 months"
+  },
+  {
+   "low": 55.99,
+   "high": 111.98,
+   "lang": "en",
+   "text": "7 weeks to 4 months"
+  },
+  {
+   "low": 55.99,
+   "high": 559.9,
+   "lang": "en",
+   "text": "7 weeks to 19 months"
+  },
+  {
+   "low": 56,
+   "high": null,
+   "lang": "en",
+   "text": "at least 1 month"
+  },
+  {
+   "low": 56,
+   "high": 56,
+   "lang": "en",
+   "text": "1 to 2 months"
+  },
+  {
+   "low": 56,
+   "high": 72.8,
+   "lang": "en",
+   "text": "1 to 3 months"
+  },
+  {
+   "low": 56,
+   "high": 112,
+   "lang": "en",
+   "text": "1 to 4 months"
+  },
+  {
+   "low": 56,
+   "high": 560,
+   "lang": "en",
+   "text": "1 to 19 months"
+  },
+  {
+   "low": 90,
+   "high": null,
+   "lang": "en",
+   "text": "at least 2 months"
+  },
+  {
+   "low": 90,
+   "high": 90,
+   "lang": "en",
+   "text": "2 to 3 months"
+  },
+  {
+   "low": 90,
+   "high": 117.0,
+   "lang": "en",
+   "text": "2 to 4 months"
+  },
+  {
+   "low": 90,
+   "high": 180,
+   "lang": "en",
+   "text": "2 to 6 months"
+  },
+  {
+   "low": 90,
+   "high": 900,
+   "lang": "en",
+   "text": "2 months to 3 years"
+  },
+  {
+   "low": 400,
+   "high": null,
+   "lang": "en",
+   "text": "at least 13 months"
+  },
+  {
+   "low": 400,
+   "high": 400,
+   "lang": "en",
+   "text": "13 to 14 months"
+  },
+  {
+   "low": 400,
+   "high": 520.0,
+   "lang": "en",
+   "text": "13 to 18 months"
+  },
+  {
+   "low": 400,
+   "high": 800,
+   "lang": "en",
+   "text": "13 months to 3 years"
+  },
+  {
+   "low": 400,
+   "high": 4000,
+   "lang": "en",
+   "text": "13 months to 11 years"
+  },
+  {
+   "low": 729.9,
+   "high": null,
+   "lang": "en",
+   "text": "at least 23 months"
+  },
+  {
+   "low": 729.9,
+   "high": 729.9,
+   "lang": "en",
+   "text": "23 to 24 months"
+  },
+  {
+   "low": 729.9,
+   "high": 948.87,
+   "lang": "en",
+   "text": "23 months to 3 years"
+  },
+  {
+   "low": 729.9,
+   "high": 1459.8,
+   "lang": "en",
+   "text": "23 months to 4 years"
+  },
+  {
+   "low": 729.9,
+   "high": 7299.0,
+   "lang": "en",
+   "text": "23 months to 20 years"
+  },
+  {
+   "low": 730,
+   "high": null,
+   "lang": "en",
+   "text": "at least 2 years"
+  },
+  {
+   "low": 730,
+   "high": 730,
+   "lang": "en",
+   "text": "about 2 years"
+  },
+  {
+   "low": 730,
+   "high": 949.0,
+   "lang": "en",
+   "text": "2 to 3 years"
+  },
+  {
+   "low": 730,
+   "high": 1460,
+   "lang": "en",
+   "text": "2 to 4 years"
+  },
+  {
+   "low": 730,
+   "high": 7300,
+   "lang": "en",
+   "text": "2 to 20 years"
+  },
+  {
+   "low": 800,
+   "high": null,
+   "lang": "en",
+   "text": "at least 2 years"
+  },
+  {
+   "low": 800,
+   "high": 800,
+   "lang": "en",
+   "text": "2 to 3 years"
+  },
+  {
+   "low": 800,
+   "high": 1040.0,
+   "lang": "en",
+   "text": "2 to 3 years"
+  },
+  {
+   "low": 800,
+   "high": 1600,
+   "lang": "en",
+   "text": "2 to 5 years"
+  },
+  {
+   "low": 800,
+   "high": 8000,
+   "lang": "en",
+   "text": "2 to 22 years"
+  },
+  {
+   "low": 1095,
+   "high": null,
+   "lang": "en",
+   "text": "at least 3 years"
+  },
+  {
+   "low": 1095,
+   "high": 1095,
+   "lang": "en",
+   "text": "about 3 years"
+  },
+  {
+   "low": 1095,
+   "high": 1423.5,
+   "lang": "en",
+   "text": "3 to 4 years"
+  },
+  {
+   "low": 1095,
+   "high": 2190,
+   "lang": "en",
+   "text": "3 to 6 years"
+  },
+  {
+   "low": 1095,
+   "high": 10950,
+   "lang": "en",
+   "text": "3 to 30 years"
+  }
+ ]
+}

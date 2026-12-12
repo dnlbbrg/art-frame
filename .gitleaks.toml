@@ -1,0 +1,31 @@
+# Gitleaks configuration: the default rules plus reviewed false positives.
+# Every allowlist names a reason, an owner and an expiry. Past the expiry the entry is reviewed again
+# (scripts/check-allowlist-expiry.mjs fails the gate). Never allowlist a real credential: rotate it instead.
+title = "artframe-studio"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+# reason: SHA-256 hashes of pinned screenshot fixtures (content digests, no credential)
+# owner: dnlbbrg
+# expires: 2027-06-30
+description = "Pinned fixture hashes (SHA-256 content digests)"
+paths = ['''^frontend/test/fixtures/fixtures-5632597\.hashes\.json$''']
+
+[[allowlists]]
+# reason: fake login object for the live-ha-core redaction test (user hauser7 on ha.test, invented values)
+# owner: dnlbbrg
+# expires: 2027-06-30
+description = "Invented test login for the redaction test"
+paths = ['''^frontend/test/live-ha-core\.test\.ts$''']
+
+[[allowlists]]
+# reason: the generic-api-key rule reads "object_key=key, observed_at=" as a key assignment; no secret on the line
+# owner: dnlbbrg
+# expires: 2027-06-30
+description = "object_key keyword argument in the entity matrix test"
+condition = "AND"
+paths = ['''^tests/test_matrix_entities\.py$''']
+regexTarget = "line"
+regexes = ['''object_key=key, observed_at=''']

@@ -1,0 +1,713 @@
+/*
+ * Art Frame Studio design tokens, Look v3. State layers follow the neutral ink scheme below.
+ * Everything comes from the device: the six inks of the E-Ink Spectra 6 panel (black, white, red,
+ * yellow, green; its blue stays in pictures only), its matte unlit surface and the black bezel.
+ * Surfaces are true neutrals (no tint at all) so the pictures are the only colour and colour judgment
+ * stays honest; ground and cards are Home Assistant's own default and dark theme greys, so the panel
+ * sits next to HA's sidebar without a seam.
+ * Declared on :host of artframe-studio-panel and inherited by every child through shadow roots.
+ * No view or component declares a colour, size, radius, shadow, duration or easing literal
+ * (test/no-raw-colour.test.ts enforces the colour part and the "no blue" rule, lab/look-gate.mjs
+ * the "no cream, no tint" rule).
+ * The panel owns its surfaces and does not read HA's theme colours; it follows only HA's dark mode.
+ */
+
+:host {
+  /* ---- 1. Panel inks (private): E-Ink Spectra 6, the same values as INK_HEX in views/library/logic.ts ---- */
+  --_ink-black: #000000;
+  --_ink-white: #ffffff;
+  --_ink-red: #b21318;
+  --_ink-yellow: #efde44;
+  --_ink-green: #236a42;
+
+  /* ---- 2. Surfaces: true neutrals, R = G = B. Ground and card are Home Assistant's default theme ---- */
+  --af-surface-ground: #fafafa; /* HA primary-background-color */
+  --af-surface-raised: var(--_ink-white); /* HA card-background-color */
+  --af-surface-sunken: #ededed;
+  --af-surface-overlay: var(--_ink-white);
+  /* the wall the frames hang on: Munsell N8.5, a light judging grey. Lighter than a viewing booth's
+     N8 so it does not read as a slab next to HA's white chrome, dark enough that a white mat and the
+     black bezel both read as an object on it */
+  --af-surface-wall: #d9d9d9;
+  --af-surface-wall-hi: #e3e3e3;
+  /* editor surround: about 20 % reflectance, the mid grey of a print viewing booth, so colour
+     judgment stays true. It is the cutting mat of the studio: a neutral grey, never a green or warm
+     mat, with a faint cm grid (--af-stage-grid*) */
+  --af-surface-stage: #808080;
+  --af-surface-present: var(--_ink-black); /* presentation surround, error stage */
+  --af-surface-inverse: var(--_ink-black); /* toast, tooltip */
+
+  /* ---- 3. Text ---- */
+  --af-text: #212121; /* Home Assistant's primary text */
+  /* text-2 and text-3 hold 4.5:1 on the wall too, the darkest surface text sits on */
+  --af-text-2: #474747;
+  --af-text-3: #5c5c5c;
+  --af-text-disabled: color-mix(in srgb, var(--af-text) 42%, var(--af-surface-raised));
+  --af-text-on-inverse: var(--_ink-white);
+  --af-text-on-present: var(--_ink-white);
+  --af-text-on-present-2: #b3b3b3;
+  --af-text-on-image: var(--_ink-white);
+
+  /* ---- 4. Lines ---- */
+  --af-line: #dcdcdc; /* dividers (decorative) */
+  --af-line-strong: #808080; /* control borders, at least 3:1 on ground and raised */
+  --af-line-w: 1px; /* every border, outline and hairline ring */
+  --af-rule-w: 2px; /* selection rule, focus outline, picture selection border, the drop rectangle */
+  --af-sweep-w: 3px; /* the red sweep and the underline of the top nav */
+  --af-focus-offset: 2px; /* clipped clusters set it to calc(-1 * var(--af-rule-w)) */
+  --af-drop-offset: var(--af-space-1); /* outline offset of a drop target */
+  --af-border: var(--af-line-w) solid var(--af-line);
+  --af-border-strong: var(--af-line-w) solid var(--af-line-strong);
+  --af-border-dashed: var(--af-line-w) dashed var(--af-line-strong); /* an empty slot */
+  --af-border-drop: var(--af-rule-w) solid var(--af-text); /* the two file-drag overlays: a solid outline, never a dashed box (S 3.6) */
+  --af-border-drop-invalid: var(--af-rule-w) solid var(--af-danger); /* the same outline while the dragged files cannot be taken */
+  --af-border-select: var(--af-rule-w) solid var(--af-picture-select); /* a chosen picture */
+
+  /* ---- 5. Accent: the panel's red ink. Acts: send, links, the selection rule in the chrome (never focus).
+     It never touches the editor stage or a picture: there the strong neutral marks selection and
+     focus (--af-picture-select, --af-picture-focus-ring in section 9) ---- */
+  --af-accent: var(--_ink-red);
+  --af-accent-hover: #9e1015;
+  --af-accent-pressed: #8a0e12;
+  --af-accent-text: var(--_ink-red);
+  --af-accent-on-inverse: #ff6b61; /* action inside a black toast */
+  --af-text-on-accent: var(--_ink-white);
+
+  /* ---- 6. Strong neutral: the panel's black ink. Primary that is not sending, toggled controls ---- */
+  --af-strong: var(--_ink-black);
+  --af-strong-hover: #2e2e2e;
+  --af-strong-pressed: #424242;
+  --af-text-on-strong: var(--_ink-white);
+  /* buttons (five ranks): the one main action is the strong fill, never red; red is the ink of
+     something irreversible (destructive) */
+  --af-primary: var(--af-strong); /* #000000 */
+  --af-primary-hover: var(--af-strong-hover); /* #2e2e2e */
+  --af-primary-pressed: var(--af-strong-pressed); /* #424242 */
+  --af-text-on-primary: var(--af-text-on-strong); /* #ffffff */
+  --af-primary-divider: color-mix(in srgb, var(--af-text-on-primary) 32%, transparent);
+  --af-destructive: var(--_ink-red); /* white label 6.6:1 */
+  --af-destructive-hover: #9e1015;
+  --af-destructive-pressed: #8a0e12;
+  --af-destructive-text: var(--_ink-red);
+  --af-text-on-destructive: var(--_ink-white);
+  --af-icon-rest: var(--af-text-2); /* icon button at rest; hover darkens it to --af-text */
+
+  /* ---- 7. Interaction states (one system of state layers) ----
+     Hover and pressed are one neutral black layer laid over whatever surface the control sits on,
+     at two opacities. Selection is red (wash, rule) or black (filled toggles), never the hover. */
+  --af-state-layer: var(--_ink-black);
+  --af-state-hover-opacity: 0.06;
+  --af-state-pressed-opacity: 0.12;
+  /* the layer itself, translucent, for transparent controls on any surface */
+  --af-layer-hover: color-mix(in srgb, var(--af-state-layer) calc(var(--af-state-hover-opacity) * 100%), transparent);
+  --af-layer-pressed: color-mix(in srgb, var(--af-state-layer) calc(var(--af-state-pressed-opacity) * 100%), transparent);
+  --af-layer-hover-soft: color-mix(in srgb, var(--af-layer-hover) 50%, transparent); /* a row beside a chosen one: lighter than the full hover layer */
+  /* the same layer flattened onto the page ground, for filled controls */
+  --af-hover: color-mix(in srgb, var(--_ink-black) 6%, var(--af-surface-ground));
+  --af-pressed: color-mix(in srgb, var(--_ink-black) 12%, var(--af-surface-ground));
+  --af-selected: var(--af-strong);
+  --af-selected-hover: var(--af-strong-hover);
+  --af-text-on-selected: var(--af-text-on-strong);
+  /* Selection (aktiv rule): the chosen item is full ink, weight 600, filled icon, with a 2 px mark on the bar
+     edge. Nothing is painted behind it. The wash is only for text ::selection and drag targets: a red tint
+     on white turns pink, on graphite maroon */
+  --af-selected-wash: color-mix(in srgb, var(--_ink-black) 7%, var(--af-surface-raised));
+  --af-rest: var(--af-text-3); /* rest colour of every choosable item, 2.41:1 below --af-text in light */
+  --af-place-mark: var(--af-accent); /* red: where you are (top nav, bottom nav, room tabs) */
+  --af-choice-mark: var(--af-text); /* ink: what you chose inside a view */
+  --af-mark-preview: var(--af-line-strong); /* hover preview of a mark */
+  --af-mark-rail: var(--af-line-strong); /* the 1 px rail under a segmented control, 3.9:1 */
+  --af-mark-w: var(--af-rule-w);
+  --af-wall-selected: var(--_ink-black); /* ring around a chosen frame, black in both themes: it sits on the user's wall photo */
+  --af-wall-selected-edge: var(--af-on-image-line); /* 1 px white edge on both sides of that ring */
+  --af-icon-cut: var(--af-surface-raised); /* the detail strokes of a filled icon, set by the host to its surface */
+  --af-selected-rule: var(--af-place-mark); /* alias kept for old callers; new code uses the two mark tokens */
+  --af-switch-on: var(--af-accent);
+  /* one focus style for the whole panel: the neutral ink, never the red (red is the accent and the
+     error colour, a red ring reads as a validation error). A 2 px ring on a gap in the surface
+     colour, no halo, no glow: holds on the wall, the stage and images */
+  --af-focus: var(--af-strong);
+  --af-focus-ring: 0 0 0 2px var(--af-surface-raised), 0 0 0 4px var(--af-focus);
+  --af-disabled-opacity: 0.42;
+  --af-glyph-picture: 0.38; /* the picture area inside the bezel of the send glyph */
+  --af-press-scale: 0.96; /* icon buttons, chips, tiles: settle when pressed */
+  --af-select-scale: 0.94; /* a chosen picture steps in */
+  --af-ghost-scale: 0.9; /* a dragged picture */
+  --af-lift-scale: 1.03; /* a frame lifted while dragged */
+  --af-pop-scale: 0.6; /* appear */
+  --af-drop-scale: 0.2; /* a dragged picture shrinks into the slot it lands in, mirrored by SCALE.drop */
+  --af-handle-scale: 1.2; /* a resize handle under the pointer or focus, mirrored by SCALE.handle */
+  --af-dialog-scale: 0.98; /* a dialog steps in, mirrored by SCALE.dialog */
+  --af-pulse-opacity: 0.7; /* the low point of a skeleton pulse */
+  --af-ghost-opacity: 0.85; /* drag ghost */
+  --af-ruler-opacity: 0.7; /* editor ruler figures and ticks */
+  --af-mat-edge: color-mix(in srgb, var(--af-surface-present) 14%, transparent); /* inner edge line of a mat */
+  --af-press-opacity: 0.8; /* a text link while pressed */
+  --af-press-shift: 1px; /* text buttons settle down by one pixel */
+  --af-lift-press: 1px; /* a frame settles when pressed; nothing lifts on hover */
+  --af-dur-state: 120ms;
+  --af-ease-state: cubic-bezier(0.25, 1, 0.5, 1);
+  /* The only properties a state change may transition: colour, opacity, transform. */
+  --af-state-transition:
+    color var(--af-dur-state) var(--af-ease-state),
+    background-color var(--af-dur-state) var(--af-ease-state),
+    border-color var(--af-dur-state) var(--af-ease-state),
+    opacity var(--af-dur-state) var(--af-ease-state),
+    transform var(--af-dur-state) var(--af-ease-state);
+
+  /* ---- 8. Status. Every status is a square plus a word, never colour alone.
+     Green and yellow are panel inks. "Sending" is the strong neutral (black ink in light, white in
+     dark): it differs from idle grey and from failure in lightness, not only in hue, so it holds for
+     colour blind eyes. Failure is the panel's own red, the one red there is. ---- */
+  --af-success: var(--_ink-green);
+  --af-success-text: var(--_ink-green);
+  --af-text-on-success: var(--_ink-white);
+  --af-sending: var(--af-strong);
+  --af-sending-text: var(--af-text);
+  --af-text-on-sending: var(--af-text-on-strong);
+  --af-warning: var(--_ink-yellow); /* a fill only: 1.4:1 on white, never text */
+  --af-warning-edge: #6b5f00;
+  --af-warning-text: #6b5f00;
+  --af-text-on-warning: var(--_ink-black);
+  /* failure status only (the square, the word): a destructive action is --af-destructive, the panel red */
+  --af-danger: var(--af-accent); /* the panel red; measured 6.7:1 on the ground, 7.0:1 on raised, white on it 7.0:1 */
+  --af-danger-text: var(--af-accent);
+  --af-text-on-danger: var(--_ink-white);
+  --af-danger-hover: color-mix(in srgb, var(--af-danger) 88%, var(--_ink-black));
+  --af-danger-pressed: color-mix(in srgb, var(--af-danger) 76%, var(--_ink-black));
+  --af-idle: var(--af-text-3);
+  --af-offline: var(--af-text-3);
+  /* washes stay neutral: a pale yellow or orange is cream, a dark one is brown. The square, the
+     edge, the hatching and the word carry the state */
+  --af-warning-wash: var(--af-surface-sunken);
+  --af-danger-wash: var(--af-surface-sunken);
+
+  /* ---- 8a. Request chart kinds: one colour per kind of call, the same in the
+     meter, its legends, the hourly columns, the week strip and the per-frame bars. Status polls are
+     the green ink lifted a step, commands the red ink a step deeper (the accent acts, commands are the
+     panel's acts), confirmations the sending ink. The three differ in lightness as well as hue, so
+     they hold for red-green colour blind eyes (simulated deuteranopia: status to command 16 OKLab
+     points light, 15 dark). Every mark is at least 3:1 on the card: status 3.5:1, command 8.3:1,
+     confirm 21:1. Budget states (tight, spent) never recolour a kind: they ring the meter. ---- */
+  --af-chart-status: #3c9a66;
+  --af-chart-confirm: var(--af-sending);
+  --af-chart-command: #9e1015;
+  /* the reserve for commands: a tint of the command red, its edges drawn in the full red */
+  --af-chart-reserve: color-mix(in srgb, var(--af-chart-command) 28%, var(--af-surface-raised));
+
+  /* ---- 9. The device, drawn: the real frames and the mat ---- */
+  /* Physical colours, the same in both themes: median pixel samples of the vendor product renders
+     (image, box and median of each were measured). A flat moulding is lit from above:
+     the top bar takes -hi, the side bars the face, the bottom bar -lo. */
+  --af-frame-black: #313131; /* Gen 1 aluminium, front bar, 13.3 in render (49) */
+  --af-frame-black-hi: #484848; /* top bar (72) */
+  --af-frame-black-lo: #1f1f1f; /* bottom bar (31) */
+  /* Gen 2 walnut, stepped profile. Colour and profile measured on the vendor gallery
+     render (switchbot-ai-art-frame-2.json images[1], 2000 px): a cool red-violet brown, hue about 10 degrees and
+     low saturation (top bevel median #53362f, lip #67463f, bottom bar #77534b, cove down to #3d2420), a light
+     outer lip, a dark narrow cove, a broad bevel and a fine, low contrast grain. The grain tile overlays the base
+     colours with about a fifth of dark pigment, so the colours below are the wood before the grain. Lit from the
+     top left: the top and left boards are the lighter ones, the bottom and right boards the darker ones; the cove
+     is the opposite (shaded on top and left, lit on bottom and right). */
+  --af-frame-walnut: #8f6056; /* flat lip on the top and left boards, faces the viewer */
+  --af-frame-walnut-lip-shade: #774c43; /* the same lip on the bottom and right boards */
+  --af-frame-walnut-hi: #80544a; /* bevel on the top and left boards, the lighter pieces of wood */
+  --af-frame-walnut-lo: #6d443c; /* bevel on the bottom and right boards, the darker pieces */
+  --af-frame-walnut-arris: #c4948a; /* edge highlight on the outer edge, top and left */
+  --af-frame-walnut-cove-lit: #9c6d63; /* cove on the bottom and right bars: faces the light */
+  --af-frame-walnut-cove-shade: #422622; /* cove on the top and left bars: the darkest wood */
+  --af-frame-walnut-groove: #331c19; /* the deep shade the picture and the steps cast */
+  --af-frame-walnut-edge-soft: color-mix(in srgb, var(--af-frame-walnut-groove) 38%, var(--af-frame-walnut-lip-shade)); /* outer edge in shade, bottom and right: a soft turn, not a line */
+  --af-frame-walnut-step-soft: color-mix(in srgb, var(--af-frame-walnut-groove) 30%, var(--af-frame-walnut-lip-shade)); /* foot of the lip step in shade, bottom and right */
+  --af-frame-walnut-small-lip: #a06f63; /* below 160 px: the lip, lighter than the bevel */
+  --af-frame-walnut-small-bevel-end: color-mix(in srgb, var(--af-frame-walnut-small-bevel) 62%, var(--af-frame-walnut-groove)); /* below 160 px: the bevel deepens towards the picture */
+  --af-frame-walnut-small-grain: rgb(30 12 14 / 0.28); /* below 160 px: faint dark lines along the bar, the only grain a small frame carries */
+  --af-frame-walnut-small-bevel: #7a4d42; /* below 160 px: the bevel, a darker brown that reads as wood */
+  --af-frame-walnut-bevel-shade-end: color-mix(in srgb, var(--af-frame-walnut-hi) 78%, var(--af-frame-walnut-lo)); /* bevel next to the picture, top and left: it deepens towards the window */
+  --af-frame-walnut-bevel-lit-end: color-mix(in srgb, var(--af-frame-walnut-lo) 82%, var(--af-frame-walnut-hi)); /* bevel next to the picture, bottom and right */
+  --af-frame-walnut-inner-lit: color-mix(in srgb, var(--af-frame-walnut-arris) 55%, var(--af-frame-walnut-lo)); /* fine light edge where the wood meets the picture, bottom and right */
+  --af-frame-walnut-inner-shade: color-mix(in srgb, var(--af-frame-walnut-arris) 30%, var(--af-frame-walnut-hi)); /* the same edge on the top and left, softer */
+  --af-frame-walnut-sight-shade: color-mix(in srgb, var(--af-frame-walnut-groove) 55%, var(--af-frame-walnut-bevel-shade-end)); /* the bevel sinks into the sight edge before the picture, top and left */
+  --af-frame-walnut-sight-lit: color-mix(in srgb, var(--af-frame-walnut-groove) 40%, var(--af-frame-walnut-bevel-lit-end)); /* the same, bottom and right */
+  --af-frame-walnut-seam: color-mix(in srgb, var(--af-frame-walnut-groove) 30%, transparent); /* mitre joint, a soft hairline that fades into the wood */
+  --af-frame-walnut-tone-light: rgb(255 200 195 / 0.07); /* a board cut from lighter wood, laid over the profile of one bar */
+  --af-frame-walnut-tone-dark: rgb(36 16 18 / 0.12); /* a board cut from darker wood */
+  --af-frame-walnut-tone-light-soft: color-mix(in srgb, var(--af-frame-walnut-tone-light) 45%, transparent); /* the lighter board on the right bar, half as strong */
+  --af-frame-walnut-tone-dark-soft: color-mix(in srgb, var(--af-frame-walnut-tone-dark) 55%, transparent); /* the darker board on the bottom bar, half as strong */
+  --af-frame-walnut-sheen: rgb(255 224 220 / 0.2); /* satin finish catching the light from the top left, top bar across, left bar down */
+  --af-frame-walnut-grain-h: url("/artframe_studio_static/materials/walnut-grain-h.webp"); /* grain tile, scripts/make_wood_texture.py; the same file for every frame, drawn over the wood colour, so a failed load leaves plain wood */
+  --af-frame-walnut-grain-v: url("/artframe_studio_static/materials/walnut-grain-v.webp"); /* the same recipe turned, for the side bars */
+  --af-frame-walnut-ring: rgb(0 0 0 / 0.12); /* the 1 px edge outside a walnut frame, both themes (no white ring on wood) */
+  --af-frame-rabbet: rgb(0 0 0 / 0.5); /* the sliver where the recessed picture meets the wood (gallery render L 45) */
+  --af-frame-recess: rgb(0 0 0 / 0.45); /* the wood's shadow on the recessed picture, top and left */
+  --af-frame-recess-soft: color-mix(in srgb, var(--af-frame-recess) 50%, transparent); /* faint closing line, bottom and right of the picture */
+  --af-frame-cast-contact: rgb(0 0 0 / 0.28); /* frame on the wall, tight contact shadow */
+  --af-frame-cast-drop: rgb(0 0 0 / 0.22); /* frame on the wall, soft drop to the bottom right */
+  /* a swapped frame of unknown colour: an outline only, nothing filled in (no invented colour, no board) */
+  --af-frame-other: transparent;
+  --af-frame-other-hi: transparent;
+  --af-frame-other-lo: transparent;
+  --af-frame-other-line: var(--af-line-strong); /* its outline, 2 px right around the picture; dark on a wall photo */
+  --af-frame-mat: #f0f0f0; /* Gen 1 white mat board, neutral (240) */
+  --af-frame-mat-cut: rgb(0 0 0 / 0.14); /* the cut edge of the mat opening and the shadow under the frame lip */
+  /* 1 px ring outside the outer edge (never on the face), so a frame reads on a surface of its own colour */
+  --af-frame-ring: rgb(0 0 0 / 0.08);
+  --af-frame-ring-w: 1px; /* width of that edge line */
+  --af-bezel-edge: #3a3a3a;
+  /* the coloured brand mark in the toolbar (brand/icon.png): neutrals only, its six ink strip is device data in
+     brand/mark.ts. Light: a dark grey frame; dark (brand/dark_icon.png): a light grey frame, the same mat and picture */
+  --af-brand-frame: #474747;
+  --af-brand-frame-edge: #262626; /* its outer edge and corner mitres */
+  --af-brand-mat: #f5f5f5; /* mat and picture ground */
+  --af-brand-ink: #424242; /* the picture: its border, mountain, sun and the strip's outline */
+  --af-mat: var(--_ink-white); /* the panel's own white, the colour a mat really shows */
+  --af-panel-empty: var(--af-mat); /* the panel of a frame without a picture: white light */
+  --af-panel-edge: transparent; /* dark only: the line round an empty panel */
+  --af-in-flight: var(--af-strong); /* progress bar under a frame, on the page ground: black ink in light, white in dark; a wall photo sets it dark */
+  --af-stage-text: var(--_ink-black); /* ruler figures, 5.3:1 on the stage */
+  --af-stage-accent: var(--af-strong); /* selection on and around the stage: neutral, never red */
+  /* the cutting mat's grid on the stage: lighter printed lines like a real mat, neutral, low contrast so the
+     surround stays a judging grey; every cm, stronger every 5 cm, a fixed spacing until the scale is known */
+  --af-stage-grid: rgb(255 255 255 / 0.07);
+  --af-stage-grid-major: rgb(255 255 255 / 0.16);
+  --af-stage-grid-fallback: var(--af-space-6);
+  /* selection and focus on or around a picture (tiles, frames, covers): the strong neutral (black
+     ink in light, white ink in dark), never the red accent, so a red next to the picture does not
+     bias how its reds and skin read. Focus is a ring on a gap in the surface colour with a neutral
+     halo, so it reads apart from the flush 2 px selection border. focus.ts pictureFocus() applies it */
+  --af-picture-select: var(--af-strong);
+  --af-picture-focus: var(--af-strong);
+  --af-picture-focus-halo: color-mix(in srgb, var(--af-picture-focus) 18%, transparent);
+  --af-picture-focus-ring: 0 0 0 2px var(--af-surface-raised), 0 0 0 4px var(--af-picture-focus), 0 0 0 8px var(--af-picture-focus-halo);
+  --af-on-image: var(--af-text-on-image);
+  --af-on-image-edge: rgb(0 0 0 / 0.38);
+  --af-on-image-line: rgb(255 255 255 / 0.6);
+  --af-on-image-line-edge: rgb(0 0 0 / 0.18);
+  --af-on-image-scrim: rgb(0 0 0 / 0.6);
+  --af-on-image-scrim-hover: rgb(0 0 0 / 0.76);
+  --af-image-hairline: rgb(0 0 0 / 0.08); /* inset ring where an image edge is near-white */
+  --af-scrim: rgb(0 0 0 / 0.4);
+  --af-mask: #000; /* mask-image alpha only, never painted */
+
+  /* ---- 10. Elevation: one device per element. The panel is matte and unlit, so controls are flat;
+     only things that float (menus, sheets, toasts) and the frame, a physical object, cast a shadow ---- */
+  --af-shadow-rest: none;
+  --af-shadow-thumb: none;
+  --af-shadow-float: 0 2px 4px rgb(0 0 0 / 0.08), 0 8px 24px -6px rgb(0 0 0 / 0.2);
+  --af-shadow-overlay: 0 4px 8px rgb(0 0 0 / 0.08), 0 20px 48px -12px rgb(0 0 0 / 0.3);
+  --af-shadow-frame: 0 1px 2px rgb(0 0 0 / 0.24), 0 10px 22px -8px rgb(0 0 0 / 0.32);
+  --af-shadow-frame-lift: var(--af-shadow-frame);
+  --af-shadow-drag: 0 1px 3px rgb(0 0 0 / 0.2), 0 8px 16px -4px rgb(0 0 0 / 0.24), 0 22px 40px -10px rgb(0 0 0 / 0.34); /* a picture held by a drag: a contact edge and a close lift, hugging the print */
+  --af-shadow-frame-press: 0 1px 2px rgb(0 0 0 / 0.3);
+  /* rings and mixes: built from tokens only, no view mixes a colour with a literal percentage */
+  --af-ring-on-image: 0 0 0 var(--af-line-w) var(--af-on-image-edge);
+  --af-ring-hairline: inset 0 0 0 var(--af-line-w) var(--af-image-hairline); /* near-white image edge */
+  --af-ring-strong: inset 0 0 0 var(--af-line-w) var(--af-line-strong);
+  --af-ring-select: inset 0 0 0 var(--af-rule-w) var(--af-picture-select);
+  --af-ring-cutout: 0 0 0 var(--af-rule-w) var(--af-surface-raised); /* the badge cutout of a nav item */
+  --af-rule-under: inset 0 calc(-1 * var(--af-rule-w)) 0 var(--af-selected-rule);
+  --af-scrim-soft: color-mix(in srgb, var(--af-surface-ground) 92%, transparent); /* translucent layer over the page ground */
+  --af-line-on-text: color-mix(in srgb, var(--af-text) 12%, transparent);
+  --af-toast-line: color-mix(in srgb, var(--af-text-on-inverse) 12%, transparent);
+  --af-inverse-hover: color-mix(in srgb, var(--af-text-on-inverse) calc(var(--af-state-hover-opacity) * 100%), transparent); /* hover layer on an inverse surface */
+  --af-inverse-pressed: color-mix(in srgb, var(--af-text-on-inverse) calc(var(--af-state-pressed-opacity) * 100%), transparent);
+  --af-inverse-rule: color-mix(in srgb, var(--af-text-on-inverse) 24%, transparent); /* divider on an inverse surface */
+  --af-inverse-quiet: color-mix(in srgb, var(--af-text-on-inverse) 72%, transparent); /* quiet action on an inverse surface */
+  --af-inverse-danger: color-mix(in srgb, var(--af-danger) 55%, var(--af-text-on-inverse)); /* destructive action on an inverse surface */
+  --af-inverse-go-hover: color-mix(in srgb, var(--af-text-on-inverse) 88%, var(--af-surface-inverse)); /* the primary on inverse ground, hovered */
+  --af-inverse-go-pressed: color-mix(in srgb, var(--af-text-on-inverse) 80%, var(--af-surface-inverse));
+  --af-toast-press: color-mix(in srgb, var(--af-text-on-inverse) 20%, transparent);
+  --af-spinner-track: color-mix(in srgb, currentColor 28%, transparent);
+  /* the bezel of a drawn device (af-frame): outer edge, lip and mat reveal */
+  --af-bezel-w: var(--af-space-1);
+  --af-bezel-edge-w: var(--af-line-w);
+
+  /* ---- media overlays and controls ---- */
+  --af-check-size: 22px;
+  --af-check-size-narrow: var(--af-space-5);
+  --af-chip-height: var(--af-space-5);
+  --af-scrim-height: var(--af-space-12);
+
+  /* ---- 2.3 typography: one family, the face of the host. The panel is a page of Home Assistant,
+     whose chrome around it is set in Roboto; a second face next to it would read as a foreign app.
+     Inside HA the panel reads HA's own font variable; outside it (lab, tests) the system face stands in.
+     Picture titles are the same face at weight 600, never italic. ---- */
+  --af-font-ui: var(--ha-font-family-body, Roboto, Noto, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
+  --af-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --af-type-code: 400 0.8125rem/1.25rem var(--af-font-mono);
+  --af-type-page: 600 1.75rem/2.25rem var(--af-font-ui);
+  --af-type-feature: 600 1.375rem/1.875rem var(--af-font-ui);
+  --af-type-picture-lg: 600 1.375rem/1.875rem var(--af-font-ui);
+  --af-type-picture: 600 1rem/1.375rem var(--af-font-ui);
+  --af-type-title: 600 1.25rem/1.75rem var(--af-font-ui);
+  --af-type-subhead: 600 1rem/1.5rem var(--af-font-ui);
+  /* the hierarchy of panel content: page, section, sub-heading, body, meta.
+     A section heading and a sub-heading never share size and weight */
+  --af-type-section: 600 1.25rem/1.75rem var(--af-font-ui); /* heading of a section of a page or info column */
+  --af-type-sub: var(--af-type-ui-strong); /* sub-heading inside a section ("Größe", "Rahmenfarbe") */
+  --af-type-body: 400 1rem/1.5rem var(--af-font-ui);
+  --af-type-ui: 500 0.9375rem/1.375rem var(--af-font-ui);
+  --af-type-ui-strong: 600 0.9375rem/1.375rem var(--af-font-ui);
+  --af-type-meta: 400 0.8125rem/1.125rem var(--af-font-ui);
+  --af-type-meta-strong: 600 0.8125rem/1.125rem var(--af-font-ui); /* the current item of a meta sized bar */
+  --af-type-figure: 600 1.25rem/1.75rem var(--af-font-ui);
+  --af-type-caption: 500 0.75rem/1rem var(--af-font-ui); /* chip text, menu group headings, small labels; 14 px on a phone */
+  --af-type-tick: 500 0.75rem/1rem var(--af-font-ui); /* chart labels (axis ticks, scale values, column and marker labels) and keycaps: 12 px at every size, the floor */
+  --af-type-display: 600 3rem/3.375rem var(--af-font-ui); /* the onboarding hero only */
+  --af-weight-regular: 400;
+  --af-weight-medium: 500;
+  --af-weight-strong: 600;
+  --af-lh-tight: 1; /* figures and keycaps */
+  --af-track-title: 0;
+  --af-track-figure: 0;
+
+  /* ---- 2.4 spacing ---- */
+  --af-space-0: 2px;
+  --af-space-1: 4px;
+  --af-space-2: 8px;
+  --af-space-3: 12px;
+  --af-space-4: 16px;
+  --af-space-5: 20px;
+  --af-space-6: 24px;
+  --af-space-8: 32px;
+  --af-space-10: 40px;
+  --af-space-12: 48px;
+  --af-space-16: 64px;
+  --af-gutter: var(--af-space-8);
+  --af-content-max: 1440px;
+  /* space above the first and below the last element of every page (nothing touches an edge) */
+  --af-page-top: var(--af-space-8);
+  --af-page-end: var(--af-space-16);
+  --af-rail: 232px;
+  --af-side-sheet: 420px;
+  --af-toolbar-h: 56px;
+  --af-bottom-nav-h: 64px;
+  --af-control-h: 36px;
+  --af-control-h-sm: 28px;
+  --af-touch-h-sm: 36px; /* the small control height under a coarse pointer */
+  --af-control-h-lg: 44px;
+  --af-field-h: 40px;
+  --af-target-min: 44px;
+  --af-icon-size: 20px;
+  --af-icon-stroke: 1.75; /* one stroke for the one icon family; 1.5 at the 22 px phone size */
+  --af-icon-xs: 14px; /* spinner, inline status glyph */
+  --af-icon-sm: 16px; /* icon in a meta row */
+  --af-icon-lg: 24px; /* illustrative icon in an empty state */
+  --af-brand-size: var(--af-control-h-sm); /* the coloured brand mark in the toolbar, drawn on a 28 unit grid */
+  --af-row-h: 56px; /* list row with a thumbnail */
+  --af-meta-lines: 2; /* a meta line under a row title wraps to this many lines, then ends in an ellipsis */
+  --af-mark: var(--af-space-2); /* the status square, swatch, dot */
+  --af-mark-lg: var(--af-space-3); /* wall handle, timeline knob */
+  --af-handle-hit: var(--af-control-h-sm);
+  --af-thumb-xs: 32px;
+  --af-thumb-sm: 40px;
+  --af-thumb-md: 56px;
+  --af-thumb-lg: 96px;
+  --af-frame-mini: 128px;
+  --af-tile-min: 160px; /* grid column minimum */
+  --af-tile-caption: 52px; /* caption band of a wide grid tile, mirrored by SIZE.tileCaption */
+  --af-tile-max: 240px;
+  --af-drag-ghost: var(--af-tile-min); /* long side of a picture lifted by a drag (the shared drag engine), mirrored by SIZE.dragGhost */
+  --af-drag-ghost-narrow: var(--af-frame-mini); /* the same on a phone, mirrored by SIZE.dragGhostNarrow */
+  --af-drag-finger: var(--af-space-6); /* a picture dragged by a finger floats this far above it, mirrored by SIZE.dragFinger */
+  --af-drag-hover-out: var(--af-space-2); /* a picture held over a frame stands this far out of its picture area on every side, mirrored by SIZE.dragHoverOut */
+  --af-drag-seat-out: var(--af-space-4); /* the ring a picture sends out as it lands spreads this far, mirrored by SIZE.dragSeatOut */
+  --af-drag-fan: 3deg; /* the cards behind a dragged picture fan out by this turn each */
+  --af-drag-tilt: 2deg; /* a carried picture leans at most this far into the direction it moves */
+  --af-thumb-short: var(--af-space-12); /* short side of a 3:4 picture thumb (row, list) */
+  --af-thumb-long: var(--af-space-16); /* long side of that thumb */
+  --af-frame-scale-home: var(--af-tile-max); /* the home's longest frame, the base the detail and the picker scale a frame from */
+  --af-frame-scale-dock: var(--af-thumb-lg); /* the same base for a frame in a dock */
+  --af-stage-min-h: 520px; /* the frame detail's preview column never gets shorter */
+  --af-counter-w: var(--af-thumb-lg); /* the "3 of 12" position between two chevrons */
+  --af-toolbar-field-w: var(--af-tile-max); /* search field, filter and summary of a toolbar: basis and width */
+  --af-wrap-basis: var(--af-popover-min); /* a text block beside an icon or control wraps beneath it below this width */
+  --af-picker-side-w: var(--af-popover-max); /* the picker's side panel, wide layout */
+  --af-picker-side-w-medium: var(--af-tile-max); /* the same panel, medium layout */
+  --af-wizard-col-w: var(--af-dialog-sm); /* the blank frame and the steps, side by side */
+  --af-wizard-col-narrow-w: var(--af-popover-max); /* the blank frame, narrow layout */
+  --af-step-marker-w: var(--af-space-8); /* number column of a numbered step */
+  --af-measure-note: 46ch; /* one short explanatory paragraph under a caption */
+  --af-measure-help: 32ch; /* a one-line help text beside a control */
+  --af-gutter-medium: var(--af-space-6);
+  --af-gutter-narrow: var(--af-space-4);
+  --af-section-gap: var(--af-space-12); /* between page sections */
+  --af-card-pad: var(--af-space-5); /* inside a card */
+  --af-row-pad-y: var(--af-space-3); /* vertical padding of a list row */
+  /* alignment contract: one grid for every list, rail and menu */
+  --af-row-inset: var(--af-space-4); /* row edge to its icon or text; a rail hangs by it so its text meets the page edge */
+  --af-lead-w: var(--af-icon-size); /* the icon column of a row */
+  --af-lead-gap: var(--af-space-3); /* icon column to label */
+  --af-head-gap: var(--af-space-8); /* page title block to the first group of the page */
+  --af-group-gap: var(--af-space-4); /* between two groups of a list, above the group heading */
+  --af-group-head-gap: var(--af-space-1); /* group heading or hint to its first row */
+  /* rhythm of the sections of an info column: one source, no section adds
+     its own margins */
+  --af-info-gap: var(--af-space-6); /* last content to the divider, and the divider to the next section heading */
+  --af-info-head-gap: var(--af-space-3); /* section heading to its first content (half the space above it) */
+  --af-info-flow: var(--af-space-4); /* content block to content block inside a section, sub-group to sub-group */
+  --af-info-sub-gap: var(--af-space-2); /* sub-heading to its content, lines inside a sub-group */
+  --af-disclosure-h: var(--af-target-min); /* the row of a disclosure */
+  --af-button-pad-x: var(--af-space-3); /* every button of a size, any variant, with or without icon */
+  /* fields: one padding, one height per kind, the text never moves between
+     rest, hover and focus */
+  --af-field-pad-x: var(--af-space-3); /* text field and value field: box edge to text */
+  --af-field-pad-tight: var(--af-space-1); /* a number field with minus and plus buttons at its edges */
+  --af-field-pad-inline: var(--af-space-2); /* an in-place field (a title renamed where it stands) */
+  --af-field-pad-block: var(--af-space-1); /* its padding above and below the line */
+  --af-value-h: var(--af-control-h);
+  --af-figure-w: 1ch; /* one tabular figure: a value field is this times its chars wide */ /* a value field (a number with its unit) beside buttons of the md size */
+  --af-underline-offset: var(--af-space-1); /* the hover underline of a text link and a text row */
+  --af-count-gap: var(--af-space-2); /* a count after its label (place tabs, filters): the space between them */
+  --af-text-action-gap: var(--af-space-2); /* a text action (af-button variant link) under the text it belongs to */
+  --af-inset-top: max(var(--af-space-4), var(--af-safe-top));
+  --af-inset-bottom: max(var(--af-space-4), var(--af-safe-bottom));
+  --af-inset-left: max(var(--af-space-4), var(--af-safe-left));
+  --af-inset-right: max(var(--af-space-4), var(--af-safe-right));
+  --af-fade-edge: var(--af-space-8); /* edge fade of a horizontal scroller */
+  --af-dialog-sm: var(--af-side-sheet);
+  --af-measure: 560px; /* empty state, dialog default, prose column */
+  --af-statement-max: 520px; /* the statement column of a page state (headline, text, causes, actions) */
+  --af-object-gap: var(--af-space-16); /* between the object and the statement of a page state, wide */
+  --af-dialog-lg: 720px;
+  --af-dialog-xl: 960px;
+  --af-popover-min: 200px;
+  --af-popover-max: 320px;
+  --af-search-max: 360px;
+  --af-grabber-w: 36px; /* the drag handle of a bottom sheet, whatever the touch size of controls */
+  --af-tooltip-max: 240px;
+  --af-toast-max: 480px;
+  --af-ticket-w: 360px;
+  --af-dock-min: 260px;
+  --af-dock-max: 600px;
+  --af-dock-time-w: 4ch; /* the elapsed time column of a dock row, a figure width and not a scale step */
+  --af-dock-time-w-bar: 3ch; /* the same inside the compact bar */
+  --af-dock-bar-narrow-h: 52px; /* the narrow dock bar above the bottom navigation */
+  --af-dock-thumb-narrow-w: 28px;
+  --af-dock-thumb-narrow-h: 36px;
+  --af-ticket-thumb-w: 44px; /* ticket picture */
+  --af-ticket-thumb-h: 58px;
+  --af-ticket-usually-max: 12ch; /* narrow ticket: the "usually" sentence wraps at this width */
+  --af-ticket-figure-min: 9ch; /* the elapsed figure keeps this minimum width (tabular), it fits a 390 ticket */
+  --af-receipt-h: var(--af-space-10); /* the receipt line of a finished ticket, not a control */
+  --af-scroll-fade-h: 28px; /* fade at the edge of a scrolling sheet body */
+  --af-sweep-track-share: 22%; /* frame sweep: share of the line colour in its track */
+  --af-arrival-shade: rgb(0 0 0 / 0.24); /* the shade a delivery band casts on the old picture below its edge */
+  --af-skeleton-line: 1.125rem; /* one meta line of text */
+  --af-skeleton-line-lg: 1.375rem; /* one picture title line */
+  --af-skeleton-title-w: 220px;
+  --af-skeleton-title-h: 2.125rem;
+  --af-skeleton-thumb-h: 52px; /* list row picture placeholder */
+  --af-chart-h: 120px;
+
+  /* ---- 2.5 radii, borders (borders and shadows are in sections 4 and 11) ---- */
+  --af-radius-0: 0;
+  --af-radius-xs: 2px;
+  --af-radius-sm: 4px;
+  --af-radius-md: 6px;
+  --af-radius-lg: 14px; /* top of the mobile bottom sheet only */
+  --af-radius-round: 50%; /* round things only: switch thumb, spinner, focal handle, step dots */
+
+  /* ---- 2.6 z-layers ---- */
+  --af-z-behind: -1; /* behind its own container's content, e.g. the wall cast of a frame */
+  --af-z-base: 0;
+  --af-z-raised: 1;
+  --af-z-sticky: 10;
+  --af-z-wall-ui: 20;
+  --af-z-toolbar: 30;
+  --af-z-selection-bar: 40;
+  --af-z-dock: 45;
+  --af-z-popover: 50;
+  --af-z-scrim: 55; /* the scrim under a popover that turned into a bottom sheet */
+  --af-z-sheet: 60;
+  --af-z-dialog: 70;
+  --af-z-toast: 80;
+  --af-z-tooltip: 90;
+  --af-z-drag: 95;
+  --af-z-present: 100;
+  /* inside one component (its host isolates): 1 image, 2 overlay chips, 3 selection ring, 4 handles,
+     5 sticky bar inside the element, 6 floating control or message, 7 state cover, 8 banner above a cover */
+  --af-z-local-1: 1;
+  --af-z-local-2: 2;
+  --af-z-local-3: 3;
+  --af-z-local-4: 4;
+  --af-z-local-5: 5;
+  --af-z-local-6: 6;
+  --af-z-local-7: 7;
+  --af-z-local-8: 8;
+
+  /* ---- 2.7 safe areas ---- */
+  --af-safe-top: env(safe-area-inset-top, 0px);
+  --af-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --af-safe-left: env(safe-area-inset-left, 0px);
+  --af-safe-right: env(safe-area-inset-right, 0px);
+
+  /* ---- 3.1 motion ---- */
+  --af-dur-press: 90ms;
+  --af-dur-fast: 140ms;
+  --af-dur-base: 200ms;
+  --af-dur-slow: 280ms;
+  --af-dur-color: 300ms;
+  --af-dur-image: 320ms;
+  --af-dur-sweep: 560ms;
+  --af-dur-exit: 150ms;
+  --af-dur-shimmer: 1400ms;
+  --af-dur-spin: 700ms;
+
+  font-family: var(--af-font-ui);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  color: var(--af-text);
+  color-scheme: light;
+  isolation: isolate;
+  contain: layout paint;
+}
+
+/* Dark: Home Assistant's dark theme greys (#111111 ground, #1c1c1c cards). #111111 is on the list of
+   template near-blacks; it is kept because it is HA's own value and the panel must not show a seam
+   next to HA's dark sidebar. It carries no tint. The red ink is lifted to a lighter red of the same
+   hue for text, rings and switches. */
+:host([dark]) {
+  --af-surface-ground: #111111;
+  --af-surface-raised: #1c1c1c;
+  --af-surface-sunken: #0a0a0a;
+  --af-surface-overlay: #262626;
+  /* a wall light enough that the black bezel and its lit edge read as an object on it */
+  --af-surface-wall: #333333;
+  --af-surface-wall-hi: #3d3d3d;
+  --af-surface-stage: #303030;
+  --af-surface-present: var(--_ink-black);
+  --af-surface-inverse: #f2f2f2;
+
+  --af-text: #e6e6e6;
+  --af-text-2: #bdbdbd;
+  --af-text-3: #a3a3a3;
+  --af-text-on-inverse: #212121;
+  --af-text-on-present-2: #a6a6a6;
+
+  --af-line: #333333;
+  --af-line-strong: #7a7a7a;
+
+  --af-accent: #c8262c;
+  --af-accent-hover: #d6353a;
+  --af-accent-pressed: #a01c21;
+  --af-accent-text: #ff6b61;
+  --af-accent-on-inverse: var(--_ink-red);
+
+  --af-strong: #f2f2f2; /* the white ink as the strong fill */
+  --af-strong-hover: var(--_ink-white);
+  --af-strong-pressed: #d4d4d4;
+  --af-text-on-strong: var(--_ink-black);
+
+  --af-primary: #d6d6d6; /* a dimmed white, black label 14.6:1, never brighter than the picture's lights */
+  --af-primary-hover: #e6e6e6;
+  --af-primary-pressed: #bdbdbd;
+  --af-text-on-primary: var(--_ink-black);
+  --af-destructive: #c8262c; /* white label 5.6:1 */
+  --af-destructive-hover: #d6353a;
+  --af-destructive-pressed: #a01c21;
+  --af-destructive-text: #ff6b61; /* 6.3:1 on #1c1c1c */
+  --af-text-on-destructive: var(--_ink-white);
+
+  --af-state-layer: var(--_ink-white);
+  --af-state-hover-opacity: 0.08;
+  --af-state-pressed-opacity: 0.14;
+  --af-hover: color-mix(in srgb, var(--_ink-white) 8%, var(--af-surface-raised));
+  --af-pressed: color-mix(in srgb, var(--_ink-white) 14%, var(--af-surface-raised));
+  --af-selected-wash: color-mix(in srgb, var(--_ink-white) 10%, var(--af-surface-raised));
+  --af-place-mark: #d6353a; /* the deeper panel red, not the coral text red: 3.6:1 on cards, 4.0:1 on the ground */
+  --af-switch-on: var(--af-accent-text); /* the fill red is 3:1 on cards, too weak for an on state */
+
+  --af-success: #6cbd8c;
+  --af-success-text: #6cbd8c;
+  --af-text-on-success: var(--_ink-black);
+  --af-warning: var(--_ink-yellow);
+  --af-warning-edge: var(--_ink-yellow);
+  --af-warning-text: var(--af-text); /* a light yellow is cream as text: the square carries the ink */
+  --af-warning-wash: var(--af-surface-overlay);
+  --af-danger-wash: var(--af-surface-overlay);
+  --af-danger: var(--af-accent-text); /* the coral red text ink; measured 6.8:1 on the dark ground, 5.4:1 on overlay, black on it 7.5:1 */
+  --af-danger-text: var(--af-accent-text);
+  --af-text-on-danger: var(--_ink-black);
+  --af-danger-hover: color-mix(in srgb, var(--af-danger) 88%, var(--_ink-white));
+  --af-danger-pressed: color-mix(in srgb, var(--af-danger) 80%, var(--_ink-black));
+  /* chart kinds on the dark card: status 7.5:1, command 3.6:1, confirm 15.2:1 */
+  --af-chart-status: #6cbd8c;
+  --af-chart-command: #d6353a;
+  --af-chart-reserve: color-mix(in srgb, var(--af-chart-command) 40%, var(--af-surface-raised));
+  --af-panel-empty: var(--af-surface-ground); /* the panel of a frame without a picture is the room's own ground, never a grey fill */
+  --af-panel-edge: var(--af-line-strong); /* the one line that draws the edge of that panel inside the bezel */
+
+  --af-bezel-edge: #5c5c5c; /* lit edge of the editor's frame previews on the dark wall */
+  --af-brand-frame: #d9d9d9; /* the brand mark's light frame (brand/dark_icon.png) */
+  --af-brand-frame-edge: #9e9e9e;
+  --af-frame-ring: rgb(255 255 255 / 0.5); /* outside the face: the lit edge of the black aluminium, 3 : 1 against the face on the dark stage */
+  --af-frame-ring-w: 2px; /* a 1 px edge vanishes on a small card, so the white mat read as a digital border */
+  --af-stage-text: #d9d9d9;
+  --af-stage-grid: rgb(255 255 255 / 0.045);
+  --af-stage-grid-major: rgb(255 255 255 / 0.1);
+  --af-scrim: rgb(0 0 0 / 0.62);
+
+  --af-shadow-float: 0 2px 4px rgb(0 0 0 / 0.4), 0 10px 28px -6px rgb(0 0 0 / 0.6);
+  --af-shadow-overlay: 0 4px 8px rgb(0 0 0 / 0.4), 0 24px 56px -12px rgb(0 0 0 / 0.7);
+  --af-shadow-frame: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 26px -8px rgb(0 0 0 / 0.7);
+  --af-frame-cast-contact: rgb(0 0 0 / 0.6); /* dark ground: the cast must still read */
+  --af-frame-cast-drop: rgb(0 0 0 / 0.55);
+  --af-frame-walnut-ring: rgb(0 0 0 / 0.35); /* wood is lighter than the dark ground: a dark edge, never the white aluminium ring */
+  --af-shadow-drag: 0 1px 2px rgb(0 0 0 / 0.5), 0 6px 14px -2px rgb(0 0 0 / 0.45), 0 20px 36px -8px rgb(0 0 0 / 0.65);
+  --af-shadow-frame-press: 0 1px 2px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+/* Mobile values apply when the panel is narrow (< 600 px, measured on the panel itself). */
+:host([size="narrow"]) {
+  --af-gutter: var(--af-space-4);
+  --af-page-top: var(--af-space-4);
+  --af-page-end: var(--af-space-12);
+  --af-type-page: 600 1.5rem/2rem var(--af-font-ui);
+  --af-type-feature: 600 1.25rem/1.75rem var(--af-font-ui);
+  --af-type-picture-lg: 600 1.25rem/1.75rem var(--af-font-ui);
+  --af-type-ui: 500 1rem/1.5rem var(--af-font-ui);
+  --af-type-ui-strong: 600 1rem/1.5rem var(--af-font-ui);
+  /* nothing a phone reader needs is under 14 px: secondary lines, field units, tab labels, chips */
+  --af-type-meta: 400 0.875rem/1.25rem var(--af-font-ui);
+  --af-type-meta-strong: 600 0.875rem/1.25rem var(--af-font-ui);
+  --af-type-caption: 500 0.875rem/1.25rem var(--af-font-ui);
+  --af-control-h: 44px;
+  --af-control-h-sm: var(--af-touch-h-sm);
+  --af-field-h: 44px;
+  --af-icon-size: 22px;
+  --af-icon-stroke: 1.5;
+  --af-section-gap: var(--af-space-8);
+  --af-card-pad: var(--af-space-4);
+  --af-type-display: 600 2.25rem/2.625rem var(--af-font-ui);
+  --af-tile-gap: var(--af-space-0);
+  --af-tile-row-gap: var(--af-space-0);
+  --af-tile-select-inset: var(--af-space-1);
+  --af-wall-label-gap: var(--af-space-1);
+  --af-wall-label-max: 14rem;
+  --af-wall-mark-size: var(--af-space-2);
+  --af-tl-row: var(--af-target-min);
+  --af-object-gap: var(--af-space-6);
+}
+:host([size="medium"]) {
+  --af-gutter: var(--af-space-6);
+  --af-page-top: var(--af-space-6);
+  --af-tl-name: 128px;
+  --af-tl-fig: 120px;
+  --af-object-gap: var(--af-space-10);
+}
+/* Reduced motion: every state change still eases its colour and opacity, but nothing that uses the
+   shared state transition moves. Components with their own transform transitions turn those off themselves. */
+@media (prefers-reduced-motion: reduce) {
+  :host {
+    --af-state-transition:
+      color var(--af-dur-state) var(--af-ease-state),
+      background-color var(--af-dur-state) var(--af-ease-state),
+      border-color var(--af-dur-state) var(--af-ease-state),
+      opacity var(--af-dur-state) var(--af-ease-state);
+  }
+}

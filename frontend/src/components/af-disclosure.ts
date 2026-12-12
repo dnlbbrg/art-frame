@@ -1,0 +1,120 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import { property } from "lit/decorators.js";
+import { customElement } from "../define";
+import { AfElement, baseStyles } from "../styles/base";
+import "./af-icon";
+
+/** Disclosure with a height animation (grid rows 0fr to 1fr, no layout thrash). */
+@customElement("af-disclosure")
+export class AfDisclosure extends AfElement {
+  static override styles = [
+    baseStyles,
+    css`
+      :host {
+        display: block;
+        border-top: var(--af-border);
+      }
+      button {
+        display: flex;
+        align-items: center;
+        gap: var(--af-space-2);
+        width: 100%;
+        min-height: var(--af-disclosure-h);
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--af-text);
+        font: var(--af-type-ui-strong);
+        text-align: left;
+        cursor: pointer;
+        transition: var(--af-state-transition);
+      }
+      /* a text row: the label underlines on hover, never the accent ink (one cue) */
+      button {
+        text-decoration: underline var(--af-line-w) transparent;
+        text-underline-offset: var(--af-underline-offset);
+      }
+      @media (hover: hover) {
+        button:hover {
+          text-decoration-color: currentColor;
+        }
+      }
+      button:active {
+        background-color: var(--af-layer-pressed);
+      }
+      af-icon {
+        margin-left: auto;
+        color: var(--af-text-2);
+        transition: transform var(--af-dur-base) var(--af-ease-std);
+      }
+      :host([open]) af-icon {
+        transform: rotate(180deg);
+      }
+      .panel {
+        display: grid;
+        grid-template-rows: 0fr;
+        visibility: hidden;
+        transition:
+          grid-template-rows var(--af-dur-base) var(--af-ease-std),
+          visibility 0s var(--af-ease-linear) var(--af-dur-base);
+      }
+      :host([open]) .panel {
+        grid-template-rows: 1fr;
+        visibility: visible;
+        transition-delay: 0s;
+      }
+      /* row: a full width header row with a meta line before the chevron */
+      :host([variant="row"]) button {
+        border-bottom: var(--af-border);
+      }
+      .meta {
+        margin-left: auto;
+        color: var(--af-text-2);
+        font: var(--af-type-meta);
+      }
+      .meta + af-icon {
+        margin-left: 0;
+      }
+      /* inline: a text toggle ("Warum?") in the flow of a sentence */
+      :host([variant="inline"]) button {
+        display: inline-flex;
+        width: auto;
+        min-height: 0;
+        color: var(--af-text-2);
+        font: var(--af-type-meta);
+      }
+      :host([variant="inline"]) af-icon {
+        --af-icon-px: var(--af-icon-xs);
+        margin-left: var(--af-space-1);
+      }
+      .inner {
+        min-height: 0;
+        overflow: hidden;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .panel,
+        af-icon {
+          transition: none;
+        }
+      }
+    `,
+  ];
+
+  @property() heading = "";
+  @property({ type: Boolean, reflect: true }) open = false;
+  /** `row` adds a hairline and the `meta` slot, `inline` is a small text toggle. */
+  @property({ reflect: true }) variant: "default" | "row" | "inline" = "default";
+
+  override render(): TemplateResult {
+    return html`<button type="button" aria-expanded=${String(this.open)} @click=${() => (this.open = !this.open)}>
+        <span>${this.heading}</span>${this.variant === "row" ? html`<span class="meta"><slot name="meta"></slot></span>` : nothing}<af-icon name="chevron-down"></af-icon>
+      </button>
+      <div class="panel" ?inert=${!this.open}><div class="inner"><slot></slot></div></div>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "af-disclosure": AfDisclosure;
+  }
+}

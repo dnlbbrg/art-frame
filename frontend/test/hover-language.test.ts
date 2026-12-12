@@ -1,0 +1,72 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from "vitest";
+import { AfFilterRegister } from "../src/components/af-filter-register";
+import { AfFrameTargets } from "../src/components/af-frame-targets";
+import { AfThemeHint } from "../src/components/af-theme-hint";
+import { AfFrameUnit } from "../src/views/frames/frame-unit";
+import { AfFrameDetail } from "../src/views/frames/frame-detail";
+
+const cssOf = (styles: unknown): string =>
+  [styles]
+    .flat(Infinity)
+    .map((s) => (s as { cssText?: string }).cssText ?? "")
+    .join("\n")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\s+/g, " ");
+
+/** Every rule as [selector, body], with the at-rule it sits in ("" at top level). */
+const rules = (css: string): { media: string; sel: string; body: string }[] => {
+  const out: { media: string; sel: string; body: string }[] = [];
+  let media = "";
+  for (const m of css.matchAll(/(@media [^{]+)\{|([^{}]+)\{([^{}]*)\}|\}/g)) {
+    if (m[1]) media = m[1].trim();
+    else if (m[2] !== undefined) out.push({ media, sel: m[2].trim(), body: m[3]!.trim() });
+    else media = "";
+  }
+  return out;
+};
+const hoverRules = (css: string) => rules(css).filter((r) => /:hover/.test(r.sel));
+
+const cases: [string, unknown][] = [
+  ["af-filter-register", AfFilterRegister.styles],
+  ["af-frame-targets", AfFrameTargets.styles],
+  ["af-theme-hint", AfThemeHint.styles],
+  ["frame-unit", AfFrameUnit.styles],
+  ["frame-detail", AfFrameDetail.styles],
+];
+
+/* One hover cue per element. Rows and buttons take a tint or an indicator; a text link inside or
+   under prose ("Diashow anlegen") takes its underline and nothing else. */
+describe("hover language: one cue, a tint or indicator, an underline only on a text link", () => {
+  it.each(cases)("%s: hover rules sit in (hover: hover) and only a text link touches text-decoration", (_n, styles) => {
+    const hovers = hoverRules(cssOf(styles));
+    expect(hovers.length).toBeGreaterThan(0);
+    for (const r of hovers) {
+      // frame-detail has older, unrelated hover rules outside the media query: only the ones this change owns are held to it
+      if (_n !== "frame-detail" || /inline-link/.test(r.sel)) expect(r.media, r.sel).toBe("@media (hover: hover)");
+      if (/inline-link/.test(r.sel)) expect(r.body, r.sel).toBe("text-decoration-color: currentColor;");
+      else expect(r.body, r.sel).not.toMatch(/text-decoration/);
+    }
+  });
+
+  it("the filter register hover shows a neutral 2 px bar, hidden at rest", () => {
+    const css = cssOf(AfFilterRegister.styles);
+    expect(css).toMatch(/\.inline button::after \{[^}]*height: var\(--af-mark-w\);[^}]*background: var\(--af-mark-preview\);[^}]*opacity: 0;/);
+    expect(hoverRules(css).some((r) => /::after/.test(r.sel) && /opacity: 1/.test(r.body))).toBe(true);
+    expect(css).not.toMatch(/text-decoration/);
+  });
+
+  it("rows and text buttons take the state layer on hover", () => {
+    const has = (styles: unknown, sel: RegExp) =>
+      hoverRules(cssOf(styles)).some((r) => sel.test(r.sel) && /background-color: var\(--af-layer-hover(-soft)?\)/.test(r.body));
+    expect(has(AfFrameTargets.styles, /\.row:hover$/)).toBe(true);
+    expect(has(AfThemeHint.styles, /\.take:hover/)).toBe(true);
+    expect(has(AfFrameUnit.styles, /\.unit:hover::before/)).toBe(true);
+    expect(has(AfFrameDetail.styles, /\.inline-link:hover/)).toBe(false);
+  });
+
+  it("a link in a sentence rests with a grey underline that takes the ink on hover, so nothing moves", () => {
+    const css = cssOf(AfFrameDetail.styles);
+    expect(css).toMatch(/\.inline-link \{[^}]*text-decoration: underline;[^}]*text-decoration-color: var\(--af-line-strong\);[^}]*text-underline-offset: var\(--af-underline-offset\);/);
+  });
+});

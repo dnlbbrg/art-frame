@@ -1,0 +1,19 @@
+{
+ "resultCode": 100,
+ "data": {
+  "urlExpires": 1200,
+  "images": [
+   {
+    "id": 158416,
+    "angle": 90,
+    "status": 1,
+    "imageIndex": 1375,
+    "mainImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000003/main/main_1796901390485.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "thumbnailImageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000003/thumbnail/thumbnail_1796901390485.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+    "imageUniqueId": "",
+    "fileTitle": "Sample picture title",
+    "fileDesc": "Sample artist (1851)\n\nSample description of the picture."
+   }
+  ]
+ }
+}

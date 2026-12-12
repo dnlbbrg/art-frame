@@ -1,0 +1,18 @@
+# Release archives (git archive, GitHub source zips) carry only what Home Assistant and HACS need:
+# custom_components/, hacs.json, README, LICENSE. Sources, tests and tooling stay in the repository.
+# Leading slash: anchored at the root, so custom_components/artframe_studio/frontend/ (the bundle) stays.
+/tests/ export-ignore
+/frontend/ export-ignore
+/docs/ export-ignore
+/scripts/ export-ignore
+/quality/ export-ignore
+/.githooks/ export-ignore
+/.github/ export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/.gitleaks.toml export-ignore
+/pyproject.toml export-ignore
+/requirements_test.txt export-ignore
+
+# The committed panel bundle is build output (collapsed in GitHub diffs). No -diff: patches of it must still apply.
+custom_components/artframe_studio/frontend/** linguist-generated

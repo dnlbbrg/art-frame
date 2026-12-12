@@ -1,0 +1,28 @@
+{
+  "_doc": "Budgets read by frontend/scripts/check-bundle.mjs and frontend/scripts/check-size.mjs. Bundle budgets are the measured value plus ratchet_percent. Raise a budget only with a measured reason in the commit body; lower it when a measurement drops.",
+  "measured_on": "2026-12-12",
+  "ratchet_percent": 5,
+  "bundle": {
+    "_doc": "gzip is zlib level 9 per .js file; entry is the chunk artframe-studio.js imports, chunk is every other .js file, total_raw is all .js files together in bytes",
+    "entry_gzip": {
+      "measured": 120076,
+      "budget": 126080
+    },
+    "chunk_gzip": {
+      "measured": 58918,
+      "budget": 61864
+    },
+    "total_raw": {
+      "measured": 1545162,
+      "budget": 1622421
+    }
+  },
+  "runtime_packages_frontend": {
+    "_doc": "non-dev entries of frontend/package-lock.json (lit, lucide, floating-ui and their dependencies)",
+    "budget": 11
+  },
+  "runtime_packages_python": {
+    "_doc": "requirements in custom_components/artframe_studio/manifest.json; Home Assistant installs them on the user's machine",
+    "budget": 0
+  }
+}

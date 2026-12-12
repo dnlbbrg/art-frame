@@ -1,0 +1,131 @@
+{
+  "base": "/artframe_studio_static/demo",
+  "credit": {
+    "name": "Daniel Boberg",
+    "url": "https://unsplash.com/",
+    "site": "Unsplash",
+    "source_url": "https://unsplash.com/"
+  },
+  "pictures": [
+    {
+      "slug": "geranien-vor-dem-restaurant",
+      "title": "Geranien vor dem Restaurant",
+      "avg": "#a7999a",
+      "landscape": false
+    },
+    {
+      "slug": "strandpavillon-mit-uhrturm",
+      "title": "Strandpavillon mit Uhrturm",
+      "avg": "#bab4ad",
+      "landscape": false
+    },
+    {
+      "slug": "weisse-haeuserzeile",
+      "title": "Weiße Häuserzeile",
+      "avg": "#858283",
+      "landscape": true
+    },
+    {
+      "slug": "wellen-im-sand",
+      "title": "Wellen im Sand",
+      "avg": "#b08c6e",
+      "landscape": true
+    },
+    {
+      "slug": "balkone-im-blau",
+      "title": "Balkone im Blau",
+      "avg": "#69707b",
+      "landscape": false
+    },
+    {
+      "slug": "hof-auf-ameland",
+      "title": "Hof auf Ameland",
+      "avg": "#b5c2ce",
+      "landscape": false
+    },
+    {
+      "slug": "weg-durchs-gras",
+      "title": "Weg durchs Gras",
+      "avg": "#786f5a",
+      "landscape": true
+    },
+    {
+      "slug": "strandhuetten",
+      "title": "Strandhütten",
+      "avg": "#929394",
+      "landscape": true
+    },
+    {
+      "slug": "zwei-gaense",
+      "title": "Zwei Gänse",
+      "avg": "#d3d5d6",
+      "landscape": false
+    },
+    {
+      "slug": "picknicktisch-in-den-duenen",
+      "title": "Picknicktisch in den Dünen",
+      "avg": "#cac8c8",
+      "landscape": false
+    },
+    {
+      "slug": "zwei-kakteen",
+      "title": "Zwei Kakteen",
+      "avg": "#c8c9c9",
+      "landscape": true
+    },
+    {
+      "slug": "runde-oeffnung",
+      "title": "Runde Öffnung",
+      "avg": "#191615",
+      "landscape": false
+    },
+    {
+      "slug": "buchs-im-pflanzkuebel",
+      "title": "Buchs im Pflanzkübel",
+      "avg": "#b0a993",
+      "landscape": false
+    },
+    {
+      "slug": "goldring",
+      "title": "Goldring",
+      "avg": "#dad5cb",
+      "landscape": true
+    },
+    {
+      "slug": "baum-unter-dem-ring",
+      "title": "Baum unter dem Ring",
+      "avg": "#1e1e1c",
+      "landscape": true
+    },
+    {
+      "slug": "parkdeck",
+      "title": "Parkdeck",
+      "avg": "#444742",
+      "landscape": false
+    },
+    {
+      "slug": "krokodil-im-pool",
+      "title": "Krokodil im Pool",
+      "avg": "#71cfdb",
+      "landscape": true
+    },
+    {
+      "slug": "drachen-im-blau",
+      "title": "Drachen im Blau",
+      "avg": "#5f93b4",
+      "landscape": false
+    },
+    {
+      "slug": "feld-aus-der-naehe",
+      "title": "Feld aus der Nähe",
+      "avg": "#6a7524",
+      "landscape": true
+    },
+    {
+      "slug": "gelbe-fassade",
+      "title": "Gelbe Fassade",
+      "avg": "#9e7e1d",
+      "landscape": false
+    }
+  ]
+}

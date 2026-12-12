@@ -1,0 +1,190 @@
+show_image:
+  target: &frame_target
+    entity:
+      integration: artframe_studio
+  fields:
+    place_id:
+      selector:
+        text:
+    image_id:
+      selector:
+        text:
+    media_content_id:
+      selector:
+        media:
+          accept:
+            - image/*
+    url:
+      selector:
+        text:
+    fit:
+      default: cover
+      selector:
+        select:
+          translation_key: fit
+          options:
+            - cover
+            - contain
+
+show_random:
+  target: *frame_target
+  fields:
+    place_id:
+      selector:
+        text:
+    album_id:
+      required: true
+      selector:
+        text:
+    fit:
+      default: cover
+      selector:
+        select:
+          translation_key: fit
+          options:
+            - cover
+            - contain
+
+show_temporarily:
+  target: *frame_target
+  fields:
+    place_id:
+      selector:
+        text:
+    image_id:
+      selector:
+        text:
+    media_content_id:
+      selector:
+        media:
+          accept:
+            - image/*
+    url:
+      selector:
+        text:
+    fit:
+      default: cover
+      selector:
+        select:
+          translation_key: fit
+          options:
+            - cover
+            - contain
+    duration:
+      required: true
+      default:
+        minutes: 30
+      selector:
+        duration:
+
+restore:
+  target: *frame_target
+  fields:
+    place_id:
+      selector:
+        text:
+
+next:
+  target: *frame_target
+  fields:
+    place_id:
+      selector:
+        text:
+
+previous:
+  target: *frame_target
+  fields:
+    place_id:
+      selector:
+        text:
+
+import_media:
+  fields:
+    media_content_id:
+      selector:
+        media:
+          accept:
+            - image/*
+    url:
+      selector:
+        text:
+    album_id:
+      selector:
+        text:
+    title:
+      selector:
+        text:
+
+start_rotation:
+  target: *frame_target
+  fields:
+    place_id:
+      selector:
+        text:
+    album_id:
+      required: true
+      selector:
+        text:
+    interval_minutes:
+      default: 60
+      selector:
+        number:
+          min: 15
+          max: 1440
+          step: 1
+          mode: box
+          unit_of_measurement: min
+    order:
+      default: shuffle
+      selector:
+        select:
+          translation_key: order
+          options:
+            - shuffle
+            - sequential
+    quiet_hours_start:
+      selector:
+        time:
+    quiet_hours_end:
+      selector:
+        time:
+
+stop_rotation:
+  target: *frame_target
+  fields:
+    place_id:
+      selector:
+        text:
+
+delete_from_frame:
+  target: *frame_target
+  fields:
+    place_id:
+      selector:
+        text:
+    which:
+      required: true
+      selector:
+        select:
+          translation_key: which
+          options:
+            - oldest
+            - newest
+            - random
+
+sleep:
+  target: *frame_target
+  fields:
+    place_id:
+      selector:
+        text:
+    until:
+      selector:
+        datetime:
+
+wake:
+  target: *frame_target
+  fields:
+    place_id:
+      selector:
+        text:

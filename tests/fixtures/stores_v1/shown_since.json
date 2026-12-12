@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "artframe_studio.shown_since",
+  "data": {
+    "AA0000000001": {
+      "object_key": "u/1/obj.jpg",
+      "shown_since": "2026-12-01T09:30:00+00:00"
+    }
+  }
+}

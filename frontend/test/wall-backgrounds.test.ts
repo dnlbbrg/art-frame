@@ -1,0 +1,50 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from "vitest";
+import type { BackgroundEntry } from "../src/api/contract";
+import type { AfThumb } from "../src/components/af-thumb";
+import { AfWallBackgrounds } from "../src/views/wall/wall-panels";
+
+const walls: BackgroundEntry[] = ["a", "b"].map((id) => ({ id, name: `Wall ${id}`, shipped: true, url: "data:image/gif;base64,R0lGODlhAQABAAAAACw=", default_slots: [] }));
+
+afterEach(() => (document.body.innerHTML = ""));
+
+async function mount(value: string): Promise<{ el: AfWallBackgrounds; thumbs: AfThumb[] }> {
+  const el = document.createElement("af-wall-backgrounds") as AfWallBackgrounds;
+  el.backgrounds = walls;
+  el.value = value;
+  document.body.append(el);
+  await el.updateComplete;
+  const thumbs = [...el.shadowRoot!.querySelectorAll<AfThumb>("af-thumb")];
+  await Promise.all(thumbs.map((t) => t.updateComplete));
+  return { el, thumbs };
+}
+
+describe("wall background choice on the shared option tile (af-thumb radio)", () => {
+  it.each(["a", "b", ""])("marks only the selected wall (value %j) as checked", async (value) => {
+    const { thumbs } = await mount(value);
+    expect(thumbs.map((t) => t.getAttribute("role"))).toEqual(["radio", "radio"]);
+    expect(thumbs.map((t) => t.getAttribute("aria-checked"))).toEqual(walls.map((w) => String(w.id === value)));
+  });
+
+  it("is one radiogroup with one tab stop, and focus does not select", async () => {
+    const { el, thumbs } = await mount("b");
+    expect(el.shadowRoot!.querySelector('[role="radiogroup"]')).not.toBeNull();
+    expect(thumbs.map((t) => t.tabIndex)).toEqual([-1, 0]);
+    thumbs[0]!.focus();
+    expect(thumbs[0]!.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("fires af-change with the wall id on click and names the wall under the picture", async () => {
+    const { el, thumbs } = await mount("a");
+    const seen: string[] = [];
+    el.addEventListener("af-change", (e) => seen.push((e as CustomEvent<string>).detail));
+    thumbs[1]!.click();
+    expect(seen).toEqual(["b"]);
+    expect(thumbs[1]!.querySelector('[slot="caption"]')?.textContent).toBe("Wall b");
+  });
+
+  it("draws no ring, check or hover layer of its own: the tile brings them", async () => {
+    const css = ([] as unknown[]).concat(AfWallBackgrounds.styles).map((s) => (s as { cssText?: string }).cssText ?? "").join("");
+    expect(css).not.toMatch(/\.thumb\b|\.tick/);
+  });
+});

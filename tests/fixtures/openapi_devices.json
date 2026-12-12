@@ -1,0 +1,37 @@
+{
+ "statusCode": 100,
+ "body": {
+  "deviceList": [
+   {
+    "deviceId": "AA0000000003",
+    "deviceName": "Gen 2 Living Room",
+    "deviceType": "AI Art Frame 2",
+    "enableCloudService": true,
+    "hubDeviceId": ""
+   },
+   {
+    "deviceId": "AA0000000001",
+    "deviceName": "Gen 1 Office",
+    "deviceType": "AI Art Frame",
+    "enableCloudService": true,
+    "hubDeviceId": ""
+   },
+   {
+    "deviceId": "AA0000000002",
+    "deviceName": "Gen 1 Hallway",
+    "deviceType": "AI Art Frame",
+    "enableCloudService": true,
+    "hubDeviceId": ""
+   },
+   {
+    "deviceId": "AA0000000004",
+    "deviceName": "Gen 2 Bedroom",
+    "deviceType": "AI Art Frame 2",
+    "enableCloudService": true,
+    "hubDeviceId": ""
+   }
+  ],
+  "infraredRemoteList": []
+ },
+ "message": "success"
+}

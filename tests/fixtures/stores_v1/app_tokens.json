@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "artframe_studio.app_tokens",
+  "data": {
+    "5f1d0c4e9a": {
+      "access_token": "fake-access",
+      "refresh_token": "fake-refresh",
+      "expires_at": 1796000000.0,
+      "region": "eu"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "domain": "artframe_studio",
+  "name": "Art Frame Studio",
+  "after_dependencies": ["switchbot_cloud", "recorder", "logbook"],
+  "codeowners": ["@dnlbbrg"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "media_source", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/dnlbbrg/art-frame",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/dnlbbrg/art-frame/issues",
+  "loggers": ["custom_components.artframe_studio"],
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Local quality gate on every commit, never in paid CI. The contract lives in scripts/gate-fast.sh.
+exec "$(dirname "$0")/../scripts/gate-fast.sh"

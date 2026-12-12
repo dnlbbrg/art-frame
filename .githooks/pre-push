@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Push gate. The contract lives in scripts/gate-push.sh; git passes the pushed ranges on stdin.
+exec "$(dirname "$0")/../scripts/gate-push.sh"

@@ -1,0 +1,14 @@
+{
+ "statusCode": 100,
+ "body": {
+  "version": "V0.7-1.4",
+  "battery": 52,
+  "onlineStatus": "online",
+  "displayMode": 0,
+  "imageUrl": "https://art-frame-eu-prod.s3.eu-central-1.amazonaws.com/00000000-0000-4000-8000-000000000000/AA0000000001/main/main_1778868739692.jpg?X-Amz-Algorithm=REDACTED&X-Amz-Checksum-Mode=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Date=REDACTED&X-Amz-Expires=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-SignedHeaders=REDACTED&x-id=GetObject&X-Amz-Signature=REDACTED",
+  "deviceId": "AA0000000001",
+  "deviceType": "AI Art Frame",
+  "hubDeviceId": "AA0000000001"
+ },
+ "message": "success"
+}

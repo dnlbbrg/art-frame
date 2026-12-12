@@ -1,0 +1,72 @@
+// States of the Frames and Activity screens for `npm run lab -- --states frames`.
+// Every state runs at desktop and mobile, light and dark; results.json lists them all.
+// The dock floats over the page and can cover a target, so most clicks go to the element itself.
+// a missing control throws (an act error that fails the run), so a state that never opened is never a green shot
+const press = (locator) => locator.first().evaluate((el) => el.click(), null, { timeout: 5000 });
+const click = (selector) => async (page) => press(page.locator(selector));
+// The ⋯ menu is about clickability: it opens and picks with the real mouse at the target's centre.
+const mouse = async (page, locator) => {
+  const box = await locator.first().boundingBox({ timeout: 5000 });
+  if (!box) throw new Error(`${locator} has no box`);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+};
+// On every width: the desktop popover and the narrow "Mehr" sheet.
+const menu = async (page) => mouse(page, page.locator("af-frame-detail af-menu af-icon-button"));
+const menuItem = (text) => async (page) => {
+  await menu(page);
+  await page.waitForTimeout(400);
+  await mouse(page, page.locator("af-frame-detail af-menu .item").filter({ hasText: text }));
+};
+const detail = (id, extra = {}) => ({ route: `frames/${id}`, fixture: "default", ...extra });
+
+export default [
+  { name: "list", fixture: "default", route: "frames" },
+  { name: "list-empty", fixture: "empty", route: "frames" },
+  { name: "list-en", fixture: "default", route: "frames", lang: "en" },
+  { name: "detail-gen1", ...detail("AA0000000001") },
+  { name: "detail-gen1-landscape", ...detail("AA0000000002") },
+  { name: "detail-gen2-temp", ...detail("AA0000000003") },
+  { name: "detail-offline", ...detail("AA0000000004") },
+  { name: "detail-stuck", ...detail("AA0000000004", { fixture: "phases" }) },
+  { name: "detail-nonadmin", ...detail("AA0000000003", { fixture: "nonadmin" }) },
+  { name: "detail-unknown", ...detail("AA0000000001", { fixture: "unknown" }) },
+  // unknown fixture: Anrichte (unknown model, no picture) and Treppenhaus (Gen 1, picture from the app,
+  // no position in its list). Jobs hanging for hours (stuck on card, dock and ticket) are in every fixture.
+  { name: "list-unknown", fixture: "unknown", route: "frames" },
+  { name: "list-unknown-en", fixture: "unknown", route: "frames", lang: "en" },
+  { name: "detail-app-picture", ...detail("AA0000000006", { fixture: "unknown" }) },
+  { name: "detail-app-picture-en", ...detail("AA0000000006", { fixture: "unknown", lang: "en" }) },
+  { name: "detail-anrichte", ...detail("AA0000000005", { fixture: "unknown" }) },
+  { name: "detail-anrichte-en", ...detail("AA0000000005", { fixture: "unknown", lang: "en" }) },
+  { name: "detail-missing", ...detail("NOPE") },
+  { name: "detail-en", ...detail("AA0000000003", { lang: "en" }) },
+  { name: "menu", ...detail("AA0000000003", { act: menu }) },
+  { name: "confirm", ...detail("AA0000000003", { act: menuItem("Ältestes Bild vom Rahmen löschen") }) },
+  { name: "picker", ...detail("AA0000000003", { act: click("af-frame-detail af-button[variant=primary]") }) },
+  { name: "settings", ...detail("AA0000000003", { act: menuItem("Rahmeneinstellungen") }) },
+  { name: "data", ...detail("AA0000000001", { act: async (page) => press(page.getByText("Gerätedaten")) }) },
+  {
+    name: "orientation",
+    ...detail("AA0000000001", {
+      act: async (page) => {
+        await press(page.locator("af-frame-detail .orient af-segmented button[role=radio]").nth(1));
+        await page.waitForTimeout(900);
+      },
+    }),
+  },
+  { name: "activity", fixture: "default", route: "activity" },
+  { name: "activity-phases", fixture: "phases", route: "activity" },
+  { name: "activity-failed", fixture: "failed", route: "activity" },
+  { name: "activity-empty", fixture: "empty", route: "activity" },
+  { name: "activity-en", fixture: "default", route: "activity", lang: "en" },
+  { name: "act-open", fixture: "phases", route: "activity", act: click("af-view-activity af-activity-row[expandable]:nth-of-type(3) button.row") },
+  {
+    name: "act-sheet",
+    fixture: "phases",
+    route: "activity",
+    // the filter sheet exists on a phone only; wide shows the registers in the page, so the shot is the page itself
+    act: async (page, vp) => {
+      if (vp.width < 600) await press(page.locator("af-view-activity .tools af-icon-button[icon=sliders]"));
+    },
+  },
+];
