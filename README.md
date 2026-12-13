@@ -46,7 +46,7 @@ All screenshots show the English interface. They are rendered from the panel's l
 **Frames.** The list of frames with their picture, state and battery, and one frame in detail.
 
 <table align="center"><tr>
-<td align="center" valign="top"><img width="440" alt="The frames page: four online frames with their picture, next change and battery forecast, and the library on the right" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/frames.png"><br><sub>Frames</sub></td>
+<td align="center" valign="top"><img width="440" alt="The frames page: four frames with their picture, next change and battery forecast, and the library on the right" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/frames.png"><br><sub>Frames</sub></td>
 <td align="center" valign="top"><img width="440" alt="The detail page of one frame: its picture in a frame, state, battery, the Slideshow section and the pictures on the frame" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/frame-detail.png"><br><sub>A frame in detail</sub></td>
 </tr></table>
 
