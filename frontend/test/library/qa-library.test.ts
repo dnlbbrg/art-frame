@@ -137,9 +137,13 @@ describe("purge confirm", () => {
     await settle(view);
     expect(confirm().getAttribute("heading")).toBe("Dieses Bild endgültig löschen?");
     expect(confirm().getAttribute("text")).toBe("Das Bild wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.");
-    Object.assign(view, { confirm: { kind: "purge", ids: ["img-0020", "img-0021"] } });
+    Object.assign(view, { confirm: { kind: "purge", ids: ["img-0020", "img-0022"] } });
     await settle(view);
     expect(confirm().getAttribute("text")).toBe("Die Bilder werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.");
+    // a protected frame copy among them says it is gone from the library for good, in its own words
+    Object.assign(view, { confirm: { kind: "purge", ids: ["img-0021"] } });
+    await settle(view);
+    expect(confirm().getAttribute("text")).toMatch(/^Das ist die Kopie eines Bildes vom Rahmen\./);
   });
 });
 

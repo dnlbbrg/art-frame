@@ -111,7 +111,9 @@ export function headline(r: BatteryRuntime, gen: Generation, nowMs: number): str
   }
   if (r.status === "lower_bound") return t("frames.bat.hLower", { when: atLeastDate(low, nowMs) });
   if (r.status === "rising") {
-    return t("frames.bat.hRising", { time: risingTime(r), from: r.charge_from ?? "", to: r.level ?? "" });
+    // never an empty "von  %": without the start level the sentence names only where the level is now
+    if (r.rising_from === null) return t("frames.bat.hRisingTo", { time: risingTime(r), to: r.level ?? "" });
+    return t("frames.bat.hRising", { time: risingTime(r), from: r.rising_from, to: r.level ?? "" });
   }
   if (r.status === "collecting") {
     const parts: string[] = [];

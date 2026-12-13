@@ -2,7 +2,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { customElement } from "../../define";
 import { FINAL_PHASES, type DeliveryEntry } from "../../api/contract";
-import { phaseLabel, phaseSwatch, phaseText, SEGMENTS, segmentOf, segmentsFor } from "../../data/delivery";
+import { formatSpan, phaseLabel, phaseSwatch, phaseText, SEGMENTS, segmentOf, segmentsFor } from "../../data/delivery";
 import { errorMessage, StoreController } from "../../data/store";
 import { formatClock, formatNumber, UNIT_GAP, t } from "../../i18n";
 import { AfElement, baseStyles, swatchStyles } from "../../styles/base";
@@ -26,7 +26,8 @@ import "./strings";
 /** Steps a delivery takes only when the frame is full; the expanded row says what they did. */
 const EXTRA_STEPS = new Set(["backing_up", "evicting"]);
 
-const seconds = (s: number): string => `${formatNumber(s, { maximumFractionDigits: 1 })}${UNIT_GAP}s`;
+/** A phase time: seconds with a decimal under a minute, the ticket's span format from a minute on. */
+const seconds = (s: number): string => (s >= 60 ? formatSpan(s) : `${formatNumber(s, { maximumFractionDigits: 1 })}${UNIT_GAP}s`);
 
 export interface PhaseColumn {
   /** Column name with its time, the result word in the column where the job ended, or empty. */

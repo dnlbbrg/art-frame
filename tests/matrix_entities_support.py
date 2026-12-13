@@ -178,6 +178,7 @@ class MatrixRuntime:
     app: None = None
     app_connection: str = "none"
     settings_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    syncs: dict[str, Any] = field(default_factory=dict)
 
     # The real setter: validation, mounting_for and worker updates are under test too.
     check_frame_update = ArtFrameRuntime.check_frame_update

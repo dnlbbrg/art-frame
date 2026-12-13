@@ -231,6 +231,8 @@ interface FrameOrigin {
   added_at: Iso;
   /** Set once the entry left the frame's album; the library copy stays. */
   removed_at: Iso | null;
+  /** The mounting the stored copy was turned upright with; absent on older records. */
+  mounting?: number | null;
 }
 
 /** How far copying one frame's pictures into the library got. */
@@ -368,6 +370,11 @@ export interface ConfirmStats {
   median_s: number;
   /** 90th percentile of the same. */
   p90_s: number;
+  /**
+   * Set for a frame that sleeps between changes (Gen 1): it fetches an uploaded picture only when it wakes.
+   * The two rhythm figures are null while no rhythm is backed; `cap_s` is the longest the backend keeps waiting.
+   */
+  wake?: { last_at: Iso | null; every_s: number | null; cap_s: number } | null;
 }
 
 /** One frame as sent to the panel. */

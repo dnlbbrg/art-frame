@@ -49,6 +49,11 @@ CONFIRM_JITTER: Final = 0.15
 # A confirming delivery ends at the latest this long after confirming began, counted on the
 # wall clock and persisted, so a restart or a hung poll can never extend the wait.
 CONFIRM_DEADLINE_SECONDS: Final = 300
+# A frame that fetches an uploaded picture only when it wakes (capabilities.fetches_on_wake) keeps
+# its delivery confirming, without any poll of its own, past CONFIRM_DEADLINE_SECONDS. The wait
+# ends at the latest this long after confirming began (a wake rhythm may end it earlier). 2 h is
+# the longest gap between two wakes the battery model accepts as a rhythm (battery_store).
+WAKE_WAIT_CAP_SECONDS: Final = 2 * 60 * 60
 # One confirmation poll never waits longer than this.
 CONFIRM_POLL_TIMEOUT_SECONDS: Final = 45
 # One library read, variant render or album listing while confirming never waits longer than this.

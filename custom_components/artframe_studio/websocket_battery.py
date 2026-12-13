@@ -74,6 +74,7 @@ def _runtime_wire(est: Estimate) -> dict[str, Any]:
         "charge_from": est.charge_from,
         "charge_to": est.charge_to,
         "rising_since": iso(est.rising_since),
+        "rising_from": est.rising_from,
         "last_seen": iso(est.last_seen),
         "method": est.method,
         "missing_days": est.missing_days,

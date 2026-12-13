@@ -177,3 +177,20 @@ describe("lib-viewer send action: the tile's words", () => {
     expect(labels(viewer)).toEqual(["Senden an …", "Senden"]);
   });
 });
+
+describe("lib-viewer: a protected frame copy", () => {
+  it("offers the editor and the trash", async () => {
+    const viewer = await mount();
+    viewer.image = { ...image, protected: true, source: "frame_import" } as unknown as ImageEntry;
+    viewer.narrow = false;
+    await viewer.updateComplete;
+    const edits: string[] = [];
+    viewer.addEventListener("lib-edit", (e) => edits.push((e as CustomEvent<string>).detail));
+    const edit = [...viewer.shadowRoot!.querySelectorAll<HTMLElement>("af-button")].find((b) => b.textContent?.trim() === "Bearbeiten")!;
+    expect(edit.hasAttribute("disabled")).toBe(false);
+    edit.click();
+    expect(edits).toEqual(["img-1"]);
+    const items = (viewer.shadowRoot!.querySelector("af-menu") as unknown as { items: { id: string }[] }).items.map((i) => i.id);
+    expect(items).toEqual(["download", "trash"]);
+  });
+});

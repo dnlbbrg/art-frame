@@ -154,10 +154,17 @@ class FakeSync:
     ) -> None:
         self.coordinator = coordinator
         self.started = False
+        self.after_turn: Any = None
 
     async def async_start(self) -> Any:
         self.started = True
         return lambda: None
+
+    async def follow_mounting(self) -> bool:
+        return True
+
+    def schedule_follow_mounting(self) -> None:
+        pass
 
     def status(self) -> FrameSyncStatus:
         return FrameSyncStatus("done", 0, 0, 0, 0, 0, None, None)

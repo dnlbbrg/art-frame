@@ -40,6 +40,7 @@ _LOGGER = logging.getLogger(__name__)
 
 ALBUMS_SIDECAR = "albums.json"
 INDEX_KEY = "artframe_studio.library_index"
+BUFFER_NAME = "buffer.bin"
 THUMB_EDGE = 480
 DISPLAY_EDGE = 1200
 _EDITABLE = frozenset({"title", "description", "tags", "protected", "focal", "adjustments"})
@@ -103,6 +104,39 @@ def _with_origin(origins: list[FrameOrigin], origin: FrameOrigin | None) -> list
     if origin is None or any(o.same_place(origin) for o in origins):
         return origins
     return [*origins, origin]
+
+
+def _edited(image: LibraryImage) -> bool:
+    """Return True when the picture was edited, adjusted or re-centred."""
+    return bool(image.edit is not None or image.adjustments or tuple(image.focal) != (0.5, 0.5))
+
+
+def _write_turned_caches(folder: Path, thumb: bytes) -> None:
+    """Write the new thumbnail and drop the display and variant files made from the old pixels."""
+    _write_atomic(folder / "thumb.webp", thumb)
+    (folder / "display.webp").unlink(missing_ok=True)
+    for stale in (folder / "variants").glob("*.jpg"):
+        stale.unlink()
+
+
+def _turn_from(image: LibraryImage, device_id: str, mounting: int) -> int | None:
+    """Return the mounting an untouched frame copy was turned with when it must follow ``mounting``.
+
+    None when the copy stays as it is: not a frame import, edited, adjusted, off centre, also
+    on another frame, of unknown mounting (never recorded) or already upright for it.
+    """
+    recorded = {o.mounting for o in image.origins if o.device_id == device_id}
+    if (
+        image.source != FRAME_IMPORT_SOURCE
+        or not image.origins
+        or any(o.device_id != device_id for o in image.origins)
+        or len(recorded) != 1
+        or None in recorded
+        or _edited(image)
+    ):
+        return None
+    (current,) = recorded
+    return current if current is not None and current != mounting else None
 
 
 def _sort_key(image: LibraryImage) -> str:
@@ -290,11 +324,15 @@ class Library:
             key=lambda i: (i.created_at, i.id),
         )
 
-    def _store_new(self, image: LibraryImage, data: bytes, ext: str, thumb: bytes) -> None:
+    def _store_new(
+        self, image: LibraryImage, data: bytes, ext: str, thumb: bytes, buffer: bytes | None
+    ) -> None:
         folder = self._dir(image.id)
         folder.mkdir(parents=True, exist_ok=False)
         try:
             (folder / "variants").mkdir()
+            if buffer is not None:
+                _write_atomic(folder / BUFFER_NAME, buffer)
             _write_atomic(folder / f"original.{ext}", data)
             _write_atomic(folder / "thumb.webp", thumb)
             self._write_sidecar(image)
@@ -326,6 +364,7 @@ class Library:
         origin: FrameOrigin | None = None,
         credit: ImageCredit | None = None,
         original_name: str | None = None,
+        frame_buffer: bytes | None = None,
     ) -> LibraryImage:
         """Add an image; the same bytes return the existing image with albums merged.
 
@@ -333,6 +372,9 @@ class Library:
         protected copy with the caller's source, so a frame backup cannot be trashed later.
         ``origin`` records the frame the picture was found on (merged on the same bytes).
         ``original_name`` is the uploaded file name or the media path, kept for search.
+        ``frame_buffer`` is the frame's raw download when ``data`` is that buffer turned
+        upright: it stays beside the original so a later mounting change turns from the
+        untouched pixels instead of re-encoding the copy again.
         """
         albums = albums or []
         async with self._lock:
@@ -368,7 +410,9 @@ class Library:
                 credit=credit,
                 original_name=original_name,
             )
-            await self._hass.async_add_executor_job(self._store_new, image, data, ext, thumb)
+            await self._hass.async_add_executor_job(
+                self._store_new, image, data, ext, thumb, frame_buffer
+            )
             self._images[image.id] = image
             self._by_sha[sha] = image.id
             self._set_albums(image.id, albums)
@@ -435,6 +479,196 @@ class Library:
             self._images[image_id] = replace(image, origins=origins)
             await self._persist(image_id)
             return self._images[image_id]
+
+    async def turn_frame_copies(
+        self, device_id: str, mounting: int, folded: dict[str, str] | None = None
+    ) -> builtins.list[str]:
+        """Turn the untouched frame copies of one frame upright for ``mounting``.
+
+        A copy qualifies when it is a frame import with no edit, adjustments or focal change
+        and every origin is on this frame with the same recorded mounting (see ``_turn_from``).
+        Asking again for the same mounting turns nothing. A copy that fails (missing or
+        undecodable original) is logged and skipped; every other copy is still turned and its
+        sidecar written right after its files. A copy that turns into the bytes of another live
+        image is that image: it moves into it (origins, albums) and goes to the trash, and
+        ``folded`` (when given) gets ``{trashed id: kept id}`` so the caller can repoint its
+        links. Returns the ids that changed.
+        """
+        from .imaging import InvalidImageError  # noqa: PLC0415
+
+        turned: builtins.list[str] = []
+        async with self._lock:
+            for image in builtins.list(self._images.values()):
+                current = _turn_from(image, device_id, mounting)
+                if current is None:
+                    continue
+                try:
+                    kept = await self._turn_original(image, current, mounting)
+                except (LibraryError, InvalidImageError, OSError) as err:
+                    _LOGGER.warning("Could not turn frame copy %s: %s", image.id, err)
+                    continue
+                if kept is not None:
+                    turned.append(image.id)
+                    if kept != image.id and folded is not None:
+                        folded[image.id] = kept
+        return turned
+
+    async def record_legacy_mountings(self, device_id: str, mounting: int) -> builtins.list[str]:
+        """Record the mounting of frame copies kept before it was noted, where the shape proves it.
+
+        The frame's raw buffer is portrait. A copy of this frame whose sides equal it was
+        stored with mounting 0, one with swapped sides with a quarter turn mounting. Only a
+        frame hanging at 90 or 270 now can tell the two apart, so only then are copies recorded
+        (0 for a portrait one, the current mounting for a landscape one); anything else stays
+        unknown and is never turned. Returns the ids that changed.
+
+        shortcut: a portrait copy is taken as stored at 0 although 180 gives the same shape
+        (the frame hung at 180 before, only the button sets it), a landscape one as stored at
+        the current mounting although the other quarter turn gives the same shape. Upgrade
+        when the mounting history is kept.
+        """
+        changed: builtins.list[str] = []
+        if mounting not in (90, 270):
+            return changed
+        async with self._lock:
+            for image in builtins.list(self._images.values()):
+                mine = [o for o in image.origins if o.device_id == device_id]
+                if (
+                    image.source != FRAME_IMPORT_SOURCE
+                    or not mine
+                    or len(mine) != len(image.origins)
+                    or any(o.mounting is not None for o in mine)
+                    or _edited(image)  # never turned, so nothing to record
+                ):
+                    continue
+                known = 0 if image.width < image.height else mounting
+                origins = [replace(o, mounting=known) for o in image.origins]
+                self._images[image.id] = replace(image, origins=origins)
+                await self._persist(image.id)
+                changed.append(image.id)
+        return changed
+
+    async def _turn_original(self, image: LibraryImage, current: int, mounting: int) -> str | None:
+        """Re-render the copy for ``mounting`` from the frame's raw buffer.
+
+        Returns the id the picture lives in now (the copy, or the image it turned into the bytes
+        of) and None when skipped. The buffer file is the raw download. A copy stored at
+        mounting 0 is that buffer itself, one from before the buffer was kept gets it back by
+        turning the copy against its mounting (one extra re-encode, once). The new copy is
+        ``upright(buffer, mounting)``, byte for byte what importing the same frame picture under
+        that mounting stores, so the checksum dedupe still finds it and changing back loses
+        nothing.
+
+        Write order: the buffer is on disk before any file changes and stays until the sidecar
+        with the new mounting is persisted. Every earlier failure (a file write, the sidecar)
+        leaves the old mounting recorded next to the raw buffer, so the next pass turns again
+        from the same pixels to the same bytes.
+        """
+        from .imaging import upright  # noqa: PLC0415
+
+        folder = self._dir(image.id)
+
+        def prepare() -> tuple[bytes, bytes, str, int, int, str, bytes, str, bool]:
+            try:
+                buffer = (folder / BUFFER_NAME).read_bytes()
+            except FileNotFoundError:
+                stored = self._read_original(image.id)
+                buffer = stored if current == 0 else upright(stored, (360 - current) % 360)
+            data = upright(buffer, mounting)
+            width, height, ext, thumb = _decode(data)
+            color, light = hints_from_bytes(thumb)
+            sha = hashlib.sha256(data).hexdigest()
+            return buffer, data, sha, width, height, ext, thumb, color, light
+
+        (
+            buffer,
+            data,
+            sha,
+            width,
+            height,
+            ext,
+            thumb,
+            color,
+            light,
+        ) = await self._hass.async_add_executor_job(prepare)
+        other = self._by_sha.get(sha, image.id)
+        if other != image.id:
+            if await self._fold(image, other, mounting):
+                return other
+            _LOGGER.warning("Turned frame copy %s equals another image, left as it is", image.id)
+            return None
+
+        def write() -> None:
+            old = self._original_path(image.id)
+            if mounting % 360 or not (folder / BUFFER_NAME).exists():
+                _write_atomic(folder / BUFFER_NAME, buffer)
+            _write_atomic(folder / f"original.{ext}", data)
+            if old.name != f"original.{ext}":
+                old.unlink()
+            _write_turned_caches(folder, thumb)
+
+        await self._hass.async_add_executor_job(write)
+        self._by_sha.pop(image.sha256, None)
+        self._by_sha[sha] = image.id
+        self._images[image.id] = replace(
+            image,
+            sha256=sha,
+            width=width,
+            height=height,
+            avg_color=color,
+            edge_light=light,
+            origins=[replace(o, mounting=mounting) for o in image.origins],
+        )
+        await self._persist_turn(image, sha, folder, upright_now=not mounting % 360)
+        return image.id
+
+    async def _persist_turn(
+        self, before: LibraryImage, sha: str, folder: Path, *, upright_now: bool
+    ) -> None:
+        """Write the sidecar of a turned copy, then (only then) drop the upright one's buffer."""
+        try:
+            await self._persist(before.id)
+        except BaseException:
+            # The files are new but the record is not: hand the old record back so the next
+            # pass (the buffer is still there) turns again and writes it.
+            self._images[before.id] = before
+            self._by_sha.pop(sha, None)
+            self._by_sha[before.sha256] = before.id
+            raise
+        if upright_now:
+            # An upright copy is its own buffer; dropped only now that the record says so.
+            try:
+                await self._hass.async_add_executor_job(
+                    lambda: (folder / BUFFER_NAME).unlink(missing_ok=True)
+                )
+            except OSError as err:
+                _LOGGER.debug("Kept the buffer of %s: %s", before.id, err)
+
+    async def _fold(self, image: LibraryImage, other_id: str, mounting: int) -> bool:
+        """Move a copy that turned into the bytes of a live image into it, then trash the copy.
+
+        False (nothing changed) when the other image is in the trash or a delivery holds the copy.
+        """
+        other = self._images[other_id]
+        if other.trashed_at is not None or self._pins.get(image.id):
+            return False
+        origins = other.origins
+        for origin in image.origins:
+            origins = _with_origin(origins, replace(origin, mounting=mounting))
+        albums = [*other.albums, *(a for a in image.albums if a not in other.albums)]
+        self._set_albums(other_id, albums)
+        merged = replace(
+            self._images[other_id],
+            origins=origins,
+            title=other.title if other.title is not None else image.title,
+            description=other.description if other.description is not None else image.description,
+        )
+        if image.protected and not other.protected:
+            merged = replace(merged, protected=True, source=image.source)
+        self._images[other_id] = merged
+        self._images[image.id] = replace(image, trashed_at=dt_util.utcnow())
+        await self._persist(other_id, image.id)
+        return True
 
     async def _persist(self, *image_ids: str) -> None:
         def write() -> None:
@@ -598,12 +832,16 @@ class Library:
             self._pins.pop(image_id, None)
 
     async def trash(self, image_id: str, *, force: bool = False) -> None:
-        """Move an image to the trash; refuses pinned and (unless forced) protected."""
+        """Move an image to the trash; refuses pinned and (unless forced) protected.
+
+        A protected frame copy may go: it is the library's copy of a picture on a frame (a
+        duplicate, a wrongly turned one), the trash keeps it restorable and never purges it by age.
+        """
         async with self._lock:
             image = self._require(image_id)
             if self._pins.get(image_id):
                 raise LibraryError("Image is in use by a delivery")
-            if image.protected and not force:
+            if image.protected and image.source != FRAME_IMPORT_SOURCE and not force:
                 raise LibraryError("Image is protected")
             self._images[image_id] = replace(image, trashed_at=dt_util.utcnow())
             await self._persist(image_id)
@@ -622,7 +860,8 @@ class Library:
     ) -> int:
         """Delete trashed images older than the retention (or exactly image_ids); return how many.
 
-        Only images in the trash are ever deleted; pinned ones wait for their delivery.
+        Only images in the trash are ever deleted; pinned ones wait for their delivery. A
+        protected image is never deleted by age: only an explicit ``image_ids`` purge removes it.
         """
         async with self._lock:
             limit = dt_util.utcnow() - older_than
@@ -631,7 +870,11 @@ class Library:
                 for i in self._images.values()
                 if i.trashed_at is not None
                 and not self._pins.get(i.id)
-                and (i.id in image_ids if image_ids is not None else i.trashed_at <= limit)
+                and (
+                    i.id in image_ids
+                    if image_ids is not None
+                    else i.trashed_at <= limit and not i.protected
+                )
             ]
             for image in gone:
                 await self._hass.async_add_executor_job(shutil.rmtree, self._dir(image.id), True)

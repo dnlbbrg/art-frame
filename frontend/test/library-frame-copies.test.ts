@@ -73,8 +73,8 @@ describe("one library entry per picture", () => {
     const copy = { ...picture("frame_import", [at(dev(0))]), protected: true };
     const upload = picture("upload", []);
     expect(trashNote([upload])).toBe("Bilder im Papierkorb werden nach 30 Tagen endgültig gelöscht.");
-    expect(trashNote([upload, copy])).toMatch(/Kopien von Rahmen liegen hier, weil ihr Bild schon in der Bibliothek ist\.$/);
+    expect(trashNote([upload, copy])).toMatch(/Kopien von Rahmen bleiben hier, bis du sie selbst löschst\.$/);
     setLanguage("en");
-    expect(trashNote([copy])).toMatch(/Copies from frames lie here because their image is already in the library\.$/);
+    expect(trashNote([copy])).toMatch(/Copies from frames stay here until you delete them yourself\.$/);
   });
 });

@@ -147,6 +147,24 @@ class FrameInfo(Serializable):
         """Return the stored fields plus the derived orientation."""
         return {**Serializable.to_dict(self), "orientation": self.orientation}
 
+    @property
+    def fetches_on_wake(self) -> bool:
+        """Return True when an uploaded picture reaches the screen only at the frame's next wake.
+
+        Read from the capability model: the frame takes uploads, but they do not join its
+        rotation and its display mode cannot be read, which is what Gen 1 (FW V0.7-1.4) lacks.
+        Evidence for leaving Gen 2 out: its uploads join the rotation and were confirmed 10 to
+        61 s after the upload on both frames (design spec 2026-12-10, G1 and the API notes), and
+        no fetch cycle was ever measured. Unknown models are unverified, so they keep the short
+        confirm window instead of an open-ended wait.
+        """
+        caps = self.capabilities
+        return (
+            caps.get(Capability.UPLOAD) is Support.SUPPORTED
+            and caps.get(Capability.UPLOAD_JOINS_ROTATION) is Support.UNSUPPORTED
+            and caps.get(Capability.DISPLAY_MODE) is Support.UNSUPPORTED
+        )
+
     def supports(self, capability: Capability) -> bool:
         """Return True when the capability is confirmed supported."""
         return self.capabilities.get(capability) is Support.SUPPORTED
@@ -228,6 +246,8 @@ class FrameOrigin(Serializable):
 
     `album_id` is set for an entry of the frame's own album (app API), `object_key` for the
     picture the cloud reported. `removed_at` is set once the entry left the frame's album.
+    `mounting` is the mounting the stored copy was turned upright with; None on records from
+    before it was kept (unknown, such a copy is never turned on a mounting change).
     """
 
     device_id: str
@@ -235,6 +255,7 @@ class FrameOrigin(Serializable):
     object_key: str | None
     added_at: datetime
     removed_at: datetime | None = None
+    mounting: int | None = None
 
     def same_place(self, other: FrameOrigin) -> bool:
         """Return True when both point at the same album entry or reported picture."""

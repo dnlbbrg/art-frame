@@ -950,6 +950,7 @@ class SchedulerMachine(RuleBasedStateMachine):
         self.rot: dict[str, Rotation] = {}
         self.last: dict[tuple[str, str], datetime] = {}
         self.played: dict[tuple[str, str], list[str]] = {}
+        self.shown: dict[tuple[str, str], str] = {}
         self.paused: dict[str, datetime | None] = {}
         self.seen_manual: dict[str, datetime] = {}
         self.manual: dict[str, list[datetime]] = {d: [] for d in M_DEVICES}
@@ -1081,6 +1082,7 @@ class SchedulerMachine(RuleBasedStateMachine):
         self.rot.pop(rid, None)
         self.last = {k: v for k, v in self.last.items() if k[0] != rid}
         self.played = {k: v for k, v in self.played.items() if k[0] != rid}
+        self.shown = {k: v for k, v in self.shown.items() if k[0] != rid}
 
     @rule(minutes=st.integers(1, 180))
     def advance(self, minutes: int) -> None:
@@ -1196,13 +1198,15 @@ class SchedulerMachine(RuleBasedStateMachine):
                 expected.add(device)
                 got = new[device]
                 assert len(got) == 1, (local, r, device, got)
-                self._check_pick(r, album, live, got[0])
+                self._check_pick(r, device, album, live, got[0])
                 self.last[(r.id, device)] = now
                 self.submits += 1
         actual = {d for d, items in new.items() if items}
         assert actual == expected, (local.isoformat(), actual, expected, self.paused)
 
-    def _check_pick(self, r: Rotation, album: str, live: list[str], sub: dict[str, Any]) -> None:
+    def _check_pick(
+        self, r: Rotation, device: str, album: str, live: list[str], sub: dict[str, Any]
+    ) -> None:
         """I2 source, priority, active album, never trashed; I3 the order."""
         assert (sub["source"], sub["priority"]) == ("schedule", PRIORITY_SCHEDULE)
         chosen = sub["image_id"]
@@ -1220,15 +1224,23 @@ class SchedulerMachine(RuleBasedStateMachine):
                 want = next(i for i in rotated if i in live)
             assert chosen == want, (chosen, want, history, live)
             self.played[(r.id, album)] = [chosen]
+            self.shown[(r.id, device)] = chosen
             return
+        shown = self.shown.get((r.id, device))
         remaining = [i for i in live if i not in played]
+        if len(live) > 1:
+            assert chosen != shown, ("direct repeat", chosen, shown)
         if remaining:
-            assert chosen in remaining, (chosen, played, live)
-            self.played[(r.id, album)] = [*played, chosen]
+            if chosen in remaining:
+                self.played[(r.id, album)] = [*played, chosen]
+            else:
+                # Only this frame's own picture was left: another one, the round stays as is.
+                assert remaining == [shown], (chosen, remaining, shown)
         else:
-            if len(live) > 1:
+            if len(live) > 1 and [i for i in live if i not in (shown, played[-1])]:
                 assert chosen != played[-1], (chosen, played)
             self.played[(r.id, album)] = [chosen]
+        self.shown[(r.id, device)] = chosen
 
     # ---------------------------------------------------------- invariants
 

@@ -16,6 +16,7 @@ from PIL import Image
 import pytest
 
 from custom_components.artframe_studio import library as library_mod
+from custom_components.artframe_studio.const import FRAME_IMPORT_SOURCE
 from custom_components.artframe_studio.imaging import variant_geometry
 from custom_components.artframe_studio.library import Library, LibraryError
 from custom_components.artframe_studio.models import (
@@ -89,6 +90,31 @@ async def test_trash_refuses_pinned_and_protected(lib: Library) -> None:
     assert (await lib.list(None))[0] == []
     await lib.restore(pinned.id)
     assert [i.id for i in (await lib.list(None))[0]] == [pinned.id]
+
+
+async def test_a_protected_frame_copy_goes_to_the_trash_and_comes_back(lib: Library) -> None:
+    """The library's copy of a frame picture is movable (restorable), unlike a protected upload."""
+    copy = await lib.add(png((6, 6, 6)), title=None, source=FRAME_IMPORT_SOURCE, protected=True)
+    await lib.trash(copy.id)
+    assert (await lib.get(copy.id)).trashed_at is not None
+    await lib.restore(copy.id)
+    assert [i.id for i in (await lib.list(None))[0]] == [copy.id]
+    assert (await lib.get(copy.id)).protected
+
+
+async def test_purge_by_age_keeps_a_protected_copy_but_an_explicit_purge_removes_it(
+    lib: Library, freezer: Any
+) -> None:
+    copy = await lib.add(png((6, 6, 6)), title=None, source=FRAME_IMPORT_SOURCE, protected=True)
+    plain = await lib.add(png((7, 7, 7)), title=None, source="u")
+    await lib.trash(copy.id)
+    await lib.trash(plain.id)
+    freezer.tick(timedelta(days=40))
+    assert await lib.purge_trash() == 1
+    assert (await lib.get(copy.id)).trashed_at is not None
+    assert await lib.purge_trash(image_ids=[copy.id]) == 1
+    with pytest.raises(LibraryError):
+        await lib.get(copy.id)
 
 
 async def test_usage_detail_counts_pictures_and_files(lib: Library) -> None:

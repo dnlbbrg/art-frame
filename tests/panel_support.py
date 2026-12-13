@@ -158,6 +158,10 @@ class FakeCoordinator:
     def set_album(self, entries: list[AlbumEntry]) -> None:
         self.album = entries
 
+    def wake_rhythm(self) -> tuple[datetime, int] | None:
+        """No measured wake rhythm, as on a frame with too few battery changes."""
+        return None
+
     async def poll(self, *, confirm: bool = False) -> FrameStatus | None:
         self.polls.append(confirm)
         return self.data

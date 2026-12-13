@@ -200,6 +200,7 @@ class ArtFrameRuntime:
         half of an update; the store write is serialised so concurrent updates never lose one.
         """
         fields = self.check_frame_update(device_id, fields)
+        turned = "mounting" in fields and fields["mounting"] != self.frames[device_id].mounting
         if "name" in fields:
             self.panel_names[device_id] = fields["name"]
         updated = replace(self.frames[device_id], **fields)
@@ -212,6 +213,8 @@ class ArtFrameRuntime:
             stored = await load_frame_settings(self.settings_store)
             stored[device_id] = {**stored.get(device_id, {}), **fields}
             await self.settings_store.async_save(stored)
+        if turned and (sync := self.syncs.get(device_id)) is not None:
+            sync.schedule_follow_mounting()
         return updated
 
     def apply_house(self, resolved: dict[str, Resolved]) -> list[str]:

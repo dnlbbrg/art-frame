@@ -474,7 +474,10 @@ export class AfViewSettings extends AfElement {
               <af-list-item slot="trigger">${t("set.storage.zip")}<af-icon slot="trailing" name="download"></af-icon></af-list-item>
             </af-menu>`
           : nothing}
-        <p class="store-backup"><af-help text topic="help.library.download">${t("set.storage.downloadHelp")}</af-help> <af-help text topic="help.library.mediaBrowser">${t("set.storage.mediaHelp")}</af-help></p>
+        <div class="store-links">
+          <af-help text topic="help.library.download">${t("set.storage.downloadHelp")}</af-help>
+          <af-help text topic="help.library.mediaBrowser">${t("set.storage.mediaHelp")}</af-help>
+        </div>
       </div>
     </section>`;
   }

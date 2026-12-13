@@ -16,7 +16,7 @@ const iso = (dayOffset: number, hour = 12): string => new Date(2026, 11, 9 + day
 
 const base: BatteryRuntime = {
   status: "estimate", reason: null, level: 92, days: null, low: null, high: null, capped: false, step: 1, window_days: 5.62, drop_points: 7,
-  charged_at: null, charge_from: null, charge_to: null, rising_since: null, last_seen: null, method: "theil_sen", missing_days: 0, missing_points: 0, bound_from: null,
+  charged_at: null, charge_from: null, charge_to: null, rising_since: null, rising_from: null, last_seen: null, method: "theil_sen", missing_days: 0, missing_points: 0, bound_from: null,
 };
 const rt = (patch: Partial<BatteryRuntime>): BatteryRuntime => ({ ...base, ...patch });
 
@@ -107,7 +107,8 @@ describe("battery copy: sentences", () => {
   });
 
   it("rising, flat, stale and unknown say why there is no number", () => {
-    expect(plain(headline(rt({ status: "rising", level: 70, charge_from: 40, rising_since: iso(0, 8) }), 1, NOW))).toBe("Akkustand steigt seit 08:00, von 40 % auf 70 %. Die Prognose beginnt neu, sobald er wieder sinkt.");
+    expect(plain(headline(rt({ status: "rising", level: 70, rising_from: 40, rising_since: iso(0, 8) }), 1, NOW))).toBe("Akkustand steigt seit 08:00, von 40 % auf 70 %. Die Prognose beginnt neu, sobald er wieder sinkt.");
+    expect(plain(headline(rt({ status: "rising", level: 46, rising_from: null, rising_since: iso(0, 8) }), 1, NOW))).toBe("Akkustand steigt seit 08:00 und liegt jetzt bei 46 %. Die Prognose beginnt neu, sobald er wieder sinkt.");
     expect(plain(headline(rt({ status: "not_draining", window_days: 6.2 }), 1, NOW))).toBe("Seit 6 Tagen kein messbarer Verbrauch. Darum gibt es noch keine Prognose.");
     const stale = rt({ status: "stale", last_seen: iso(-4), low: 20 });
     expect(plain(headline(stale, 1, NOW))).toBe("Seit 4 Tagen kein neuer Akkuwert. Die Prognose ruht, bis der Rahmen sich wieder meldet. Nach dem letzten Wert reicht er mindestens bis 29. Dezember.");

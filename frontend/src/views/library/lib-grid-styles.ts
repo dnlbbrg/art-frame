@@ -211,6 +211,14 @@ export const libGridStyles = css`
     flex: none;
     margin-left: auto;
   }
+  /* a protected copy shows its editor beside the menu, so the lock never reads as "not editable" */
+  .actions .edit {
+    flex: none;
+    margin-left: auto;
+  }
+  .actions .edit + .end {
+    margin-left: 0;
+  }
   @keyframes fade-in {
     from {
       opacity: 0;

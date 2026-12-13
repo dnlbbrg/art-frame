@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime, timedelta
 import logging
+import math
 import random
 import re
 from typing import TYPE_CHECKING, Any, Literal
@@ -43,13 +44,22 @@ from .const import (
     FRAME_ALBUM_LIMIT,
     HISTORY_LENGTH,
     PRIORITY_MANUAL,
+    WAKE_WAIT_CAP_SECONDS,
 )
 from .coordinator import fetch_bytes
 from .delivery_restore import SOURCE_RESTORE, SOURCE_SCHEDULE, RestoreMixin
 from .frame_sync import DiskFullSyncError, FrameSync, FrameSyncError
 from .imaging import InvalidImageError, VariantTooLargeError, same_image
 from .library import LibraryError
-from .models import AlbumEntry, Capability, Delivery, DeliveryPhase, FrameInfo, stored_dict
+from .models import (
+    AlbumEntry,
+    Capability,
+    Delivery,
+    DeliveryPhase,
+    FrameInfo,
+    FrameStatus,
+    stored_dict,
+)
 from .repairs import async_clear_frame_full, async_raise_frame_full
 from .storage import VersionedStore
 
@@ -82,6 +92,33 @@ _PRE_UPLOAD = frozenset(
 async def _sleep(seconds: float) -> None:
     """Wait between confirmation polls (a module level hook so tests can skip it)."""
     await asyncio.sleep(seconds)
+
+
+async def _wait_refresh(refreshed: asyncio.Event, seconds: float) -> bool:
+    """Wait for the coordinator's next regular refresh (a hook so tests can skip it).
+
+    Return False when ``seconds`` passed without one. Costs no request: it only listens.
+    """
+    try:
+        async with asyncio.timeout(seconds):
+            await refreshed.wait()
+    except TimeoutError:
+        return False
+    return True
+
+
+def wake_wait_end(started: datetime, rhythm: tuple[datetime, int] | None) -> datetime:
+    """Return when a parked delivery gives up: the first wake after ``started`` plus one rhythm.
+
+    Without a rhythm, and never later than that, WAKE_WAIT_CAP_SECONDS after ``started``. The
+    panel (data/delivery.ts ``waitEndMs``) uses the same rule.
+    """
+    cap = started + timedelta(seconds=WAKE_WAIT_CAP_SECONDS)
+    if rhythm is None:
+        return cap
+    last, every = rhythm
+    periods = max(1, math.ceil((started - last).total_seconds() / every))
+    return min(cap, last + timedelta(seconds=every * (periods + 1)))
 
 
 class _Cancelled(Exception):
@@ -140,6 +177,8 @@ class DeliveryQueue(RestoreMixin):
         self._worker: asyncio.Task[None] | None = None
         self._listeners: list[Callable[[Delivery], None]] = []
         self._album_listed_at: datetime | None = None
+        # Set by a regular status refresh and by a newer delivery, so a parked wait looks again.
+        self._woken = asyncio.Event()
 
     # ------------------------------------------------------------------ public
 
@@ -222,6 +261,7 @@ class DeliveryQueue(RestoreMixin):
         await self._save()
         self._notify(delivery)
         self._ensure_worker()
+        self._woken.set()
         return delivery
 
     async def cancel(self, delivery_id: str, *, error: str = "cancelled") -> bool:
@@ -634,6 +674,14 @@ class DeliveryQueue(RestoreMixin):
             other_seen = other_seen or outcome is False
             if dt_util.utcnow() >= deadline:
                 break
+        if self.frame.fetches_on_wake:
+            shown, other_seen = await self._park_until_wake(
+                variant, baseline, started_at, other_seen
+            )
+            if shown:
+                delivery = await self._set(delivery, timings=self._timing(delivery, "confirm", t0))
+                await self._finish(delivery, DeliveryPhase.SHOWN)
+                return
         delivery = await self._set(delivery, timings=self._timing(delivery, "confirm", t0))
         if other_seen:
             # Other content stayed on the frame for the whole wait: somebody else chose it.
@@ -643,6 +691,38 @@ class DeliveryQueue(RestoreMixin):
             # but never claim a display nobody saw.
             landed = await self._landed(variant)
             await self._finish(delivery, DeliveryPhase.UNCONFIRMED, "landed" if landed else None)
+
+    async def _park_until_wake(
+        self, variant: bytes, baseline: str | None, started_at: datetime, other_seen: bool
+    ) -> tuple[bool, bool]:
+        """Keep a delivery to a sleeping frame confirming without polling the cloud.
+
+        The frame fetches the picture at its next wake, which can be many minutes after the
+        active window. Only the coordinator's regular refresh (its normal interval, already
+        in the request budget) looks at the status; each one is compared here. Ends when the
+        picture shows, when a newer delivery waits behind this one, or at ``wake_wait_end``.
+        Returns whether it showed and whether other content was seen.
+        """
+        end = wake_wait_end(started_at, self._coordinator.wake_rhythm())
+        unsub = self._coordinator.async_add_listener(self._woken.set)
+        try:
+            while (left := (end - dt_util.utcnow()).total_seconds()) > 0:
+                if any(d.phase is DeliveryPhase.QUEUED for d in self._deliveries.values()):
+                    break
+                self._woken.clear()
+                if not await _wait_refresh(self._woken, left):
+                    break
+                outcome = await self._compare_reported(
+                    self._coordinator.data if self._coordinator.last_update_success else None,
+                    variant,
+                    baseline,
+                )
+                if outcome is True:
+                    return True, other_seen
+                other_seen = other_seen or outcome is False
+        finally:
+            unsub()
+        return False, other_seen
 
     async def _confirm_poll(self, variant: bytes, baseline: str | None) -> bool | None:
         """Poll once for the variant.
@@ -656,6 +736,18 @@ class DeliveryQueue(RestoreMixin):
         except TimeoutError:
             _LOGGER.warning("A confirmation poll for %s timed out", self.frame.device_id)
             return None
+        return await self._compare_reported(status, variant, baseline)
+
+    async def _compare_reported(
+        self, status: FrameStatus | None, variant: bytes, baseline: str | None
+    ) -> bool | None:
+        """Compare the reported picture of a fresh status with the variant (see _confirm_poll).
+
+        A reported key equal to the baseline counts as nothing new. Gen 1 can keep reporting
+        an old key after it showed the picture (capabilities.reported_may_lag); that is not a
+        wrong outcome: the delivery then ends unconfirmed, with "landed" when the album holds
+        the picture (_landed), and never as replaced, because no other content was seen.
+        """
         if status is None or status.reported is None or status.reported.object_key == baseline:
             return None
         cached = self._coordinator.cached
@@ -663,7 +755,7 @@ class DeliveryQueue(RestoreMixin):
             return None
         try:
             # A changed key alone proves nothing: on Gen 1 the key can briefly point at
-            # another album picture. Keep polling until ours shows up.
+            # another album picture. Keep looking until ours shows up.
             return bool(await self._same(cached, variant))
         except InvalidImageError:
             return None

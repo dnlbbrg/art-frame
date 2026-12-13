@@ -6,6 +6,7 @@ then shows a re-encoded copy of that variant, as the cloud does.
 
 from __future__ import annotations
 
+from dataclasses import replace
 import io
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,11 @@ from PIL import Image
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.artframe_studio.const import FRAME_IMPORT_SOURCE
-from custom_components.artframe_studio.frame_dedupe import library_twin, merge_frame_copies
+from custom_components.artframe_studio.frame_dedupe import (
+    frame_copy_twin,
+    library_twin,
+    merge_frame_copies,
+)
 from custom_components.artframe_studio.library import Library
 from custom_components.artframe_studio.models import FrameOrigin, LibraryImage
 from custom_components.artframe_studio.runtime import SIGNAL_CHANGED
@@ -250,6 +255,27 @@ async def test_migration_turns_a_landscape_copy_back_for_matching(
     assert (await library.get(copy_id)).trashed_at is not None
 
 
+async def test_a_copy_turned_upright_afterwards_still_matches_its_library_picture(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, library: Library
+) -> None:
+    side = Side(hass, aioclient_mock, library, mounting=0, app=False)
+    mine = await library.add(pattern(15, (800, 600)), title="quer", source="upload")
+    _key, variant = await library.variant(mine, replace(side.info, mounting=90), "cover")
+    # Imported while the frame was still entered as upright: the stored copy is the portrait buffer.
+    copy_id = await _old_copy(side, _reencoded(variant, 90))
+    portrait = await library.original_bytes(copy_id)
+    assert Image.open(io.BytesIO(portrait)).size[0] < Image.open(io.BytesIO(portrait)).size[1]
+    assert await library_twin(hass, library, portrait) is None
+    side.coordinator.frame = replace(side.coordinator.frame, mounting=90)
+    await side.sync.follow_mounting()
+    turned = await library.original_bytes(copy_id)
+    # the hash is of the turned file (the cache is keyed by checksum), so the match is found
+    assert await library_twin(hass, library, turned) == mine.id
+    assert await frame_copy_twin(hass, library, turned) == copy_id
+    assert await _merge(hass, side) == 1
+    assert (await library.get(copy_id)).trashed_at is not None
+
+
 async def test_migration_keeps_a_copy_a_delivery_holds(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, library: Library
 ) -> None:
@@ -325,3 +351,162 @@ async def test_websocket_lists_the_original_with_its_frame_not_in_imports(
     assert [(o["device_id"], o["album_id"], o["removed_at"]) for o in entry["origins"]] == [
         ("F1", 7, None)
     ]
+
+
+# ------------------------------------------------------------------ frame copies of each other
+
+
+async def _copy(
+    library: Library,
+    seed: int,
+    quality: int = 90,
+    *,
+    title: str | None = None,
+    protected: bool = True,
+) -> LibraryImage:
+    """Add a frame copy of one picture; another quality makes other bytes of the same look."""
+    out = io.BytesIO()
+    Image.open(io.BytesIO(pattern(seed))).save(out, "JPEG", quality=quality)
+    return await library.add(
+        out.getvalue(), title=title, source=FRAME_IMPORT_SOURCE, protected=protected
+    )
+
+
+async def _shown_copy(side: Side, raw: bytes) -> str:
+    """Show raw on the frame, import it, return the id of the one picture it now links to."""
+    side.frame.show(raw)
+    await side.coordinator.async_refresh()
+    await side.sync.import_current()
+    return side.sync.image_for_key(side.frame.displayed) or ""
+
+
+async def test_shown_picture_links_the_existing_frame_copy(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, library: Library
+) -> None:
+    side = Side(hass, aioclient_mock, library, app=False)
+    first = await _shown_copy(side, pattern(20))
+    again = await _shown_copy(side, _reencoded(pattern(20)))
+    assert again == first
+    assert len(await imports(library)) == 1
+    assert len((await library.get(first)).origins) == 2
+
+
+async def test_two_different_pictures_stay_apart(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, library: Library
+) -> None:
+    side = Side(hass, aioclient_mock, library, app=False)
+    first = await _shown_copy(side, pattern(21))
+    second = await _shown_copy(side, pattern(22))
+    assert first != second
+    assert len(await imports(library)) == 2
+
+
+async def test_three_lookalike_copies_keep_a_new_picture_apart(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, library: Library
+) -> None:
+    side = Side(hass, aioclient_mock, library, app=False)
+    ids = [(await _copy(library, 23, q)).id for q in (60, 70)]
+    assert ids[0] != ids[1]
+    assert await frame_copy_twin(hass, library, pattern(23)) is None
+    assert await _shown_copy(side, pattern(23)) not in ids
+    assert len(await imports(library)) == 3
+
+
+async def test_reuploaded_album_entry_links_the_existing_frame_copy(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    library: Library,
+    pauses: list[float],
+) -> None:
+    side = Side(hass, aioclient_mock, library)
+    side.frame.add(pattern(24), title="t24")
+    await side.coordinator.async_refresh()
+    assert side.coordinator.album is not None
+    await side.sync.album_pass(side.coordinator.album)
+    (copy,) = await imports(library)
+    # The frame was restored: the same picture is listed again under a new album id.
+    side.frame.add(_reencoded(pattern(24)), title="t24 again")
+    side.coordinator._album_at = 0.0
+    await side.coordinator.async_refresh()
+    assert side.coordinator.album is not None
+    await side.sync.album_pass(side.coordinator.album)
+    (only,) = await imports(library)
+    assert only.id == copy.id
+    assert len((await library.get(copy.id)).origins) == 2
+
+
+async def test_strict_backup_links_only_a_protected_frame_copy(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, library: Library
+) -> None:
+    loose = await _copy(library, 25, protected=False)
+    assert await frame_copy_twin(hass, library, pattern(25)) == loose.id
+    assert await frame_copy_twin(hass, library, pattern(25), protected=True) is None
+
+
+# ------------------------------------------------------------------ second merge run
+
+
+async def test_second_run_merges_frame_copy_duplicates_despite_the_old_marker(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    library: Library,
+    hass_storage: dict[str, Any],
+) -> None:
+    side = Side(hass, aioclient_mock, library, app=False)
+    old = await _copy(library, 26, 90)
+    newer = await _copy(library, 26, 70, title="named")
+    other = await _copy(library, 27)
+    await library.add_origin(newer.id, FrameOrigin("F1", 9, "k9", dt_util.utcnow()))
+    key = side.frame.show(pattern(28))
+    await side.sync.repoint("none", "none")
+    side.sync._current[key] = newer.id
+    hass_storage["artframe_studio.frame_dedupe"] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": "artframe_studio.frame_dedupe",
+        "data": {"merged": True},
+    }
+    assert await _merge(hass, side) == 1
+    # The copy with the live album entry survives (and takes the other's missing title only).
+    assert (await library.get(old.id)).trashed_at is not None
+    survivor = await library.get(newer.id)
+    assert survivor.trashed_at is None and survivor.title == "named"
+    assert (await library.get(other.id)).trashed_at is None
+    assert side.sync.image_for_key(key) == newer.id
+    await library.restore(old.id)
+    assert (await library.get(old.id)).trashed_at is None
+    assert await _merge(hass, side) == 0
+
+
+async def test_second_run_keeps_the_oldest_and_moves_title_and_albums(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, library: Library
+) -> None:
+    side = Side(hass, aioclient_mock, library, app=False)
+    album = await library.create_album("Urlaub")
+    oldest = await _copy(library, 29, 90)
+    younger = await _copy(library, 29, 70, title="t")
+    await library.set_image_albums(younger.id, [album.id])
+    assert await _merge(hass, side) == 1
+    assert (await library.get(younger.id)).trashed_at is not None
+    kept = await library.get(oldest.id)
+    assert kept.trashed_at is None and kept.title == "t" and kept.albums == [album.id]
+
+
+async def test_second_run_leaves_three_lookalike_copies_alone(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, library: Library
+) -> None:
+    side = Side(hass, aioclient_mock, library, app=False)
+    for quality in (50, 60, 70):
+        await _copy(library, 30, quality)
+    assert await _merge(hass, side) == 0
+    assert library.count(view="trash") == 0
+
+
+async def test_a_flat_picture_never_counts_as_the_twin_of_another_flat_copy(
+    hass: HomeAssistant, library: Library
+) -> None:
+    """A flat picture has no edges, so its look says nothing: two flat colours stay apart."""
+    await library.add(
+        png((40, 10, 10), (600, 800)), title=None, source=FRAME_IMPORT_SOURCE, protected=True
+    )
+    assert await frame_copy_twin(hass, library, png((80, 10, 10), (600, 800))) is None

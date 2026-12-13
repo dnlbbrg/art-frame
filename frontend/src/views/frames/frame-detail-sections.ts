@@ -63,6 +63,20 @@ export const frameDetailSectionStyles = css`
     width: fit-content;
     margin-top: var(--af-text-action-gap);
   }
+  /* the device data links: one row each, a full touch target tall, so none overlaps the hit area of the next */
+  .data-links {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--af-text-action-gap);
+    margin-top: var(--af-text-action-gap);
+  }
+  .data-links > * {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--af-target-min);
+    font: var(--af-type-ui);
+  }
   .rows {
     display: block;
   }

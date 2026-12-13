@@ -72,7 +72,8 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
   // Home Assistant's per-user frontend data; one mock is one user, in memory like everything else
   const userData = new Map<string, unknown>();
   // Only the battery fixture has readings; every other fixture is a frame without history.
-  const batteryReply = (deviceId: string) => BATTERY.reply(options.fixture === "battery" ? now() : null, deviceId);
+  const series = options.fixture === "qaSyncWake" || options.fixture === "qaSyncWakeLate" ? "jitter" : options.fixture === "qaSyncCharge" ? "charge" : null;
+  const batteryReply = (deviceId: string) => BATTERY.reply(options.fixture === "battery" || series ? now() : null, deviceId, series);
 
   const emit = (e: LiveEvent): void => handlers.forEach((h) => h(e));
   const pushSleep = (next: SleepState): void => {
@@ -205,7 +206,7 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
     },
     "artframe_studio/library/trash": ({ image_ids }) => {
       const stamp = iso();
-      images = images.map((i) => (image_ids.includes(i.id) && !i.protected ? { ...i, trashed_at: stamp } : i));
+      images = images.map((i) => (image_ids.includes(i.id) && (!i.protected || i.source === "frame_import") ? { ...i, trashed_at: stamp } : i));
       return { trashed: image_ids };
     },
     "artframe_studio/library/restore": ({ image_ids }) => {
@@ -214,7 +215,7 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
     },
     "artframe_studio/library/purge": ({ image_ids }) => {
       const before = images.length;
-      images = images.filter((i) => !(i.trashed_at && (image_ids === "all" || image_ids.includes(i.id))));
+      images = images.filter((i) => !(i.trashed_at && (image_ids === "all" ? !i.protected : image_ids.includes(i.id))));
       return { purged: before - images.length };
     },
 

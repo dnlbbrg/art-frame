@@ -21,10 +21,10 @@ from homeassistant.util import dt as dt_util
 from . import frame_specs
 from .battery_runtime import Status, sleep_gain
 from .capabilities import reported_may_lag
-from .const import DOMAIN
+from .const import DOMAIN, WAKE_WAIT_CAP_SECONDS
 from .library import LibraryError
 from .library_hints import FALLBACK_COLOR
-from .models import Delivery, LibraryImage
+from .models import Delivery, FrameInfo, LibraryImage
 from .runtime import battery_generation
 
 if TYPE_CHECKING:
@@ -37,6 +37,8 @@ BASE = f"/api/{DOMAIN}"
 SIGN_FOR = timedelta(hours=1)
 # Confirmation statistics need a few samples before the panel shows them.
 MIN_CONFIRM_SAMPLES = 3
+# What the panel assumes without history (data/delivery.ts DEFAULT_STATS).
+DEFAULT_CONFIRM_STATS = {"median_s": 30, "p90_s": 52}
 USAGE_KINDS = ("status", "confirm", "command")
 
 type Signer = Callable[[str], str]
@@ -95,12 +97,37 @@ def delivery_entry(runtime: ArtFrameRuntime, delivery: Delivery, sign: Signer) -
     }
 
 
-def _confirm_stats(history: list[Delivery]) -> dict[str, float] | None:
+def _confirm_stats(
+    history: list[Delivery], wake: dict[str, Any] | None = None
+) -> dict[str, Any] | None:
+    """Return the confirm timings and, for a frame that sleeps, when it last woke and how often.
+
+    ``wake`` is set for every frame that fetches on wake (its last change and rhythm are null
+    while unknown), so the panel waits for the next wake instead of calling a sleeping frame
+    late. A frame without enough history but with a wake gets the panel's default timings.
+    """
     samples = sorted(d.timings["confirm"] for d in history if "confirm" in d.timings)
     if len(samples) < MIN_CONFIRM_SAMPLES:
-        return None
+        return {**DEFAULT_CONFIRM_STATS, "wake": wake} if wake is not None else None
     p90 = samples[min(len(samples) - 1, round(0.9 * (len(samples) - 1)))]
-    return {"median_s": round(statistics.median(samples), 1), "p90_s": round(p90, 1)}
+    stats: dict[str, Any] = {
+        "median_s": round(statistics.median(samples), 1),
+        "p90_s": round(p90, 1),
+    }
+    return {**stats, "wake": wake} if wake is not None else stats
+
+
+def _wake(runtime: ArtFrameRuntime, frame: FrameInfo) -> dict[str, Any] | None:
+    """Return the wake figures of a frame that fetches on wake, None for one that does not."""
+    if not frame.fetches_on_wake:
+        return None
+    coordinator = runtime.coordinators.get(frame.device_id)
+    rhythm = coordinator.wake_rhythm() if coordinator is not None else None
+    return {
+        "last_at": rhythm[0].isoformat() if rhythm else None,
+        "every_s": rhythm[1] if rhythm else None,
+        "cap_s": WAKE_WAIT_CAP_SECONDS,
+    }
 
 
 def current_image(runtime: ArtFrameRuntime, device_id: str) -> LibraryImage | None:
@@ -157,7 +184,7 @@ def frame_entry(runtime: ArtFrameRuntime, device_id: str, sign: Signer) -> dict[
         "avg_color": (current.avg_color or FALLBACK_COLOR) if current else None,
         "current_title": current.title if current else None,
         "current_image_id": current.id if current else None,
-        "confirm_stats": _confirm_stats(history),
+        "confirm_stats": _confirm_stats(history, _wake(runtime, frame)),
         "next_change": next_change,
         "temporary": temporary,
         "schedule_paused": {"until": paused_until.isoformat()} if paused_until else None,

@@ -74,7 +74,7 @@ describe("mock and contract", () => {
 
     // battery runtime: the four states of the akku prototype, every answer with the wire keys of BatteryRuntime
     const battery = createMockTransport({ delayScale: 0, fixture: "battery" });
-    const runtimeKeys = ["bound_from", "capped", "charge_from", "charge_to", "charged_at", "days", "drop_points", "high", "last_seen", "level", "low", "method", "missing_days", "missing_points", "reason", "rising_since", "status", "step", "window_days"];
+    const runtimeKeys = ["bound_from", "capped", "charge_from", "charge_to", "charged_at", "days", "drop_points", "high", "last_seen", "level", "low", "method", "missing_days", "missing_points", "reason", "rising_from", "rising_since", "status", "step", "window_days"];
     const states: string[] = [];
     for (const f of (await battery.call("artframe_studio/bootstrap", {})).frames) {
       const reply = await battery.call("artframe_studio/battery_runtime", { device_id: f.info.device_id });

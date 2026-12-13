@@ -259,16 +259,16 @@ describe("first run: image journey timer", () => {
   });
 
   // the elapsed time carries its unit like the tickets do, so "0:07" never reads as a clock time;
-  // from an hour on it is spelled out ("1:02:09 h" read like a clock)
+  // the one span format: seconds, then minutes, then hours and minutes (never "1:05 min")
   it.each([
     ["queued", 7, "de", `7${NN}s unterwegs`],
-    ["uploading", 65, "de", `1:05${NN}min unterwegs`],
+    ["uploading", 65, "de", `1${NB}Min. unterwegs`],
     ["confirming", 3729, "de", `1${NB}Std. 2${NB}Min. unterwegs`],
-    ["shown", 65, "de", `Nach 1:05${NN}min angekommen`],
+    ["shown", 65, "de", `Nach 1${NB}Min. angekommen`],
     ["unconfirmed", 3729, "de", `Nach 1${NB}Std. 2${NB}Min. ohne Rückmeldung`],
-    ["failed", 65, "de", `Nach 1:05${NN}min abgebrochen`],
+    ["failed", 65, "de", `Nach 1${NB}Min. abgebrochen`],
     ["uploading", 7, "en", `7${NN}s on the way`],
-    ["shown", 65, "en", `Arrived after 1:05${NN}min`],
+    ["shown", 65, "en", `Arrived after 1${NB}min`],
     ["unconfirmed", 7, "en", `No word after 7${NN}s`],
     ["failed", 3729, "en", `Stopped after 1${NB}h 2${NB}min`],
   ] as const)("%s after %i s in %s reads %s", async (phase, ageS, lang, expected) => {

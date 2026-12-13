@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api.errors import (
     ApiAuthError,
@@ -112,6 +113,12 @@ class FrameCoordinator(DataUpdateCoordinator[FrameStatus]):
         self._expected: bytes | None = None
         # A changed key whose start waits for the same_image check, with its first poll.
         self._held: tuple[str, datetime] | None = None
+
+    def wake_rhythm(self) -> tuple[datetime, int] | None:
+        """Return the last wake and the seconds between wakes, None while no rhythm is backed."""
+        if self._readings is None:
+            return None
+        return self._readings.wake_rhythm(self.frame.device_id, dt_util.utcnow())
 
     def expect(self, picture: bytes | None) -> None:
         """Set the picture a delivery sent (None when it ended).

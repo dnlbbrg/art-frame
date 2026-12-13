@@ -134,7 +134,7 @@ describe("af-shows-editor", () => {
     expect(text(root.querySelector(".live"))).toContain("„Natur“ und „Abstrakt“");
     const ticked = [...root.querySelectorAll("af-list-item[checkable]")].filter((i) => (i as HTMLElement & { checked: boolean }).checked);
     expect(ticked).toHaveLength(2);
-    expect(root.querySelectorAll("af-list-item[checkable]:not([rule])")).toHaveLength(0);
+    expect(root.querySelectorAll("af-list-item[checkable][rule]")).toHaveLength(0);
     expect(root.querySelector('af-list-item[radio][selected][data-key="180"]')).toBeTruthy();
   });
 
@@ -271,7 +271,7 @@ describe("af-shows-editor", () => {
 });
 
 describe("af-shows-editor without albums", () => {
-  it("the empty state sits inside the Alben option, inset like its text, spaced by tokens", async () => {
+  it("the empty state follows the source choice as its own block, spaced by tokens", async () => {
     const r = await rig("sourceOwnAlbums");
     const { root, el } = await editor(r);
     for (const item of root.querySelectorAll("af-list-item[checkable]")) {
@@ -280,18 +280,76 @@ describe("af-shows-editor without albums", () => {
     r.store.state = { ...r.store.state, albums: [] };
     await el.updateComplete;
     const group = root.querySelector('.group[role="radiogroup"]')!;
-    const box = group.querySelector(":scope > .albums-empty")!;
+    expect(group.querySelector(".albums-empty")).toBeNull();
+    const box = root.querySelector(".albums-empty")!;
+    expect(box.previousElementSibling).toBe(group);
     const empty = box.querySelector("af-empty[tier=section]")!;
     expect(empty.getAttribute("headline")).toBe("Noch kein Album.");
     expect(empty.querySelector("af-button")).toBeTruthy();
-    const rows = [...group.children];
-    const albumsRow = group.querySelector(":scope > af-list-item[radio]")!;
-    expect(rows.indexOf(box)).toBe(rows.indexOf(albumsRow) + 1);
-    expect(rows[rows.indexOf(box) + 1]?.tagName).toBe("AF-LIST-ITEM");
     const css = (el.constructor as unknown as { elementStyles: { cssText: string }[] }).elementStyles.map((s) => s.cssText).join("");
-    const rule = /\.group > \.albums-empty \{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(rule).toContain("var(--af-row-inset)");
-    expect(rule).toContain("var(--af-lead-w)");
+    const rule = /\.albums-empty \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toContain("var(--af-space-4)");
     expect(rule).not.toMatch(/\d+px|#[0-9a-f]{3,6}/i);
+  });
+});
+
+describe("af-shows-editor source picker", () => {
+  const sourceRows = (root: ShadowRoot): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('.group[role="radiogroup"][aria-label="Quelle"] > af-list-item[radio]')];
+  const albumRows = (root: ShadowRoot): (HTMLElement & { checked: boolean })[] => [...root.querySelectorAll<HTMLElement & { checked: boolean }>("fieldset.albums af-list-item[checkable]")];
+  const press = (row: HTMLElement): void => (row.shadowRoot!.querySelector("button") as HTMLButtonElement).click();
+
+  it("is one radiogroup of sources, with a check on the chosen one and the albums outside of it", async () => {
+    const { root } = await editor(await rig("sourceOwnAlbums"));
+    const rows = sourceRows(root);
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    expect(rows.map((r) => r.shadowRoot!.querySelector("button")!.getAttribute("role"))).toEqual(rows.map(() => "radio"));
+    const chosen = rows.filter((r) => r.hasAttribute("selected"));
+    expect(chosen).toHaveLength(1);
+    expect(chosen[0]!.querySelector('af-icon[slot="trailing"][name="check"]')).toBeTruthy();
+    expect(rows.filter((r) => !r.hasAttribute("selected")).every((r) => !r.querySelector('af-icon[name="check"]'))).toBe(true);
+    expect(root.querySelector('.group[role="radiogroup"] af-list-item[checkable]')).toBeNull();
+  });
+
+  it("lists the albums as checkboxes under a labelled group, only while Alben is the source", async () => {
+    const { root, el } = await editor(await rig("sourceOwnAlbums"));
+    const fieldset = root.querySelector("fieldset.albums")!;
+    expect(text(fieldset.querySelector("legend"))).toBe("Alben wählen, mehrere möglich");
+    const rows = albumRows(root);
+    expect(rows.length).toBeGreaterThanOrEqual(3);
+    for (const row of rows) expect(row.shadowRoot!.querySelector("button")!.getAttribute("role")).toBe("checkbox");
+    for (const row of rows) expect(row.shadowRoot!.querySelector(".check")).toBeTruthy();
+    expect(rows.filter((x) => x.checked)).toHaveLength(2);
+    press(sourceRows(root)[1]!);
+    await el.updateComplete;
+    expect(root.querySelector("fieldset.albums")).toBeNull();
+    press(sourceRows(root)[0]!);
+    await el.updateComplete;
+    expect(root.querySelector("fieldset.albums")).toBeTruthy();
+  });
+
+  it("asks for an album only while Alben is the chosen source", async () => {
+    const { root, el } = await editor(await rig("sourceOwnAlbums"));
+    for (const row of albumRows(root).filter((x) => x.checked)) press(row);
+    await el.updateComplete;
+    const meta = (): string => text(sourceRows(root)[0]!.querySelector('[slot="meta"]'));
+    expect(meta()).toBe("Wähle mindestens ein Album.");
+    press(sourceRows(root)[1]!);
+    await el.updateComplete;
+    expect(meta()).toBe("Ein oder mehrere deiner Alben");
+  });
+
+  it("ticks and unticks albums independently", async () => {
+    const { root, el } = await editor(await rig("sourceOwnAlbums"));
+    const before = albumRows(root);
+    const off = before.find((x) => !x.checked)!;
+    const on = before.find((x) => x.checked)!;
+    press(off);
+    await el.updateComplete;
+    expect(albumRows(root).filter((x) => x.checked)).toHaveLength(3);
+    press(on);
+    await el.updateComplete;
+    const after = albumRows(root);
+    expect(after.filter((x) => x.checked)).toHaveLength(2);
+    expect(after.filter((x) => x.checked).every((x) => x !== on)).toBe(true);
   });
 });

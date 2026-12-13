@@ -600,7 +600,7 @@ async def _each(ids: list[str], action: Callable[[str], Any]) -> list[str]:
 async def ws_library_trash(
     hass: HomeAssistant, connection: Connection, msg: dict[str, Any]
 ) -> None:
-    """Move images to the trash. Protected or pinned images stay where they are."""
+    """Move images to the trash. Pinned and protected non-frame images stay where they are."""
     trashed = await _each(msg["image_ids"], _rt(hass).library.trash)
     async_notify_library(hass, "trashed", trashed)
     async_notify_changed(hass, "albums")
@@ -636,7 +636,10 @@ async def ws_library_purge(
     """Delete images in the trash for good (all of it, or the given ones)."""
     library = _rt(hass).library
     if msg["image_ids"] == "all":
-        wanted = [i.id for i in (await library.list(None, 10**9, view="trash"))[0]]
+        # Emptying keeps protected copies: they go one by one, after their own confirmation.
+        wanted = [
+            i.id for i in (await library.list(None, 10**9, view="trash"))[0] if not i.protected
+        ]
     else:
         wanted = list(msg["image_ids"])
     before = {i.id for i in (await library.list(None, 10**9, view="trash"))[0]}

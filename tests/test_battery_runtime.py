@@ -185,6 +185,40 @@ class Window(unittest.TestCase):
         self.assertEqual((est.rising_from, est.level), (36, 60))
         self.assertEqual(est.rising_since, up[0].at)
 
+    def test_wake_jitter_is_not_a_charge(self):
+        # A Gen 1 frame without a charger: its reading jitters by a few points around its wakes.
+        t = datetime(2026, 12, 13, 16, 2, tzinfo=UTC)
+        s = [
+            Sample(t, 43, t),
+            Sample(t + timedelta(minutes=15), 46, t + timedelta(minutes=15)),
+            Sample(t + timedelta(minutes=30), 40, t + timedelta(minutes=46, seconds=30)),
+            Sample(t + timedelta(minutes=46, seconds=51), 46, t + timedelta(minutes=48)),
+        ]
+        est = estimate(s, t + timedelta(minutes=49), gen="gen1")
+        self.assertIsNot(est.status, Status.RISING)
+
+    def test_an_old_discharge_step_does_not_hide_a_real_charge(self):
+        t = datetime(2026, 12, 13, 8, 0, tzinfo=UTC)
+        levels = [90, 55, 54, 54, 53, 53, 54, 57, 61]
+        s = [
+            Sample(t + timedelta(minutes=15 * k), v, t + timedelta(minutes=15 * k + 1))
+            for k, v in enumerate(levels)
+        ]
+        est = estimate(s, s[-1].at + timedelta(minutes=5), gen="gen1")
+        self.assertIs(est.status, Status.RISING)
+        self.assertEqual((est.rising_from, est.level), (53, 61))
+
+    def test_a_steady_climb_to_full_is_a_charge(self):
+        t = datetime(2026, 12, 13, 16, 2, tzinfo=UTC)
+        levels = [43, 46, 40, 46, 52, 59, 67, 76, 86, 100]
+        s = [
+            Sample(t + timedelta(minutes=15 * k), v, t + timedelta(minutes=15 * k + 1))
+            for k, v in enumerate(levels)
+        ]
+        est = estimate(s, s[-1].at + timedelta(minutes=5), gen="gen1")
+        self.assertIs(est.status, Status.RISING)
+        self.assertEqual((est.rising_from, est.level), (40, 100))
+
     def test_coarse_reporting_steps_widen_the_rounding(self):
         s = [
             Sample(days(0), 100, days(0.1)),

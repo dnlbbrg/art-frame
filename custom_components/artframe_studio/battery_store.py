@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import datetime, timedelta
+import itertools
 import logging
 from typing import Any
 
@@ -18,6 +19,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .battery_runtime import Sample
+from .const import WAKE_WAIT_CAP_SECONDS
 from .storage import VersionedStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,6 +28,14 @@ KEEP_DAYS = 120
 SAVE_DELAY_SECONDS = 30
 TRIM_EVERY = timedelta(days=1)
 HOUR = timedelta(hours=1)
+# The wake rhythm is read from the level changes of this window, none further apart than the cap.
+WAKE_WINDOW = timedelta(hours=24)
+WAKE_MAX_GAP = timedelta(seconds=WAKE_WAIT_CAP_SECONDS)
+WAKE_MIN_GAPS = 3
+# A rhythm counts as backed only when the gaps agree (all within this share around their median)
+# and the last change is not older than this many gaps (else the frame stopped waking as it did).
+WAKE_GAP_SPREAD = 0.5
+WAKE_STALE_GAPS = 4
 
 
 class BatteryReadings:
@@ -91,6 +101,34 @@ class BatteryReadings:
             start = datetime.fromisoformat(hour)
             times += [start + HOUR * ((i + 0.5) / count) for i in range(count)]
         return times
+
+    def wake_rhythm(self, device_id: str, now: datetime) -> tuple[datetime, int] | None:
+        """Return (latest level change, seconds between changes) for a frame that sleeps.
+
+        A Gen 1 frame reports a new battery reading only when it wakes, so the starts of the
+        last day's level rows are its wakes. The rhythm is the median gap of at least three
+        gaps under WAKE_MAX_GAP that agree within WAKE_GAP_SPREAD of that median and end no
+        longer than WAKE_STALE_GAPS gaps ago, else None.
+
+        shortcut: the status the cloud sends has no last-seen or refresh-interval field (fixtures
+        in tests/fixtures/openapi_status_*), and the device record's update_time is months old
+        on Gen 1, so battery level changes are the only trace of a wake; upgrade when the vendor
+        reports one. Gaps that do not agree are noise, then no time is promised.
+        """
+        starts = [s.at for s in self._rows.get(device_id, []) if now - s.at <= WAKE_WINDOW]
+        gaps = sorted(
+            int((b - a).total_seconds())
+            for a, b in itertools.pairwise(starts)
+            if b - a <= WAKE_MAX_GAP
+        )
+        if len(gaps) < WAKE_MIN_GAPS:
+            return None
+        median = gaps[len(gaps) // 2]
+        if gaps[0] < median * (1 - WAKE_GAP_SPREAD) or gaps[-1] > median * (1 + WAKE_GAP_SPREAD):
+            return None
+        if (now - starts[-1]).total_seconds() > WAKE_STALE_GAPS * median:
+            return None
+        return starts[-1], median
 
     def last_poll(self, device_id: str) -> datetime | None:
         """Return the time of the last successful poll, None before the first."""

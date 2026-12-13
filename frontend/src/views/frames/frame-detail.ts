@@ -1371,10 +1371,13 @@ export class AfFrameDetail extends AfElement {
               }}></af-icon-button>
             </dd>
           </dl>
-          <af-button class="more-link" variant="link" trailing-icon="external" href="/config/integrations/integration/artframe_studio" @click=${this.go("/config/integrations/integration/artframe_studio")}
-            >${t("frames.data.openHa")}</af-button
-          >
-          <p class="bat-small"><af-help text topic="help.frame.deviceData" about=${t("frames.data.title")}></af-help> <af-help text topic="help.automation.entities">${t("frames.data.entities")}</af-help></p>
+          <div class="data-links">
+            <af-button variant="link" trailing-icon="external" href="/config/integrations/integration/artframe_studio" @click=${this.go("/config/integrations/integration/artframe_studio")}
+              >${t("frames.data.openHa")}</af-button
+            >
+            <af-help text topic="help.frame.deviceData" about=${t("frames.data.title")}></af-help>
+            <af-help text topic="help.automation.entities">${t("frames.data.entities")}</af-help>
+          </div>
         </div>
       </af-disclosure>`;
   }

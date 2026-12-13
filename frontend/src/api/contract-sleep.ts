@@ -26,6 +26,8 @@ export interface BatteryRuntime {
   charge_from: number | null;
   charge_to: number | null;
   rising_since: string | null;
+  /** The level the current climb started from, null when unknown. */
+  rising_from: number | null;
   last_seen: string | null;
   method: string | null;
   /** While collecting: the days and percentage points of use still missing, and the day a first lower bound is possible. */

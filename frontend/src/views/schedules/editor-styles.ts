@@ -258,11 +258,18 @@ export const editorStyles = [
     .budget.over p.explain {
       color: var(--af-text-2);
     }
+    /* the apply button and the help link stand one above the other, never in a wrapping row: the link is a full touch
+       target tall, so its hit area cannot overlap the button's whatever the width or the language */
     .fix {
       display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--af-text-action-gap);
+    }
+    .fix > .fix-help {
+      display: inline-flex;
       align-items: center;
-      gap: var(--af-space-3);
-      flex-wrap: wrap;
+      min-height: var(--af-target-min);
     }
     .actions {
       display: flex;

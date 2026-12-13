@@ -15,6 +15,8 @@ client at all.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable, Coroutine
+from dataclasses import replace
 from datetime import datetime, timedelta
 import hashlib
 import logging
@@ -36,7 +38,7 @@ from .const import (
     FRAME_SYNC_RETRY_SECONDS,
 )
 from .coordinator import ALBUM_REFRESH_SECONDS, fetch_bytes
-from .frame_dedupe import kept_frame_copy, library_twin
+from .frame_dedupe import frame_copy_twin, kept_frame_copy, library_twin
 from .frame_sync_pacer import SyncPacer, next_midnight
 from .imaging import InvalidImageError, upright
 from .library import DiskFullError, LibraryError
@@ -121,6 +123,12 @@ class FrameSync:
         self._done = 0
         self._total = 0
         self._pass_lock = asyncio.Lock()
+        # One mounting pass at a time; the library lock keeps it apart from imports landing.
+        self._follow_lock = asyncio.Lock()
+        # True once copies kept before the mounting was noted were classified (see follow_mounting).
+        self._mounting_repaired = False
+        # Set once the start sequence finished: runs the copy merge after a pass that turned copies.
+        self.after_turn: Callable[[], Coroutine[Any, Any, None]] | None = None
         self._seen_key: str | None = None
         self._seen_album: list[AlbumEntry] | None = None
         self._retry_unsub: CALLBACK_TYPE | None = None
@@ -145,6 +153,7 @@ class FrameSync:
         self._current = {str(k): str(v) for k, v in data.get("current", {}).items()}
         synced = data.get("synced_at")
         self._synced_at = datetime.fromisoformat(synced) if synced else None
+        self._mounting_repaired = bool(data.get("mounting_repaired"))
 
     async def adopt(self, imported: dict[str, str]) -> None:
         """Take over the album map the delivery queue kept before this sync existed."""
@@ -167,6 +176,7 @@ class FrameSync:
                 "entries": {str(k): v for k, v in self._entries.items()},
                 "current": self._current,
                 "synced_at": self._synced_at.isoformat() if self._synced_at else None,
+                "mounting_repaired": self._mounting_repaired,
             }
         )
 
@@ -175,6 +185,7 @@ class FrameSync:
     async def async_start(self) -> CALLBACK_TYPE:
         """Import what the frame shows now, then follow the coordinator. Returns the stop."""
         await self.async_load()
+        self.schedule_follow_mounting()
         unsub = self._coordinator.async_add_listener(self._changed)
         self._changed()
 
@@ -205,6 +216,51 @@ class FrameSync:
                 self.album_pass(album), f"{DOMAIN} frame sync album {self.device_id}"
             )
         self._notify()
+
+    def schedule_follow_mounting(self) -> None:
+        """Run ``follow_mounting`` in the background, so a slow or failing pass blocks nothing."""
+        self._hass.async_create_background_task(
+            self.follow_mounting(), f"{DOMAIN} frame sync mounting {self.device_id}"
+        )
+
+    async def follow_mounting(self) -> bool:
+        """Turn this frame's untouched copies to the frame's mounting now. Never raises.
+
+        Runs at start (a change made while Home Assistant was down), when the mounting changes
+        and after an import landed under another mounting than the frame has now. Copies
+        already upright for it are left alone, so calling it again does nothing. The first pass
+        at a quarter turn mounting also records the mounting of copies kept before it was noted.
+        A copy that turns into the bytes of another image moves into it. After a pass that
+        turned copies ``after_turn`` runs in the background (the merge of look-alike copies).
+        Returns False when a pass failed.
+        """
+        async with self._follow_lock:
+            while True:
+                mounting = self._coordinator.frame.mounting
+                folded: dict[str, str] = {}
+                try:
+                    changed: list[str] = []
+                    if not self._mounting_repaired and mounting in (90, 270):
+                        changed = await self._library.record_legacy_mountings(
+                            self.device_id, mounting
+                        )
+                        self._mounting_repaired = True
+                        await self._save()
+                    turned = await self._library.turn_frame_copies(self.device_id, mounting, folded)
+                    for old, kept in folded.items():
+                        await self.repoint(old, kept)
+                except Exception:
+                    _LOGGER.exception("Could not follow the mounting of %s", log_id(self.device_id))
+                    return False
+                kept_ids = [i for i in turned if i not in folded]
+                async_notify_library(self._hass, "upsert", [*changed, *kept_ids, *folded.values()])
+                async_notify_library(self._hass, "trashed", list(folded))
+                if turned and self.after_turn is not None:
+                    self._hass.async_create_background_task(
+                        self.after_turn(), f"{DOMAIN} frame sync merge {self.device_id}"
+                    )
+                if self._coordinator.frame.mounting == mounting:
+                    return True
 
     # ------------------------------------------------------------------ path 1
 
@@ -239,23 +295,59 @@ class FrameSync:
         self._notify()
 
     async def _store_picture(
-        self, raw: bytes, title: str | None, origin: FrameOrigin, *, link: bool
+        self,
+        raw: bytes,
+        title: str | None,
+        origin: FrameOrigin,
+        *,
+        link: bool,
+        strict: bool = False,
     ) -> str:
-        """Link a library picture it shows (a delivery first), else store an upright copy.
+        """Link a library picture or the one frame copy it shows, else store an upright copy.
+
+        A delivery comes first; a frame copy must be protected when ``strict``.
 
         Returns the library image id. Raises FrameSyncError when the stored bytes do not
         match the checksum the library recorded.
         """
         mounting = self._coordinator.frame.mounting
+        origin = replace(origin, mounting=mounting)
         stored = await self._hass.async_add_executor_job(upright, raw, mounting)
+        try:
+            return await self._land_picture(raw, stored, title, origin, link=link, strict=strict)
+        finally:
+            # The mounting may have changed while this copy was prepared: turn it like the rest.
+            if self._coordinator.frame.mounting != mounting:
+                self.schedule_follow_mounting()
+
+    async def _land_picture(
+        self,
+        raw: bytes,
+        stored: bytes,
+        title: str | None,
+        origin: FrameOrigin,
+        *,
+        link: bool,
+        strict: bool,
+    ) -> str:
+        mounting = origin.mounting
         if link:
             twin = await self.queue.delivered_image_for(raw) if self.queue else None
             twin = twin or await library_twin(self._hass, self._library, stored)
             if twin is not None:
                 await self._library.add_origin(twin, origin)
                 return twin
+        twin = await frame_copy_twin(self._hass, self._library, stored, protected=strict)
+        if twin is not None:
+            await self._library.add_origin(twin, origin)
+            return twin
         image = await self._library.add(
-            stored, title=title, source=FRAME_IMPORT_SOURCE, protected=True, origin=origin
+            stored,
+            title=title,
+            source=FRAME_IMPORT_SOURCE,
+            protected=True,
+            origin=origin,
+            frame_buffer=raw if mounting else None,
         )
         # The checksum covers the bytes actually stored (the upright copy), not the download.
         digest = await self._hass.async_add_executor_job(_sha256, stored)
@@ -360,6 +452,13 @@ class FrameSync:
         linked = self._current.get(key)
         if self._exists(linked, protected=strict):
             assert linked is not None
+            # The entry shows the copy as it is stored, so it carries the mounting that copy has.
+            kept = (
+                o.mounting
+                for o in self._library.image(linked).origins
+                if o.device_id == self.device_id
+            )
+            origin = replace(origin, mounting=next((m for m in kept if m is not None), None))
             await self._library.add_origin(linked, origin)
             await self._record(entry.album_id, linked, key)
             return
@@ -367,7 +466,7 @@ class FrameSync:
         try:
             # Before a delete only a protected copy counts, so a delivery is not linked then.
             image_id = await self._store_picture(
-                data, entry.title, origin, link=entry.created_by_api and not strict
+                data, entry.title, origin, link=entry.created_by_api and not strict, strict=strict
             )
         except DiskFullError as err:
             raise DiskFullSyncError(f"no room for album image {entry.album_id}") from err

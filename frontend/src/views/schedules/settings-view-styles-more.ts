@@ -111,6 +111,20 @@ export const settingsViewStylesMore = [
       margin: 0;
       padding: var(--af-space-3) var(--af-space-4) var(--af-space-4);
     }
+    /* the download links close the card, one row each and a full touch target tall, so no hit area overlaps the next */
+    .store-links {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--af-text-action-gap);
+      padding: var(--af-space-3) var(--af-space-4) var(--af-space-4);
+      font: var(--af-type-meta);
+    }
+    .store-links > * {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--af-target-min);
+    }
     .free {
       display: inline-flex;
       align-items: center;

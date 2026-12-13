@@ -615,9 +615,40 @@ describe("lib-grid tile contract", () => {
     expect(send.compareDocumentPosition(menu(grid)!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("keeps editing and the trash open on a protected frame copy, a protected upload only gets the editor", async () => {
+    const copy = portrait(0, { protected: true, source: "frame_import" });
+    const grid = await gridWith([frame(1, "Büro")], [copy]);
+    grid.canTrash = true;
+    const ids = (grid as unknown as { menuItems(i: ImageEntry, s: string): { id: string }[] }).menuItems(copy, "").map((i) => i.id);
+    expect(ids).toContain("edit");
+    expect(ids).toContain("trash");
+    const upload = portrait(1, { protected: true, source: "upload" });
+    const idsOfUpload = (grid as unknown as { menuItems(i: ImageEntry, s: string): { id: string }[] }).menuItems(upload, "").map((i) => i.id);
+    expect(idsOfUpload).toContain("edit");
+    expect(idsOfUpload).not.toContain("trash");
+  });
+
+  it("shows the editor beside the menu on a protected frame copy, enabled, and hands it to the view", async () => {
+    const copy = portrait(0, { protected: true, source: "frame_import" });
+    const grid = await gridWith([frame(1, "Büro")], [copy]);
+    grid.canTrash = true;
+    await hover(grid);
+    const edit = cellOf(grid, "img-0").querySelector<HTMLElement>(".actions af-icon-button.edit")!;
+    expect(edit.getAttribute("label")).toBe("Bearbeiten");
+    expect(edit.hasAttribute("disabled")).toBe(false);
+    const picked: { id: string }[] = [];
+    grid.addEventListener("lib-menu", (e) => picked.push((e as CustomEvent<{ id: string }>).detail));
+    edit.click();
+    expect(picked.map((p) => p.id)).toEqual(["edit"]);
+    // a copy that is not protected has no extra button; its menu carries the editor as before
+    const plain = await gridWith([frame(1, "Büro")], [portrait(0)]);
+    await hover(plain);
+    expect(cellOf(plain, "img-0").querySelector(".actions af-icon-button.edit")).toBeNull();
+  });
+
   it("explains the lock in its tooltip, its label and the tile's name", async () => {
     const grid = await gridWith([frame(1, "Büro")], [portrait(0, { protected: true })]);
-    const text = "Geschützt: eine Sicherung vom Rahmen, die sich nicht löschen lässt";
+    const text = "Geschützt: eine Sicherung vom Rahmen. Bearbeiten und in den Papierkorb legen geht";
     const tip = cellOf(grid, "img-0").querySelector(".foot af-tooltip")!;
     expect(tip.getAttribute("text")).toBe(text);
     expect(tip.querySelector(".chip.lock")!.getAttribute("aria-label")).toBe(text);
@@ -633,7 +664,7 @@ describe("lib-grid tile contract", () => {
     const pic = cellOf(grid, "img-0").querySelector(".pic")!;
     // the overlays are the children of the picture band next to the tile: two rows, nothing loose
     expect([...pic.children].map((c) => c.localName === "af-thumb" ? "tile" : c.className.trim())).toEqual(["tile", "foot", "actions"]);
-    expect([...pic.querySelectorAll(".actions > *")].map((c) => c.classList.contains("end") ? "end" : "start")).toEqual(["start", "start", "start", "end"]);
+    expect([...pic.querySelectorAll(".actions > *")].map((c) => c.classList.contains("end") ? "end" : "start")).toEqual(["start", "start", "start", "start", "end"]);
     expect([...pic.querySelectorAll(".foot > *")].map((c) => c.localName)).toEqual(["span", "af-tooltip"]);
     const css = ([(customElements.get("lib-grid") as unknown as { styles: unknown }).styles].flat(Infinity) as { cssText?: string }[])
       .map((c) => c.cssText ?? "")

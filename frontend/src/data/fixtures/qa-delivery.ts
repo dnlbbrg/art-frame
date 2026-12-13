@@ -89,3 +89,34 @@ export const qaDeliveryBudgetSpent = (nowMs: number, base: () => MockData): Mock
   const usage = data.bootstrap.usage;
   return { ...data, bootstrap: { ...data.bootstrap, usage: { ...usage, used_today: usage.share, projected: usage.share } } };
 };
+
+/** The lab freezes the page clock at this moment (lab/states/sync-wake.mjs), so the elapsed figures read exactly as drawn here. */
+export const SYNC_FROZEN_AT = Date.parse("2026-12-13T17:00:00Z");
+
+/**
+ * A sleeping Gen 1 frame waited for `waitedS` seconds with its next wake `nextWakeS` seconds away, and an awake Gen 2
+ * frame exactly 31 s into its pick-up (at SYNC_FROZEN_AT); the first frame also has the measured wake-jitter battery readings.
+ */
+function syncWake(base: () => MockData, waitedS: number, nextWakeS: number): MockData {
+  const data = base();
+  const at = (agoS: number): string => new Date(SYNC_FROZEN_AT - agoS * 1000).toISOString();
+  const frames = data.bootstrap.frames.map((f) => {
+    if (f.info.device_id === IDS[0]) return { ...f, confirm_stats: { median_s: 30, p90_s: 52, wake: { last_at: at(900 - nextWakeS), every_s: 900, cap_s: 7200 } } };
+    if (f.info.device_id === IDS[2]) return { ...f, confirm_stats: { median_s: 30, p90_s: 52 } };
+    return f;
+  });
+  const live = [
+    job(data, SYNC_FROZEN_AT, 31, 0, 0, "confirming", 100, { timings: { prepare: 0.2, upload: 1 }, created_at: at(waitedS), updated_at: at(waitedS) }),
+    job(data, SYNC_FROZEN_AT, 32, 2, 1, "confirming", 40, { timings: { prepare: 0.2, upload: 1 }, created_at: at(31), updated_at: at(31) }),
+  ];
+  return { ...data, bootstrap: { ...data.bootstrap, frames, deliveries: live } };
+}
+
+/** Sleeping Gen 1 at 1:31 min with its next wake in 15 minutes. */
+export const qaSyncWake = (_nowMs: number, base: () => MockData): MockData => syncWake(() => qaDeliveryEndings(_nowMs, base), 91, 900);
+
+/** The same delivery at 8 min, past the backend's 300 s window, its next wake 7 minutes away. */
+export const qaSyncWakeLate = (_nowMs: number, base: () => MockData): MockData => syncWake(() => qaDeliveryEndings(_nowMs, base), 480, 420);
+
+/** The wake fixture with a real charge in the Akkus section instead of the jitter series. */
+export const qaSyncCharge = qaSyncWake;

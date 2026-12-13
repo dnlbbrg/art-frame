@@ -92,10 +92,22 @@ export class AfListItem extends AfElement {
         color: var(--af-text-2);
         font: var(--af-type-meta);
       }
+      /* the checkbox: an always drawn box, so an unticked row shows where to tick, a ticked one shows the check */
       .check {
         flex: none;
+        display: grid;
+        place-items: center;
+        box-sizing: border-box;
         width: var(--af-lead-w);
         height: var(--af-lead-w);
+        border: var(--af-line-w) solid var(--af-text-2);
+        border-radius: var(--af-radius-xs);
+      }
+      :host([checked]) .check {
+        border-color: var(--af-text);
+      }
+      .check af-icon {
+        --af-icon-px: var(--af-icon-xs);
       }
       /* a row with nothing trailing gives its body the whole width: no gap before an empty tail */
       .tail[hidden] {

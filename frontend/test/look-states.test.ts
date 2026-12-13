@@ -105,11 +105,11 @@ describe("elapsed time is marked as a span (LOOK-4)", () => {
   const NB = "\u00a0";
   const cases: [lang: "de" | "en", ageS: number, running: string, ended: string][] = [
     ["de", 32, `seit 32${NN}s`, `Dauer 32${NN}s`],
-    ["de", 65, `seit 1:05${NN}min`, `Dauer 1:05${NN}min`],
+    ["de", 65, `seit 1${NN}Min.`, `Dauer 1${NN}Min.`],
     ["de", 3729, `seit 1${NB}Std. 2${NB}Min.`, `Dauer 1${NB}Std. 2${NB}Min.`],
     ["de", 8359, `seit 2${NB}Std. 19${NB}Min.`, `Dauer 2${NB}Std. 19${NB}Min.`],
     ["en", 32, `for 32${NN}s`, `took 32${NN}s`],
-    ["en", 65, `for 1:05${NN}min`, `took 1:05${NN}min`],
+    ["en", 65, `for 1${NN}min`, `took 1${NN}min`],
     ["en", 3729, `for 1${NB}h 2${NB}min`, `took 1${NB}h 2${NB}min`],
     ["en", 8359, `for 2${NB}h 19${NB}min`, `took 2${NB}h 19${NB}min`],
   ];
@@ -179,6 +179,6 @@ describe("elapsed time is marked as a span (LOOK-4)", () => {
         const dock = await mountDock(delivery(phase, 65), size, lang);
         const time = dock.shadowRoot!.querySelector(".time")?.textContent;
         const final = FINAL_PHASES.has(phase);
-        expect(time).toBe(lang === "de" ? (final ? `Dauer 1:05${NN}min` : `seit 1:05${NN}min`) : final ? `took 1:05${NN}min` : `for 1:05${NN}min`);
+        expect(time).toBe(lang === "de" ? (final ? `Dauer 1${NN}Min.` : `seit 1${NN}Min.`) : final ? `took 1${NN}min` : `for 1${NN}min`);
       });
 });

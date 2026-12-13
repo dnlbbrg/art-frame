@@ -2,6 +2,25 @@
 
 All notable changes to Art Frame Studio. The format follows Keep a Changelog; versions follow SemVer.
 
+## [0.1.4] · 2026-12-13
+
+> [!IMPORTANT]
+> On the first start, frame copies saved before you set a frame's orientation are turned upright, and duplicate copies move to the trash, where you can restore them.
+
+### Changed
+
+- Library: frame copies follow the frame's orientation, also when you change it later, without losing quality.
+- Library: a protected copy from a frame can go to the trash after a confirmation, and the trash never empties it on its own.
+- Slideshows: the source is one clear choice, and albums are picked in their own list with checkboxes below it.
+- Shuffle: every picture comes once per round in a truly random order, and a frame never gets the picture it already shows.
+- Deliveries: a sleeping frame waits for its next wake instead of being called late, and every duration reads like "2 min".
+
+### Fixed
+
+- Library: a picture a frame reports again, or the one it shows, no longer becomes a second copy.
+- Battery: small jumps when a frame wakes no longer read as charging, and the charging sentence no longer has an empty value.
+- Frame page and settings: the device data and download links sit on rows of their own and are easy to tap.
+
 ## [0.1.3] · 2026-12-13
 
 ### Added

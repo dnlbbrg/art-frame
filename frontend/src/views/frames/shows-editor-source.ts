@@ -128,21 +128,22 @@ export class AfShowsEditorSource extends AfShowsEditorDraft {
       </div>`;
     }
     const numbered = ids.length >= 2 && this.draft.order === "sequential" && this.draft.mode === "rotate";
-    return html`<af-disclosure heading=${t("shows.source.albums")} open>
+    return html`<fieldset class="albums">
+      <legend>${t("shows.source.pick")}</legend>
       <div class="group">
         ${albums.map((a) => {
           const checked = ids.includes(a.id);
           const n = a.image_ids.length;
-          return html`<af-list-item checkable rule .checked=${checked} @af-toggle=${() => this.toggleAlbum(a.id)}>
+          return html`<af-list-item checkable .checked=${checked} @af-toggle=${() => this.toggleAlbum(a.id)}>
             ${this.renderCover(a)}${a.name}
             <span slot="meta" class=${n === 0 ? "empty" : ""}>${n === 0 ? t("shows.album.empty") : t("shows.album.count", { n })}</span>
             ${checked && numbered ? html`<span slot="trailing" class="order">${ids.indexOf(a.id) + 1}</span>` : nothing}
           </af-list-item>`;
         })}
-        ${missing.map((id) => html`<af-list-item checkable rule checked @af-toggle=${() => this.removeAlbum(id)}> <span class="cover" slot="leading"></span>${t("shows.album.deleted")} </af-list-item>`)}
+        ${missing.map((id) => html`<af-list-item checkable checked @af-toggle=${() => this.removeAlbum(id)}> <span class="cover" slot="leading"></span>${t("shows.album.deleted")} </af-list-item>`)}
       </div>
       ${missing.length > 0 ? html`<div class="helper">${t("shows.album.dropped")}</div>` : nothing}
-    </af-disclosure>`;
+    </fieldset>`;
   }
 
   protected renderPool(): TemplateResult | typeof nothing {
@@ -178,12 +179,12 @@ export class AfShowsEditorSource extends AfShowsEditorDraft {
     const row = (id: Draft["source"], icon: string, title: string, meta: string | TemplateResult): TemplateResult =>
       html`<af-list-item radio ?selected=${d.source === id} @af-activate=${() => this.setSource(id)}>
         <af-icon slot="leading" name=${icon} size="20" aria-hidden="true"></af-icon>${title}<span slot="meta">${meta}</span>
+        ${d.source === id ? html`<af-icon slot="trailing" name="check" aria-hidden="true"></af-icon>` : nothing}
       </af-list-item>`;
     return html`<fieldset>
       <legend>${t("shows.ed.source")} <af-help topic="help.schedules.order" about=${t("shows.ed.source")}></af-help></legend>
       <div class="group" role="radiogroup" aria-label=${t("shows.ed.source")}>
-        ${row("albums", "album", t("shows.source.albums"), chosen.length === 0 ? t("shows.source.albumsNone") : t("shows.source.albumsMeta", { n: chosen.length, pictures: formatNumber(pictures) }))}
-        ${d.source === "albums" ? this.renderAlbums() : nothing}
+        ${row("albums", "album", t("shows.source.albums"), chosen.length === 0 ? t(d.source === "albums" ? "shows.source.albumsNone" : "shows.source.albumsIdle") : t("shows.source.albumsMeta", { n: chosen.length, pictures: formatNumber(pictures) }))}
         ${row("library", "library", t("shows.source.library"), libraryTotal === null ? "…" : t("shows.source.libraryMeta", { n: libraryTotal }))}
         ${
           frameOffered
@@ -196,7 +197,7 @@ export class AfShowsEditorSource extends AfShowsEditorDraft {
             : nothing
         }
       </div>
-      ${this.renderPool()} ${d.source === "frame" && gen1 ? html`<div class="helper">${t("shows.state.gen1")}</div>` : nothing}
+      ${d.source === "albums" ? this.renderAlbums() : nothing} ${this.renderPool()} ${d.source === "frame" && gen1 ? html`<div class="helper">${t("shows.state.gen1")}</div>` : nothing}
     </fieldset>`;
   }
 }

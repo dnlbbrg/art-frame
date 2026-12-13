@@ -10,9 +10,29 @@ const STRINGS: Record<string, [de: string, en: string]> = {
   "lib.chip.stored": ["auf {frame}", "on {frame}"],
   "lib.chip.storedHint": ["Liegt im Album von {list}", "In the album of {list}"],
   "lib.trash.noteCopies": [
-    "Bilder im Papierkorb werden nach 30 Tagen endgültig gelöscht. Kopien von Rahmen liegen hier, weil ihr Bild schon in der Bibliothek ist.",
-    "Images in the trash are deleted for good after 30 days. Copies from frames lie here because their image is already in the library.",
+    "Bilder im Papierkorb werden nach 30 Tagen endgültig gelöscht. Kopien von Rahmen bleiben hier, bis du sie selbst löschst.",
+    "Images in the trash are deleted for good after 30 days. Copies from frames stay here until you delete them yourself.",
   ],
+  "lib.confirm.copyTitle.one": ["Diese Kopie in den Papierkorb legen?", "Move this copy to the trash?"],
+  "lib.confirm.copyTitle.other": ["{n} Kopien in den Papierkorb legen?", "Move {n} copies to the trash?"],
+  "lib.confirm.copyText.one": [
+    "Das ist die Kopie eines Bildes auf {frames}, die die Bibliothek aufbewahrt. Im Papierkorb bleibt sie erhalten und lässt sich wiederherstellen.",
+    "This is the library's copy of a picture on {frames}. In the trash it is kept and can be restored.",
+  ],
+  "lib.confirm.copyText.other": [
+    "Das sind Kopien von Bildern auf {frames}, die die Bibliothek aufbewahrt. Im Papierkorb bleiben sie erhalten und lassen sich wiederherstellen.",
+    "These are the library's copies of pictures on {frames}. In the trash they are kept and can be restored.",
+  ],
+  "lib.confirm.copyLabel": ["In den Papierkorb", "Move to trash"],
+  "lib.confirm.purgeCopyText.one": [
+    "Das ist die Kopie eines Bildes vom Rahmen. Danach gibt es sie nicht mehr in der Bibliothek, auch nicht im Papierkorb. Das lässt sich nicht rückgängig machen.",
+    "This is the copy of a picture from a frame. Afterwards it is gone from the library, also from the trash. This cannot be undone.",
+  ],
+  "lib.confirm.purgeCopyText.other": [
+    "Darunter sind Kopien von Bildern vom Rahmen. Danach gibt es sie nicht mehr in der Bibliothek, auch nicht im Papierkorb. Das lässt sich nicht rückgängig machen.",
+    "These include copies of pictures from a frame. Afterwards they are gone from the library, also from the trash. This cannot be undone.",
+  ],
+  "lib.confirm.emptyKeepsCopies": ["Kopien von Rahmen bleiben im Papierkorb. Sie lassen sich einzeln löschen.", "Copies from frames stay in the trash. You can delete them one by one."],
 };
 
 for (const [key, [de, en]] of Object.entries(STRINGS)) {
@@ -33,9 +53,19 @@ export function storedChip(image: ImageEntry, frames: readonly FrameEntry[], nam
 }
 
 /**
- * The trash's note. A protected frame copy only reaches the trash when it merged into its library original (nobody can
- * trash a protected picture), so the note then says why it lies there.
+ * The trash's note. A protected frame copy lies in the trash after a merge into its library original or after its owner
+ * moved it there; it is never deleted by age, so the note then says it stays until it is deleted by hand.
  */
 export function trashNote(trashed: readonly ImageEntry[]): string {
   return t(trashed.some((i) => i.protected && i.source === "frame_import") ? "lib.trash.noteCopies" : "lib.trash.note");
+}
+
+/** A protected picture may be trashed when it is the library's copy of a frame picture; any other stays. */
+export function trashable(image: ImageEntry): boolean {
+  return !image.protected || image.source === "frame_import";
+}
+
+/** The copy of a frame picture that is protected: moving it away or deleting it asks first. */
+export function isProtectedCopy(image: ImageEntry): boolean {
+  return image.protected && image.source === "frame_import";
 }

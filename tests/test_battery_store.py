@@ -132,3 +132,38 @@ async def test_unreadable_rows_are_ignored(
     readings = await _store(hass)
     assert readings.readings(DEVICE) == [Sample(T0, 80, None)]
     assert len(readings.refreshes(DEVICE)) == 2
+
+
+async def test_wake_rhythm_reads_the_changes_of_a_sleeping_frame(hass: HomeAssistant) -> None:
+    readings = await _store(hass)
+    # the measured Gen 1 series: a new reading about every 15 minutes, none without a wake
+    for minutes, level in ((0, 43), (15, 46), (30, 40), (46, 46)):
+        readings.record_poll(DEVICE, level, T0 + timedelta(minutes=minutes))
+    now = T0 + timedelta(minutes=50)
+    last, every = readings.wake_rhythm(DEVICE, now) or (None, None)
+    assert last == T0 + timedelta(minutes=46)
+    assert every is not None
+    assert 14 * 60 <= every <= 16 * 60
+
+
+async def test_wake_rhythm_needs_three_gaps(hass: HomeAssistant) -> None:
+    readings = await _store(hass)
+    for minutes, level in ((0, 43), (15, 46), (30, 40)):
+        readings.record_poll(DEVICE, level, T0 + timedelta(minutes=minutes))
+    assert readings.wake_rhythm(DEVICE, T0 + timedelta(minutes=31)) is None
+
+
+async def test_wake_rhythm_is_none_when_the_gaps_do_not_agree(hass: HomeAssistant) -> None:
+    readings = await _store(hass)
+    # level changes after 5, 60 and 20 minutes are drain steps, not a rhythm: no time is promised
+    for minutes, level in ((0, 50), (5, 49), (65, 48), (85, 47)):
+        readings.record_poll(DEVICE, level, T0 + timedelta(minutes=minutes))
+    assert readings.wake_rhythm(DEVICE, T0 + timedelta(minutes=90)) is None
+
+
+async def test_wake_rhythm_is_none_when_the_last_change_is_long_gone(hass: HomeAssistant) -> None:
+    readings = await _store(hass)
+    for minutes, level in ((0, 43), (15, 46), (30, 40), (46, 46)):
+        readings.record_poll(DEVICE, level, T0 + timedelta(minutes=minutes))
+    assert readings.wake_rhythm(DEVICE, T0 + timedelta(minutes=46 + 15 * 4 + 5)) is None
+    assert readings.wake_rhythm(DEVICE, T0 + timedelta(minutes=46 + 15 * 3)) is not None

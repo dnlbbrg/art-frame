@@ -3,8 +3,8 @@
  * fact line, durations, phase timings and resend. No DOM in here. Re-exported by `logic.ts`.
  */
 import { FINAL_PHASES, type DeliveryEntry } from "../../api/contract";
-import { isSuperseded } from "../../data/delivery";
-import { currentLanguage, formatSeconds, t } from "../../i18n";
+import { formatSpan, isSuperseded } from "../../data/delivery";
+import { currentLanguage, t } from "../../i18n";
 import "./strings";
 
 export type ResultFilter = "all" | "shown" | "replaced" | "unconfirmed" | "failed" | "cancelled";
@@ -122,12 +122,11 @@ function durationSeconds(d: DeliveryEntry): number | null {
   return Number.isFinite(s) ? Math.max(0, Math.round(s)) : null;
 }
 
-/** "Dauer 23 s", "Dauer 3 Min." for a delivery that never got confirmed, nothing while it runs. */
+/** "Dauer 23 s", "Dauer 3 Min.": the ticket's span format, nothing while it runs. */
 export function durationText(d: DeliveryEntry): string {
   const s = durationSeconds(d);
   if (s === null) return "";
-  if (d.phase === "unconfirmed") return t("activity.after", { min: Math.max(1, Math.round(s / 60)) });
-  return t("activity.duration", { time: formatSeconds(s) });
+  return t("activity.duration", { time: formatSpan(s) });
 }
 
 export interface PhaseSpan {

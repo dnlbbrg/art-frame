@@ -119,16 +119,6 @@ export function formatClock(date: Date | string | number): string {
   return new Intl.DateTimeFormat(current, { hour: "numeric", minute: "2-digit", hour12 }).format(d);
 }
 
-/** Timer figure `0:23`, `12:40`, `1:02:09`. */
-export function formatTimer(totalSeconds: number): string {
-  const s = Math.max(0, Math.floor(totalSeconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
-}
-
 /** Time left until local midnight as `9:41` (hours and minutes), the countdown to a new request budget day. */
 export function untilMidnight(now: Date = new Date()): string {
   const left = 1440 - (now.getHours() * 60 + now.getMinutes());

@@ -11,7 +11,7 @@ const cssOf = (styles: unknown): string =>
 
 describe("panel guide defects (styles)", () => {
   it("Speicher: the closing download links take the card's inner inset", () => {
-    const rule = /\.group > \.store-backup \{([^}]*)\}/.exec(cssOf(settingsViewStylesMore))?.[1] ?? "";
+    const rule = /\.store-links \{([^}]*)\}/.exec(cssOf(settingsViewStylesMore))?.[1] ?? "";
     expect(rule).toMatch(/padding: var\(--af-space-3\) var\(--af-space-4\) var\(--af-space-4\)/);
   });
 

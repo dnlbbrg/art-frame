@@ -100,7 +100,8 @@ class RotationScheduler(PlanningMixin):
         self._runtime = runtime or (lambda _device_id: None)
         # How a frame hangs now: a shuffle prefers pictures that hang the same way.
         self._orientation = orientation or (lambda _device_id: None)
-        self._rng = rng or random.Random()
+        # OS entropy: a shuffle must not be predictable or fall into a seeded generator's habits.
+        self._rng = rng or random.SystemRandom()
         # The frame's own next command (no upload), the pictures it holds (None when unknown)
         # and whether it can step at all.
         self._step_frame = step
@@ -108,6 +109,8 @@ class RotationScheduler(PlanningMixin):
         self._can_step = can_step or (lambda _device_id: False)
         self._rotations: dict[str, Rotation] = {}
         self._played: dict[str, list[str]] = {}
+        # Frame to the picture a rotation last chose for it (the queue adds hand sends).
+        self._shown: dict[str, str] = {}
         self._last_run: dict[str, datetime] = {}
         self._paused: dict[str, datetime | None] = {}
         self._seen_manual: dict[str, datetime] = {}
@@ -143,6 +146,8 @@ class RotationScheduler(PlanningMixin):
             r["id"]: normalized(Rotation.from_dict(r)) for r in data.get("rotations", [])
         }
         self._played = {k: list(v) for k, v in data.get("played", {}).items()}
+        # Older versions keyed the guard rotation:frame; fold those to the frame.
+        self._shown = {k.rsplit(":", 1)[-1]: str(v) for k, v in data.get("shown", {}).items()}
         self._last_run = {k: datetime.fromisoformat(v) for k, v in data.get("last_run", {}).items()}
         # Older versions stored an open pause (no end) that nothing cleared: drop those.
         self._paused = {
@@ -164,6 +169,7 @@ class RotationScheduler(PlanningMixin):
             {
                 "rotations": [r.to_dict() for r in self._rotations.values()],
                 "played": self._played,
+                "shown": self._shown,
                 "last_run": {k: v.isoformat() for k, v in self._last_run.items()},
                 "paused": {k: v.isoformat() if v else None for k, v in self._paused.items()},
             }
@@ -705,12 +711,29 @@ class RotationScheduler(PlanningMixin):
             key = f"{rotation.id}:{album_ids[0] if single else 'albums'}"
         return (key, order, images) if images else None
 
+    def _delivered(self, device_id: str) -> str | None:
+        """Return the picture the frame's newest delivery put on it (None when unknown)."""
+        queue = self._queues.get(device_id)
+        if queue is None:
+            return None
+        sent = [
+            d
+            for d in [queue.current(), *queue.history()]
+            if d is not None
+            and d.phase
+            not in (DeliveryPhase.FAILED, DeliveryPhase.CANCELLED, DeliveryPhase.EXPIRED)
+        ]
+        return max(sent, key=lambda d: d.created_at).image_id if sent else None
+
     async def _pick(self, rotation: Rotation, now: datetime, device_id: str) -> str | None:
         pool = await self._pool(rotation, now, device_id)
         if pool is None:
             return None
         key, order, images = pool
         ids = [i for i in order if i in images]
+        delivered = self._delivered(device_id)
+        # What the frame shows now: the newest delivery, else the last pick for it.
+        on_frame = delivered or self._shown.get(device_id)
         if rotation.order == "sequential":
             # The owner's own order wins over the frame's orientation.
             # Locate the last shown image in the full order, so a trashed or missing
@@ -724,10 +747,13 @@ class RotationScheduler(PlanningMixin):
                         order[(start + step) % len(order)]
                         for step in range(1, len(order) + 1)
                         if order[(start + step) % len(order)] in images
+                        # A hand send or another rotation may have put the next one there already.
+                        and (len(ids) < 2 or order[(start + step) % len(order)] != on_frame)
                     ),
                     ids[0],
                 )
             self._played[key] = [chosen]
+            self._shown[device_id] = chosen
             return chosen
         orientation = self._orientation(device_id)
         if orientation is not None:
@@ -740,10 +766,26 @@ class RotationScheduler(PlanningMixin):
                 key = f"{key}:{orientation}"
         played = [i for i in self._played.get(key, []) if i in ids]
         remaining = [i for i in ids if i not in played]
+        # The round's last picture and the picture this frame got last stay out of the next draw.
+        # The round is shared by every frame of a wall, so the second guard is per frame and holds
+        # across rounds, orientation rounds and pool changes.
+        # Whatever put the picture there counts: another rotation or a hand send shows in the queue.
+        shown = {self._shown.get(device_id), delivered}
+        avoid = set(shown)
         if not remaining:
-            # Source exhausted: start a new round but never repeat the last image straight away.
-            remaining = [i for i in ids if i != played[-1]] or ids
+            # Source exhausted: a new round that does not open with the last one's picture.
+            avoid.add(played[-1] if played else None)
+            remaining = ids
             played = []
-        chosen = self._rng.choice(remaining)
-        self._played[key] = [*played, chosen]
+        candidates = [i for i in remaining if i not in avoid]
+        if not candidates:
+            # Only avoided pictures are left: an early repeat of another one (left out of the
+            # round's list) beats a direct repeat. Then only what the frame shows is excluded.
+            # A pool of one repeats.
+            candidates = (
+                [i for i in ids if i not in shown] or [i for i in ids if i != on_frame] or ids
+            )
+        chosen = self._rng.choice(candidates)
+        self._played[key] = [*played, chosen] if chosen not in played else played
+        self._shown[device_id] = chosen
         return chosen

@@ -7,7 +7,7 @@ lazily inside the setup functions, off the event loop.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import replace
 from datetime import datetime, timedelta
 import logging
@@ -511,12 +511,36 @@ async def _build_queues(
 async def _start_syncs(
     hass: HomeAssistant, entry: ArtFrameConfigEntry, runtime: ArtFrameRuntime
 ) -> None:
-    """Start every frame sync, then merge once the frame copies of library pictures."""
+    """Start every frame sync, then repair and merge the frame copies of library pictures."""
     for sync in runtime.syncs.values():
         entry.async_on_unload(await sync.async_start())
     merge = (await _lane(hass, "frame_dedupe")).merge_frame_copies
-    merging = merge(hass, runtime.library, runtime.syncs)
-    entry.async_create_background_task(hass, merging, f"{DOMAIN} merge frame copies")
+    entry.async_create_background_task(
+        hass, _repair_then_merge(hass, runtime, merge), f"{DOMAIN} merge frame copies"
+    )
+
+
+async def _repair_then_merge(
+    hass: HomeAssistant, runtime: ArtFrameRuntime, merge: Callable[..., Coroutine[Any, Any, int]]
+) -> None:
+    """Turn the wrong frame copies first, then merge, so a wrong copy meets its right twin.
+
+    The merge marker is only set when every frame's repair pass finished; a pass that turns
+    copies later (a mounting change) merges again through ``after_turn``.
+    """
+    # One merge at a time: a turn pass can finish while the start merge is still running.
+    gate = asyncio.Lock()
+
+    async def merge_now() -> None:
+        async with gate:
+            await merge(hass, runtime.library, runtime.syncs, force=True)
+
+    repaired = [await sync.follow_mounting() for sync in runtime.syncs.values()]
+    if all(repaired):
+        async with gate:
+            await merge(hass, runtime.library, runtime.syncs)
+    for sync in runtime.syncs.values():
+        sync.after_turn = merge_now
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: ArtFrameConfigEntry) -> None:

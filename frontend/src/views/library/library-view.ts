@@ -36,6 +36,7 @@ import "./lib-grid";
 import "../../components/af-icon";
 import "./lib-rail";
 import "./lib-viewer";
+import { isProtectedCopy, trashable } from "./copies";
 import { trashNote } from "./strings";
 
 /** The guide topic for a rejected upload, by the server's or the browser's reason. */
@@ -68,6 +69,7 @@ import {
   frameChip,
   frameRows,
   importsBusy,
+  joinList,
   imageHref,
   formatOf,
   mixCounts,
@@ -125,6 +127,7 @@ export function clampScopeScroll(saved: number, headerEnd: number): number {
 
 type Confirm =
   | { kind: "purge"; ids: string[] }
+  | { kind: "trashCopy"; ids: string[] }
   | { kind: "empty" }
   | { kind: "album"; id: string; name: string }
   | null;
@@ -883,13 +886,18 @@ export class AfViewLibrary extends AfElement {
     }
   }
 
-  private async trash(ids: string[]): Promise<void> {
+  /** Trashing a protected frame copy asks first (`confirmed`): it is the library's copy and only the trash keeps it. */
+  private async trash(ids: string[], confirmed = false): Promise<void> {
     const store = this.store.value;
     const images = this.imagesOf(ids);
-    const movable = images.filter((i) => !i.protected).map((i) => i.id);
+    const movable = images.filter(trashable).map((i) => i.id);
     const skipped = images.length - movable.length;
     if (!movable.length) {
       store.toast(t("lib.trash.protected", { n: skipped }), { tone: "yellow", action: guideAction("help.library.protected") });
+      return;
+    }
+    if (!confirmed && images.some(isProtectedCopy)) {
+      this.confirm = { kind: "trashCopy", ids: movable };
       return;
     }
     try {
@@ -926,6 +934,11 @@ export class AfViewLibrary extends AfElement {
     const store = this.store.value;
     this.busy = true;
     try {
+      if (c.kind === "trashCopy") {
+        this.confirm = null;
+        await this.trash(c.ids, true);
+        return;
+      }
       if (c.kind === "purge") {
         await store.actions.purgeImages(c.ids);
         this.selected = new Set();
@@ -1664,17 +1677,36 @@ export class AfViewLibrary extends AfElement {
     </af-dialog>`;
   }
 
+  /** Heading, text and button of the open confirmation. */
+  private confirmCopy(confirm: Confirm): { h: string; text: string; label: string } {
+    const store = this.store.value;
+    if (confirm?.kind === "trashCopy") {
+      const frames = new Set(this.imagesOf(confirm.ids).flatMap((i) => (i.origins ?? []).map((o) => o.device_id)));
+      const n = confirm.ids.length;
+      return {
+        h: t("lib.confirm.copyTitle", { n }),
+        text: t("lib.confirm.copyText", { n, frames: joinList([...frames].map((id) => store.frameName(id))) }),
+        label: t("lib.confirm.copyLabel"),
+      };
+    }
+    if (confirm?.kind === "purge") {
+      const n = confirm.ids.length;
+      const copies = this.imagesOf(confirm.ids).some(isProtectedCopy);
+      return { h: t("lib.confirm.purgeTitle", { n }), text: t(copies ? "lib.confirm.purgeCopyText" : "lib.confirm.purgeText", { n }), label: t("lib.trash.purge") };
+    }
+    if (confirm?.kind === "empty") {
+      const keeps = (store.library({ view: "trash" })?.images ?? []).some(isProtectedCopy);
+      return { h: t("lib.confirm.emptyTitle"), text: t("lib.confirm.emptyText") + (keeps ? ` ${t("lib.confirm.emptyKeepsCopies")}` : ""), label: t("lib.trash.empty") };
+    }
+    return { h: t("lib.confirm.albumTitle", { name: confirm?.kind === "album" ? confirm.name : "" }), text: t("lib.confirm.albumText"), label: t("lib.rail.delete") };
+  }
+
   private dialogs(): TemplateResult {
     const store = this.store.value;
     const send = this.sendFor;
     const confirm = this.confirm;
     const pick = this.pickAlbum;
-    const confirmCopy =
-      confirm?.kind === "purge"
-        ? { h: t("lib.confirm.purgeTitle", { n: confirm.ids.length }), text: t("lib.confirm.purgeText", { n: confirm.ids.length }), label: t("lib.trash.purge") }
-        : confirm?.kind === "empty"
-          ? { h: t("lib.confirm.emptyTitle"), text: t("lib.confirm.emptyText"), label: t("lib.trash.empty") }
-          : { h: t("lib.confirm.albumTitle", { name: confirm?.kind === "album" ? confirm.name : "" }), text: t("lib.confirm.albumText"), label: t("lib.rail.delete") };
+    const confirmCopy = this.confirmCopy(confirm);
     return html`
       <lib-send
         ?open=${!!send}

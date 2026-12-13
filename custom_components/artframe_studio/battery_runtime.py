@@ -32,6 +32,12 @@ CHARGE_RISE_POINTS = 3
 # A change of this many points at once needs a second reading before it counts (glitch guard).
 JUMP_POINTS = 3
 JUMP_CONFIRM_POINTS = 2
+# A charge climbs over at least this many readings in a row: a frame's reading jitters by a few
+# points around its wakes (43, 46, 40, 46), and one up-step of that is no charge.
+CHARGE_MIN_READINGS = 3
+# The frame's own noise is read from this many readings up to the climb's start, so an old
+# discharge step or glitch no longer hides a real charge.
+NOISE_READINGS = 4
 # The level counts as rising while the latest rise is at most this old.
 RISING_FRESH = timedelta(hours=2)
 # No successful status poll for this long: hold the cautious end instead of extrapolating.
@@ -307,8 +313,19 @@ def rising(accepted: list[Sample], now: datetime, step: int) -> tuple[datetime, 
     i = len(accepted) - 1
     while i > 0 and accepted[i - 1].level < accepted[i].level:
         i -= 1
-    if i == len(accepted) - 1 or accepted[-1].level - accepted[i].level < max(
-        CHARGE_RISE_POINTS, 2 * step
+    # The frame's own noise: the largest swing between two of the readings around the climb's start.
+    noise = max(
+        (
+            abs(b.level - a.level)
+            for a, b in itertools.pairwise(accepted[max(0, i - NOISE_READINGS + 1) : i + 1])
+        ),
+        default=0,
+    )
+    climb = accepted[-1].level - accepted[i].level
+    if (
+        len(accepted) - i < CHARGE_MIN_READINGS
+        or climb < max(CHARGE_RISE_POINTS, 2 * step)
+        or climb <= noise
     ):
         return None
     return accepted[i + 1].at, accepted[i].level

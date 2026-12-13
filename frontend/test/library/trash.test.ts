@@ -31,13 +31,18 @@ describe("trash and restore", () => {
     expect(ids(store, "all")).toContain(target.id);
   });
 
-  it("leaves protected images in the library", async () => {
+  it("takes a protected frame copy into the trash, restores it and keeps it when the trash is emptied", async () => {
     const store = await readyStore();
-    const protectedImage = store.library({ view: "all" })!.images.find((i) => i.protected);
-    if (!protectedImage) return;
-    await store.actions.trashImages([protectedImage.id]);
+    const copy = store.library({ view: "all" })!.images.find((i) => i.protected && i.source === "frame_import")!;
+    await store.actions.trashImages([copy.id]);
     await store.loadLibrary({ view: "trash" });
-    expect(ids(store, "trash")).not.toContain(protectedImage.id);
+    expect(ids(store, "trash")).toContain(copy.id);
+    await store.actions.purgeImages("all");
+    await store.loadLibrary({ view: "trash" });
+    expect(ids(store, "trash")).toEqual([copy.id]);
+    await store.actions.restoreImages([copy.id]);
+    await store.loadLibrary({ view: "all" });
+    expect(ids(store, "all")).toContain(copy.id);
   });
 
   it("empties the trash for good", async () => {

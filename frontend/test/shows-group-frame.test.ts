@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { showsEditorStyles } from "../src/views/frames/shows-editor-styles";
 
 describe("shows editor groups", () => {
-  it("a group inside the source group draws no border of its own", () => {
+  it("the albums to tick are their own group, spaced by a token, not nested in the source group", () => {
     const css = showsEditorStyles.cssText;
-    expect(css).toMatch(/\.group af-disclosure \.group \{\s*border: 0;/);
+    expect(css).toMatch(/\.albums \{\s*margin-top: var\(--af-space-4\);/);
+    expect(css).not.toMatch(/\.group af-disclosure/);
   });
 });

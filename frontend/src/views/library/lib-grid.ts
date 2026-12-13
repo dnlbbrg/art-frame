@@ -36,6 +36,7 @@ import {
   type TileChip,
   type Window,
 } from "./logic";
+import { trashable } from "./copies";
 import { fitTitles } from "./fit-title";
 import { beginDrag, pictureOf, rectOf, type DragSession, type DropHit } from "../../components/af-drag-ghost";
 import { problemText } from "../../data/upload-errors";
@@ -578,7 +579,7 @@ export class LibGrid extends AfElement {
       { id: "album", label: t("lib.menu.toAlbum"), icon: "album" },
     ];
     if (this.canDownload) items.push({ id: "download", label: t("lib.menu.download"), icon: "download" });
-    if (this.canTrash && !image.protected) items.push({ id: "trash", label: t("lib.menu.trash"), icon: "trash", destructive: true });
+    if (this.canTrash && trashable(image)) items.push({ id: "trash", label: t("lib.menu.trash"), icon: "trash", destructive: true });
     return items;
   }
 
@@ -621,6 +622,9 @@ export class LibGrid extends AfElement {
               <af-button variant="on-image" size="sm" icon="send" @click=${() => emit(this, "lib-send", [image.id])}>${t("action.send")}</af-button>
             </af-tooltip>
             <af-icon-button class="send-short" tone="on-image" size="sm" icon="send" label=${send} @click=${() => emit(this, "lib-send", [image.id])}></af-icon-button>`
+        : nothing}
+      ${image.protected
+        ? html`<af-icon-button class="edit" tone="on-image" size="sm" icon="edit" label=${t("lib.menu.edit")} @click=${() => emit(this, "lib-menu", { id: "edit", image })}></af-icon-button>`
         : nothing}
       <af-menu class="end" .items=${this.menuItems(image, send)} label=${t("action.more")} @af-select=${(e: CustomEvent<{ id: string }>) => emit(this, "lib-menu", { id: e.detail.id, image })}>
         <af-icon-button slot="trigger" tone="on-image" size="sm" icon="more" label=${t("action.more")}></af-icon-button>

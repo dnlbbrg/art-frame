@@ -20,7 +20,12 @@ import jwt
 import pytest
 
 from custom_components.artframe_studio import wire
-from custom_components.artframe_studio.const import CONF_DAILY_SHARE, DOMAIN, PRIORITY_MANUAL
+from custom_components.artframe_studio.const import (
+    CONF_DAILY_SHARE,
+    DOMAIN,
+    FRAME_IMPORT_SOURCE,
+    PRIORITY_MANUAL,
+)
 from custom_components.artframe_studio.models import (
     AlbumEntry,
     FrameOrigin,
@@ -226,6 +231,21 @@ async def test_admin_trash_reports_protected(
     assert reply["result"] == {"purged": 1}
     images, _ = await rt.library.list(None)
     assert [i.id for i in images] == [kept.id]
+
+
+async def test_trash_takes_a_protected_frame_copy_and_emptying_keeps_it(
+    hass: HomeAssistant, rt: FakeRuntime, hass_ws_client
+) -> None:
+    copy = await rt.library.add(
+        png((4, 5, 6)), title="c", source=FRAME_IMPORT_SOURCE, protected=True
+    )
+    client = await hass_ws_client(hass)
+    reply = await call(client, {"type": "artframe_studio/library/trash", "image_ids": [copy.id]})
+    assert reply["result"] == {"trashed": [copy.id]}
+    reply = await call(client, {"type": "artframe_studio/library/purge", "image_ids": "all"})
+    assert reply["result"] == {"purged": 0}
+    reply = await call(client, {"type": "artframe_studio/library/purge", "image_ids": [copy.id]})
+    assert reply["result"] == {"purged": 1}
 
 
 async def test_send_validates_targets(hass: HomeAssistant, rt: FakeRuntime, hass_ws_client) -> None:

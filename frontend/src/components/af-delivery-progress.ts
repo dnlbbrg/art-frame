@@ -92,6 +92,14 @@ export class AfDeliveryProgress extends AfElement {
       .state-active.yellow .fill {
         --seg: var(--af-sending);
       }
+      /* an open-ended wait (a sleeping frame's next wake): the track stays empty and only a quiet band travels
+         along it, never a filled column. Four classes, so it wins over .state-active.yellow above. */
+      .cell.waiting.state-active .fill {
+        --seg: transparent;
+      }
+      .cell.waiting.state-active .fill::after {
+        background: linear-gradient(90deg, transparent, var(--af-line-strong), transparent);
+      }
       .seg-shown.state-done .fill {
         --seg: var(--af-success);
       }
@@ -241,7 +249,7 @@ export class AfDeliveryProgress extends AfElement {
     const showLabel =
       seg.state === "active" || seg.state === "red" || seg.state === "replaced" || index === lastLabelIndex ? "show-label" : "";
     return html`<div
-      class="cell seg-${seg.id} state-${seg.state} ${color} ${live ? "live" : ""} ${press ? "press" : ""} ${showLabel} ${index === lastLabelIndex ? "is-last-label" : ""}"
+      class="cell seg-${seg.id} state-${seg.state} ${color} ${live ? "live" : ""} ${seg.waiting ? "waiting" : ""} ${press ? "press" : ""} ${showLabel} ${index === lastLabelIndex ? "is-last-label" : ""}"
     >
       <div class="bar" data-id=${seg.id}><div class="fill" style="--fill:${seg.fill.toFixed(3)}"></div></div>
       <div class="label">${swatch ? html`<span class="swatch" style="--swatch:${swatch}"></span>` : nothing}<span>${label}</span></div>
@@ -259,7 +267,7 @@ export class AfDeliveryProgress extends AfElement {
     const seg = segs[at];
     const current = seg ? this.labelOf(seg, at, lastLabelIndex) : null;
     const valuenow = Math.round(
-      (segs.reduce((n, s) => n + (s.state === "done" || s.state === "replaced" ? 1 : s.state === "active" ? s.fill : 0), 0) / segs.length) * 100,
+      (segs.reduce((n, s) => n + (s.state === "done" || s.state === "replaced" ? 1 : s.state === "active" ? (s.waiting ? 0 : s.fill) : 0), 0) / segs.length) * 100,
     );
     return html`<div
       role="progressbar"

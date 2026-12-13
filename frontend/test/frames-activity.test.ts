@@ -67,7 +67,7 @@ describe("activity", () => {
   it("explains duration, source and phase timings", () => {
     const base = { created_at: "2026-12-10T10:00:00.000Z" };
     expect(durationText(delivery({ ...base, phase: "shown", updated_at: "2026-12-10T10:00:23.000Z" }))).toBe("Dauer 23\u00a0s");
-    expect(durationText(delivery({ ...base, phase: "unconfirmed", updated_at: "2026-12-10T10:03:00.000Z" }))).toBe("Dauer 3 Min.");
+    expect(durationText(delivery({ ...base, phase: "unconfirmed", updated_at: "2026-12-10T10:03:00.000Z" }))).toBe("Dauer 3\u00a0Min.");
     expect(durationText(delivery({ ...base, phase: "uploading", updated_at: "2026-12-10T10:00:23.000Z" }))).toBe("");
     expect(sourceLabel("panel")).toBe("von Hand");
     expect(sourceLabel("schedule")).toBe("Diashow");

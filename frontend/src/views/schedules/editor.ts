@@ -331,7 +331,7 @@ export class AfScheduleEditor extends AfElement {
       free: formatNumber(Math.max(0, b.share - b.fills.used - b.fills.others)),
     };
     return html`<af-inline-error headline=${t("sched.ed.over.title")} message=${fix === null ? t("sched.ed.over.none", args) : t("sched.ed.over.text", { ...args, fit: intervalWords(fix) })} retry-label=""></af-inline-error>
-      <div class="fix">${fix === null ? nothing : html`<af-button size="sm" @click=${() => this.applyInterval(fix)}>${this.fixText(fix).apply}</af-button>`}<af-help text topic="help.schedules.overBudget"></af-help></div>`;
+      <div class="fix">${fix === null ? nothing : html`<af-button size="sm" @click=${() => this.applyInterval(fix)}>${this.fixText(fix).apply}</af-button>`}<span class="fix-help"><af-help text topic="help.schedules.overBudget"></af-help></span></div>`;
   }
 
   private renderWindow(w: RotationWindow, i: number, clash: boolean): TemplateResult {

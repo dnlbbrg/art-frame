@@ -14,6 +14,7 @@ import "../../components/af-menu";
 import "../../components/af-resize-handle";
 import type { MenuItem } from "../../components/af-menu";
 import { cropBox, cropStyles } from "./lib-crop";
+import { trashable } from "./copies";
 import { fitShares, fitWord, joinList, orientationOfMounting, sendAction, trashDaysLeft, trueAspect } from "./logic";
 import "../../components/af-icon";
 
@@ -496,7 +497,7 @@ export class LibViewer extends AfElement {
 
   private moreItems(image: ImageEntry): MenuItem[] {
     const items: MenuItem[] = [{ id: "download", label: t("lib.menu.download"), icon: "download" }];
-    if (!this.trashed && this.admin && !image.protected) items.push({ id: "trash", label: t("lib.menu.trash"), icon: "trash", destructive: true });
+    if (!this.trashed && this.admin && trashable(image)) items.push({ id: "trash", label: t("lib.menu.trash"), icon: "trash", destructive: true });
     return items;
   }
 

@@ -2,7 +2,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { customElement } from "../define";
 import { FINAL_PHASES, type DeliveryEntry } from "../api/contract";
-import { canCancel, deliveryLabel, elapsedSeconds, expectedMaxS, formatSpan, isStuck, isSuperseded, phaseText } from "../data/delivery";
+import { canCancel, deliveryLabel, elapsedSeconds, expectedMaxS, formatSpan, isStuck, isSuperseded, phaseText, waitsForWake } from "../data/delivery";
 import { RECEIPT_MS, StoreController } from "../data/store";
 import { TickController } from "../data/ticker";
 import { formatClock, formatNumber, t } from "../i18n";
@@ -23,7 +23,7 @@ registerStrings({
 
 /**
  * The elapsed time of a job, marked as a span so it never reads as a clock time or a countdown:
- * `seit 32 s`, `seit 1:05 min` while it runs, `Dauer 32 s` once it ended. From an hour on the
+ * `seit 32 s`, `seit 2 Min.` while it runs, `Dauer 32 s` once it ended. From an hour on the
  * span is spelled out in hours and minutes (`seit 2 Std. 19 Min.`): `2:19:19 h` read like a clock.
  */
 export function formatElapsed(d: DeliveryEntry, nowMs: number): string {
@@ -364,7 +364,7 @@ export class AfTicket extends AfElement {
         </div>
         <div class="time">
           <div class="figure ${stuck ? "stuck" : ""}">${formatElapsed(d, this.tick.now)}</div>
-          ${!stuck && !final && d.phase !== "queued" && !isSuperseded(d)
+          ${!stuck && !final && d.phase !== "queued" && !isSuperseded(d) && !waitsForWake(d, stats ?? null, this.tick.now)
             ? html`<div class="usually">${t("delivery.usually", { min: 10, max: expectedMaxS(stats ?? null) })}</div>`
             : nothing}
         </div>

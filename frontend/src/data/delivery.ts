@@ -1,6 +1,6 @@
 /** Pure logic behind tickets and progress bars: which segments exist, their state, copy and fill. */
 import { FINAL_PHASES, type ConfirmStats, type DeliveryEntry, type DeliveryPhase } from "../api/contract";
-import { formatNumber, formatSeconds, formatTimer, UNIT_GAP, t } from "../i18n";
+import { formatNumber, formatSeconds, t } from "../i18n";
 
 /** The four phase columns every bar shows; backing up and making room are sub-steps of preparing. */
 export type SegmentId = "preparing" | "uploading" | "confirming" | "shown";
@@ -17,6 +17,8 @@ export interface Segment {
   state: SegmentState;
   /** 0..1 fill of the segment. */
   fill: number;
+  /** An open-ended wait (a sleeping frame's next wake): the column is drawn waiting, not filling. */
+  waiting?: boolean;
 }
 
 /** Which segment a phase sits on. Queued has not started the first segment. */
@@ -111,7 +113,10 @@ export function segmentsFor(d: DeliveryEntry, stats: ConfirmStats | null, nowMs:
       set(idx, "active", uploadFill(d, phaseElapsed));
       break;
     case "confirming":
-      set(idx, "active", waitingFill(phaseElapsed, stats ?? DEFAULT_STATS));
+      if (waitsForWake(d, stats, nowMs)) {
+        set(idx, "active", 1);
+        segs[idx]!.waiting = true;
+      } else set(idx, "active", waitingFill(phaseElapsed, stats ?? DEFAULT_STATS));
       break;
     case "shown":
       set(idx, "done", 1);
@@ -135,7 +140,7 @@ export function segmentsFor(d: DeliveryEntry, stats: ConfirmStats | null, nowMs:
  */
 export function overallProgress(d: DeliveryEntry, stats: ConfirmStats | null, nowMs: number, steps = false): number {
   const segs = segmentsFor(d, stats, nowMs);
-  const sum = segs.reduce((n, s) => n + (s.state === "done" || s.state === "replaced" ? 1 : s.state === "active" ? (steps ? 0.5 : s.fill) : 0), 0);
+  const sum = segs.reduce((n, s) => n + (s.state === "done" || s.state === "replaced" ? 1 : s.state === "active" ? (steps ? 0.5 : s.waiting ? 0 : s.fill) : 0), 0);
   return sum / segs.length;
 }
 
@@ -147,13 +152,12 @@ export function elapsedSeconds(d: DeliveryEntry, nowMs: number): number {
 }
 
 /**
- * An elapsed span with its unit, so it never reads as a clock time or a countdown: "32 s",
- * "1:05 min". From an hour on it is spelled out in hours and minutes ("2 Std. 19 Min."):
- * "2:19:19 h" read like a clock.
+ * The one format of a duration on every surface (ticket, dock, frame list, activity): "32 s", "2 Min.",
+ * "1 Std. 5 Min.". Every figure carries its unit, so it never reads as a clock time or a countdown.
  */
 export function formatSpan(seconds: number): string {
   if (seconds < 60) return formatSeconds(seconds);
-  if (seconds < 3600) return `${formatTimer(seconds)}${UNIT_GAP}min`;
+  if (seconds < 3600) return t("delivery.minutes", { m: formatNumber(Math.floor(seconds / 60)) });
   return t("delivery.hours", { h: formatNumber(Math.floor(seconds / 3600)), m: formatNumber(Math.floor((seconds % 3600) / 60)) });
 }
 
@@ -175,6 +179,44 @@ export function expectedMaxS(stats: ConfirmStats | null): number {
   return Math.round((stats ?? DEFAULT_STATS).p90_s);
 }
 
+/** The wake figures of a frame that sleeps between changes, null for a frame that is always awake. */
+function wakeOf(stats: ConfirmStats | null): NonNullable<ConfirmStats["wake"]> | null {
+  return stats?.wake ?? null;
+}
+
+/**
+ * When a sleeping frame wakes next after `fromMs`, from its last seen wake and its rhythm, null while the
+ * rhythm is unknown. The estimate follows level changes, so it is "about" a time, never a promise.
+ */
+export function nextWakeMs(stats: ConfirmStats | null, fromMs: number): number | null {
+  const wake = wakeOf(stats);
+  if (!wake?.last_at || !wake.every_s) return null;
+  const last = Date.parse(wake.last_at);
+  const every = wake.every_s * 1000;
+  return last + Math.max(1, Math.ceil((fromMs - last) / every)) * every;
+}
+
+/**
+ * When the backend gives up waiting for a sleeping frame (delivery.py `wake_wait_end`): the first wake after the
+ * job's start plus one rhythm, never later than the cap after the start. Without a rhythm it is the cap.
+ */
+export function waitEndMs(d: DeliveryEntry, stats: ConfirmStats | null): number {
+  const wake = wakeOf(stats);
+  const start = Date.parse(d.updated_at);
+  const cap = start + (wake?.cap_s ?? 0) * 1000;
+  const first = nextWakeMs(stats, start);
+  return first === null ? cap : Math.min(cap, first + (wake?.every_s ?? 0) * 1000);
+}
+
+/** True while a job waits for a sleeping frame that may still wake (so no "stuck", no filling bar, a sentence with the wake time). */
+export function waitsForWake(d: DeliveryEntry, stats: ConfirmStats | null, nowMs: number): boolean {
+  if (d.phase !== "confirming" || !wakeOf(stats)) return false;
+  // within the range an awake frame needs the job is just fetching; the wait for a wake starts after it
+  if ((nowMs - Date.parse(d.updated_at)) / 1000 <= (stats ?? DEFAULT_STATS).p90_s) return false;
+  // past the end the backend has given up (or is about to): a real stuck job is flagged, with or without a rhythm
+  return nowMs <= waitEndMs(d, stats);
+}
+
 /** Seconds past the printed upper end before a job reads as stuck: a quarter of p90, at least 15 s. */
 function stuckGraceS(stats: ConfirmStats | null): number {
   return Math.max(15, Math.round(expectedMaxS(stats) / 4));
@@ -186,7 +228,10 @@ function stuckGraceS(stats: ConfirmStats | null): number {
  * job in ten, a normal slow one, would flash "Dauert zu lang" for a few seconds.
  */
 export function isStuck(d: DeliveryEntry, stats: ConfirmStats | null, nowMs: number): boolean {
-  return !FINAL_PHASES.has(d.phase) && d.phase !== "queued" && elapsedSeconds(d, nowMs) > expectedMaxS(stats) + stuckGraceS(stats);
+  if (FINAL_PHASES.has(d.phase) || d.phase === "queued") return false;
+  // a sleeping frame is late only past its expected wake plus a margin, not past the range an awake frame needs
+  if (waitsForWake(d, stats, nowMs)) return false;
+  return elapsedSeconds(d, nowMs) > expectedMaxS(stats) + stuckGraceS(stats);
 }
 
 /** The short state of a delivery: its phase label, or the stuck label once it ran past its range. */
@@ -243,6 +288,10 @@ export function phaseText(d: DeliveryEntry, c: PhaseContext): string {
       return c.frameOnline === false ? t("phase.queuedOffline.text", { frame }) : t("phase.queued.text", { frame });
     case "confirming": {
       const elapsed = (c.nowMs - Date.parse(d.updated_at)) / 1000;
+      if (waitsForWake(d, c.stats, c.nowMs)) {
+        const wake = nextWakeMs(c.stats, c.nowMs);
+        return wake === null ? t("phase.confirmingAsleep.text") : t("phase.confirmingWake.text", { time: c.clock(new Date(wake).toISOString()) });
+      }
       if (elapsed > stats.p90_s) return t("phase.confirmingSlow.text");
       // The expected range is shown under the ticket's timer; the sentence does not repeat it.
       return t("phase.confirming.text");
@@ -306,7 +355,7 @@ export function hairlineFor(d: DeliveryEntry | undefined, stats: ConfirmStats | 
     case "uploading":
       return { color: "var(--af-in-flight)", fill: uploadFill(d, phaseElapsed) };
     case "confirming":
-      return { color: "var(--af-in-flight)", fill: waitingFill(phaseElapsed, stats ?? DEFAULT_STATS) };
+      return { color: "var(--af-in-flight)", fill: waitsForWake(d, stats, nowMs) ? 0 : waitingFill(phaseElapsed, stats ?? DEFAULT_STATS) };
     default:
       return { color: "var(--af-text-2)", fill: 1 };
   }
@@ -341,7 +390,7 @@ export function bandProgress(d: DeliveryEntry, stats: ConfirmStats | null, nowMs
       return 0.15 + 0.4 * uploadFill(d, phaseElapsed);
     case "confirming":
       // waitingFill tops out at 0.95, so the creep ends at 0.9
-      return 0.55 + 0.35 * (waitingFill(phaseElapsed, stats ?? DEFAULT_STATS) / 0.95);
+      return 0.55 + (waitsForWake(d, stats, nowMs) ? 0 : 0.35 * (waitingFill(phaseElapsed, stats ?? DEFAULT_STATS) / 0.95));
     case "shown":
     case "replaced":
       return 1;
