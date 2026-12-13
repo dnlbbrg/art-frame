@@ -238,21 +238,12 @@ describe("empty-states-schedules", () => {
     expect(message).not.toContain("Alle einem");
   });
 
-  it("F11: request budget used up: one section sentence with the spelled countdown, for admins the way to raise it", async () => {
+  it("F11: request budget used up: the page says nothing under the heading, the banner and the rows carry it", async () => {
     const { view } = await mount("af-view-schedules", "budget100");
-    const empty = q(view, "section[slot='schedules'] af-empty[tier='section']")!;
-    expect(attr(empty, "headline")).toMatch(/^Das Abrufbudget ist aufgebraucht\. Bildwechsel und Senden pausieren bis 0:00, also noch .+\.$/);
+    expect(q(view, "section[slot='schedules'] af-empty")).toBeNull();
     expect(q(view, "af-empty:not([tier='section'])")).toBeNull();
-    const button = empty.querySelector("af-button")!;
-    expect(button.textContent?.trim()).toBe("Anteil erhöhen");
-    expect(attr(button, "variant")).toBe("link");
-    expect(attr(button, "trailing-icon")).toBe("external");
-    expect(attr(button, "icon")).toBeNull();
-    expect(attr(button, "href")).toBe("/config/integrations/integration/artframe_studio");
-    setLanguage("en", "24");
-    view.requestUpdate();
-    await settle(view);
-    expect(attr(q(view, "section[slot='schedules'] af-empty[tier='section']"), "headline")).toMatch(/^The request budget is used up\./);
+    expect(view.shadowRoot!.textContent).not.toContain("Anteil erhöhen");
+    expect(view.shadowRoot!.textContent).not.toContain("Abrufbudget ist aufgebraucht");
   });
 
   it("F12: no weekday chosen: the helper is linked to the weekday control", async () => {
@@ -260,11 +251,11 @@ describe("empty-states-schedules", () => {
     const editor = q<AfScheduleEditor>(view, "af-schedule-editor")!;
     q(editor, "af-segmented[label='Art']")!.dispatchEvent(new CustomEvent("af-change", { detail: "windows" }));
     await settle(editor);
-    const days = q<HTMLElement & { values: string[] }>(editor, ".win af-segmented[multiple]")!;
+    const days = q<HTMLElement & { days: number[] }>(editor, ".win af-weekdays")!;
     expect(days.getAttribute("aria-describedby")).toBeNull();
     days.dispatchEvent(new CustomEvent("af-change", { detail: [], bubbles: true, composed: true }));
     await settle(editor);
-    const id = q(editor, ".win af-segmented[multiple]")!.getAttribute("aria-describedby")!;
+    const id = q(editor, ".win af-weekdays")!.getAttribute("aria-describedby")!;
     expect(id).toBeTruthy();
     expect(editor.shadowRoot!.getElementById(id)?.textContent).toBe("Wähle mindestens einen Tag.");
   });

@@ -78,7 +78,7 @@ describe("frame detail meta in one column", () => {
   });
 
   it("says once, in both layouts, that the size is assumed", async () => {
-    const note = "Größe angenommen";
+    const note = "Größe geschätzt";
     const narrow = await open(390);
     expect(narrow.querySelector(".dev")!.textContent).not.toContain(note);
     expect(narrow.querySelector(".below")!.textContent).toContain(note);

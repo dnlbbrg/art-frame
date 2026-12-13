@@ -151,6 +151,20 @@ export class AfTicket extends AfElement {
       }
       /* narrow ticket: the sentence takes the full width, the actions sit on their own line below it */
       @container (width < 480px) {
+        /* the timer drops to its own row under the title, so a long span never squeezes the title */
+        .top {
+          flex-wrap: wrap;
+        }
+        .time {
+          display: flex;
+          flex-basis: 100%;
+          align-items: baseline;
+          gap: var(--af-space-2);
+          text-align: left;
+        }
+        .figure {
+          min-width: 0;
+        }
         .foot {
           flex-wrap: wrap;
           row-gap: var(--af-space-2);
@@ -205,6 +219,8 @@ export class AfTicket extends AfElement {
   @property({ type: Boolean }) static = false;
   /** On the frame's own page: the "an Büro links" line would repeat the page title. */
   @property({ type: Boolean, attribute: "no-frame" }) noFrame = false;
+  /** Beside a frame label that already says "Dauert zu lang": the ticket does not repeat it. */
+  @property({ type: Boolean, attribute: "no-status" }) noStatus = false;
   @state() private hovered = false;
 
   private readonly store = new StoreController(this);
@@ -353,7 +369,7 @@ export class AfTicket extends AfElement {
             : nothing}
         </div>
       </div>
-      ${stuck ? html`<div class="usually stuck">${t("delivery.stuck")}</div>` : nothing}
+      ${stuck && !this.noStatus ? html`<div class="usually stuck">${t("delivery.stuck")}</div>` : nothing}
       <af-delivery-progress .delivery=${d} .stats=${stats ?? null}></af-delivery-progress>
       <div class="foot">
         <div class="explain">${waitsOffline ? nothing : text}</div>

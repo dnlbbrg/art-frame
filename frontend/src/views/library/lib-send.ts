@@ -74,6 +74,14 @@ export class LibSend extends AfElement {
       .send af-send-button {
         flex: 1;
       }
+      .send af-button {
+        flex: 1;
+      }
+      /* on a phone the two actions are equal halves, like every sheet footer */
+      .send.narrow {
+        flex: 1 1 calc((100% - var(--af-space-3)) / 2);
+        min-width: fit-content;
+      }
       /* the crop word gets its own line under a frame's other note */
       .note.cropped {
         display: block;
@@ -254,7 +262,6 @@ export class LibSend extends AfElement {
     const since = formatClock(frames.map((f) => f.status?.observed_at ?? "").reduce((a, b) => (a > b ? a : b)));
     return html`<af-notice class="offline" tone="warning" text=${t("lib.send.noFrames")} detail=${t("lib.send.noFramesText", { n: frames.length, time: since })}>
       <af-button variant="quiet" icon="rotate" @click=${() => void this.store.value.bootstrap()}>${t("lib.send.noFramesAction")}</af-button>
-      <af-help topic="help.send.offline"></af-help>
     </af-notice>`;
   }
 
@@ -312,7 +319,7 @@ export class LibSend extends AfElement {
     const pick = (): void => {
       this.pickerOpen = true;
     };
-    return html`<af-dialog size="lg" ?open=${this.open} heading=${t("lib.send.title")} sub=${sub} @af-close=${() => emit(this, "lib-close")}>
+    return html`<af-dialog size="lg" detent=${allOffline || frames.length === 0 ? "fit" : ""} ?open=${this.open} heading=${t("lib.send.title")} sub=${sub} @af-close=${() => emit(this, "lib-close")}>
       <af-help slot="header-actions" topic="help.send" about=${t("lib.send.title")}></af-help>
       ${frames.length === 0
         ? html`<div class="list"><p class="empty">${t("lib.send.noFrames")}</p></div>`
@@ -355,7 +362,7 @@ export class LibSend extends AfElement {
       </div>
       ${helper ? html`<div slot="footer" class="grow ${this.size.value === "narrow" ? "alone" : ""}">${helper}</div>` : nothing}
       <af-button slot="footer" variant="quiet" @click=${() => emit(this, "lib-close")}>${t("action.cancel")}</af-button>
-      <span slot="footer" class="send" ${ref((el) => (this.anchorEl = (el as HTMLElement | undefined) ?? null))}>
+      <span slot="footer" class="send ${this.size.value === "narrow" ? "narrow" : ""}" ${ref((el) => (this.anchorEl = (el as HTMLElement | undefined) ?? null))}>
         ${sendTargets.length
           ? html`<af-send-button
               .targets=${sendTargets}

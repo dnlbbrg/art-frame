@@ -68,7 +68,42 @@ describe("af-switch description", () => {
     document.body.append(el);
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector(".desc")!.textContent).toBe("Mehr dazu");
+    // the description is its own grid row, so the track centres on the label's first line
+    expect(el.shadowRoot!.querySelector(".text .desc")).toBeNull();
     el.remove();
+  });
+});
+
+describe("af-switch look", () => {
+  const css = AfSwitch.styles.flat().map((s) => ("cssText" in s ? s.cssText : "")).join("\n").replace(/\s+/g, " ");
+  const rule = (sel: string): string => css.match(new RegExp(`(?:^|[};]) ?${sel.replace(/[[\]".*()]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
+
+  it("draws a square-cornered filled track from the switch tokens, never a pill, at the row's right edge", () => {
+    const track = rule(".track");
+    expect(track).toContain("width: var(--af-switch-w)");
+    expect(track).toContain("height: var(--af-switch-h)");
+    expect(track).toContain("border-radius: var(--af-radius-md)");
+    expect(track).toContain("background-color: var(--af-switch-off)");
+    expect(track).toContain("justify-self: end");
+    expect(track).not.toContain("box-shadow");
+    expect(rule('button[aria-checked="true"] .track')).toContain("background-color: var(--af-switch-on)");
+  });
+
+  it("uses one round white thumb in both states, moving by transform only", () => {
+    const thumb = rule(".thumb");
+    expect(thumb).toContain("border-radius: var(--af-radius-round)");
+    expect(thumb).toContain("background-color: var(--af-switch-thumb)");
+    expect(thumb).toContain("box-shadow: var(--af-shadow-switch-thumb)");
+    expect(thumb).not.toContain("scale");
+    expect(thumb).toContain("transform var(--af-dur-base) var(--af-ease-out)");
+    expect(thumb).not.toMatch(/\b(left|width) var/);
+    const on = rule('button[aria-checked="true"] .thumb');
+    expect(on).toContain("transform: translateX(calc(var(--af-switch-w) - var(--af-switch-h)))");
+    expect(on).not.toContain("background-color");
+  });
+
+  it("gives the row a 44 px target under a coarse pointer", () => {
+    expect(css).toMatch(/@media \(pointer: coarse\) \{ button \{ min-height: var\(--af-target-min\); \}/);
   });
 });
 

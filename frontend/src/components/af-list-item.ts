@@ -56,10 +56,12 @@ export class AfListItem extends AfElement {
         pointer-events: none;
         transition: opacity var(--af-dur-state) var(--af-ease-state);
       }
-      :host([selected]) .row::before {
+      :host([selected]) .row::before,
+      :host([rule][checked]) .row::before {
         opacity: 1;
       }
-      :host([selected]) .row {
+      :host([selected]) .row,
+      :host([rule][checked]) .row {
         font: var(--af-type-ui-strong);
       }
       @media (hover: hover) {
@@ -156,6 +158,8 @@ export class AfListItem extends AfElement {
   @property({ type: Boolean }) checkable = false;
   /** One choice of a radiogroup: `selected` is exposed as role radio with aria-checked instead of aria-current. */
   @property({ type: Boolean, reflect: true }) radio = false;
+  /** A `checkable` row that marks its checked state with the selection rule (like a chosen radio row) instead of a check. */
+  @property({ type: Boolean, reflect: true }) rule = false;
   @property({ type: Boolean, reflect: true }) checked = false;
   @property({ type: Boolean }) expandable = false;
   @property({ type: Boolean, reflect: true }) expanded = false;
@@ -221,7 +225,7 @@ export class AfListItem extends AfElement {
   }
 
   private content(): TemplateResult {
-    return html`${this.checkable ? html`<span class="check">${this.checked ? html`<af-icon name="check"></af-icon>` : nothing}</span>` : nothing}
+    return html`${this.checkable && !this.rule ? html`<span class="check">${this.checked ? html`<af-icon name="check"></af-icon>` : nothing}</span>` : nothing}
       <slot name="leading"></slot>
       <span class="body"><span class="title"><slot></slot></span><span class="meta"><slot name="meta"></slot></span></span>
       <span class="tail" ?hidden=${!this.expandable && !this.trailing && !this.querySelector(":scope > [slot='trailing']")}

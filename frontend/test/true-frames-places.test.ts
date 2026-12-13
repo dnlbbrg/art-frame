@@ -77,6 +77,8 @@ describe("size, frame colour and mat have their own section on the frame's page"
       expect(copy).toContain(t("frames.physical.title"));
       expect(copy).not.toContain(t("frames.settings.title"));
       expect(t("frames.assumedViewer", { n })).not.toMatch(/festlegen|Festlegen/);
+      expect(copy).not.toMatch(/gezeichnet/);
+      expect(copy).toMatch(/^Bei .* fehlt die Größe\. (Sie erscheinen|Er erscheint) mit/);
     }
   });
 });

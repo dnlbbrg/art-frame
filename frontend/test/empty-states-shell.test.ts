@@ -287,13 +287,9 @@ describe("job notices (B21 to B23c)", () => {
     const el = await progress(job("queued"), false);
     const notice = el.shadowRoot!.querySelector("af-notice")!;
     expect(notice.getAttribute("tone")).toBe("warning");
-    expect(notice.getAttribute("text")).toBe(
-      "Wartet auf den vorherigen Auftrag an Bett. Der Rahmen ist seit 13:58 offline. Das Bild erscheint, sobald er sich meldet. Wartet es um 14:28 noch, verfällt es.",
-    );
+    expect(notice.getAttribute("text")).toBe("Wartet auf den vorherigen Auftrag an Bett. Das Bild erscheint, sobald der Rahmen sich meldet. Spätestens um 14:28 verfällt der Auftrag.");
     setLanguage("en");
-    expect(t("phase.waiting", { frame: "Bed", since: "13:58", until: "15:01" })).toBe(
-      "Waiting for the previous job to Bed. The frame has been offline since 13:58. The image appears as soon as it checks in. If it is still waiting at 15:01, it expires.",
-    );
+    expect(t("phase.waiting", { frame: "Bed", until: "15:01" })).toBe("Waiting for the previous job to Bed. The image appears as soon as the frame checks in. The job expires at 15:01 at the latest.");
   });
 
   it("B21 to B23c: the ticket offers the right action per notice kind", async () => {

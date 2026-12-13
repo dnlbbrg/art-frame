@@ -1,7 +1,6 @@
 [
   "src/components/af-fields.ts exports AfSlider",
   "src/components/af-frame-label.ts exports AfFrameLabel",
-  "src/components/af-page-header.ts exports AfPageHeader",
   "src/components/af-rolling-number.ts exports AfRollingNumber",
   "src/components/af-router-outlet.ts exports classify",
   "src/components/af-router-outlet.ts types MakeRoomBlocks",
@@ -13,7 +12,6 @@
   "src/editor/drafts.ts types DraftStep",
   "src/editor/geometry.ts exports FRAME_LONG",
   "src/editor/geometry.ts exports mapCrops",
-  "src/editor/gl.ts exports SPECTRA6",
   "src/editor/icons.ts exports iconPaths",
   "src/editor/recipe.ts exports PUNCH",
   "src/editor/recipe.ts types Crop",

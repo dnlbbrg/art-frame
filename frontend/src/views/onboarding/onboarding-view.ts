@@ -357,12 +357,6 @@ export class AfViewOnboarding extends AfElement {
         <af-button variant="quiet" trailing-icon="external" @click=${() => emit(this, "af-navigate", REAUTH_HREF)}>${t("ob.frames.none.integration")}</af-button>
       </af-empty>`;
     }
-    // explained once for all cards; on every card they repeated as many times as there are frames
-    const tips = html`<dl class="tips">
-      <div><dt>${t("ob.frames.name")}</dt><dd>${t("ob.frames.nameHelper")}</dd></div>
-      <div><dt>${t("ob.frames.upsideDown")}</dt><dd>${t("ob.frames.upsideDownHelper")}</dd></div>
-      <div><dt>${t("frames.size")}</dt><dd>${t("ob.frames.sizeHelper")}</dd></div>
-    </dl>`;
     const house = this.store.value.house();
     const { rooms, floors } = setupFacts(house);
     const fact = !house.hasRooms
@@ -370,8 +364,9 @@ export class AfViewOnboarding extends AfElement {
       : floors > 0
         ? t("ob.frames.factFloors", { rooms: t("ob.frames.rooms", { n: rooms }), floors: t("ob.frames.floors", { n: floors }) })
         : t("ob.frames.factRooms", { rooms: t("ob.frames.rooms", { n: rooms }) });
-    return html`${this.intro("frames", t("ob.frames.title", { n: frames.length }), "", tips)}
+    return html`${this.intro("frames", t("ob.frames.title", { n: frames.length }), t("ob.frames.lead"))}
       <p class="fact">${fact}</p>
+      <p class="fact notes">${t("ob.frames.notes")}</p>
       ${setupGroups(house).map(
         (section) => html`<section class="floor-section">
           ${section.heading ? html`<h2 class="floor-heading">${section.heading === "floor" ? section.floor : t("ob.frames.noFloor")}</h2>` : nothing}
@@ -732,7 +727,7 @@ export class AfViewOnboarding extends AfElement {
       const [first] = await this.store.value.actions.send({ image_ids: [this.imageId], targets: [this.target], fit: "cover" });
       if (first) this.deliveryId = first.id;
     } catch (err) {
-      this.sendError = t("ob.image.failed", { reason: errorMessage(err) });
+      this.sendError = errorMessage(err);
     } finally {
       this.sending = false;
     }

@@ -201,6 +201,6 @@ describe("a ticket's Details leads to its job", () => {
     host.append(row);
     await row.updateComplete;
     expect(row.shadowRoot!.querySelector("af-list-item")!.expanded).toBe(true);
-    expect(row.shadowRoot!.querySelector(".reason")?.textContent).toContain("ist voll");
+    expect(row.shadowRoot!.querySelector(".reason")?.getAttribute("text")).toContain("ist voll");
   });
 });

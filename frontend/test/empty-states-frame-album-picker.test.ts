@@ -195,6 +195,18 @@ describe("frame picker empty states", () => {
     expect(button.getAttribute("icon")).toBe("upload");
   });
 
+  it("B18: an empty library shows neither the album column nor the search, and the drop hint hangs on the statement's column", async () => {
+    const { p } = await picker("nopictures");
+    expect($(p, "af-filter-register")).toBeNull();
+    expect($(p, "af-field")).toBeNull();
+    const { AfPickerUpload } = await import("../src/views/frames/frame-picker");
+    const css = [(AfPickerUpload as unknown as { styles: unknown }).styles]
+      .flat(Infinity)
+      .map((s) => (s as { cssText?: string }).cssText ?? "")
+      .join(" ");
+    expect(css).toMatch(/\.hint \{[^}]*width: var\(--af-statement-max\)/);
+  });
+
   it("B18: the drop zone has no dashed border and takes the shared outline only while dragging", async () => {
     const { AfPickerUpload } = await import("../src/views/frames/frame-picker");
     const css = [(AfPickerUpload as unknown as { styles: unknown }).styles]
@@ -209,7 +221,8 @@ describe("frame picker empty states", () => {
   it("B19: album empty names the album and offers the primary upload", async () => {
     const { p, store } = await picker("default", () => {}, { empty: true });
     const album = store.state.albums[0]!;
-    $(p, "af-filter-register")!.dispatchEvent(new CustomEvent("af-change", { detail: album.id }));
+    // the register is hidden while the whole library is empty: the album state is set directly
+    (p as unknown as { album: string }).album = album.id;
     await settle(p, 10);
     const up = $<AfPickerUpload>(p, "af-picker-upload")!;
     expect(up.getAttribute("headline")).toBe(`Noch nichts in ${album.name}`);

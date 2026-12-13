@@ -1,1 +1,1 @@
-import{i as s,r as t,t as c}from"./chunks/mark-pwNogx41.js";var n={getIcon:async o=>({path:o==="mark"?c:""}),getIconList:async()=>[{name:s}]},a=window;a.customIcons??={};a.customIcons[t]=n;export{n as artframeIcons};
+import{n as e,r as s,t as a}from"./chunks/icons-BGVdxoMP.js";export{a as artframeIcons,e as refreshArtframeIcons,s as registeredNow};

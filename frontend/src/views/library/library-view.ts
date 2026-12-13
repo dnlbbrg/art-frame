@@ -1626,7 +1626,6 @@ export class AfViewLibrary extends AfElement {
     const mix = n ? mixSummary(mixCounts(this.imagesOf(ids).map(trueAspect))) : "";
     return html`<div class="selbar ${compact ? "compact" : ""}" role="toolbar" aria-label=${t("lib.selection")}>
       <span class="n" aria-live="polite">${t("lib.selected", { n })}${mix ? html`<small>${mix}</small>` : nothing}</span>
-      <af-help topic="help.library.selection" about=${t("lib.selection")}></af-help>
       ${compact
         ? html`<af-button inverse variant="quiet" icon="close" @click=${() => this.clearSelection()}><span class="sr">${t("lib.selectionClear")}</span></af-button>`
         : html`<af-button inverse variant="quiet" @click=${() => this.clearSelection()}>${t("lib.selectionClear")}</af-button>`}
@@ -1635,6 +1634,7 @@ export class AfViewLibrary extends AfElement {
         (a) =>
           html`<af-button inverse variant=${a.tone === "send" ? "primary" : a.tone === "destructive" ? "destructive-quiet" : "quiet"} icon=${a.icon} data-action=${a.id} @click=${a.run}>${compact ? (a.short ?? a.label) : a.label}</af-button>`,
       )}
+      <af-help topic="help.library.selection" about=${t("lib.selection")}></af-help>
     </div>`;
   }
 
@@ -1750,15 +1750,18 @@ export class AfViewLibrary extends AfElement {
   }
 
   /** The page header (wide and medium; narrow shows the title in the shell toolbar). */
-  private header(count: number, total: number, empty: boolean): TemplateResult | typeof nothing {
+  private header(count: number, total: number, empty: boolean, loading: boolean): TemplateResult | typeof nothing {
     if (this.narrow) return nothing;
     const store = this.store.value;
     const fill = this.fillName();
     if (fill !== null) return html`<af-page-header heading=${t("lib.fill.title", { name: fill })} fact=${t("count.images", { n: count })}></af-page-header>`;
     const head = scopeHeader(this.scope, !!this.q);
     const heading = head.title === "library" ? t("nav.library") : this.scopeName();
-    const fact =
-      this.format !== "all" && (head.fact === "library" || head.fact === "count")
+    // While the first page loads the count is unknown: no fact line beats a false "0 Bilder".
+    const unknown = loading && count === 0 && (head.fact === "library" || head.fact === "count" || head.fact === "hits");
+    const fact = unknown
+      ? ""
+      : this.format !== "all" && (head.fact === "library" || head.fact === "count")
         ? this.factCount(count)
         : head.fact === "library"
         ? [t("count.images", { n: store.library({ view: "all" })?.total ?? count }), t("lib.albumCount", { n: store.state.albums.length })].join(", ")
@@ -1778,7 +1781,6 @@ export class AfViewLibrary extends AfElement {
     const guide: HelpKey = trash ? "help.library.trash" : this.scope.view === "imports" ? "help.library.frameSync" : this.q ? "help.library.search" : this.scope.album ? "help.library.albums" : "help.library.upload";
     return html`<af-page-header heading=${heading} fact=${fact}>
       <div class="actions">
-        <af-help topic=${guide} about=${heading}></af-help>
         ${empty ? nothing : this.syncAction()}
         ${trash
           ? this.emptyTrashButton(count)
@@ -1789,6 +1791,7 @@ export class AfViewLibrary extends AfElement {
               ? nothing
               : html`<af-button icon="media" @click=${() => (this.importOpen = true)}>${t("lib.import.action")}</af-button>`}
       </div>
+      <af-help slot="help" topic=${guide} about=${heading}></af-help>
     </af-page-header>`;
   }
 
@@ -1811,7 +1814,7 @@ export class AfViewLibrary extends AfElement {
     if (!waiting && items.length) this.lastItems = items;
     const shown = this.skeletonOn ? [] : stale ? this.lastItems : items;
     const key = `${scopeId(this.scope)}#${this.pageGen}`;
-    const head = this.header(count, total, empty);
+    const head = this.header(count, total, empty, loading);
     const main = html`<div class="main ${stale ? "stale" : ""}" data-page=${key} aria-busy=${waiting ? "true" : "false"}>
           ${this.dropping && !this.dropInvalid ? html`<div class="drop-line" role="status">${this.scope.album ? t("lib.drop.album", { name: this.scopeName() }) : t("lib.drop.release")}<small>${t("lib.drop.hint")}</small></div>` : nothing}
           ${this.toolbar(count, empty)}
@@ -1909,7 +1912,7 @@ export class AfViewLibrary extends AfElement {
       if (image || shown || this.missing) {
         const q = parseStudioQuery(this.route?.query);
         const draft = image && this.studioDraft?.id === image.id ? this.studioDraft.draft : null;
-        return html`<af-studio class="layer" style="z-index:var(--af-z-sheet)" .image=${shown} .forIds=${q.for} .tool=${q.tool} .draft=${draft}
+        return html`<af-studio class="layer" style="z-index:var(--af-z-sheet)" .image=${shown} .forIds=${q.for} .returnTo=${q.return} .tool=${q.tool} .draft=${draft}
           @studio-close=${(e: CustomEvent<StudioCloseReason>) => (image ? this.closeStudio(image.id, e.detail) : this.navigate(scopeHref(this.basePath, this.scope)))}
           @studio-discarded=${(e: CustomEvent<{ id: string; draft: Recipe }>) => this.studioDiscarded(e.detail.id, e.detail.draft)}
           @studio-open-frame=${(e: CustomEvent<string>) => {

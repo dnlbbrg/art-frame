@@ -123,11 +123,10 @@ describe("guide link inline after its sentence", () => {
         const p = help.parentElement!;
         expect(p.localName, step).toBe("p");
         expect(help.hasAttribute("class"), step).toBe(false);
-        // the link is the paragraph's last child: words in front (the lead, the examples' text) or a closing line alone (frames)
+        // the link is the paragraph's last child, after the words of its own sentence (the lead, the examples' text)
         expect(p.lastElementChild, step).toBe(help);
         const before = (p.textContent ?? "").replace(help.textContent ?? "", "").trim();
-        if (step === "frames") expect(before, step).toBe("");
-        else expect(before, step).toMatch(/\.$/);
+        expect(before, step).toMatch(/\.$/);
       }
       el.remove();
     }
@@ -153,7 +152,7 @@ describe("guide link inline after its sentence", () => {
     }
   });
 
-  it("no view slots a text guide link into the actions row, and slot=help only lives inside an af-empty or is handed to one", () => {
+  it("no view slots a text guide link into the actions row, and slot=help only lives inside an af-empty or an af-page-header or is handed to one", () => {
     const dir = join(__dirname, "../src");
     const files = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts") && !f.endsWith("-styles.ts") && (f.startsWith("views") || f === "app-shell.ts"));
     expect(files).toContain("app-shell.ts");
@@ -161,7 +160,8 @@ describe("guide link inline after its sentence", () => {
       const src = readFileSync(join(dir, f), "utf8");
       for (const m of src.matchAll(/<af-empty[\s\S]*?<\/af-empty>/g)) expect(m[0], f).not.toMatch(/<af-help text/);
       const empties = src.match(/<af-empty[\s\S]*?<\/af-empty>/g) ?? [];
-      const outside = src.replace(/<af-empty[\s\S]*?<\/af-empty>/g, "");
+      // the page header's help slot is the page's one help place (af-page-header)
+      const outside = src.replace(/<af-empty[\s\S]*?<\/af-empty>/g, "").replace(/<af-page-header[\s\S]*?<\/af-page-header>/g, "");
       // a help template built outside must end inside an af-empty: held in a const that an af-empty interpolates, or
       // handed as an argument to a method that interpolates one of its parameters into an af-empty
       for (const m of outside.matchAll(/slot="help"/g)) {

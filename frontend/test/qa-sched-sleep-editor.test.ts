@@ -55,7 +55,7 @@ describe("sleep plan sheet, a new plan field by field", () => {
   it("Tage: a click toggles one day, Jeden Tag, Werktags and Wochenende set the register, no day blocks Fertig", async () => {
     const m = await mount("sleepnacht");
     const ed = await openNew(m);
-    const day = (label: string) => qa(ed, ".day").find((d) => d.getAttribute("label") === label)!;
+    const day = (label: string) => [...qa(ed, "af-weekdays")[0]!.shadowRoot!.querySelectorAll<HTMLElement>(".day")].find((d) => d.getAttribute("aria-label") === label)!;
     day("Sonntag").click();
     await settle(ed);
     expect(dayLabels(ed)).not.toContain("Sonntag");
@@ -72,6 +72,7 @@ describe("sleep plan sheet, a new plan field by field", () => {
     expect(dayLabels(ed)).toEqual(["Samstag", "Sonntag"]);
     // every selected day off: nothing to store, Fertig waits
     day("Samstag").click();
+    await settle(ed);
     day("Sonntag").click();
     await settle(ed);
     expect(dayLabels(ed)).toEqual([]);

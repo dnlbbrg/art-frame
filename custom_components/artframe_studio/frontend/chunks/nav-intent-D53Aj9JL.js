@@ -1,1 +1,0 @@
-import{R as n}from"./roving-BS_IYZzm.js";function r(t,o){t.dispatchEvent(new CustomEvent("af-prefetch",{detail:o,bubbles:true,composed:true}))}var e=0;function i(t,o){window.clearTimeout(e),e=window.setTimeout(()=>r(t,o),n.dwell)}function a(){window.clearTimeout(e),e=0}export{i as n,r,a as t};

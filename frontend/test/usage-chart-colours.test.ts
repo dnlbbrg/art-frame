@@ -82,6 +82,8 @@ describe("usage chart colours", () => {
     expect(root.querySelector("af-week-strip")?.getAttribute("kind")).toBe(main);
     expect(root.querySelector(".pf")?.closest<HTMLElement>(".block")?.style.getPropertyValue("--kind")).toBe(`var(${KIND_COLOUR[main]})`);
     expect(cssOf("af-view-settings")).toMatch(/\.pf \.bar i \{[^}]*background: var\(--kind\)/);
+    // the per-frame rows keep their own height and breathing room, so a bar never touches the next thumb
+    expect(cssOf("af-view-settings")).toMatch(/\.pf \{[^}]*padding-block: var\(--af-space-2\);[^}]*min-height: var\(--af-thumb-sm\)/);
     (host as unknown as HTMLElement).remove();
   });
 

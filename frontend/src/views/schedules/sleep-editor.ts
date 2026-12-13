@@ -12,7 +12,7 @@ import "../../components/af-list-item";
 import "../../components/af-menu";
 import "../../components/af-progress-line";
 import "../../components/af-sheet";
-import "../../components/af-thumb";
+import "../../components/af-weekdays";
 import { currentLanguage, t } from "../../i18n";
 import { AfElement, baseStyles, emit } from "../../styles/base";
 import { sleepEditorStyles } from "./sleep-editor-styles";
@@ -58,7 +58,6 @@ const APPLY_MS = 300;
 
 const win = (days: number[], start: string, end: string): WindowDraft => ({ days, start, end, rawStart: start, rawEnd: end });
 const targetOf = (type: SleepTargetType, id: string | null): string => (type === "home" ? "home" : `${type}:${id}`);
-const dayName = (d: number, style: "long" | "short"): string => new Intl.DateTimeFormat(currentLanguage(), { weekday: style }).format(new Date(2024, 0, 1 + d)).replace(".", "");
 
 function draftOf(plan: Pick<SleepPlan, "name" | "windows" | "target_type" | "target_id" | "enabled">): Draft {
   return { name: plan.name ?? "", windows: plan.windows.map((w) => win([...w.days], w.start, w.end)), target: targetOf(plan.target_type, plan.target_id), enabled: plan.enabled };
@@ -214,11 +213,6 @@ export class AfSleepEditor extends AfElement {
     this.setWindow(i, { days });
   }
 
-  private toggleDay(i: number, d: number): void {
-    const days = this.draft.windows[i]!.days;
-    this.setDays(i, days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort((a, b) => a - b));
-  }
-
   private setWhole(i: number, whole: boolean): void {
     this.setWindow(i, whole ? { start: "00:00", end: "00:00", rawStart: "00:00", rawEnd: "00:00" } : { start: "22:00", end: "07:00", rawStart: "22:00", rawEnd: "07:00" });
   }
@@ -243,11 +237,7 @@ export class AfSleepEditor extends AfElement {
         : nothing}
       <div>
         <div class="label">${t("sched.sleep.edDays")}</div>
-        <div class="days" role="group" aria-label=${t("sched.sleep.edDays")}>
-          ${WEEK.map(
-            (d) => html`<af-thumb class="day" bare pressed ?selected=${w.days.includes(d)} label=${dayName(d, "long")} @click=${() => this.toggleDay(i, d)}><span slot="media">${dayName(d, "short").slice(0, 2)}</span></af-thumb>`,
-          )}
-        </div>
+        <af-weekdays label=${t("sched.sleep.edDays")} .days=${w.days} @af-change=${(e: CustomEvent<number[]>) => this.setDays(i, e.detail)}></af-weekdays>
       </div>
       <div class="quick">
         <af-button variant="quiet" size="sm" @click=${() => this.setDays(i, [...WEEK])}>${t("sched.sleep.edEvery")}</af-button>

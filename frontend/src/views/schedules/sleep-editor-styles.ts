@@ -25,22 +25,6 @@ export const sleepEditorStyles = [
       justify-content: space-between;
       font: var(--af-type-ui-strong);
     }
-    .days {
-      display: flex;
-      gap: var(--af-space-4);
-      border-bottom: var(--af-border);
-    }
-    .day span {
-      display: block;
-      padding: var(--af-space-2) var(--af-space-1);
-      font: var(--af-type-ui);
-      color: var(--af-text-2);
-    }
-    .day[selected] span {
-      font: var(--af-type-ui-strong);
-      color: var(--af-text);
-      box-shadow: var(--af-rule-under);
-    }
     .quick {
       display: flex;
       flex-wrap: wrap;

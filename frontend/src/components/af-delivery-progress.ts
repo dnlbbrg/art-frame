@@ -206,7 +206,6 @@ export class AfDeliveryProgress extends AfElement {
     if (frame?.status?.online !== false) return nothing;
     const text = t("phase.waiting", {
       frame: frame.info.name,
-      since: formatClock(frame.status.observed_at),
       until: formatClock(Date.parse(d.created_at) + QUEUE_EXPIRY_MS),
     });
     return html`<af-notice tone="warning" text=${text}></af-notice>`;

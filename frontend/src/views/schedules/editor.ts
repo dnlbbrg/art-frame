@@ -11,6 +11,7 @@ import "../../components/af-image";
 import "../../components/af-list-item";
 import "../../components/af-menu";
 import "../../components/af-rolling-number";
+import "../../components/af-weekdays";
 import "../../components/af-segmented";
 import "../../components/af-sheet";
 import { EMPTY_HOME, frameRef, houseOf } from "../../data/house";
@@ -338,23 +339,17 @@ export class AfScheduleEditor extends AfElement {
       const windows = this.draft.windows.map((x, j) => (j === i ? { ...x, ...change } : x));
       this.patch({ windows });
     };
-    const dayFmt = new Intl.DateTimeFormat(currentLanguage(), { weekday: "short" });
-    // 2024-01-01 is a Monday.
-    const longFmt = new Intl.DateTimeFormat(currentLanguage(), { weekday: "long" });
-    const label = (d: number): string => dayFmt.format(new Date(2024, 0, 1 + d)).replace(".", "").slice(0, 2);
     // the window rule of `validationProblem`, said at the window instead of only on the disabled Save
     const times = Number.isNaN(parseClock(w.start)) || Number.isNaN(parseClock(w.end)) ? "sched.ed.noTime" : w.start === w.end ? "sched.ed.sameTimes" : "";
     return html`<div class="win" role="group" aria-label=${t("sched.ed.windowN", { n: i + 1 })}>
       <div class="win-head">
-        <af-segmented
+        <af-weekdays
           class="days"
-          multiple
           aria-describedby=${w.days.length === 0 ? `days-err-${i}` : nothing}
           label=${t("sched.ed.windowN", { n: i + 1 })}
-          .options=${WEEK.map((d) => ({ id: String(d), label: label(d), ariaLabel: longFmt.format(new Date(2024, 0, 1 + d)) }))}
-          .values=${w.days.map(String)}
-          @af-change=${(e: CustomEvent<string[]>) => set({ days: e.detail.map(Number).sort() })}
-        ></af-segmented>
+          .days=${w.days}
+          @af-change=${(e: CustomEvent<number[]>) => set({ days: e.detail })}
+        ></af-weekdays>
         <af-icon-button icon="close" size="sm" label=${t("sched.ed.removeWindow")} @click=${() => this.patch({ windows: this.draft.windows.filter((_, j) => j !== i) })}></af-icon-button>
       </div>
       <div class="times">

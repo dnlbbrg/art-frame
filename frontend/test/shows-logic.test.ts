@@ -3,7 +3,7 @@ import type { Album, FrameEntry, FrameSleep, Place, Rotation, RotationPreview } 
 import { buildFixture } from "../src/data/fixtures";
 import { setLanguage } from "../src/i18n";
 import { targetFrameIds } from "../src/views/schedules/logic";
-import { missingAlbumIds, normalizeRotation, presetRow, showsFact, showsFor, showsMeta, showsNotices, showsSentence, sourcePool, type NoticeInput } from "../src/views/frames/shows-logic";
+import { missingAlbumIds, normalizeRotation, presetRow, showsFact, showsFor, showsIcon, showsMeta, showsNotices, showsSentence, sourcePool, type NoticeInput } from "../src/views/frames/shows-logic";
 
 const NOW = Date.UTC(2026, 11, 10, 12);
 const data = buildFixture("default", NOW);
@@ -119,6 +119,9 @@ describe("interval rows", () => {
     expect(presetRow(60, null, SOFA, 80, 5).meta).toBeNull();
     expect(presetRow(60, preview({}), SOFA, 80, 5).meta).toContain("24");
   });
+  it("says one picture in the singular", () => {
+    expect(presetRow(60, preview({ changes_per_day: { [SOFA]: 1 } }), SOFA, 80, 5).meta).toMatch(/Etwa 1 Bild am Tag/);
+  });
   it("switches a row off with the reason: over budget, or a battery that needs longer than the interval", () => {
     expect(presetRow(60, preview({ fits: false }), SOFA, 80, 5)).toMatchObject({ disabled: true });
     expect(presetRow(15, { ...preview({}), per_interval: [{ ...preview({}).per_interval[0]!, minutes: 15, dwell_minutes: { [SOFA]: 30 } }] }, SOFA, 12, 5)).toMatchObject({ disabled: true });
@@ -180,5 +183,13 @@ describe("meta line", () => {
   });
   it("says it for a plan that really is rarer than once a day", () => {
     expect(showsMeta({ planned_7d: 2, planned_7d_without_sleep: 2 }, null, NOON)).toContain("Seltener");
+  });
+});
+
+describe("section row icon", () => {
+  it("never draws a chevron for the frame's own pictures", () => {
+    expect(showsIcon({ mode: "rotate", source: "frame", order: "sequential" })).toBe("frames");
+    expect(showsIcon({ mode: "static", source: "frame", order: "sequential" })).toBe("still");
+    expect(showsIcon(null)).toBe("still");
   });
 });

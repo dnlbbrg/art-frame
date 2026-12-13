@@ -35,6 +35,8 @@ export class AfStudio extends LitElement {
   /** Target ids from the route (`for`). */
   @property({ attribute: false }) forIds: string[] = [];
   @property({ attribute: false }) tool: Tool | null = null;
+  /** The route's `return`; "frame" with exactly one frame in `for` means opened from that frame. */
+  @property({ attribute: false }) returnTo = "back";
   /** A discarded edit to start from (the toast's "Rückgängig"). */
   @property({ attribute: false }) draft: Recipe | null = null;
 
@@ -132,6 +134,7 @@ export class AfStudio extends LitElement {
       targets,
       target: active,
       tool: this.tool,
+      showing: this.returnTo === "frame" && this.forIds.length === 1,
       recipe: stored,
       draft: this.draft,
       rev,

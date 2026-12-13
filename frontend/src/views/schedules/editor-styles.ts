@@ -9,7 +9,7 @@ export const editorStyles = [
       display: flex;
       flex-direction: column;
       gap: var(--af-space-6);
-      padding: var(--af-space-1) 0 var(--af-space-4);
+      padding: var(--af-sheet-inset) 0 var(--af-space-4);
     }
     fieldset {
       margin: 0;

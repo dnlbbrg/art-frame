@@ -58,7 +58,7 @@
   "phase.queued.label": "Waiting",
   "phase.queued.text": "Waiting for the previous job to {frame}.",
   "phase.queuedOffline.text": "Waiting for the previous job to {frame}. Then the image appears as soon as the frame checks in.",
-  "phase.waiting": "Waiting for the previous job to {frame}. The frame has been offline since {since}. The image appears as soon as it checks in. If it is still waiting at {until}, it expires.",
+  "phase.waiting": "Waiting for the previous job to {frame}. The image appears as soon as the frame checks in. The job expires at {until} at the latest.",
   "phase.preparing.label": "Preparing",
   "phase.preparing.text": "Converting the image to the frame's six colours.",
   "phase.backing_up.label": "Backing up",

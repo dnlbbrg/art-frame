@@ -33,6 +33,8 @@ export class AfSleepDayLine extends AfElement {
   @property({ attribute: false }) battery: { deviceId: string; name: string; text: string }[] = [];
   /** Time of the open hold, for the figure head. */
   @property() holdSince = "";
+  /** The page already says when the next change comes: an empty day then adds no "nothing planned" sentence beside it. */
+  @property({ type: Boolean }) announced = false;
 
   private readonly size = new SizeController(this);
   private observer?: ResizeObserver;
@@ -132,6 +134,7 @@ export class AfSleepDayLine extends AfElement {
     // a day line with no rest, no run and no change draws nothing but empty rows: one sentence instead
     const marks = { rest: this.rows.some((r) => r.rests.length > 0), run: this.rows.some((r) => r.runs.length > 0), change: this.rows.some((r) => r.ticks.length > 0) };
     if (!marks.rest && !marks.run && !marks.change) {
+      if (this.announced) return nothing;
       return html`<div class="head"><h2>${t("sched.sleep.todayHead")}</h2><span class="date">${date}</span></div>
         <p class="empty">${t("sched.sleep.dayEmpty")}</p>`;
     }

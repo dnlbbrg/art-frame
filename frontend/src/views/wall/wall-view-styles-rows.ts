@@ -70,9 +70,18 @@ export const wallViewStylesRows = css`
     gap: var(--af-space-3);
     padding: var(--af-space-6) var(--af-gutter) var(--af-space-2);
   }
+  /* heading and help mark are one nowrap group, so the mark never drops to a line of its own */
   .row-head h2 {
     margin: 0;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--af-space-1);
+    white-space: nowrap;
     font: var(--af-type-subhead);
+  }
+  .row-head af-button {
+    flex: none;
   }
   .row {
     display: flex;

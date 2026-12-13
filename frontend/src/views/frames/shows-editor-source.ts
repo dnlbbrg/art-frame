@@ -117,13 +117,15 @@ export class AfShowsEditorSource extends AfShowsEditorDraft {
     const missing = missingAlbumIds(this.draft, albums);
     if (albums.length === 0 && missing.length === 0) {
       const total = store.library({})?.total ?? 0;
-      return html`<af-empty tier="section" headline=${t("shows.album.none")}>
-        ${
-          total > 0
-            ? html`<af-button icon="plus" ?loading=${this.creatingAlbum} @click=${() => void this.albumFromAll()}>${t("shows.album.fromAll")}</af-button>`
-            : html`<af-button icon="upload" @click=${() => emit(this, "af-navigate", `${this.basePath}/library`)}>${t("shows.album.upload")}</af-button>`
-        }
-      </af-empty>`;
+      return html`<div class="albums-empty">
+        <af-empty tier="section" headline=${t("shows.album.none")}>
+          ${
+            total > 0
+              ? html`<af-button icon="plus" ?loading=${this.creatingAlbum} @click=${() => void this.albumFromAll()}>${t("shows.album.fromAll")}</af-button>`
+              : html`<af-button icon="upload" @click=${() => emit(this, "af-navigate", `${this.basePath}/library`)}>${t("shows.album.upload")}</af-button>`
+          }
+        </af-empty>
+      </div>`;
     }
     const numbered = ids.length >= 2 && this.draft.order === "sequential" && this.draft.mode === "rotate";
     return html`<af-disclosure heading=${t("shows.source.albums")} open>
@@ -131,13 +133,13 @@ export class AfShowsEditorSource extends AfShowsEditorDraft {
         ${albums.map((a) => {
           const checked = ids.includes(a.id);
           const n = a.image_ids.length;
-          return html`<af-list-item checkable .checked=${checked} @af-toggle=${() => this.toggleAlbum(a.id)}>
+          return html`<af-list-item checkable rule .checked=${checked} @af-toggle=${() => this.toggleAlbum(a.id)}>
             ${this.renderCover(a)}${a.name}
             <span slot="meta" class=${n === 0 ? "empty" : ""}>${n === 0 ? t("shows.album.empty") : t("shows.album.count", { n })}</span>
             ${checked && numbered ? html`<span slot="trailing" class="order">${ids.indexOf(a.id) + 1}</span>` : nothing}
           </af-list-item>`;
         })}
-        ${missing.map((id) => html`<af-list-item checkable checked @af-toggle=${() => this.removeAlbum(id)}> <span class="cover" slot="leading"></span>${t("shows.album.deleted")} </af-list-item>`)}
+        ${missing.map((id) => html`<af-list-item checkable rule checked @af-toggle=${() => this.removeAlbum(id)}> <span class="cover" slot="leading"></span>${t("shows.album.deleted")} </af-list-item>`)}
       </div>
       ${missing.length > 0 ? html`<div class="helper">${t("shows.album.dropped")}</div>` : nothing}
     </af-disclosure>`;

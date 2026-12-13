@@ -86,8 +86,12 @@ export const schedulesViewStyles = [
       border-bottom: var(--af-border);
     }
     /* The selected row is marked by the list item's own rule, never by a fill behind it. */
-    .row.off .main {
+    /* a paused row dims its picture only: the title stays readable in the quiet ink (4.5:1 on both grounds) */
+    .row.off .cover {
       opacity: var(--af-dim-stale);
+    }
+    .row.off .main b {
+      color: var(--af-text-2);
     }
     .cover {
       flex: none;
@@ -157,11 +161,44 @@ export const schedulesViewStyles = [
       .row > .run {
         display: none;
       }
+      /* notice and button share the row's inset on both sides, the picture's left edge */
       .notes {
-        padding-left: var(--af-space-4);
+        padding-inline: var(--af-row-inset);
       }
+      /* the status is its own line under the place, never glued on with a colon */
       .run-inline {
-        display: inline;
+        display: block;
+      }
+      /* a phone: the summary takes the row's whole width under the title, the switch and the menu sit in the title line */
+      .row > .main {
+        grid-column: 1 / -1;
+        grid-row: 1;
+      }
+      /* only the title keeps clear of the switch and the menu, the lines under it use the full width */
+      .row > .main b {
+        display: block;
+        padding-inline-end: calc(var(--af-control-h) + var(--af-target-min) + var(--af-space-4));
+      }
+      /* the controls centre on the title's first line: row padding plus half the difference of line and control */
+      .row > af-switch,
+      .row > af-menu {
+        grid-row: 1;
+        align-self: start;
+        font: var(--af-type-ui-strong);
+        margin-top: calc(var(--af-row-pad-y) + (1lh - var(--af-control-h)) / 2);
+        position: relative;
+      }
+      @media (pointer: coarse) {
+        .row > af-switch,
+        .row > af-menu {
+          margin-top: calc(var(--af-row-pad-y) + (1lh - var(--af-target-min)) / 2);
+        }
+      }
+      .row > af-switch {
+        grid-column: 2;
+      }
+      .row > af-menu {
+        grid-column: 3;
       }
     }
     .skel-row {

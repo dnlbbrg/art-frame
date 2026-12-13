@@ -124,6 +124,10 @@
   --af-icon-cut: var(--af-surface-raised); /* the detail strokes of a filled icon, set by the host to its surface */
   --af-selected-rule: var(--af-place-mark); /* alias kept for old callers; new code uses the two mark tokens */
   --af-switch-on: var(--af-accent);
+  --af-switch-on-hover: var(--af-accent-hover);
+  --af-switch-off: var(--af-line-strong); /* the off track: a filled neutral, 3:1 on ground and cards */
+  --af-switch-off-hover: var(--af-text-2);
+  --af-switch-thumb: var(--_ink-white); /* the one round knob, white on both track states and in both themes */
   /* one focus style for the whole panel: the neutral ink, never the red (red is the accent and the
      error colour, a red ring reads as a validation error). A 2 px ring on a gap in the surface
      colour, no halo, no glow: holds on the wall, the stage and images */
@@ -294,6 +298,7 @@
      only things that float (menus, sheets, toasts) and the frame, a physical object, cast a shadow ---- */
   --af-shadow-rest: none;
   --af-shadow-thumb: none;
+  --af-shadow-switch-thumb: 0 1px 2px rgb(0 0 0 / 0.28); /* the one control that is lifted: the switch thumb sits on its track */
   --af-shadow-float: 0 2px 4px rgb(0 0 0 / 0.08), 0 8px 24px -6px rgb(0 0 0 / 0.2);
   --af-shadow-overlay: 0 4px 8px rgb(0 0 0 / 0.08), 0 20px 48px -12px rgb(0 0 0 / 0.3);
   --af-shadow-frame: 0 1px 2px rgb(0 0 0 / 0.24), 0 10px 22px -8px rgb(0 0 0 / 0.32);
@@ -390,6 +395,9 @@
   --af-control-h-lg: 44px;
   --af-field-h: 40px;
   --af-target-min: 44px;
+  --af-switch-w: 40px; /* switch track: 40 x 24, the thumb 18 px inside a 3 px inset, travel 16 px */
+  --af-switch-h: 24px;
+  --af-switch-inset: 3px;
   --af-icon-size: 20px;
   --af-icon-stroke: 1.75; /* one stroke for the one icon family; 1.5 at the 22 px phone size */
   --af-icon-xs: 14px; /* spinner, inline status glyph */
@@ -508,7 +516,7 @@
   --af-radius-sm: 4px;
   --af-radius-md: 6px;
   --af-radius-lg: 14px; /* top of the mobile bottom sheet only */
-  --af-radius-round: 50%; /* round things only: switch thumb, spinner, focal handle, step dots */
+  --af-radius-round: 50%; /* round things only: spinner, focal handle, step dots */
 
   /* ---- 2.6 z-layers ---- */
   --af-z-behind: -1; /* behind its own container's content, e.g. the wall cast of a frame */
@@ -622,7 +630,10 @@
   --af-pressed: color-mix(in srgb, var(--_ink-white) 14%, var(--af-surface-raised));
   --af-selected-wash: color-mix(in srgb, var(--_ink-white) 10%, var(--af-surface-raised));
   --af-place-mark: #d6353a; /* the deeper panel red, not the coral text red: 3.6:1 on cards, 4.0:1 on the ground */
-  --af-switch-on: var(--af-accent-text); /* the fill red is 3:1 on cards, too weak for an on state */
+  --af-switch-on: var(--af-accent); /* the deeper panel red: calmer on dark than the coral text red, white knob 5.6:1 */
+  --af-switch-on-hover: var(--af-accent-hover);
+  --af-switch-off: #5c5c5c; /* a filled grey the white knob reads on (7:1), 2.6:1 on #1c1c1c */
+  --af-switch-off-hover: #6e6e6e;
 
   --af-success: #6cbd8c;
   --af-success-text: #6cbd8c;

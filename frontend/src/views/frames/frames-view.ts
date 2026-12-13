@@ -56,7 +56,7 @@ export class AfViewFrames extends AfElement {
       .assumed {
         margin: var(--af-space-2) 0 0;
         max-width: var(--af-measure);
-        font: var(--af-type-meta);
+        font: var(--af-type-body);
         color: var(--af-text-2);
         text-wrap: pretty;
       }
@@ -218,7 +218,8 @@ export class AfViewFrames extends AfElement {
         color: var(--af-text);
       }
       .note span {
-        font: var(--af-type-ui);
+        font: var(--af-type-body);
+        text-wrap: pretty;
       }
 
       /* ------------------------------------------------------------ empty wall */
@@ -609,7 +610,7 @@ export class AfViewFrames extends AfElement {
       return html`<div class="page">
         <section class="wall surround">
           <div class="col head">
-            <af-page-header heading=${t("nav.frames")}><af-help topic="help.frames" about=${t("nav.frames")}></af-help></af-page-header>
+            <af-page-header heading=${t("nav.frames")}><af-help slot="help" topic="help.frames" about=${t("nav.frames")}></af-help></af-page-header>
           </div>
           <div class="col fill">
             <af-empty
@@ -634,9 +635,9 @@ export class AfViewFrames extends AfElement {
     return html`<div class="page ${this.armed ? "armed" : ""}">
       <section class="wall surround">
         <div class="col head">
-          <af-page-header heading=${t("nav.frames")} fact=${[head.title, head.fact].filter(Boolean).join(" ")} ?problem=${head.tone !== ""}>${this.narrow ? nothing : action}<af-help topic=${head.allOffline ? "help.frame.offline" : "help.frames"} about=${t("nav.frames")}></af-help></af-page-header>
+          <af-page-header heading=${t("nav.frames")} fact=${[head.title, head.fact].filter(Boolean).join(" ")} ?problem=${head.tone !== ""}>${this.narrow ? nothing : action}<af-help slot="help" topic=${head.allOffline ? "help.frame.offline" : "help.frames"} about=${t("nav.frames")}></af-help></af-page-header>
           ${this.narrow && action !== nothing ? html`<div class="head-action">${action}</div>` : nothing}
-          ${assumed ? html`<p class="assumed">${t(state.isAdmin ? "frames.assumed" : "frames.assumedViewer", { n: assumed })} <af-help topic="help.frame.size"></af-help></p>` : nothing}
+          ${assumed ? html`<p class="assumed">${t(state.isAdmin ? "frames.assumed" : "frames.assumedViewer", { n: assumed })}</p>` : nothing}
         </div>
         <div class="col board ${this.narrow ? "" : "with-tray"}">
           <div class="house">${this.renderBoard(house, state.isAdmin, head.noSchedule)}</div>

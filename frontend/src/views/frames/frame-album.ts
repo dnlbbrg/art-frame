@@ -174,7 +174,7 @@ export class AfFrameAlbum extends AfElement {
     const note = fill === "almost" ? `, ${t("frames.album.almostFull")}` : fill === "full" ? `, ${t("frames.album.full")}` : "";
     return html`<div class="sec-head">
       <h2 class="section-heading">${t("frames.album.title")} <af-help topic="help.frame.album" about=${t("frames.album.title")}></af-help></h2>
-      <span class="count ${fill ?? ""}">${count}${note}${fill === "full" ? html` <af-help topic="help.frame.full"></af-help>` : nothing}</span>
+      <span class="count ${fill ?? ""}">${count}${note}</span>
     </div>`;
   }
 
@@ -224,7 +224,7 @@ export class AfFrameAlbum extends AfElement {
             >${this.action(t("frames.album.full.action"), this.settingsHref)}</af-notice
           >`
         : nothing}
-      ${this.gen1 ? html`<af-notice tone="neutral" text=${t("frames.album.gen1")}><af-help topic="help.frame.gen1Rotation"></af-help></af-notice>` : nothing}`;
+      ${this.gen1 ? html`<af-notice tone="neutral" text=${t("frames.album.gen1")} help="help.frame.gen1Rotation"></af-notice>` : nothing}`;
   }
 }
 

@@ -35,10 +35,12 @@ export class AfShowsEditor extends AfShowsEditorSource {
     const floor = minIntervalMinutes(1);
     const rows = PRESET_INTERVALS.map((m) => presetRow(m, this.preview, this.deviceId, typeof battery === "number" ? battery : null, floor));
     const loaded = this.preview !== null;
+    // a skeleton only while a request is in flight; a settled preview without a figure shows no meta line
+    const waiting = this.previewing && !loaded;
     const radio = (key: string, selected: boolean, onPick: () => void, disabled: boolean, title: string, meta: string | null, range: string | null, detail?: TemplateResult): TemplateResult =>
       html`<af-list-item radio density="compact" data-key=${key} ?disabled=${disabled} ?selected=${selected} @af-activate=${onPick}>
         ${title}
-        <span slot="meta" class=${this.previewing && loaded ? "stale" : ""}>${meta ?? html`<af-skeleton class="meta-sk" line></af-skeleton>`}</span>
+        <span slot="meta" class=${this.previewing && loaded ? "stale" : ""}>${meta ?? (waiting ? html`<af-skeleton class="meta-sk" line></af-skeleton>` : nothing)}</span>
         ${range ? html`<span slot="trailing" class="range">${range}</span>` : nothing} ${detail ? html`<div slot="detail">${detail}</div>` : nothing}
       </af-list-item>`;
     const tooLow = d.interval_minutes < floor;

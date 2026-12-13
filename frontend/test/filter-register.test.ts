@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { AfFilterRegister } from "../src/components/af-filter-register";
 import "../src/components/af-filter-register";
@@ -107,5 +109,17 @@ describe("filter register: list rows (DIALOGS-FILTER-TARGETS)", () => {
     expect(rule(".list button")).toContain("height: var(--af-register-row, var(--af-control-h))");
     const el = await register("list");
     expect(el.shadowRoot!.querySelectorAll(".list button").length).toBe(OPTIONS.length);
+  });
+
+  it("marks an option with a count of 0 so it reads as spent, never the current one", async () => {
+    const el = await register("inline");
+    const buttons = [...el.shadowRoot!.querySelectorAll("button")];
+    expect(buttons.filter((b) => b.hasAttribute("data-empty")).map((b) => b.textContent)).toEqual([expect.stringContaining("Urlaub 2026")]);
+    expect(rule('.inline button[aria-checked="false"][data-empty]')).toContain("--af-text-3");
+  });
+
+  it("hangs the narrow filter button by its blank so its glyph meets the content edge", () => {
+    const view = readFileSync(join(process.cwd(), "src/views/frames/activity-view.ts"), "utf8");
+    expect(view).toMatch(/\.filter-btn \{[^}]*margin-inline-end: calc\(\(var\(--af-icon-size\) - var\(--af-control-h\)\) \/ 2\)/);
   });
 });

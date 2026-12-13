@@ -43,8 +43,8 @@ describe("empty schedules", () => {
     }
     const sched = view.shadowRoot!.querySelector(".none af-empty")!;
     expect(sched.getAttribute("tier")).toBe("section");
-    // the same hierarchy as the empty Ruhezeiten: the section heading, then one sentence (the page header is "Diashows" too, but it names the page)
-    expect([...view.shadowRoot!.querySelectorAll(".none .sub-head h2")].map((h) => h.textContent!.trim())).toEqual(["Diashows"]);
+    // the same hierarchy as the empty Ruhezeiten: the section heading, then one sentence (the page header is "Diashows", it names the page)
+    expect([...view.shadowRoot!.querySelectorAll(".none .sub-head h2")].map((h) => h.textContent!.trim())).toEqual(["Deine Diashows"]);
     expect(view.shadowRoot!.querySelector(".none .sub-head af-button")).toBeNull();
     const sleep = view.shadowRoot!.querySelector("af-sleep-section")!;
     const sleepEmpty = sleep.shadowRoot!.querySelector("af-empty");

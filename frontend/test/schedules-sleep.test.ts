@@ -44,8 +44,8 @@ describe("sleep section", () => {
   it("empty state says its heading once and offers the night", async () => {
     const { section, host } = await page("sleepleer");
     const empty = q(section, "af-empty")!;
-    expect(empty.getAttribute("headline")).toBe("Noch keine Ruhezeiten");
-    expect(flat(section).split("Noch keine Ruhezeiten").length - 1).toBe(0);
+    expect(empty.getAttribute("headline")).toBe("Noch keine Ruhezeiten.");
+    expect(flat(section).split("Noch keine Ruhezeiten.").length - 1).toBe(0);
     expect(qa(section, "af-button").map((b) => b.textContent!.trim())).toContain("Nachtruhe anlegen");
     host.remove();
   });
@@ -246,14 +246,11 @@ describe("schedules page copy, rhythm and empty actions", () => {
     some.host.remove();
   });
 
-  it("the main sleep action is a full width block at narrow size and a plain button when wide; the others are text actions", async () => {
+  it("the main sleep action is a full width block at narrow size and a plain button when wide; the others are quiet actions of the same group", async () => {
     const narrow = await page("sleepleer", "narrow");
-    const main = qa(narrow.section, "af-empty af-button");
-    expect(main).toHaveLength(1);
-    expect(main[0]!.hasAttribute("block")).toBe(true);
-    const more = qa(narrow.section, ".more af-button");
-    expect(more).toHaveLength(2);
-    for (const b of more) expect([b.hasAttribute("block"), b.getAttribute("variant")]).toEqual([false, "link"]);
+    const all = qa(narrow.section, "af-empty af-button");
+    expect(all.map((b) => b.getAttribute("variant"))).toEqual(["secondary", "quiet", "quiet"]);
+    for (const b of all) expect(b.hasAttribute("block")).toBe(true);
     narrow.host.remove();
     const wide = await page("sleepleer", "wide");
     expect(qa(wide.section, "af-empty af-button")[0]!.hasAttribute("block")).toBe(false);

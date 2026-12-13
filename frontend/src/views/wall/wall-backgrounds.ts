@@ -64,7 +64,7 @@ export class AfWallBackgrounds extends AfElement {
         right: var(--af-space-2);
         z-index: var(--af-z-raised);
       }
-      /* the upload tile: the same 3 : 2 tile, a quiet sunken face with the upload glyph and a short line */
+      /* the upload tile: the same 3 : 2 tile, a raised face with a tonal rule (sunken is darker than the page in dark mode), the upload glyph and a short line */
       .add-face {
         position: absolute;
         inset: 0;
@@ -73,9 +73,10 @@ export class AfWallBackgrounds extends AfElement {
         justify-items: center;
         gap: var(--af-space-1);
         padding: var(--af-space-2);
-        background: var(--af-surface-sunken);
-        color: var(--af-text-2);
-        font: var(--af-type-meta);
+        background: var(--af-surface-raised);
+        box-shadow: inset 0 0 0 var(--af-line-w) var(--af-line-strong);
+        color: var(--af-text);
+        font: var(--af-type-ui);
         text-align: center;
       }
       :host([dropping]) .add-face {

@@ -218,7 +218,7 @@ describe("phone top bar", () => {
 
   it("keeps the x at the left and puts the format under the title; the action group moves to the foot", () => {
     expect(rule('#app[data-size="narrow"] .topbar')).toMatch(/grid-template-columns: auto minmax\(0, 1fr\) auto/);
-    expect(rule('#app[data-size="narrow"] .c-title')).toMatch(/flex-direction: column/);
+    expect(rule('#app[data-size="narrow"] .c-title')).toMatch(/display: grid/);
     expect(rule('#app[data-size="narrow"] .foot .c-actions')).toMatch(/flex: 1/);
     expect(css).not.toMatch(/\.tbtn|c-target|\.c-done/);
   });

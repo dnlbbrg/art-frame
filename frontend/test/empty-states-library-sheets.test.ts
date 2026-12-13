@@ -145,6 +145,9 @@ describe("C15: no frame can receive", () => {
     expect(notice.getAttribute("text")).toBe("Gerade kann kein Rahmen Bilder empfangen");
     expect(notice.getAttribute("detail")).toContain(`Alle 2${NBSP}Rahmen sind seit`);
     expect(inside(el, "af-empty")).toBeNull();
+    // the sheet sizes to its content and the notice carries no second help mark next to the sheet's
+    expect(inside(el, "af-dialog")!.getAttribute("detent")).toBe("fit");
+    expect(inside(el, "af-notice af-help")).toBeNull();
     // two frames: none is chosen yet, the picker stays enabled
     const choose = [...el.shadowRoot!.querySelectorAll("af-button")].find((b) => b.getAttribute("variant") === "secondary" && b.textContent?.includes("Rahmen"))!;
     expect(choose.hasAttribute("disabled")).toBe(false);
@@ -217,6 +220,13 @@ describe("D: import sheet", () => {
     expect(action.getAttribute("href")).toBe("/media-browser");
     expect(action.getAttribute("trailing-icon")).toBe("external");
     expect(action.textContent?.trim()).toBe("Medien in Home Assistant öffnen");
+  });
+
+  it("D1: the empty import sheet fits its content, with no crumb label and no footer", async () => {
+    const el = await importer(async () => dir("Medien", "media-source://", []));
+    expect(inside(el, "af-dialog")!.getAttribute("detent")).toBe("fit");
+    expect(inside(el, ".crumbs")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[slot=footer]")).toBeNull();
   });
 
   it("D2: a folder without images says so and goes up one level", async () => {

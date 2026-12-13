@@ -109,7 +109,8 @@ export class AfFramePicker extends AfElement {
       .layout.bare {
         grid-template-columns: var(--af-rail) minmax(0, 1fr);
       }
-      .layout.bare.medium {
+      .layout.bare.medium,
+      .layout.none {
         grid-template-columns: minmax(0, 1fr);
       }
       /* the statement stands in the middle of the free column, under the search, so no quadrant stays dead */
@@ -576,11 +577,13 @@ export class AfFramePicker extends AfElement {
     const medium = size === "medium";
     const cache = store.library(this.query);
     const bare = !!cache && !cache.loading && !cache.error && cache.images.length === 0;
+    // no pictures at all: no album column and no search, only the statement and its upload
+    const none = bare && this.album === "all" && !this.search;
     return html`<af-dialog size="xl" ?open=${this.open} focus-title heading=${t("frames.picker.title")} sub=${sub} @af-close=${close}>
-      <div class="layout ${medium ? "medium" : ""} ${bare ? "bare" : ""}">
-        ${medium ? nothing : html`<nav class="rail">${register("list")}</nav>`}
+      <div class="layout ${medium ? "medium" : ""} ${bare ? "bare" : ""} ${none ? "none" : ""}">
+        ${medium || none ? nothing : html`<nav class="rail">${register("list")}</nav>`}
         <div class="main">
-          <div class="tools">${medium ? register("inline") : nothing}${search}</div>
+          ${none ? nothing : html`<div class="tools">${medium ? register("inline") : nothing}${search}</div>`}
           ${this.renderGrid(frame, ratio)}
         </div>
         ${bare ? nothing : html`<div class="side">${preview}${fit}${help}${temp}</div>`}
@@ -617,8 +620,11 @@ export class AfPickerUpload extends AfElement {
       af-empty {
         padding-bottom: 0;
       }
+      /* the statement's own column (af-empty centres a fixed width), so the hint starts on the headline's edge */
       .hint {
-        margin: var(--af-space-3) 0 0;
+        width: var(--af-statement-max);
+        max-width: 100%;
+        margin: var(--af-space-3) auto 0;
         color: var(--af-text-2);
         font: var(--af-type-meta);
       }

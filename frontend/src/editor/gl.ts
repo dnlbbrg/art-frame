@@ -250,6 +250,68 @@ export const SPECTRA6: readonly (readonly [number, number, number])[] = [
   [35, 106, 66],
 ];
 
+/**
+ * Exact area average (box filter, fractional edges) of an RGBA buffer down to w x h. The proof is dithered at frame
+ * resolution but shown smaller; the eye blends the dots on the panel, so the screen must average them too (canvas
+ * drawImage smoothing is bilinear and still aliases beyond 2x, nearest-neighbour keeps one dot in N).
+ */
+export function boxDownsample(src: Uint8Array | Uint8ClampedArray, W: number, H: number, w: number, h: number): Uint8ClampedArray {
+  const spans = (n: number, m: number): { a: number; b: number; wt: Float32Array }[] =>
+    Array.from({ length: m }, (_, i) => {
+      const lo = (i * n) / m;
+      const hi = ((i + 1) * n) / m;
+      const a = Math.floor(lo);
+      const b = Math.min(n, Math.ceil(hi));
+      const wt = new Float32Array(b - a);
+      for (let j = a; j < b; j += 1) wt[j - a] = (Math.min(hi, j + 1) - Math.max(lo, j)) / (hi - lo);
+      return { a, b, wt };
+    });
+  const xs = spans(W, w);
+  const ys = spans(H, h);
+  const tmp = new Float32Array(w * H * 3);
+  for (let y = 0; y < H; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const { a, b, wt } = xs[x]!;
+      let r = 0;
+      let g = 0;
+      let bl = 0;
+      for (let j = a; j < b; j += 1) {
+        const k = (y * W + j) * 4;
+        const f = wt[j - a]!;
+        r += src[k]! * f;
+        g += src[k + 1]! * f;
+        bl += src[k + 2]! * f;
+      }
+      const o = (y * w + x) * 3;
+      tmp[o] = r;
+      tmp[o + 1] = g;
+      tmp[o + 2] = bl;
+    }
+  }
+  const out = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y += 1) {
+    const { a, b, wt } = ys[y]!;
+    for (let x = 0; x < w; x += 1) {
+      let r = 0;
+      let g = 0;
+      let bl = 0;
+      for (let j = a; j < b; j += 1) {
+        const k = (j * w + x) * 3;
+        const f = wt[j - a]!;
+        r += tmp[k]! * f;
+        g += tmp[k + 1]! * f;
+        bl += tmp[k + 2]! * f;
+      }
+      const o = (y * w + x) * 4;
+      out[o] = r;
+      out[o + 1] = g;
+      out[o + 2] = bl;
+      out[o + 3] = 255;
+    }
+  }
+  return out;
+}
+
 /** Floyd-Steinberg onto the six inks, left to right like Pillow's quantizer. */
 export function dither(px: Uint8Array | Uint8ClampedArray, W: number, H: number): Uint8ClampedArray {
   const n = W * H;

@@ -116,21 +116,6 @@ export const onboardingViewStyles = css`
     font: var(--af-type-body);
     text-wrap: pretty;
   }
-  .tips {
-    display: grid;
-    gap: var(--af-space-3);
-    margin: var(--af-space-4) 0 0;
-    color: var(--af-text-2);
-    font: var(--af-type-meta);
-  }
-  .tips dt {
-    color: var(--af-text);
-    font-weight: var(--af-weight-strong);
-  }
-  .tips dd {
-    margin: 0;
-    text-wrap: pretty;
-  }
   /* a notice between the intro and the chapter's content keeps the intro's measure and its gap */
   .chapter > af-notice.note {
     max-width: var(--af-measure);
@@ -152,6 +137,9 @@ export const onboardingViewStyles = css`
     margin: calc(var(--af-space-3) * -1) 0 var(--af-space-6);
     color: var(--af-text-2);
     font: var(--af-type-body);
+  }
+  .fact.notes {
+    margin-top: calc(var(--af-space-4) * -1);
   }
   .floor-section + .floor-section,
   .room + .room {

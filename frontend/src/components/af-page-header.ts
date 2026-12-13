@@ -6,7 +6,7 @@ import { AfElement, baseStyles } from "../styles/base";
 
 /**
  * Page header: the page title on the left, one fact line under it
- * only when it carries information, actions right-aligned on the title's baseline. On narrow the
+ * only when it carries information, actions right-aligned on the title's baseline, then the one help mark (slot `help`) at the very end. On narrow the
  * title lives in the toolbar: the heading stays for screen readers and the fact line shows only
  * when it reports a problem (`problem`).
  */
@@ -30,7 +30,8 @@ export class AfPageHeader extends AfElement {
       .fact {
         margin-top: var(--af-space-1);
         color: var(--af-text-2);
-        font: var(--af-type-meta);
+        font: var(--af-type-body);
+        text-wrap: balance;
       }
       .actions {
         display: flex;
@@ -38,8 +39,15 @@ export class AfPageHeader extends AfElement {
         align-items: center;
         gap: var(--af-space-2);
       }
+      /* the help mark has one place on every page: the end of the title row, after the actions */
+      .end {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: var(--af-space-2);
+      }
       /* the last icon hangs by its inset: its glyph meets the page's right edge, like the app bar's last icon */
-      ::slotted(af-help:last-child) {
+      ::slotted(af-help) {
         margin-inline-end: var(--af-help-hang);
       }
       ::slotted(af-icon-button:last-child) {
@@ -76,7 +84,10 @@ export class AfPageHeader extends AfElement {
         <h1>${this.heading}</h1>
         ${showFact ? html`<div class="fact">${this.fact}</div>` : nothing}
       </div>
-      <div class="actions"><slot></slot></div>`;
+      <div class="end">
+        <div class="actions"><slot></slot></div>
+        <slot name="help"></slot>
+      </div>`;
   }
 }
 

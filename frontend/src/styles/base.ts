@@ -19,6 +19,10 @@ export const baseStyles = css`
   [hidden] {
     display: none !important;
   }
+  /* running text never ends on one lonely word */
+  p {
+    text-wrap: pretty;
+  }
   .picture-title {
     font: var(--af-type-picture);
     text-wrap: balance;

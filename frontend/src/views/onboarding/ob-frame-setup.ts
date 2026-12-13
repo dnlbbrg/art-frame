@@ -30,7 +30,7 @@ const SETUP_SLOT_PX = 168;
  * One frame in the first run's first chapter: the frame drawn at its real proportions with its
  * current image, model and state, an inline name and how it hangs. Turning it plays a live
  * rotation of the preview; every change saves on its own (a quiet "Gespeichert" confirms it).
- * The name, upside-down and size explanations live once in the chapter intro, not on every card.
+ * The upside-down and size explanations live once above the cards. The offline notice closes the card, so the field rows line up across a row of cards.
  */
 @customElement("af-ob-frame-setup")
 export class AfObFrameSetup extends AfElement {
@@ -127,15 +127,21 @@ export class AfObFrameSetup extends AfElement {
         gap: var(--af-space-2);
       }
       .label {
+        color: var(--af-text);
+        font: var(--af-type-ui-strong);
+      }
+      .helper {
+        margin: calc(var(--af-space-1) * -1) 0 0;
         color: var(--af-text-2);
-        font: var(--af-type-meta);
+        font: var(--af-type-caption);
+        text-wrap: pretty;
       }
       .hint {
         display: flex;
         gap: var(--af-space-2);
         margin: 0;
         color: var(--af-text-2);
-        font: var(--af-type-meta);
+        font: var(--af-type-caption);
       }
       .hint af-icon {
         flex: none;
@@ -268,9 +274,9 @@ export class AfObFrameSetup extends AfElement {
             : nothing}</span
         >
       </div>
-      ${offline ? html`<p class="hint"><af-icon name="offline" size="16"></af-icon><span>${t("ob.frames.offlineHint")}</span></p>` : nothing}
       <af-field
         label=${t("ob.frames.name")}
+        helper=${t("ob.frames.nameHelper")}
         .value=${this.name}
         ?disabled=${this.disabled}
         ?error=${this.save === "error"}
@@ -297,8 +303,10 @@ export class AfObFrameSetup extends AfElement {
           value=${look.size}
           @af-change=${(e: CustomEvent<SizeClass>) => void this.run({ size_class: e.detail })}
         ></af-segmented>
+        <p class="helper">${t("ob.frames.sizeHelper")}</p>
       </div>
       <p class="save ${this.save}" role="status" aria-live="polite">${saveText}</p>
+      ${offline ? html`<p class="hint"><af-icon name="offline" size="16"></af-icon><span>${t("ob.frames.offlineHint")}</span></p>` : nothing}
     </article>`;
   }
 }

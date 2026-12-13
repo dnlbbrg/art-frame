@@ -19,12 +19,13 @@ interface Rig {
   calls: { type: string; payload: Record<string, unknown> }[];
 }
 
-async function rig(fixture: string): Promise<Rig> {
+async function rig(fixture: string, preview?: () => Promise<unknown>): Promise<Rig> {
   const mock = createMockTransport({ delayScale: 0, fixture });
   const calls: Rig["calls"] = [];
   const transport: Transport = {
     call: (async (type: string, payload: Record<string, unknown>) => {
       calls.push({ type, payload });
+      if (preview && type === "artframe_studio/rotation/preview_usage") return preview();
       return mock.call(type as never, payload as never);
     }) as Transport["call"],
     subscribe: (h) => mock.subscribe(h),
@@ -107,11 +108,33 @@ describe("af-frame-shows", () => {
 });
 
 describe("af-shows-editor", () => {
+  const metaSk = (root: ShadowRoot): number => root.querySelectorAll("af-list-item[radio] af-skeleton").length;
+
+  it("interval rows show a skeleton only while the preview is in flight", async () => {
+    const r = await rig("sourceOwnAlbums", () => new Promise(() => {}));
+    const { root } = await editor(r);
+    await vi.waitFor(() => expect(metaSk(root)).toBeGreaterThan(0));
+  });
+
+  it("interval rows show their figures once the preview arrived, without a skeleton", async () => {
+    const { root } = await editor(await rig("sourceOwnAlbums"));
+    await vi.waitFor(() => expect(text(root.querySelector('af-list-item[radio][data-key="180"]'))).toContain("Bilder am Tag"));
+    expect(metaSk(root)).toBe(0);
+  });
+
+  it("interval rows end the skeleton when the preview fails or has no estimate", async () => {
+    const { root } = await editor(await rig("sourceOwnAlbums", () => Promise.reject(new Error("no forecast"))));
+    await vi.waitFor(() => expect(root.querySelector("af-list-item[radio]")).toBeTruthy());
+    await new Promise((res) => setTimeout(res, 400));
+    expect(metaSk(root)).toBe(0);
+  });
+
   it("opens on the own setting: its albums are ticked and its interval is chosen", async () => {
     const { root } = await editor(await rig("sourceOwnAlbums"));
     expect(text(root.querySelector(".live"))).toContain("„Natur“ und „Abstrakt“");
     const ticked = [...root.querySelectorAll("af-list-item[checkable]")].filter((i) => (i as HTMLElement & { checked: boolean }).checked);
     expect(ticked).toHaveLength(2);
+    expect(root.querySelectorAll("af-list-item[checkable]:not([rule])")).toHaveLength(0);
     expect(root.querySelector('af-list-item[radio][selected][data-key="180"]')).toBeTruthy();
   });
 
@@ -244,5 +267,31 @@ describe("af-shows-editor", () => {
     const { root } = await editor(r);
     [...root.querySelectorAll("af-button")].find((b) => text(b).startsWith("Wieder wie die Wand"))!.click();
     await vi.waitFor(() => expect(rotationsOf(r)).toEqual([]));
+  });
+});
+
+describe("af-shows-editor without albums", () => {
+  it("the empty state sits inside the Alben option, inset like its text, spaced by tokens", async () => {
+    const r = await rig("sourceOwnAlbums");
+    const { root, el } = await editor(r);
+    for (const item of root.querySelectorAll("af-list-item[checkable]")) {
+      if ((item as HTMLElement & { checked: boolean }).checked) item.dispatchEvent(new CustomEvent("af-toggle", { bubbles: true, composed: true }));
+    }
+    r.store.state = { ...r.store.state, albums: [] };
+    await el.updateComplete;
+    const group = root.querySelector('.group[role="radiogroup"]')!;
+    const box = group.querySelector(":scope > .albums-empty")!;
+    const empty = box.querySelector("af-empty[tier=section]")!;
+    expect(empty.getAttribute("headline")).toBe("Noch kein Album.");
+    expect(empty.querySelector("af-button")).toBeTruthy();
+    const rows = [...group.children];
+    const albumsRow = group.querySelector(":scope > af-list-item[radio]")!;
+    expect(rows.indexOf(box)).toBe(rows.indexOf(albumsRow) + 1);
+    expect(rows[rows.indexOf(box) + 1]?.tagName).toBe("AF-LIST-ITEM");
+    const css = (el.constructor as unknown as { elementStyles: { cssText: string }[] }).elementStyles.map((s) => s.cssText).join("");
+    const rule = /\.group > \.albums-empty \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toContain("var(--af-row-inset)");
+    expect(rule).toContain("var(--af-lead-w)");
+    expect(rule).not.toMatch(/\d+px|#[0-9a-f]{3,6}/i);
   });
 });

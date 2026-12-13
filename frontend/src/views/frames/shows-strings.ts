@@ -72,7 +72,6 @@ const STRINGS: Record<string, [de: string, en: string]> = {
   "shows.state.never": ["Die Ruhezeiten lassen keine Minute frei. Es wechselt nichts.", "The sleep times leave no minute free. Nothing changes."],
   "shows.state.neverAction": ["Ruhezeiten", "Sleep times"],
   "shows.state.budget": ["{exhausted}. Ab 0:00 wechselt er weiter.", "{exhausted}. Changes resume at 0:00."],
-  "shows.state.offline": ["Solange {frame} offline ist, kommt kein neues Bild an.", "While {frame} is offline no new picture arrives."],
   "shows.state.ownSlideshow": [
     "Die eigene Diashow des Rahmens läuft. Stell sie in der SwitchBot-App auf Statisch, sonst wechseln beide.",
     "The frame's own slideshow is running. Set it to Static in the SwitchBot app, or both will change the picture.",
@@ -134,7 +133,8 @@ const STRINGS: Record<string, [de: string, en: string]> = {
   "shows.poolOrder": ["Erst {first}, dann {rest}.", "First {first}, then {rest}."],
   "shows.modeSwitched": ["Bilder auf dem Rahmen gehen nur der Reihe nach. Die Diashow läuft jetzt der Reihe nach.", "Pictures on the frame only go in order. The slideshow now runs in order."],
   "shows.preset.custom": ["Eigener Abstand", "Custom interval"],
-  "shows.preset.meta": ["Etwa {pictures} Bilder am Tag, bis zu {requests} Abrufe", "About {pictures} pictures a day, up to {requests} requests"],
+  "shows.preset.meta.one": ["Etwa {n} Bild am Tag, bis zu {requests} Abrufe", "About {n} picture a day, up to {requests} requests"],
+  "shows.preset.meta.other": ["Etwa {n} Bilder am Tag, bis zu {requests} Abrufe", "About {n} pictures a day, up to {requests} requests"],
   "shows.preset.over": ["Zu viele Abrufe für dein Abrufbudget", "Too many requests for your request budget"],
   "shows.preset.dwell": ["Bei {percent} Akku höchstens alle {min} Min.", "At {percent} battery at most every {min} min"],
   "shows.preset.dwellPlain": ["Höchstens alle {min} Min., damit der Akku hält", "At most every {min} min so the battery lasts"],
@@ -146,9 +146,13 @@ const STRINGS: Record<string, [de: string, en: string]> = {
   "shows.time.edit": ["In der Diashow bearbeiten", "Edit in the slideshow"],
   "shows.time.sleep": ["Die Ruhezeit {plan} gilt auch hier.", "The sleep time {plan} applies here too."],
   "shows.time.never": ["Die Ruhezeiten lassen keine Minute frei. Es wechselt nichts.", "The sleep times leave no minute free. Nothing changes."],
-  "shows.cost.sentence": [
-    "Etwa {pictures} Bilder am Tag. Bis zu {requests} Abrufe, das sind {percent} deines Abrufbudgets.",
-    "About {pictures} pictures a day. Up to {requests} requests, that is {percent} of your request budget.",
+  "shows.cost.sentence.one": [
+    "Etwa {n} Bild am Tag. Bis zu {requests} Abrufe, das sind {percent} deines Abrufbudgets.",
+    "About {n} picture a day. Up to {requests} requests, that is {percent} of your request budget.",
+  ],
+  "shows.cost.sentence.other": [
+    "Etwa {n} Bilder am Tag. Bis zu {requests} Abrufe, das sind {percent} deines Abrufbudgets.",
+    "About {n} pictures a day. Up to {requests} requests, that is {percent} of your request budget.",
   ],
   "shows.cost.lessThanOne": ["unter 1 %", "under 1 %"],
   "shows.cost.battery": ["Der Akku reicht damit etwa {range}.", "The battery lasts about {range} with it."],

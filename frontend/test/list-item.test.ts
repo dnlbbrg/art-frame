@@ -40,9 +40,16 @@ describe("af-list-item", () => {
 
   it("draws selected as the red rule alone: a pseudo-element that only fades, no fill or wash", () => {
     expect(css()).toMatch(/\.row::before \{[^}]*width: var\(--af-rule-w\)[^}]*background: var\(--af-selected-rule\)[^}]*opacity: 0/);
-    expect(css()).toMatch(/:host\(\[selected\]\) \.row::before \{ opacity: 1; \}/);
+    expect(css()).toMatch(/:host\(\[selected\]\) \.row::before, :host\(\[rule\]\[checked\]\) \.row::before \{ opacity: 1; \}/);
     expect(css()).not.toMatch(/selected-wash/);
     expect(css()).not.toMatch(/:host\(\[selected\]\) \.row \{[^}]*background/);
+  });
+
+  it("a checkable row with rule marks checked by the selection rule, not a check", async () => {
+    const el = await row({ checkable: "", rule: "", checked: "" });
+    expect(el.shadowRoot!.querySelector(".check")).toBeNull();
+    expect(el.shadowRoot!.querySelector("button")!.getAttribute("aria-checked")).toBe("true");
+    expect(css()).toMatch(/:host\(\[rule\]\[checked\]\) \.row::before/);
   });
 
   it("toggles a checkable row with role checkbox and fires af-toggle", async () => {

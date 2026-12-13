@@ -58,7 +58,7 @@
   "phase.queued.label": "Wartet",
   "phase.queued.text": "Wartet auf den vorherigen Auftrag an {frame}.",
   "phase.queuedOffline.text": "Wartet auf den vorherigen Auftrag an {frame}. Danach erscheint das Bild, sobald sich der Rahmen meldet.",
-  "phase.waiting": "Wartet auf den vorherigen Auftrag an {frame}. Der Rahmen ist seit {since} offline. Das Bild erscheint, sobald er sich meldet. Wartet es um {until} noch, verfällt es.",
+  "phase.waiting": "Wartet auf den vorherigen Auftrag an {frame}. Das Bild erscheint, sobald der Rahmen sich meldet. Spätestens um {until} verfällt der Auftrag.",
   "phase.preparing.label": "Vorbereiten",
   "phase.preparing.text": "Das Bild wird für die sechs Farben des Rahmens aufbereitet.",
   "phase.backing_up.label": "Sichern",

@@ -48,8 +48,21 @@ export const showsEditorStyles = css`
   .group > af-list-item:last-child {
     border-bottom: 0;
   }
+  /* the empty state of the chosen Alben option: its text starts where the option's own text starts */
+  .group > .albums-empty {
+    padding-inline: calc(var(--af-row-inset) + var(--af-lead-w) + var(--af-lead-gap)) var(--af-row-inset);
+    border-bottom: var(--af-border);
+  }
   .group af-disclosure {
     border-top: 0;
+  }
+  /* the album list sits inside the source group: one frame, so the inner group draws no border of its own */
+  .group af-disclosure .group {
+    border: 0;
+    border-radius: 0;
+  }
+  .group af-disclosure .group > af-list-item:last-child {
+    border-bottom: 0;
   }
   .cover {
     flex: none;

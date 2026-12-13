@@ -121,10 +121,12 @@ export class AfScheduleSuggestion extends AfElement {
         right: 0;
         width: var(--_tail);
       }
+      /* the now line ends above the time labels, so it never strikes through "13:00" */
       .stem {
         position: absolute;
         top: 0;
-        bottom: 0;
+        bottom: calc(1lh + var(--af-space-1));
+        font: var(--af-type-caption);
         width: var(--af-line-w);
         background: var(--af-text);
       }
@@ -145,7 +147,8 @@ export class AfScheduleSuggestion extends AfElement {
         color: var(--af-text-2);
         transition: opacity var(--af-dur-base) var(--af-ease-std);
       }
-      .slot.past {
+      /* a past slot dims its picture only: the time stays in full ink, so the row never reads as half loaded */
+      .slot.past .th {
         opacity: var(--af-dim-stale);
       }
       .th {
@@ -208,7 +211,7 @@ export class AfScheduleSuggestion extends AfElement {
       .cell .th {
         width: 100%;
       }
-      .cell.past {
+      .cell.past .th {
         opacity: var(--af-dim-stale);
       }
       .strip .stem {

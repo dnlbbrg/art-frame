@@ -176,7 +176,7 @@ describe("control bar without a position: the chevrons sit together", () => {
   }
 
   it("mobile: without a position the chevrons move to the end of the bar", () => {
-    expect(cssOf(AfFrameDetail)).toMatch(/\.one \.control:not\(:has\(\.pos\)\) \.pick \+ \.sep\s*\{[^}]*margin-left:\s*auto/);
+    expect(cssOf(AfFrameDetail)).toMatch(/\.one \.control:not\(:has\(\.pos\)\) :is\(\.pick, \.edit\) \+ \.sep\s*\{[^}]*margin-left:\s*auto/);
   });
 });
 

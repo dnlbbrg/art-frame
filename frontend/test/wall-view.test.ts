@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { wallViewStylesRows } from "../src/views/wall/wall-view-styles-rows";
 import { ContextProvider } from "@lit/context";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockTransport } from "../src/data/mock";
@@ -24,6 +25,21 @@ describe("wall view", () => {
     expect(retry).not.toBeNull();
     retry!.click();
     expect(flush).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["wide", "narrow"] as const)("shows one help mark and the failed save once, in the toolbar, on %s", async (size) => {
+    const { view, store } = await mount("default", size);
+    const toast = vi.spyOn(store, "toast");
+    vi.spyOn(store.actions, "setPlacements").mockRejectedValue(new Error("offline"));
+    (view as unknown as { editing: boolean }).editing = true;
+    const v = view as unknown as { dirty: boolean; flush: () => Promise<void> };
+    v.dirty = true;
+    await v.flush();
+    await settle(view);
+    const bar = view.shadowRoot!.querySelector(size === "narrow" ? ".edit-bar" : ".bar")!;
+    expect(view.shadowRoot!.querySelectorAll(".bar af-help, .edit-bar af-help, .scale af-help")).toHaveLength(1);
+    expect(bar.querySelector("span.save.error af-button")).not.toBeNull();
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it("offers edit, present and the place menu to an admin", async () => {
@@ -163,6 +179,13 @@ describe("wall view", () => {
     const add = all(view.shadowRoot!, ".add-place")[0]!;
     expect(add.parentElement?.classList.contains("places")).toBe(true);
     expect(all(view.shadowRoot!, ".row-head af-button")).toHaveLength(1);
+  });
+
+  it("keeps the frame row heading and its help mark in one nowrap group", async () => {
+    const { view } = await mount("default", "narrow");
+    expect(view.shadowRoot!.querySelectorAll(".row-head h2 > af-help")).toHaveLength(1);
+    const css = wallViewStylesRows.cssText.replace(/\s+/g, " ");
+    expect(css).toMatch(/\.row-head h2 \{[^}]*display: inline-flex;[^}]*white-space: nowrap;/);
   });
 
   it("puts edit, present and the place menu into the shell toolbar on narrow", async () => {

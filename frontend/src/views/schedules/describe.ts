@@ -8,11 +8,14 @@ export function intervalLabel(minutes: number): string {
   return minutes >= 60 && minutes % 60 === 0 ? t("sched.unit.hLabel", { n: minutes / 60 }) : t("sched.unit.minLabel", { n: minutes });
 }
 
-/** The summary sentence of a rotation: "Alle 3 Std. zufällig aus Natur, 2 Zeitfenster". */
+/** Line 1 of a rotation row: "Alle 3 Std. zufällig aus Natur". */
 export function summary(r: Rotation, albumName: string): string {
-  const parts = [t(r.order === "shuffle" ? "sched.sum.shuffle" : "sched.sum.sequential", { interval: intervalLabel(r.interval_minutes), album: albumName })];
-  if (r.windows.length > 0) parts.push(t("sched.sum.windows", { n: r.windows.length }));
-  return parts.join(", ");
+  return t(r.order === "shuffle" ? "sched.sum.shuffle" : "sched.sum.sequential", { interval: intervalLabel(r.interval_minutes), album: albumName });
+}
+
+/** Line 2 of a rotation row: where it runs, then the window count when there is one: "Wohnzimmer, 2 Zeitfenster". */
+export function placeLine(r: Rotation, targets: string[]): string {
+  return [targets.join(", "), r.windows.length > 0 && r.source === "albums" && r.mode !== "static" ? t("sched.sum.windows", { n: r.windows.length }) : ""].filter(Boolean).join(", ");
 }
 
 /** Standalone label (a heading, a table cell): "16:00" today, "Morgen, 7:00" tomorrow, "Mo, 7:00" later. */

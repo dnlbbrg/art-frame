@@ -67,7 +67,9 @@ All screenshots show the English interface. They are rendered from the panel's l
 
 ## Videos
 
-No video is published yet. A German video on the Alles Automatisch YouTube channel is coming; this section gets its link then. Until then, the German guide covers every step with the same sections as this README: [alles-automatisch.de/lernen/art-frame-studio](https://alles-automatisch.de/lernen/art-frame-studio).
+The German video about Art Frame Studio on the Alles Automatisch YouTube channel is coming; this section gets its link then. The channel tested the SwitchBot AI Art Frame itself before, in the video below. Until then, the German guide covers every step with the same sections as this README: [alles-automatisch.de/lernen/art-frame-studio](https://alles-automatisch.de/lernen/art-frame-studio).
+
+<p align="center"><a href="https://www.youtube.com/watch?v=rNkDUXucO5I"><img width="480" alt="Video on YouTube, 13:43, German: SwitchBot KI Art Frame im Test: E-Ink Bilderrahmen mit Home Assistant" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/video-art-frame-test.webp"></a><br><sub><b>The SwitchBot AI Art Frame in a hands-on test</b>: the e-ink frame and its AI pictures · <a href="https://www.youtube.com/watch?v=rNkDUXucO5I">watch on YouTube</a> · <a href="https://alles-automatisch.de/videos/switchbot-ki-art-frame-test">written guide</a></sub></p>
 
 ## Install
 
@@ -245,7 +247,7 @@ On first generation frames an uploaded picture does not join the frame's own sli
 
 ### Picture upside down or turned
 
-Tell the frame how it hangs: in the frame settings turn on Upside down, or change the orientation in the frame detail.
+Tell the frame how it hangs: in the frame settings turn on Mounted upside down, or change the orientation in the frame detail.
 
 ### Frame is offline
 
@@ -253,7 +255,7 @@ The cloud reports the frame offline. Check the power or battery and the Wi-Fi, t
 
 ### HEIC is refused
 
-Some HEIC files cannot be read on the server. Export the picture as JPEG on the phone or set the iPhone camera to Most compatible.
+The server does not read HEIC. The panel converts HEIC in the browser where it can, in practice Safari. Other browsers show "This browser cannot convert HEIC. Open the panel in Safari or export the photo as JPEG." Export the picture as JPEG on the phone or set the iPhone camera to Most compatible.
 
 ### File too large or too many megapixels
 
@@ -385,7 +387,7 @@ Check again asks the cloud for the frame's status now. It costs one request of t
 
 ### The More menu
 
-Show for a while, pause or resume the slideshow, crop the shown picture, download it, open the settings or delete the oldest picture on the frame.
+Show only for a while, pause or resume the slideshow, download the current image, open the frame settings, delete the oldest image or open the guide to this menu. Editing the shown picture is the separate Edit button in the control bar.
 
 ### On the frame: the album
 
@@ -419,11 +421,11 @@ Drop files on the library or use the upload button. Every picture is stored once
 
 ### File formats and limits
 
-JPEG, PNG, WebP, HEIC and other common formats are accepted up to 40 MB and 80 megapixels per file.
+The server accepts JPEG, PNG, WebP, GIF, BMP and MPO up to 40 MB and 80 megapixels per file. HEIC is converted in the browser (see below); importing from a media source does not take HEIC.
 
 ### HEIC from the iPhone
 
-HEIC photos are converted on the server.
+HEIC photos are converted in the browser, in practice in Safari, before they are uploaded. Other browsers cannot read HEIC; export the photo as JPEG there.
 
 ### Duplicate images
 
@@ -679,7 +681,7 @@ A device trigger fires when the battery lasts less than a set number of days.
 
 ### Low battery lengthens the interval
 
-Below 30 % the slideshow interval doubles.
+Below 30 % the shortest time a picture stays (15 minutes) doubles to 30 minutes. A longer interval, such as 3 hours, stays as set.
 
 ## Automations
 
@@ -744,7 +746,7 @@ actions:
 
 ### Device trigger: battery runs out
 
-Frames with a battery offer the device trigger Battery runs out ("Battery runtime lasts less than N days"). It watches the Battery runtime sensor of the frame and fires once when the forecast falls below the number of days you choose: 1 to 60, 7 by default. In the automation editor pick the frame as the device and the trigger Battery runs out.
+Frames with a battery offer a device trigger that watches the Battery runtime sensor of the frame and fires once when the forecast falls below the number of days you choose: 1 to 60, 7 by default. In the automation editor pick the frame as the device; the trigger reads "Battery runtime lasts less than 7 days" with the frame name in front.
 
 ### Examples
 

@@ -124,6 +124,8 @@ export class AfViewActivity extends AfElement {
       .filter-btn {
         position: relative;
         flex: none;
+        /* hangs by the button's blank, so the glyph meets the content edge like the help mark and the row chevrons */
+        margin-inline-end: calc((var(--af-icon-size) - var(--af-control-h)) / 2);
       }
       .badge {
         position: absolute;
@@ -162,12 +164,13 @@ export class AfViewActivity extends AfElement {
       .group {
         display: block;
       }
-      /* nothing sent yet: one empty state (af-empty, stacked), the frames as they show right now its object */
+      /* nothing sent yet: one empty state (af-empty, stacked), the frames as they show right now its object; the rows
+         start on one line and every stage has the same height with its frame on the floor, so the names share a baseline */
       .showing {
         display: flex;
         flex-wrap: wrap;
         justify-content: center;
-        align-items: flex-end;
+        align-items: flex-start;
         gap: var(--af-space-8) var(--af-space-6);
         margin: 0;
         padding: 0;
@@ -453,7 +456,7 @@ export class AfViewActivity extends AfElement {
       : nothing;
 
     return html`<div class="page">
-      <af-page-header heading=${t("nav.activity")} fact=${fact.text} ?problem=${fact.problem}><af-help topic="help.activity" about=${t("nav.activity")}></af-help></af-page-header>
+      <af-page-header heading=${t("nav.activity")} fact=${fact.text} ?problem=${fact.problem}><af-help slot="help" topic="help.activity" about=${t("nav.activity")}></af-help></af-page-header>
       <div class="wrap ${all.length === 0 ? "empty" : ""}">
         ${all.length === 0 && this.store.value.state.frames.length > 0
           ? this.firstSend()

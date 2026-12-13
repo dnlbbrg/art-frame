@@ -327,6 +327,16 @@ describe("C12 to C14 and L2: uploads and loading", () => {
     expect(root(view).querySelector(".mains")!.classList.contains("drop")).toBe(false);
   });
 
+  it("C13: a refused drag draws no outline against the tiles and the field has one rule", async () => {
+    const { libraryViewStyles } = await import("../src/views/library/library-view-styles");
+    const css = libraryViewStyles.cssText;
+    expect(css).toMatch(/\.mains\.drop\.invalid\s*\{\s*outline:\s*none;/);
+    // one rule under the toolbar: the search field keeps its own underline, the bar draws none
+    const bar = /\.bar\s*\{([^}]*)\}/.exec(css)![1];
+    expect(bar).not.toMatch(/border-bottom/);
+    expect(css).not.toMatch(/--af-search-rule/);
+  });
+
   it("C13: the dragged files are not images", async () => {
     const { view } = await mount("/library");
     window.dispatchEvent(drag(["application/pdf"]));
@@ -372,6 +382,8 @@ describe("C12 to C14 and L2: uploads and loading", () => {
     const line = root(view).querySelector("af-progress-line")!;
     expect(line.getAttribute("text")).toBe("Bilder werden geladen");
     expect(root(view).querySelector("[data-skeleton]")).toBeNull();
+    // the count is unknown while loading: the header shows no false "0 Bilder"
+    expect(root(view).querySelector("af-page-header")!.getAttribute("fact") ?? "").toBe("");
   });
 });
 

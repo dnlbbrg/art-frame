@@ -3,6 +3,8 @@
  * QA wall: rows that had no test, and the fixes the QA pass made.
  */
 import { ContextProvider } from "@lit/context";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createMockTransport } from "../src/data/mock";
 import type { FixtureName } from "../src/data/fixtures";
@@ -157,5 +159,12 @@ describe("a member's wall without any wall yet names no wall that is not there",
   it("keeps the wall's own words where a wall is shown", async () => {
     const { el: view } = await mount<AfViewWall>("af-view-wall", "default", "narrow");
     expect(view.shadowRoot!.querySelector("#row-head")?.textContent?.trim()).toBe("Rahmen an dieser Wand");
+  });
+});
+
+describe("wall places row help", () => {
+  it("carries no second help mark for presenting", () => {
+    const src = readFileSync(join(__dirname, "../src/views/wall/wall-view.ts"), "utf8");
+    expect(src).not.toContain("help.wall.present");
   });
 });

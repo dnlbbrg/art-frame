@@ -62,20 +62,22 @@ describe("sleep section heading", () => {
       const section = q(sleep, "section")!;
       const order = [...section.querySelectorAll("h2, af-empty")].map((e) => e.tagName.toLowerCase());
       expect(order).toEqual(["h2", "af-empty"]);
-      // the empty sentence holds one action; the other ways in wrap on their own line
-      expect(qa(sleep, "af-empty af-button")).toHaveLength(1);
+      // the empty sentence holds its action and the other ways in as one group, never red links alone below it
+      expect(qa(sleep, "af-empty af-button")).toHaveLength(3);
       // the same weight as "Diashow anlegen" in the empty Diashows: the page keeps its one fill for its state action
       expect(q(sleep, "af-empty af-button")!.getAttribute("variant") ?? "secondary").toBe("secondary");
-      expect(qa(sleep, ".more af-button").every((b) => b.getAttribute("variant") === "link")).toBe(true);
+      expect(
+        qa(sleep, "af-empty af-button")
+          .slice(1)
+          .every((b) => b.getAttribute("variant") === "quiet"),
+      ).toBe(true);
     });
   }
 
-  it("the empty sentence draws no rule of its own and the extra actions wrap", () => {
+  it("the empty sentence draws no rule of its own", () => {
     const css = cssOf(AfSleepSection);
     const empty = /(?:^|\n)\s*af-empty \{([^}]*)\}/.exec(css)![1]!;
     expect(empty).not.toMatch(/border/);
-    const more = /\.more \{([^}]*)\}/.exec(css)![1]!;
-    expect(more).toContain("flex-wrap: wrap");
     expect(css).toMatch(/h2 \{[^}]*font: var\(--af-type-section\)/);
   });
 
@@ -136,14 +138,12 @@ describe("statements under the Diashows heading", () => {
   it("the plain empty Diashows section has its h2 like the empty Ruhezeiten", async () => {
     const { view } = await mount("schedNoneOffline");
     const h2 = q(view, ".none .sub-head h2")!;
-    expect(h2.textContent!.trim()).toBe("Diashows");
+    expect(h2.textContent!.trim()).toBe("Deine Diashows");
     expect(h2.nextElementSibling).toBeNull();
     expect(q(view, ".none af-empty")!.getAttribute("tier")).toBe("section");
   });
 
   for (const [fixture, size] of [
-    ["budget100", "wide"],
-    ["budget100", "narrow"],
     ["schedPaused", "wide"],
     ["schedPaused", "narrow"],
   ] as const) {
@@ -155,14 +155,17 @@ describe("statements under the Diashows heading", () => {
       expect(section.querySelector("af-empty")!.getAttribute("tier")).toBe("section");
       expect(section.querySelector(".split")).toBeNull();
       const action = section.querySelector("af-empty af-button")!;
-      if (fixture === "budget100") {
-        // an outbound text action on the reading edge, like the other text actions of the page; never a centred quiet box
-        expect(action.getAttribute("variant")).toBe("link");
-        expect(action.getAttribute("trailing-icon")).toBe("external");
-      } else {
-        expect(action.getAttribute("variant")).toBe("primary");
-        expect(action.hasAttribute("block")).toBe(size === "narrow");
-      }
+      expect(action.getAttribute("variant")).toBe("primary");
+      expect(action.hasAttribute("block")).toBe(size === "narrow");
+    });
+  }
+
+  for (const size of ["wide", "narrow"] as const) {
+    it(`budget100 at ${size}: the spent budget is said by the banner only, no second sentence or link under the heading`, async () => {
+      const { view } = await mount("budget100", size);
+      const section = q(view, "section[slot='schedules']")!;
+      expect([...section.children].map((c) => c.localName)).toEqual(["div", "div"]);
+      expect(qa(section, "af-empty")).toHaveLength(0);
     });
   }
 });

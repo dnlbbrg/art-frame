@@ -121,10 +121,10 @@ describe("af-notice and af-inline-error on a phone", () => {
 });
 
 describe("surfaces and controls", () => {
-  it("the switch track is square-cornered, never a pill; only the thumb is round", () => {
+  it("the switch track is square-cornered, never a pill, and its thumb is round", () => {
     const css = cssOf(AfSwitch);
-    expect(rule(css, ".track")).toContain("border-radius: var(--af-radius-sm)");
-    expect(rule(css, ".track")).not.toMatch(/calc\(var\(--af-icon-size\) \/ 2\)/);
+    expect(rule(css, ".track")).toContain("border-radius: var(--af-radius-md)");
+    expect(rule(css, ".track")).not.toMatch(/calc\(var\(--af-switch-h\) \/ 2\)/);
     expect(rule(css, ".thumb")).toContain("border-radius: var(--af-radius-round)");
   });
   it("the narrow dock bar has the summary's states: transition, hover layer, pressed layer", () => {
@@ -238,7 +238,7 @@ describe("af-notice action row", () => {
     host.append(withAction);
     document.body.append(host);
     await withAction.updateComplete;
-    withAction.shadowRoot!.querySelector("slot")!.dispatchEvent(new Event("slotchange"));
+    withAction.shadowRoot!.querySelector(".action slot")!.dispatchEvent(new Event("slotchange"));
     await withAction.updateComplete;
     expect(withAction.shadowRoot!.querySelector<HTMLElement>(".action")!.hidden).toBe(false);
   });

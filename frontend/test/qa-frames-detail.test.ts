@@ -118,20 +118,38 @@ describe("frame detail menu: every item does its job", () => {
     expect(r.store.state.rotations).toEqual(before);
   });
 
-  it("Zuschneiden opens the editor's crop tool on the shown image and returns to the frame", async () => {
-    const r = await rig();
-    const hit = await frameWith(r, (id) => detail(r, id), "crop");
-    expect(hit).toBeTruthy();
-    const nav = vi.fn();
-    hit!.el.addEventListener("af-navigate", (e) => nav((e as CustomEvent<string>).detail));
-    await choose(hit!.el, "crop");
-    expect(nav).toHaveBeenCalledTimes(1);
-    const href = nav.mock.calls[0]![0] as string;
-    expect(href).toMatch(/\/studio\?/);
-    const q = new URLSearchParams(href.split("?")[1]);
-    expect(q.get("tool")).toBe("crop");
-    expect(q.get("for")).toBe(hit!.id);
-    expect(q.get("return")).toBe("frame");
+  describe("Bearbeiten in the bottom bar", () => {
+    const editButton = (el: AfFrameDetail): HTMLElement | null => el.shadowRoot!.querySelector(".control af-button.edit");
+    const withImage = async (current: string | null, deliveries: DeliveryEntry[] = []): Promise<{ id: string; el: AfFrameDetail }> => {
+      const r = await rig();
+      const entry = r.store.state.frames[0]!;
+      Object.assign(entry, { current_image_id: current });
+      r.store.state.deliveries = deliveries.map((d) => ({ ...d, device_id: entry.info.device_id }));
+      const el = await detail(r, entry.info.device_id);
+      return { id: entry.info.device_id, el };
+    };
+
+    it("opens the studio for an app picture (no delivery) with the frame ticked, returning to the frame", async () => {
+      const { id, el } = await withImage("app-copy");
+      const btn = editButton(el);
+      expect(btn?.textContent?.trim()).toBe("Bearbeiten");
+      const nav = vi.fn();
+      el.addEventListener("af-navigate", (e) => nav((e as CustomEvent<string>).detail));
+      btn!.click();
+      expect(nav).toHaveBeenCalledTimes(1);
+      const href = nav.mock.calls[0]![0] as string;
+      expect(href).toContain("/app-copy/studio?");
+      const q = new URLSearchParams(href.split("?")[1]);
+      expect(q.get("for")).toBe(id);
+      expect(q.get("return")).toBe("frame");
+      expect(q.has("tool")).toBe(false);
+    });
+
+    it("is absent when neither the frame nor a delivery names an image, and the menu has no crop entry", async () => {
+      const { el } = await withImage(null);
+      expect(editButton(el)).toBeNull();
+      expect(ids(el)).not.toContain("crop");
+    });
   });
 
   it("Herunterladen saves the shown picture under its title", async () => {
@@ -213,7 +231,7 @@ describe("frame detail buttons send their command", () => {
     const id = r.store.state.frames[0]!.info.device_id;
     patchFrame(r, id, (f) => ({ ...f, status: { ...f.status!, online: false } }));
     const el = await detail(r, id);
-    expect(el.shadowRoot!.querySelectorAll('af-notice[tone="danger"] af-help')).toHaveLength(1);
+    expect(el.shadowRoot!.querySelectorAll('af-notice[tone="danger"][help="help.frame.offline"]')).toHaveLength(1);
     await press(el, el.shadowRoot!.querySelector('af-notice[tone="danger"] .recheck-btn'));
     expect(commands(r)).toEqual([{ device_id: id, command: "recheck" }]);
   });
@@ -223,7 +241,7 @@ describe("frame detail buttons send their command", () => {
     const id = r.store.state.frames.find((f) => f.status?.reported)!.info.device_id;
     patchFrame(r, id, (f) => ({ ...f, reported_may_lag: true, status: { ...f.status!, online: true } }));
     const el = await detail(r, id);
-    expect(el.shadowRoot!.querySelectorAll('af-notice[tone="neutral"] af-help')).toHaveLength(1);
+    expect(el.shadowRoot!.querySelectorAll('af-notice[tone="neutral"][help="help.frame.mayLag"]')).toHaveLength(1);
     await press(el, el.shadowRoot!.querySelector('af-notice[tone="neutral"] .recheck-btn'));
     expect(commands(r)).toEqual([{ device_id: id, command: "recheck" }]);
   });

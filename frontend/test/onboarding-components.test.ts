@@ -22,6 +22,10 @@ describe("first run: one state vocabulary", () => {
     await card.updateComplete;
     expect(text(card)).toContain("Offline seit 16:59");
     expect(text(card)).not.toContain("Schläft");
+    // the notice closes the card: the field rows start at the same height as in an online card
+    const kids = [...card.shadowRoot!.querySelector("article")!.children].map((c) => c.localName + "." + c.className);
+    expect(kids.at(-1)).toBe("p.hint");
+    expect(kids.indexOf("af-field.")).toBeLessThan(kids.indexOf("p.hint"));
   });
 });
 
@@ -83,14 +87,18 @@ describe("first run: frame card state line", () => {
 });
 
 describe("first run: frames chapter", () => {
-  it("explains the name, upside down and size once for the chapter, not on every card", async () => {
+  it("keeps one intro sentence and explains name, mounting and size inside each card, not in a block of mini-headings", async () => {
     const el = await view("default", "frames");
-    const cards = el.shadowRoot?.querySelectorAll("af-ob-frame-setup") ?? [];
+    expect(el.shadowRoot?.querySelector(".intro dl, .intro .tips")).toBeNull();
+    const cards = [...(el.shadowRoot?.querySelectorAll("af-ob-frame-setup") ?? [])];
     expect(cards.length).toBeGreaterThan(1);
-    const all = text(el) + [...cards].map((c) => text(c)).join(" ");
-    expect(all.split("Über dem Sofa").length - 1).toBe(1);
-    expect(all.split("Damit stimmt die Vorschau hier").length - 1).toBe(1);
-    expect(all.split("Die Größe meldet SwitchBot nicht").length - 1).toBe(1);
+    for (const card of cards) {
+      expect(card.shadowRoot!.querySelector("af-field")?.getAttribute("helper")).toContain("Über dem Sofa");
+      const helpers = [...card.shadowRoot!.querySelectorAll("p.helper")].map((p) => p.textContent ?? "");
+      expect(helpers).toEqual(["Voreingestellt sind 13,3\u00a0Zoll."]);
+    }
+    expect(el.shadowRoot!.querySelectorAll(".fact.notes").length).toBe(1);
+    expect(el.shadowRoot!.querySelector(".fact.notes")?.textContent).toContain("Kopfüber montiert");
   });
 
   it("shows the closing wall at full strength: a non-interactive stage there is a picture, not a disabled control", async () => {
@@ -187,9 +195,9 @@ describe("first run: image journey timer", () => {
 
   // the known reasons that name the frame read with its name, never with a gap where it belongs
   it.each([
-    ["frame_full", "Das hat nicht geklappt: Das Album auf {frame} ist voll."],
-    ["budget: daily share of 400 requests used", "Das hat nicht geklappt: Das Abrufbudget für heute war aufgebraucht. {frame} zeigt weiter das vorige Bild."],
-    ["auth", "Das hat nicht geklappt: SwitchBot hat die Anmeldung abgelehnt. {frame} zeigt weiter das vorige Bild."],
+    ["frame_full", "Das Album auf {frame} ist voll."],
+    ["budget: daily share of 400 requests used", "Das Abrufbudget für heute war aufgebraucht. {frame} zeigt weiter das vorige Bild."],
+    ["auth", "SwitchBot hat die Anmeldung abgelehnt. {frame} zeigt weiter das vorige Bild."],
   ] as const)("names the frame in the failure line for %s", async (error, start) => {
     const el = await mount("failed", 7, error);
     const name = el.frame.info.name;
@@ -200,8 +208,24 @@ describe("first run: image journey timer", () => {
     expect(el.shadowRoot?.querySelector(".note, svg")).toBeNull();
     const line = notice?.getAttribute("text")?.trim() ?? "";
     expect(line.startsWith(start.replace("{frame}", name))).toBe(true);
-    expect(line).not.toMatch(/ {2}|^ | \.|auf {1,2}ist/);
+    expect(line).not.toMatch(/ {2}|^ | \.|auf {1,2}ist|Das hat nicht geklappt/);
   });
+
+  it("marks the failed step with the error icon and colour, ticks the finished ones and keeps later ones numbered", async () => {
+    const el = await mount("failed", 7, "frame_full");
+    const root = el.shadowRoot!;
+    const failed = root.querySelectorAll("li.failed");
+    expect(failed.length).toBe(1);
+    expect(failed[0]!.querySelector(".mark af-icon")?.getAttribute("name")).toBe("alert");
+    const css = (customElements.get("af-ob-journey") as unknown as { styles: { cssText: string }[] }).styles.map((x) => x.cssText).join("");
+    expect(css).toMatch(/li\.failed \.mark\s*\{[^}]*var\(--af-danger\)/);
+    expect(css).toMatch(/li\.failed \.line\s*\{[^}]*var\(--af-danger-text\)/);
+    const items = [...root.querySelectorAll("li")];
+    const at = items.indexOf(failed[0] as HTMLLIElement);
+    items.slice(0, at).forEach((li) => expect(li.querySelector(".mark af-icon")?.getAttribute("name")).toBe("check"));
+    items.slice(at + 1).forEach((li) => expect(li.querySelector(".mark")?.textContent?.trim()).toMatch(/^\d$/));
+  });
+
 
   it("tells the phases once: the bar under the title carries no second set of words", async () => {
     const { store, host } = await rig("default");

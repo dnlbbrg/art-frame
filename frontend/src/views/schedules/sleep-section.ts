@@ -113,19 +113,14 @@ export class AfSleepSection extends AfElement {
         max-width: var(--af-measure);
         text-wrap: pretty;
       }
-      /* the other ways in: text actions that start on the reading edge, on a line that wraps, never cut off beside a sheet */
-      .more {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--af-space-2) var(--af-space-6);
-        margin-top: var(--af-space-3);
-      }
     `,
   ];
 
   @property({ attribute: false }) now = new Date();
   /** The schedules slot already shows a suggestion that covers the day and quiet time, so the empty day line and sleep section stay out. */
   @property({ type: Boolean }) suggested = false;
+  /** The page states the next change itself, so the day line keeps quiet while it has nothing to draw. */
+  @property({ type: Boolean }) announced = false;
 
   private readonly store = new StoreController(this);
   private readonly size = new SizeController(this);
@@ -286,17 +281,13 @@ export class AfSleepSection extends AfElement {
       <div class="head"><h2>${t("sched.sleep.sleepTitle")}</h2></div>
       <af-empty tier="section" headline=${t("sched.sleep.emptyTitle")}>
         ${admin
-          ? html`<af-button ?block=${narrow} @click=${() => (this.sheet = { kind: "new", seed: nightSeed(t("sched.sleep.nightName")) })}>${t("sched.sleep.emptyNight")}</af-button>`
+          ? html`<af-button ?block=${narrow} @click=${() => (this.sheet = { kind: "new", seed: nightSeed(t("sched.sleep.nightName")) })}>${t("sched.sleep.emptyNight")}</af-button>
+            <af-button variant="quiet" ?block=${narrow} @click=${() => (this.sheet = { kind: "new", seed: null })}>${t("sched.sleep.emptyOther")}</af-button>
+            <af-button variant="quiet" ?block=${narrow} @click=${() => (this.sheet = { kind: "away" })}>${t("sched.sleep.away")}</af-button>`
           : nothing}
         <af-help slot="help" text topic="help.sleep" about=${t("sched.sleep.sleepTitle")}></af-help>
       </af-empty>
       ${suggest ? html`<p class="suggest">${t("sched.sleep.emptySuggest", { skipped: suggest.skipped, planned: suggest.planned })}</p>` : nothing}
-      ${admin
-        ? html`<div class="more">
-            <af-button variant="link" @click=${() => (this.sheet = { kind: "new", seed: null })}>${t("sched.sleep.emptyOther")}</af-button>
-            <af-button variant="link" @click=${() => (this.sheet = { kind: "away" })}>${t("sched.sleep.away")}</af-button>
-          </div>`
-        : nothing}
     </section>`;
   }
 
@@ -344,6 +335,7 @@ export class AfSleepSection extends AfElement {
         .rows=${rows}
         mode=${mode}
         .now=${this.now}
+        ?announced=${this.announced}
         summary=${mode === "empty" ? "" : summaryLine(mode, rows, sleep, this.now)}
         .battery=${mode === "plans" ? batteryLines(rows, sleep, state.frames, this.now) : []}
         holdSince=${mode === "hold" ? formatClock(openHold(sleep, this.now)!.created_at) : ""}

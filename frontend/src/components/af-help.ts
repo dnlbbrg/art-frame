@@ -109,6 +109,10 @@ export class AfHelp extends AfElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // the icon is glued to the last word: the space before it becomes a no-break space, so it never wraps onto a line of its own.
+    // shortcut: only a text node right before the icon is changed, a space that a later binding rewrites breaks again, upgrade to a wrapper around the last word
+    const before = this.previousSibling;
+    if (!this.text && before?.nodeType === Node.TEXT_NODE && /\s$/.test(before.textContent ?? "")) before.textContent = (before.textContent ?? "").replace(/\s+$/, "\u00a0");
     this.observer.observe(this, { childList: true, characterData: true, subtree: true });
   }
 

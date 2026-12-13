@@ -42,7 +42,8 @@ export const settingsViewStylesMore = [
       grid-template-columns: var(--af-icon-lg) minmax(0, var(--af-frame-mini)) minmax(0, 1fr) var(--af-thumb-md);
       align-items: center;
       gap: var(--af-space-3);
-      min-height: var(--af-thumb-xs);
+      padding-block: var(--af-space-2);
+      min-height: var(--af-thumb-sm);
       font: var(--af-type-ui);
     }
     .pf .name {

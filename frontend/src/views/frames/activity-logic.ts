@@ -122,12 +122,12 @@ function durationSeconds(d: DeliveryEntry): number | null {
   return Number.isFinite(s) ? Math.max(0, Math.round(s)) : null;
 }
 
-/** "23 s", "nach 3 Min." for a delivery that never got confirmed, nothing while it runs. */
+/** "Dauer 23 s", "Dauer 3 Min." for a delivery that never got confirmed, nothing while it runs. */
 export function durationText(d: DeliveryEntry): string {
   const s = durationSeconds(d);
   if (s === null) return "";
   if (d.phase === "unconfirmed") return t("activity.after", { min: Math.max(1, Math.round(s / 60)) });
-  return formatSeconds(s);
+  return t("activity.duration", { time: formatSeconds(s) });
 }
 
 export interface PhaseSpan {

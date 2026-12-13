@@ -334,6 +334,8 @@ describe("lib-grid chips", () => {
     await (shown as unknown as { updateComplete: Promise<unknown> }).updateComplete;
     expect(shown.getAttribute("aria-label")).toBe("Bild 1, Gerade auf Küche");
     expect(cellOf(grid, "img-1").querySelector(".chip.frame")!.textContent).toBe("Küche");
+    // the name sits in its own span so it can end in an ellipsis next to the lock
+    expect(cellOf(grid, "img-1").querySelector(".chip.frame > .name")!.textContent).toBe("Küche");
     expect(cellOf(grid, "img-1").querySelector(".chip.frame")!.getAttribute("title")).toBe("Gerade auf Küche");
     await (tile(grid, "img-2") as unknown as { updateComplete: Promise<unknown> }).updateComplete;
     expect(tile(grid, "img-2").getAttribute("aria-label")).toBe("Bild 2");

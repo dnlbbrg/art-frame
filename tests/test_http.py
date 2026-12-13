@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import timedelta
 import io
 from pathlib import Path
+import re
 from unittest.mock import AsyncMock, patch
 
 from aiohttp import FormData
@@ -330,7 +331,14 @@ async def test_panel_registered_once_across_reloads(hass: HomeAssistant, hass_cl
     client = await hass_client()
     icons = await client.get("/artframe_studio_static/artframe-icons.js")
     assert icons.status == 200
-    assert "customIcons" in await icons.text()
+    # The entry may only import a shared chunk; the icon set is registered in one of them.
+    entry = await icons.text()
+    sources = [entry]
+    for chunk in re.findall(r'from"\./(chunks/[^"]+\.js)"', entry):
+        response = await client.get(f"/artframe_studio_static/{chunk}")
+        assert response.status == 200
+        sources.append(await response.text())
+    assert any("customIcons" in source for source in sources)
 
 
 async def test_static_paths_tolerate_missing_bundle(

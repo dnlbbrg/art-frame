@@ -71,7 +71,7 @@ export function showsNotices(i: NoticeInput): ShowsNotice[] {
   }
   // a manual pause is noticed by the frame page itself (schedule_paused), not repeated here
   if (r && r.mode === "rotate" && !r.enabled) out.push({ kind: "off", tone: "neutral", text: t("shows.state.paused"), action: i.isAdmin ? "resume" : null });
-  if (i.entry.status?.online === false) out.push({ kind: "offline", tone: "neutral", text: t("shows.state.offline", { frame: i.frameName }), action: null });
+  // an offline frame is told once, by the frame page's own banner, not repeated here
   if (slideshowConflict(i.entry)) {
     out.push({ kind: "slideshow", tone: "warning", text: t("shows.state.ownSlideshow"), action: null, help: i.entry.info.generation === 1 ? "help.frame.gen1Rotation" : "help.frame.slideshow" });
   }

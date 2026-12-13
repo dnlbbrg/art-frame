@@ -100,6 +100,10 @@ export class AfFilterRegister extends AfElement {
       .inline button:active {
         color: var(--af-text);
       }
+      /* an option nothing matches stays reachable but reads as spent */
+      .inline button[aria-checked="false"][data-empty] {
+        color: var(--af-text-3);
+      }
       /* the current option: full ink at 600; the weight change is reserved by the bold ghost below */
       .inline button[aria-checked="true"] {
         color: var(--af-text);
@@ -273,6 +277,7 @@ export class AfFilterRegister extends AfElement {
       type="button"
       role="radio"
       aria-checked=${String(o.id === this.value)}
+      ?data-empty=${o.count === 0}
       tabindex=${i === idx ? 0 : -1}
       @click=${() => this.select(o.id)}
       @keydown=${(e: KeyboardEvent) => this.onKey(e, i)}

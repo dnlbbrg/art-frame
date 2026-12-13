@@ -195,10 +195,10 @@ export function showsPhrase(deviceId: string, state: { places: readonly Place[];
   return showsFact(effectiveRotation(showsFor(deviceId, state)), state.albums);
 }
 
-/** The icon of the section row: still, shuffle, ordered or the next arrow of the frame's own pictures. */
-export function showsIcon(r: Pick<RotationDraft, "mode" | "source" | "order"> | null): "still" | "shuffle" | "ordered" | "next" {
+/** The icon of the section row: still, shuffle, ordered or the frame mark of the frame's own pictures (never a chevron, the row's trailing chevron is the only one). */
+export function showsIcon(r: Pick<RotationDraft, "mode" | "source" | "order"> | null): "still" | "shuffle" | "ordered" | "frames" {
   if (!r || r.mode === "static") return "still";
-  if (r.source === "frame") return "next";
+  if (r.source === "frame") return "frames";
   return r.order === "shuffle" ? "shuffle" : "ordered";
 }
 
@@ -287,7 +287,7 @@ export function costSentence(c: CostInput): string {
   const pictures = c.cost.changes_per_day[c.deviceId] ?? 0;
   const parts = [
     t("shows.cost.sentence", {
-      pictures: formatNumber(pictures > 0 ? Math.max(1, Math.round(pictures)) : 0),
+      n: pictures > 0 ? Math.max(1, Math.round(pictures)) : 0,
       requests: formatNumber(c.cost.requests_per_day),
       percent: percentOfShare(c.cost.requests_per_day, c.share),
     }),
@@ -323,7 +323,7 @@ export function presetRow(minutes: number, preview: RotationPreview | null, devi
   return {
     minutes,
     label,
-    meta: t("shows.preset.meta", { pictures: formatNumber(pictures > 0 ? Math.max(1, Math.round(pictures)) : 0), requests: formatNumber(cost.requests_per_day) }),
+    meta: t("shows.preset.meta", { n: pictures > 0 ? Math.max(1, Math.round(pictures)) : 0, requests: formatNumber(cost.requests_per_day) }),
     range,
     disabled: false,
   };

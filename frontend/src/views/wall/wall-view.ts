@@ -97,6 +97,8 @@ export class AfViewWall extends AfElement {
   /** The scale control of a shipped photo is open for a correction. */
   @state() private scaleOpen = false;
   @state() private save: SaveState = "idle";
+  /** Why the last save failed; the toolbar's status carries it as its title. */
+  private saveReason = "";
   @state() private canUndo = false;
   @state() private canRedo = false;
   @state() private backgroundOpen = false;
@@ -711,7 +713,8 @@ export class AfViewWall extends AfElement {
       } catch (err) {
         this.dirty = true;
         this.save = "error";
-        this.store.value.toast(t("wall.saveError", { reason: errorMessage(err) }), { tone: "red" });
+        // the toolbar says it once, with the retry beside it; a second toast would repeat it
+        this.saveReason = errorMessage(err);
       }
     });
     return this.saveChain;
@@ -1169,7 +1172,7 @@ export class AfViewWall extends AfElement {
   private renderSave(): TemplateResult | typeof nothing {
     if (this.save === "idle") return nothing;
     const text = this.save === "saving" ? t("wall.saving") : this.save === "error" ? t("wall.saveFailed") : t("wall.saved");
-    return html`<span class="save ${this.save}" role="status" aria-live="polite">
+    return html`<span class="save ${this.save}" role="status" title=${this.save === "error" ? t("wall.saveError", { reason: this.saveReason }) : nothing} aria-live="polite">
       <span class="swatch" aria-hidden="true"></span>${text}
       ${this.save === "error" ? html`<af-button variant="link" size="sm" @click=${this.retrySave}>${t("wall.saveRetry")}</af-button>` : nothing}
     </span>`;
@@ -1204,7 +1207,7 @@ export class AfViewWall extends AfElement {
     const known = !!this.store.value.background(this.place.background_id)?.width_mm;
     if (known && !this.scaleOpen) {
       const about = t("wall.scaleAbout", { m: formatNumber(metres, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
-      return html`<div class="scale"><af-button variant="quiet" size="sm" title=${t("wall.scale")} @click=${() => (this.scaleOpen = true)}>${about}</af-button><af-help topic="help.wall.scale" about=${t("wall.scale")}></af-help></div>`;
+      return html`<div class="scale"><af-button variant="quiet" size="sm" title=${t("wall.scale")} @click=${() => (this.scaleOpen = true)}>${about}</af-button></div>`;
     }
     return html`<div class="scale">
       <span class="scale-label">${t("wall.scale")}</span>
@@ -1221,7 +1224,6 @@ export class AfViewWall extends AfElement {
         .value=${String(metres)}
         @af-input=${(e: CustomEvent<string>) => this.setWallWidth(Number(e.detail))}
       ></af-field>
-      <af-help topic="help.wall.scale" about=${t("wall.scale")}></af-help>
     </div>`;
   }
 
@@ -1260,7 +1262,7 @@ export class AfViewWall extends AfElement {
             <af-icon-button slot="trigger" icon="more" label=${t("wall.more")}></af-icon-button>
           </af-menu>`
         : nothing}
-    </af-tool-group>${this.places.length ? html`<af-help topic="help.wall.present" about=${t("wall.present")}></af-help>` : nothing}</div>`;
+    </af-tool-group></div>`;
   }
 
   private renderBar(): TemplateResult {
@@ -1281,7 +1283,7 @@ export class AfViewWall extends AfElement {
           : this.isAdmin
             ? this.renderAddPlace()
             : nothing}
-        <af-help topic="help.wall.places" about=${t("wall.places")}></af-help>
+        ${this.editing ? nothing : html`<af-help topic="help.wall.places" about=${t("wall.places")}></af-help>`}
       </div>
       ${this.narrow ? nothing : this.editing ? this.renderEditTools() : this.renderTools()}
     </div>`;

@@ -100,7 +100,7 @@ export const libGridStyles = css`
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    gap: var(--af-space-1);
+    gap: var(--af-space-2);
     pointer-events: none;
   }
   .foot .words {
@@ -132,6 +132,12 @@ export const libGridStyles = css`
   }
   .chip.frame {
     gap: var(--af-space-1);
+  }
+  /* a long frame name ends in an ellipsis inside the chip, never against the lock */
+  .chip.frame .name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .chip.frame af-frame {
     flex: none;

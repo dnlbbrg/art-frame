@@ -4,7 +4,7 @@
  * handles, overlays, proof) and the console, all inside the shadow root of `af-studio`.
  */
 import { formatNumber, t } from "../i18n";
-import { analyseLevels, analyseTilt, dither, Renderer, type DrawParams } from "./gl";
+import { analyseLevels, analyseTilt, boxDownsample, dither, Renderer, type DrawParams } from "./gl";
 import {
   A,
   boxIn,
@@ -72,6 +72,8 @@ export interface StudioHost {
   origH: number;
   targets: StudioTarget[];
   target: string;
+  /** Opened from that one frame's detail: saving also shows the picture on it. */
+  showing?: boolean;
   /** Area to open with; Zuschnitt when absent. */
   tool?: Tool | null;
   /** Recipe at the last save and the draft to start from (a restored discard), if any. */
@@ -380,11 +382,14 @@ export function isShort(width: number, height: number): boolean {
 /**
  * What the save slot and the main action show. With frames ticked: quiet Speichern, or the status
  * "Gespeichert" once nothing is left to save, beside the split send. Without: quiet "Rahmen wählen" beside a primary Speichern.
+ * Opened from a frame (`showing`): one primary "Speichern und zeigen" that saves and sends to that frame.
  */
-export function slotView(save: "clean" | "dirty" | "saving" | "saved" | "error", targets: number): { save: boolean; pick: boolean; status: boolean; main: "send" | "save"; busy: boolean } {
+export function slotView(save: "clean" | "dirty" | "saving" | "saved" | "error", targets: number, showing = false): { save: boolean; pick: boolean; status: boolean; main: "send" | "save" | "show"; busy: boolean } {
   const busy = save === "saving";
   const settled = save === "clean" || save === "saved";
   const withFrames = targets > 0;
+  /* opened from a frame: saving is showing, so the one primary action sends and nothing saves quietly */
+  if (showing && withFrames) return { save: false, pick: false, status: false, main: "show", busy };
   return { save: withFrames && (!settled || busy), pick: !withFrames, status: withFrames && settled, main: withFrames ? "send" : "save", busy };
 }
 
@@ -752,12 +757,37 @@ export function mountStudio(H: StudioHost): StudioApi {
     return R.renderPixels(p, FW, FH);
   }
 
-  const proofState = { key: "", timer: 0 };
+  /* full: the dithered frame-resolution proof, kept so the screen copy can be rebuilt without dithering again */
+  const proofState = { key: "", timer: 0, shown: "", full: null as { px: Uint8ClampedArray; W: number; H: number } | null };
   function proofSize(d: Drawn, fast: boolean): Vec {
     const sc = S.lay![asp()].screen;
     const [FWs, FHs] = FRAME_PX[asp()];
     const f = fast ? 0.25 : 1;
     return [Math.max(8, Math.round(((FWs * d.rect.w) / sc.w) * f)), Math.max(8, Math.round(((FHs * d.rect.h) / sc.h) * f))];
+  }
+  function paintProof(px: Uint8ClampedArray, W: number, H: number, inspect: boolean): void {
+    const cv = $<HTMLCanvasElement>("#proof");
+    if (cv.width !== W || cv.height !== H) {
+      cv.width = W;
+      cv.height = H;
+    }
+    cv.getContext("2d")?.putImageData(new ImageData(px as Uint8ClampedArray<ArrayBuffer>, W, H), 0, 0);
+    cv.classList.toggle("inspect", inspect);
+  }
+  /* the full proof at the size it has on screen: area-averaged when smaller than the frame (the dots blend like on
+     the panel), 1:1 and pixelated above 100 % so the dither stays inspectable */
+  function showProof(): void {
+    const f = proofState.full;
+    const r = S.dispRect;
+    if (!f || !r) return;
+    const dpr = devicePixelRatio || 1;
+    const w = Math.round(r.w * dpr);
+    const h = Math.round(r.h * dpr);
+    const key = `${w}x${h}`;
+    if (key === proofState.shown) return;
+    proofState.shown = key;
+    if (w >= f.W || h >= f.H) paintProof(f.px, f.W, f.H, true);
+    else paintProof(boxDownsample(f.px, f.W, f.H, Math.max(1, w), Math.max(1, h)), Math.max(1, w), Math.max(1, h), false);
   }
   function updateProof(d: Drawn, fast: boolean): void {
     const cv = $<HTMLCanvasElement>("#proof");
@@ -765,12 +795,16 @@ export function mountStudio(H: StudioHost): StudioApi {
     const px = renderPixels(d, FW, FH);
     if (!px) return;
     const out = dither(px, FW, FH);
-    if (cv.width !== FW || cv.height !== FH) {
-      cv.width = FW;
-      cv.height = FH;
-    }
-    cv.getContext("2d")?.putImageData(new ImageData(out as Uint8ClampedArray<ArrayBuffer>, FW, FH), 0, 0);
     cv.classList.toggle("computing", fast && !reduced());
+    if (fast) {
+      proofState.full = null;
+      proofState.shown = "";
+      paintProof(out, FW, FH, true);
+      return;
+    }
+    proofState.full = { px: out, W: FW, H: FH };
+    proofState.shown = "";
+    showProof();
   }
   function updateProofFull(): void {
     if (!cur || S.view === "photo" || S.compare || S.destroyed) return;
@@ -818,6 +852,7 @@ export function mountStudio(H: StudioHost): StudioApi {
         proofState.timer = window.setTimeout(updateProofFull, 180);
       }
     }
+    if (wantProof) showProof();
     for (const f of afterFrame) f();
     if (tweens.size || S.g.glide) requestRender();
   }
@@ -1582,7 +1617,7 @@ export function mountStudio(H: StudioHost): StudioApi {
     if (btn.busy) return;
     if (!S.seenProof && !S.tipShown) {
       S.tipShown = true;
-      proofTip(btn);
+      proofTip(btn.hidden ? $("#btnSaveMain") : btn);
       return;
     }
     btn.busy = true;
@@ -1605,6 +1640,8 @@ export function mountStudio(H: StudioHost): StudioApi {
       updateChrome();
     }
   }
+  /** The primary action: from a frame, saving is showing (save, then send to it); otherwise a plain save. */
+  const primary = (): Promise<unknown> => (H.showing && sendTargets().length ? send() : save());
   function placePop(p: HTMLElement, anchor: HTMLElement): void {
     const box = app.getBoundingClientRect();
     const r = anchor.getBoundingClientRect();
@@ -2737,12 +2774,15 @@ export function mountStudio(H: StudioHost): StudioApi {
     const saveB = $("#btnSave") as HTMLElement & { loading: boolean };
     const mainB = $("#btnSaveMain") as HTMLElement & { loading: boolean };
     const sts = sendTargets();
-    const v = slotView(S.save, sts.length);
+    const v = slotView(S.save, sts.length, !!H.showing);
+    const show = v.main === "show";
+    mainB.textContent = L(show ? "saveShow" : "save");
+    mainB.setAttribute("data-tip", L(show ? "saveShowTip" : "saveTip"));
     sendB.targets = sts.map((x) => ({ id: x.id, name: x.name, orientation: x.orient }));
     sendB.narrow = S.size === "narrow";
     sendB.compact = S.size === "narrow" && S.short;
     sendB.hidden = v.main !== "send";
-    mainB.hidden = v.main !== "save";
+    mainB.hidden = v.main === "send";
     $("#btnPick").hidden = !v.pick;
     saveB.hidden = !v.save;
     saveB.loading = v.busy;
@@ -3444,7 +3484,7 @@ export function mountStudio(H: StudioHost): StudioApi {
       }
       if (mod && e.key === "s") {
         e.preventDefault();
-        void save();
+        void primary();
         return;
       }
       if (inField || mod) return;
@@ -3459,7 +3499,7 @@ export function mountStudio(H: StudioHost): StudioApi {
         return;
       }
       if (onStage && e.key === "Enter") {
-        void save();
+        void primary();
         return;
       }
       if (!S.singleKeys) return;
@@ -3668,7 +3708,7 @@ export function mountStudio(H: StudioHost): StudioApi {
   $("#btnRedo").onclick = redo;
   $("#btnCancel").onclick = cancel;
   $("#btnSave").onclick = () => void save();
-  $("#btnSaveMain").onclick = () => void save();
+  $("#btnSaveMain").onclick = () => void primary();
   $("#btnPick").onclick = () => targetPicker($("#btnPick"));
   // the tip promises Alt+Down: the same chooser opens from the keyboard
   $("#btnPick").addEventListener("keydown", (e) => {

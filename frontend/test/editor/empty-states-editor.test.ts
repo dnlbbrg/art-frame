@@ -152,6 +152,8 @@ describe("I1 to I3: no picture to judge", () => {
     const css = readFileSync(join(__dirname, "../../src/editor/studio.css"), "utf8");
     expect(css).not.toMatch(/\.stage-err[^{]*\{[^}]*background/);
     expect(css).toMatch(/#app\.no-img \.console, #app\.no-img \.ground, [^{]*\.frame-box[^{]*\{ display: none; \}/);
+    // the header keeps no format, size, undo, redo or orphan divider for a picture that never opened
+    expect(css).toMatch(/#app\.no-img \.c-title :is\(\.fmt, \.src-size\), #app\.no-img \.undo-group, #app\.no-img \.tb-sep \{ display: none; \}/);
   });
 });
 

@@ -31,7 +31,7 @@ export class AfProgressLine extends AfElement {
         position: absolute;
         inset: 0 auto 0 0;
         width: 40%;
-        background: var(--af-strong);
+        background: var(--af-line-strong);
         animation: sweep var(--af-dur-shimmer) var(--af-ease-linear) infinite;
       }
       @keyframes sweep {

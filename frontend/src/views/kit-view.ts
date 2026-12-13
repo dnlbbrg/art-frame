@@ -367,15 +367,15 @@ export class AfKitView extends AfElement {
         <div class="choices" role="radiogroup" aria-label="Wand">
           ${["a", "b", "c"].map(
             (id) => html`<af-thumb radio ratio="3/4" label=${`Wand ${id}`} ?selected=${this.choice === id} @click=${() => (this.choice = id)}>
-              ${tile ? html`<af-image slot="media" thumb=${tile.thumb_url} avg-color=${tile.avg_color ?? ""} alt=""></af-image>` : nothing}
+              ${tile ? html`<af-image slot="media" thumb=${tile.thumb_url} avg-color=${tile.avg_color ?? ""} alt=""></af-image>` : html`<af-icon slot="media" name="frames"></af-icon>`}
               <span slot="caption">Wand ${id}</span><span slot="meta">Bereit</span>
             </af-thumb>`,
           )}
         </div>
         <div class="row">
-          <af-thumb pressed ?selected=${this.why} label="Gedrückt" ratio="1" @click=${() => (this.why = !this.why)}><span slot="caption">Als Schalter</span></af-thumb>
+          <af-thumb pressed ?selected=${this.why} label="Gedrückt" ratio="1" @click=${() => (this.why = !this.why)}><af-icon slot="media" name="frames"></af-icon><span slot="caption">Als Schalter</span></af-thumb>
           <af-thumb pressed bare label="Nur die Fläche" @click=${() => (this.why = !this.why)}><af-chip slot="media">Bare</af-chip></af-thumb>
-          <af-thumb disabled ratio="1" label="Gesperrt"><span slot="caption">Gesperrt</span></af-thumb>
+          <af-thumb disabled ratio="1" label="Gesperrt"><af-icon slot="media" name="library"></af-icon><span slot="caption">Gesperrt</span></af-thumb>
         </div>
         <div class="narrow" role="radiogroup" aria-label="Ziel">
           <af-list-item radio ?selected=${this.choice === "a"} @af-activate=${() => (this.choice = "a")}>Büro<span slot="meta">2 Rahmen</span></af-list-item>

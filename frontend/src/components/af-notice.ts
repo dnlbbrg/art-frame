@@ -3,12 +3,14 @@ import { property, state } from "lit/decorators.js";
 import { customElement } from "../define";
 import { AfElement, baseStyles, swatchStyles } from "../styles/base";
 import { SizeController } from "../data/layout";
+import type { HelpKey } from "../data/help";
+import "./af-help";
 
 export type NoticeTone = "danger" | "warning" | "neutral" | "ok";
 
 /**
  * Notice (tier notice): a lasting condition beside content. A status square in the tone,
- * the sentence, one detail line and, in the default slot, one small action (beside the sentence, under it when the
+ * the sentence, one detail line, a guide mark (the `help` property) that ends the sentence inline and, in the default slot, one small action (beside the sentence, under it when the
  * sentence would fall below `--af-wrap-basis`, and always on a phone). No fill, no border box. A rejection
  * (`rule`) draws a 2 px danger rule above it. Neither `af-banner` (app wide, a bar with a fill that pushes the
  * page down) nor `af-inline-error` (an error only, always with a retry) says this.
@@ -72,10 +74,6 @@ export class AfNotice extends AfElement {
       .action {
         flex: none;
       }
-      /* a help icon ending the row hangs by its inset: its glyph meets the edge the notice stands on */
-      ::slotted(af-help:last-child) {
-        margin-inline-end: var(--af-help-hang);
-      }
       /* without an action the row takes no room: the slot itself is a child, so :has(*) cannot tell, the slotchange does */
       .action[hidden] {
         display: none;
@@ -91,6 +89,8 @@ export class AfNotice extends AfElement {
   @property({ reflect: true }) tone: NoticeTone = "neutral";
   @property() text = "";
   @property() detail = "";
+  /** Guide topic: one help mark inline after the sentence's last word (never a loose item beside an action). */
+  @property() help: HelpKey | "" = "";
   /** A rejection: a 2 px danger rule above the notice. */
   @property({ type: Boolean, reflect: true }) rule = false;
   private readonly size = new SizeController(this);
@@ -102,7 +102,7 @@ export class AfNotice extends AfElement {
     return html`<span class="swatch" aria-hidden="true"></span>
       <div class="body">
         <div class="text" role=${this.tone === "danger" ? "alert" : "status"}>
-          <div class="sentence">${this.text}</div>
+          <div class="sentence">${this.text}${this.help ? html`  <af-help topic=${this.help}></af-help>` : nothing}</div>
           ${this.detail ? html`<div class="detail">${this.detail}</div>` : nothing}
         </div>
         <div class="action" ?hidden=${!this.hasAction}>

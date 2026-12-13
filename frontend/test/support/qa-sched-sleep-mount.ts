@@ -94,7 +94,8 @@ export async function type(ed: LitElement, field: Element, value: string): Promi
 }
 
 export const field = (ed: LitElement, label: string, index = 0): HTMLElement => qa(ed, `af-field[label="${label}"]`)[index]!;
-export const dayLabels = (ed: LitElement, win = 0): string[] => [...qa(ed, ".win")[win]!.querySelectorAll<HTMLElement>(".day[selected]")].map((d) => d.getAttribute("label")!);
+export const dayLabels = (ed: LitElement, win = 0): string[] =>
+  [...qa(ed, ".win")[win]!.querySelector("af-weekdays")!.shadowRoot!.querySelectorAll<HTMLElement>(".day[aria-pressed='true']")].map((d) => d.getAttribute("aria-label")!);
 export const footer = (ed: LitElement, label: string): HTMLElement => qa(ed, "[slot=footer] af-button").find((b) => b.textContent!.trim() === label)!;
 export const isOpen = (ed: LitElement): boolean => ed.hasAttribute("open") || (ed as unknown as { open: boolean }).open;
 export const lastPlan = (m: Mounted): SleepPlan => m.writes("plan_upsert").at(-1)!.payload.plan as SleepPlan;

@@ -113,9 +113,9 @@ export class AfSheet extends AfElement {
   /**
    * Bottom sheet height on narrow. Unset: as tall as the content (up to full), so a short form is
    * never cut while the screen above it is only scrim. `peek` stops at half height and is dragged
-   * up to full; `full` takes the whole height.
+   * up to full; `full` takes the whole height; `fit` keeps a sized dialog at its content height on narrow.
    */
-  @property({ reflect: true }) detent: "" | "peek" | "full" = "";
+  @property({ reflect: true }) detent: "" | "peek" | "fit" | "full" = "";
   /**
    * Step aside while something is carried out of the sheet onto the page under it (a picture dragged from the
    * wall's picker onto a frame): the panel leaves the screen and the scrim clears, the sheet stays open. Closed
@@ -545,7 +545,7 @@ export class AfSheet extends AfElement {
     const modal = mode !== "docked";
     const framed = this.framed;
     // A sized dialog is a full-height sheet on narrow, whatever detent the host set.
-    const full = mode === "bottom" && (this.detent === "full" || (framed && this.dialogSize !== "sm"));
+    const full = mode === "bottom" && (this.detent === "full" || (framed && this.dialogSize !== "sm" && this.detent !== "fit"));
     const fit = mode === "bottom" && !full && this.detent !== "peek";
     const b = this.box;
     const place = b ? `top:${b.top}px;left:${b.left}px;width:${b.width}px;height:${b.height}px;--_top:${this.bannerEdge}px;--_bt:${this.bannerStart}px` : nothing;

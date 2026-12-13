@@ -668,7 +668,7 @@ export class LibGrid extends AfElement {
           ? html`<div class="foot">
               <span class="words">
                 ${this.renderCropHint(hint, cell)}
-                ${chip ? html`<span class="chip frame ${this.trash && trashDaysLeft(image.trashed_at, this.now) < 7 ? "warn" : ""}" title=${chip.hint ?? nothing}>${this.miniFrame(this.chipFrames.get(image.id))}${chip.text}</span>` : nothing}
+                ${chip ? html`<span class="chip frame ${this.trash && trashDaysLeft(image.trashed_at, this.now) < 7 ? "warn" : ""}" title=${chip.hint ?? nothing}>${this.miniFrame(this.chipFrames.get(image.id))}<span class="name">${chip.text}</span></span>` : nothing}
               </span>
               ${image.protected
                 ? html`<af-tooltip text=${t("lib.protectedHint")} @click=${(e: MouseEvent) => this.onTileClick(e, item)}><span class="chip lock" role="img" aria-label=${t("lib.protectedHint")}><af-icon name="lock"></af-icon></span></af-tooltip>`

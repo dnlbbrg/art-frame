@@ -82,6 +82,8 @@ const sizeNote = (info: FrameEntry["info"], longest: number): string =>
 /** Container widths: two columns from WIDE, phone layout below NARROW. */
 const WIDE = 900;
 const NARROW = 600;
+/** Below this the bar has no room for the label of Bearbeiten: it is an icon button with the word as its name. */
+const COMPACT = 420;
 /** Largest stage unit in px (a landscape frame is then 636 px wide). */
 const STAGE_MAX_UNIT = 19;
 
@@ -232,6 +234,10 @@ export class AfFrameDetail extends AfElement {
         margin: 0 var(--af-space-1);
         background: var(--af-line);
       }
+      /* the help mark keeps the bar's gap on its far side too, so the "…" fill never touches it */
+      .control af-help {
+        margin-inline-end: var(--af-space-1);
+      }
       /* the position, when the frame's album gives one (Gen 1 frames without a list have none: the
          chevrons then sit together, no hole between them) */
       .pos.pending {
@@ -285,17 +291,22 @@ export class AfFrameDetail extends AfElement {
         background: none;
         box-shadow: none;
       }
-      .one .control .pick {
-        flex: 0 1 auto;
-        min-width: 0;
+      /* the labels never shrink: a button that cannot say its word turns icon only (see COMPACT) */
+      .one .control :is(.pick, .edit) {
+        flex: none;
+      }
+      /* the icon buttons carry their own padding: the hairlines need no margin of their own on a phone */
+      .one .control .sep {
+        margin: 0;
       }
       /* the position is the fact: it keeps its full width, the gap around it absorbs the rest */
       .one .pos {
         flex: 1 0 auto;
         min-width: max-content;
+        padding: 0;
       }
       /* no position (a Gen 1 frame without its list): the chevrons sit together at the end */
-      .one .control:not(:has(.pos)) .pick + .sep {
+      .one .control:not(:has(.pos)) :is(.pick, .edit) + .sep {
         margin-left: auto;
       }
       /* ------------------------------------------------------------ header */
@@ -389,11 +400,16 @@ export class AfFrameDetail extends AfElement {
       .one .mini {
         place-items: center start;
       }
+      /* the picture stands at the start: its mark does too */
+      .one .mini .mark {
+        right: auto;
+        left: var(--af-space-1);
+      }
       .mini .mark {
         position: absolute;
         top: var(--af-space-1);
-        /* on the box's corner: the last mini's mark meets the page's right edge */
-        right: 0;
+        /* inside the box's corner, one inset from both edges, so it sits on its picture and never floats beside it */
+        right: var(--af-space-1);
         width: var(--af-mark);
         height: var(--af-mark);
         background: var(--swatch);
@@ -923,11 +939,6 @@ export class AfFrameDetail extends AfElement {
           a.click();
         }
         break;
-      case "crop": {
-        const imageId = shownImageId(store.state.deliveries, entry.info.device_id);
-        if (imageId) emit(this, "af-navigate", studioHref(this.basePath, imageId, { for: [entry.info.device_id], tool: "crop", return: "frame" }));
-        break;
-      }
       case "shows":
         this.showsOpen = true;
         break;
@@ -1084,9 +1095,9 @@ export class AfFrameDetail extends AfElement {
       <div class="sec-head"><h2 class="section-heading">${t("frames.bat.detail")} <af-help topic="help.battery" about=${t("frames.bat.detail")}></af-help></h2></div>
       <div class="bat-figure">
         <span class="bat-pct ${tone === "ok" ? "" : tone}"><af-icon name=${batteryIcon(battery)} size="20"></af-icon>${formatPercent(battery)}</span>
-        <p class="bat-head ${isSoon(runtime) ? "soon" : ""}">${isSoon(runtime) ? html`<i class="sq soon"></i>${t("frames.bat.soon")} ` : nothing}${batteryHeadline(runtime, info.generation, now)} <af-help topic="help.battery.states"></af-help></p>
+        <p class="bat-head ${isSoon(runtime) ? "soon" : ""}">${isSoon(runtime) ? html`<i class="sq soon"></i>${t("frames.bat.soon")} ` : nothing}${batteryHeadline(runtime, info.generation, now)}</p>
         ${note ? html`<p class="bat-small">${note}</p>` : nothing}
-        ${small ? html`<p class="bat-small">${small} <af-help topic="help.battery.source"></af-help></p>` : nothing}
+        ${small ? html`<p class="bat-small">${small}</p>` : nothing}
       </div>
       <af-battery-chart .reply=${reply} .now=${now}></af-battery-chart>
       <af-battery-what-if .rows=${reply?.what_if ?? []} name=${info.name}></af-battery-what-if>
@@ -1128,7 +1139,7 @@ export class AfFrameDetail extends AfElement {
     const status = entry.status;
     const rows: TemplateResult[] = [];
     if (status?.online === false) {
-      rows.push(html`<af-notice tone="danger" text=${t("frames.notice.offline", { time: formatClock(status.observed_at) })} detail=${this.recheckCost()}>${this.renderRecheck()}<af-help topic="help.frame.offline"></af-help></af-notice>`);
+      rows.push(html`<af-notice tone="danger" text=${t("frames.notice.offline", { time: formatClock(status.observed_at) })} help="help.frame.offline" detail=${this.recheckCost()}>${this.renderRecheck()}</af-notice>`);
     } else if (showsBattery(entry) && typeof status?.battery === "number" && batteryLevel(status.battery) !== "ok") {
       rows.push(html`<af-notice class="low-battery" tone=${batteryLevel(status.battery) === "low" ? "danger" : "warning"} text=${t("frames.notice.lowBattery", { name: info.name })}></af-notice>`);
     }
@@ -1149,7 +1160,7 @@ export class AfFrameDetail extends AfElement {
     }
     // a lagging report on a frame that answers (an offline frame has its own notice and recheck)
     if (status?.reported && entry.reported_may_lag && status.online !== false) {
-      rows.push(html`<af-notice tone="neutral" text=${t("frame.mayLag.text")} detail=${this.recheckCost()}>${this.renderRecheck()}<af-help topic="help.frame.mayLag"></af-help></af-notice>`);
+      rows.push(html`<af-notice tone="neutral" text=${t("frame.mayLag.text")} help="help.frame.mayLag" detail=${this.recheckCost()}>${this.renderRecheck()}</af-notice>`);
     }
     const tickets = store.dockDeliveries().filter((d) => d.device_id === info.device_id);
     // the most urgent delivery in full, the rest behind the page's one expand control (af-disclosure)
@@ -1220,7 +1231,9 @@ export class AfFrameDetail extends AfElement {
     const info = entry.info;
     const canPick = offers(info, "upload");
     const canStep = offers(info, "next_previous");
-    if (!canPick && !canStep && items.length === 0) return nothing;
+    // the library copy of what the frame shows (an app picture included), else the last delivery shown
+    const editId = entry.current_image_id ?? shownImageId(this.store.value.state.deliveries, info.device_id);
+    if (!canPick && !canStep && !editId && items.length === 0) return nothing;
     const offline = entry.status?.online === false;
     const pos = this.album.status === "ready" ? albumPosition(this.album.entries) : null;
     // while the list loads the position keeps its place, so the bar does not grow under the pointer.
@@ -1228,6 +1241,7 @@ export class AfFrameDetail extends AfElement {
     const held = !pos && this.album.status === "loading" && offers(info, "album_list") && !this.store.value.state.appAuthFailed;
     const budget = this.store.value.budgetExhausted();
     const parts: TemplateResult[] = [];
+    const compact = this.width > 0 && this.width < COMPACT;
     // the never-reported state carries the one send button beside the frame
     if (canPick && !(neverReported(entry) && !offline)) {
       parts.push(html`<af-button
@@ -1243,6 +1257,15 @@ export class AfFrameDetail extends AfElement {
         >${t(this.width > 0 && this.width < NARROW ? "frames.control.pickShort" : "frame.pickImage")}</af-button
       >`);
     }
+    if (editId) {
+      const go = () => emit(this, "af-navigate", studioHref(this.basePath, editId, { for: [info.device_id], return: "frame" }));
+      parts.push(compact ? html`<af-icon-button class="edit" icon="edit" label=${t("frames.control.edit")} @click=${go}></af-icon-button>` : html`<af-button
+        class="edit"
+        icon="edit"
+        @click=${go}
+        >${t("frames.control.edit")}</af-button
+      >`);
+    }
     if (canStep) {
       const off = offline || this.busy !== "";
       parts.push(html`${parts.length ? html`<span class="sep"></span>` : nothing}
@@ -1253,7 +1276,7 @@ export class AfFrameDetail extends AfElement {
             ? html`<span class="pos pending" aria-hidden="true">${t(this.width < NARROW ? "frames.control.positionShort" : "frames.control.position", { n: formatNumber(1), of: formatNumber(1) })}</span>`
             : nothing}
         <af-icon-button icon="next" label=${t("frames.next")} ?disabled=${off} @click=${() => void this.command("next")}></af-icon-button>
-        <af-help topic="help.frame.nextPrevious"></af-help>`);
+        ${this.width > 0 && this.width < NARROW ? nothing : html`<af-help topic="help.frame.nextPrevious"></af-help>`}`);
     }
     if (items.length) {
       parts.push(html`${parts.length ? html`<span class="sep"></span>` : nothing}
@@ -1378,7 +1401,6 @@ export class AfFrameDetail extends AfElement {
     const items: MenuItem[] = [];
     if (offers(info, "upload")) items.push({ id: "temporary", label: t("frames.menu.temporary"), icon: "timer" });
     if (rotation) items.push({ id: "rotation", label: rotation.enabled ? t("frames.menu.pause") : t("frames.menu.resume"), icon: rotation.enabled ? "pause" : "play" });
-    if (shownImageId(store.state.deliveries, info.device_id)) items.push({ id: "crop", label: t("frames.menu.crop"), icon: "edit" });
     if (entry.current_url) items.push({ id: "download", label: t("frames.menu.download"), icon: "download" });
     if (isAdmin) items.push({ id: "shows", label: t("shows.menu"), icon: "schedules" });
     if (isAdmin) items.push({ id: "settings", label: t("frames.menu.settings"), icon: "settings" });

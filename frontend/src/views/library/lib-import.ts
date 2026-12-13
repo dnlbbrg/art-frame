@@ -369,17 +369,17 @@ export class LibImport extends AfElement {
     const images = this.images();
     const allOn = images.length > 0 && images.every((i) => this.isPicked(i.media_content_id));
     const target = this.albums.find((a) => a.id === this.target);
-    return html`<af-dialog size=${statement ? "lg" : "xl"} ?open=${this.open} heading=${t("lib.import.title")} @af-close=${() => emit(this, "lib-close")}>
+    return html`<af-dialog size=${statement ? "lg" : "xl"} detent=${statement ? "fit" : ""} ?open=${this.open} heading=${t("lib.import.title")} @af-close=${() => emit(this, "lib-close")}>
       <af-help slot="header-actions" topic="help.library.import" about=${t("lib.import.title")}></af-help>
-      <nav class="crumbs" aria-label=${t("lib.import.path")}>
+      ${statement && this.stack.length <= 1 && !this.node?.children?.length ? nothing : html`<nav class="crumbs" aria-label=${t("lib.import.path")}>
         ${this.stack.map((c, i) => {
           const last = i === this.stack.length - 1;
           return html`${i ? html`<span class="sep" aria-hidden="true">/</span>` : nothing}${last ? html`<span class="here" aria-current="page">${c.title}</span>` : html`<af-button variant="link" @click=${() => this.goto(i)}>${c.title}</af-button>`}`;
         })}
         ${images.length ? html`<af-button class="all" variant="quiet" size="sm" @click=${() => this.toggleAll()}>${allOn ? t("lib.import.noneInFolder") : t("lib.import.allInFolder")}</af-button>` : nothing}
-      </nav>
+      </nav>`}
       ${this.renderBody()}
-      <div slot="footer" class="target">
+      ${statement ? nothing : html`<div slot="footer" class="target">
         <span>${t("lib.import.into")}</span>
         <af-menu .items=${this.albumItems()} label=${t("lib.import.into")} @af-select=${(e: CustomEvent<{ id: string }>) => (this.target = e.detail.id)}>
           <af-button slot="trigger" variant="quiet" icon="album" trailing-icon="chevron-down">${target?.name ?? t("lib.import.noAlbum")}</af-button>
@@ -388,7 +388,7 @@ export class LibImport extends AfElement {
       ${this.picked.length ? nothing : html`<span slot="footer" class="pick-hint">${t("lib.import.pickHint")}</span>`}
       <af-button slot="footer" class="confirm" variant="primary" ?disabled=${this.picked.length === 0} disabled-reason=${t("lib.import.pickHint")} @click=${() => emit(this, "lib-import", { items: this.picked, albumId: this.target || null })}>
         ${this.picked.length ? t("lib.import.confirm", { n: this.picked.length }) : t("lib.import.confirmNone")}
-      </af-button>
+      </af-button>`}
     </af-dialog>`;
   }
 }

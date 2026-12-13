@@ -170,11 +170,12 @@ describe("sleep section", () => {
     expect(suggestNight(store.state.frames, store.state.rotations, store.state.places)).toBeNull();
     const sleep = sleepOf(view);
     expect(q(sleep, ".suggest")).toBeNull();
-    expect(qa(sleep, "af-empty af-button").map((b) => b.textContent!.trim())).toEqual(["Nachtruhe anlegen"]);
-    expect(qa(sleep, ".more af-button").map((b) => [b.textContent!.trim(), b.getAttribute("variant"), b.getAttribute("size")])).toEqual([
-      ["Andere Zeit wählen", "link", "md"],
-      ["Abwesend", "link", "md"],
+    expect(qa(sleep, "af-empty af-button").map((b) => [b.textContent!.trim(), b.getAttribute("variant")])).toEqual([
+      ["Nachtruhe anlegen", "secondary"],
+      ["Andere Zeit wählen", "quiet"],
+      ["Abwesend", "quiet"],
     ]);
+    expect(qa(sleep, ".more"), "the alternatives sit in the action group, not alone below it").toHaveLength(0);
   });
 
   it("names the figure when the night would skip changes", async () => {

@@ -99,14 +99,13 @@ describe("schedule editor", () => {
     const { el } = await editor();
     q<HTMLElement>(el, "af-segmented[label='Art']")!.dispatchEvent(new CustomEvent("af-change", { detail: "windows" }));
     await settle(el);
-    const days = q<HTMLElement & { values: string[]; options: unknown[] }>(el, ".win af-segmented[multiple]")!;
-    expect(days.options).toHaveLength(7);
-    expect((days.options as { ariaLabel?: string }[]).map((o) => o.ariaLabel)).toEqual(["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]);
-    expect(days.shadowRoot!.querySelector("button")!.getAttribute("aria-label")).toBe("Montag");
-    expect(days.values).toContain("0");
-    days.dispatchEvent(new CustomEvent("af-change", { detail: days.values.filter((d) => d !== "0"), bubbles: true, composed: true }));
+    const days = q<HTMLElement & { days: number[] }>(el, ".win af-weekdays")!;
+    const buttons = [...days.shadowRoot!.querySelectorAll("button")];
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]);
+    expect(days.days).toContain(0);
+    buttons[0]!.click();
     await settle(el);
-    expect(q<HTMLElement & { values: string[] }>(el, ".win af-segmented[multiple]")!.values).not.toContain("0");
+    expect(q<HTMLElement & { days: number[] }>(el, ".win af-weekdays")!.days).not.toContain(0);
     el.remove();
   });
 

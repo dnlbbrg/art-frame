@@ -76,7 +76,7 @@ const SLEEP_STRINGS: Record<string, [de: string, en: string]> = {
     "Die eigene Diashow des Rahmens bleibt unberührt, auch wenn du sie in der SwitchBot-App eingestellt hast.",
     "The frame's own slideshow and slideshows set in the SwitchBot app are not touched.",
   ],
-  "sched.sleep.schedules": ["Diashows", "Slideshows"],
+  "sched.sleep.schedules": ["Deine Diashows", "Your slideshows"],
   "sched.sleep.sleepTitle": ["Ruhezeiten", "Sleep times"],
   "sched.sleep.addSleep": ["Ruhezeit anlegen", "Add sleep time"],
   "sched.sleep.planFrom": ["ab {time}", "from {time}"],
@@ -170,7 +170,7 @@ const SLEEP_STRINGS: Record<string, [de: string, en: string]> = {
   "sched.sleep.toggleFailed": ["Die Ruhezeit konnte nicht umgeschaltet werden.", "The sleep time could not be switched."],
   "sched.sleep.deleteFailed": ["Die Ruhezeit konnte nicht gelöscht werden.", "The sleep time could not be deleted."],
   "sched.sleep.yamlShow": ["Beispiel ansehen", "Show example"],
-  "sched.sleep.emptyTitle": ["Noch keine Ruhezeiten", "No sleep times yet"],
+  "sched.sleep.emptyTitle": ["Noch keine Ruhezeiten.", "No sleep times yet."],
   "sched.sleep.emptySuggest": [
     "Eine Nachtruhe von 22:00 bis 7:00 würde bei deinen Diashows {skipped} von {planned} geplanten Wechseln pro Woche auslassen.",
     "A night rest from 22:00 to 7:00 would skip {skipped} of {planned} planned changes a week with your slideshows.",

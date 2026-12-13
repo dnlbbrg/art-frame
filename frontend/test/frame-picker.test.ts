@@ -364,7 +364,8 @@ describe("empty picker: upload in place (DIALOGS-4)", () => {
     const r = await rig("wide", { empty: true });
     const p = await picker(r);
     const album = r.store.state.albums[0]!;
-    $(p, "af-filter-register")!.dispatchEvent(new CustomEvent("af-change", { detail: album.id }));
+    // the register is hidden while the whole library is empty: the album state is set directly
+    (p as unknown as { album: string }).album = album.id;
     await settle(p, 10);
     const u = upload(p)!;
     expect(u.getAttribute("headline")).toBe(`Noch nichts in ${album.name}`);

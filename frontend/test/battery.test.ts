@@ -55,6 +55,8 @@ describe("battery copy: sentences", () => {
     const r = rt({ days: 73, low: 64.7, high: 86.2 });
     expect(plain(headline(r, 1, NOW))).toBe("Reicht etwa bis Mitte Februar 2027, 2 bis 3 Monate.");
     expect(plain(short(r, 1))).toBe("noch 2 bis 3 Monate");
+    // the span never breaks across lines: only the comma and the words between the parts are plain spaces
+    expect(headline(r, 1, NOW)).toContain(`2${NB}bis${NB}3${NB}Monate`);
     setLanguage("en");
     expect(plain(headline(r, 1, NOW))).toBe("Lasts until about mid February 2027, 2 to 3 months.");
     expect(plain(short(r, 1))).toBe("2 to 3 months left");

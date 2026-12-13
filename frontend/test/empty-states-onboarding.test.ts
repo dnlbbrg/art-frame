@@ -85,9 +85,9 @@ describe("empty states onboarding: frames", () => {
     const h1 = root(el).querySelector("h1")!;
     expect(h1.textContent).toBe("Deine 4 Rahmen sind da");
     expect(h1.textContent).not.toContain(" ");
-    // no lead sentence: the step's docs link closes the intro on a line of its own
-    expect(root(el).querySelector(".intro .lead:not(.closing)")).toBeNull();
-    expect(root(el).querySelector(".intro p.lead.closing > af-help[text]")).not.toBeNull();
+    // one lead sentence, the step's docs link follows it inline in the same type, no mini-heading list
+    expect(root(el).querySelector(".intro p.lead > af-help[text]")).not.toBeNull();
+    expect(root(el).querySelector(".intro .tips, .intro dl")).toBeNull();
     const next = root(el).querySelector(".foot .next")!;
     expect(next.textContent?.trim()).toBe("Weiter zur Wand");
     expect(next.getAttribute("variant")).toBe("primary");

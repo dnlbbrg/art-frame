@@ -97,8 +97,10 @@ af-icon.i.s22, svg.i.s22 { width: calc(var(--af-icon-size) + var(--af-space-0));
 .fit-bg[hidden] { display: none; }
 .fit-bg canvas { position: absolute; inset: -12%; width: 124%; height: 124%; }
 .fit-bg canvas[hidden] { display: none; }
-.proof { position: absolute; pointer-events: none; image-rendering: pixelated; image-rendering: crisp-edges; opacity: 0; transition: opacity var(--af-dur-image) var(--af-ease-std); }
+.proof { position: absolute; pointer-events: none; opacity: 0; transition: opacity var(--af-dur-image) var(--af-ease-std); }
 .proof.on { opacity: 1; }
+/* the quarter-scale proof is upscaled and above 100 % the dots are shown 1:1: never smooth those */
+.proof.inspect { image-rendering: pixelated; image-rendering: crisp-edges; }
 .proof.computing { animation: proof-pulse var(--af-dur-shimmer) var(--af-ease-linear) infinite; }
 @keyframes proof-pulse { 50% { filter: brightness(1.08); } }
 @media (prefers-reduced-motion: reduce) { .proof.computing { animation: none; } }
@@ -289,7 +291,10 @@ af-icon.i.s22, svg.i.s22 { width: var(--c-item-icon); height: var(--c-item-icon)
 #app[data-size="narrow"] .topbar { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--af-space-1); }
 #app[data-size="narrow"] .tb-m { justify-content: flex-start; gap: var(--af-space-2); }
 #app[data-size="narrow"] .tb-r { gap: 0; }
-#app[data-size="narrow"] .c-title { flex-direction: column; align-items: flex-start; gap: 0; padding: 0; }
+#app[data-size="narrow"] .c-title { display: grid; grid-template-columns: minmax(0, auto) auto; align-items: center; column-gap: var(--af-space-1); padding: 0; } /* the help mark stays on the title line, the format sits under it */
+#app[data-size="narrow"] .c-title .title { grid-area: 1 / 1; }
+#app[data-size="narrow"] .c-title af-help { grid-area: 1 / 2; }
+#app[data-size="narrow"] .c-title .fmt { grid-area: 2 / 1 / 2 / 3; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #app[data-size="narrow"] .c-title .title { font: var(--af-type-title); max-width: 100%; }
 #app[data-size="narrow"] .c-title .src-size { display: none; }
 
@@ -496,6 +501,8 @@ af-empty { padding-inline: var(--af-edge); }
 #app.loading #actions .c-send, #app.loading #btnPick, #app.loading .handles, #app.loading .overlay, #app.loading .rulers { display: none; }
 #app.no-img .c-hl, #app.no-img .c-act, #app.no-img .c-ctl, #app.no-img .c-vl, #app.no-img #cItemsBar { visibility: hidden; }
 #app.no-img #actions { display: none; }
+/* nothing to measure or undo either: no format and size, no undo and redo, no divider before the hidden actions */
+#app.no-img .c-title :is(.fmt, .src-size), #app.no-img .undo-group, #app.no-img .tb-sep { display: none; }
 #app.no-img #viewCtl, #app.no-img #cTools { opacity: var(--af-disabled-opacity); pointer-events: none; }
 
 /* ───────── Popovers: target picker, resolution, tip ───────── */

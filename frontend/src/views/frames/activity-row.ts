@@ -2,7 +2,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { customElement } from "../../define";
 import { FINAL_PHASES, type DeliveryEntry } from "../../api/contract";
-import { phaseLabel, phaseSwatch, phaseText, phaseTextColor, SEGMENTS, segmentOf, segmentsFor } from "../../data/delivery";
+import { phaseLabel, phaseSwatch, phaseText, SEGMENTS, segmentOf, segmentsFor } from "../../data/delivery";
 import { errorMessage, StoreController } from "../../data/store";
 import { formatClock, formatNumber, UNIT_GAP, t } from "../../i18n";
 import { AfElement, baseStyles, swatchStyles } from "../../styles/base";
@@ -11,6 +11,7 @@ import "../../components/af-delivery-progress";
 import "../../components/af-help";
 import { deliveryHelp } from "../../data/delivery-help";
 import "../../components/af-list-item";
+import "../../components/af-notice";
 import type { AfListItem } from "../../components/af-list-item";
 import "../../components/af-image";
 import { canResend, durationText, phaseSpans, sourceLabel, type PhaseSpan } from "./logic";
@@ -138,7 +139,7 @@ export class AfActivityRow extends AfElement {
         color: var(--af-text-3);
       }
       .cols .ends {
-        color: var(--swatch-text, var(--af-text));
+        color: var(--af-text);
         font-weight: var(--af-weight-strong);
       }
       /* too narrow for four columns of words: the bar keeps its columns, the times read as one line */
@@ -162,9 +163,6 @@ export class AfActivityRow extends AfElement {
         font: var(--af-type-ui);
         color: var(--af-text-2);
         margin: 0;
-      }
-      .reason.error {
-        color: var(--af-danger-text);
       }
       .steps {
         margin: var(--af-space-2) 0 0;
@@ -220,7 +218,7 @@ export class AfActivityRow extends AfElement {
       <af-delivery-progress no-labels .delivery=${d}></af-delivery-progress>
       <div class="cols">
         ${cols.map(
-          (c) => html`<span class=${c.result ? "ends" : ""} style=${c.result ? `--swatch-text:${phaseTextColor(d.phase)}` : ""}
+          (c) => html`<span class=${c.result ? "ends" : ""}
             >${c.label}${c.seconds !== null ? html` <b>${seconds(c.seconds)}</b>` : nothing}${c.sub.map(
               (s) => html` <span class="sub">${t(`phase.${s.id}.label`)} ${seconds(s.seconds)}</span>`,
             )}</span
@@ -244,7 +242,10 @@ export class AfActivityRow extends AfElement {
       nowMs: Date.now(),
       clock: formatClock,
     });
-    return html`<p class="reason ${d.phase === "failed" ? "error" : ""}">${text} <af-help topic=${deliveryHelp(d.phase, d.error)}></af-help></p>`;
+    const help = html`<af-help topic=${deliveryHelp(d.phase, d.error)}></af-help>`;
+    // a failure is the one real error: the shared notice carries the danger marker, its sentence stays in the text token
+    if (d.phase === "failed") return html`<af-notice class="reason error" tone="danger" text=${text}>${help}</af-notice>`;
+    return html`<p class="reason">${text} ${help}</p>`;
   }
 
   override render(): TemplateResult | typeof nothing {
@@ -263,9 +264,9 @@ export class AfActivityRow extends AfElement {
     const barNamesPhase = expanded && live && d.phase !== "queued";
     const thumb = html`<span slot="leading" class="thumb"><af-image src=${d.image_thumb_url ?? ""} avg-color=${d.image_avg_color ?? ""} alt="" eager></af-image></span>`;
     const title = html`<span class="title ${d.image_title ? "" : "plain"}">${d.image_title ?? t("common.untitled")}</span>`;
-    const facts = [time, duration, this.compact ? "" : source].filter(Boolean).join(", ");
+    const facts = [time, this.compact ? "" : source, duration].filter(Boolean).join(" · ");
     const meta = html`<span slot="meta">
-      ${barNamesPhase ? nothing : html`<span class="status" style="--swatch:${phaseSwatch(d)};color:${phaseTextColor(d.phase)}"><span class="swatch"></span><span>${result}</span></span>`}
+      ${barNamesPhase ? nothing : html`<span class="status" style="--swatch:${phaseSwatch(d)}"><span class="swatch"></span><span>${result}</span></span>`}
       ${frame && !this.compact ? html`<span class="line">${frame}</span>` : nothing}
       <span class="line">${facts}</span>
     </span>`;

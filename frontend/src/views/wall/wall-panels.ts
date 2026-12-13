@@ -189,7 +189,7 @@ export class AfWallFrameDetail extends AfElement {
         ></af-frame>
       </div>
       <af-frame-label class="state" device-id=${info.device_id}></af-frame-label>
-      ${delivery ? html`<af-ticket narrow static .delivery=${delivery}></af-ticket>` : nothing}
+      ${delivery ? html`<af-ticket narrow static no-status .delivery=${delivery}></af-ticket>` : nothing}
       ${online === false && entry.status
         ? html`<af-notice tone="danger" text=${t("wall.offlineNote", { frame: info.name, time: formatClock(offlineSince(entry.status)) })}></af-notice>`
         : nothing}

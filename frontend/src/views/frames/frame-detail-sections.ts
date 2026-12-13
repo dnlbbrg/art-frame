@@ -29,9 +29,6 @@ export const frameDetailSectionStyles = css`
     color: var(--af-danger-text);
   }
   .bat-head {
-    display: flex;
-    align-items: baseline;
-    gap: var(--af-space-2);
     margin: 0;
     font: var(--af-type-body);
     text-wrap: pretty;
@@ -54,7 +51,6 @@ export const frameDetailSectionStyles = css`
   .sq.soon {
     --swatch: var(--af-warning);
     outline: var(--af-line-w) solid var(--af-warning-edge);
-    align-self: center;
   }
   .row-chev {
     color: var(--af-text-2);
@@ -70,18 +66,18 @@ export const frameDetailSectionStyles = css`
   .rows {
     display: block;
   }
+  /* the control, then its caption under it, on every width */
   .orient-row {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--af-space-3) var(--af-space-5);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--af-space-3);
   }
   .orient-row af-segmented {
     flex: 0 0 auto;
     min-width: var(--af-toolbar-field-w);
   }
   .orient-help {
-    flex: 1 1 var(--af-wrap-basis);
     margin: 0;
     font: var(--af-type-meta);
     color: var(--af-text-2);

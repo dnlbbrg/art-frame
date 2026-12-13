@@ -25,7 +25,7 @@ import { AfElement, emit, swatchStyles } from "../../styles/base";
 import { TOOLBAR_EVENT, toolbarSignature, type ToolbarSpec } from "../mobile/chrome";
 import { animate, DUR, EASE, SCALE, SHIFT } from "../../styles/motion";
 import { schedulesViewStyles } from "./schedules-view-styles";
-import { joinNames, summary, timeLabel, untilNewDaySpelled, whenPhrase } from "./describe";
+import { joinNames, placeLine, summary, timeLabel, untilNewDaySpelled, whenPhrase } from "./describe";
 import { type EditorDeps } from "./editor";
 import "./editor";
 import { showsSentence } from "../frames/shows-logic";
@@ -296,9 +296,8 @@ export class AfViewSchedules extends AfElement {
 
   /** One notice of a row. Narrow, the action stands under the sentence at full width, never squeezed beside it. */
   private notice(tone: "danger" | "warning", text: string, action: ((block: boolean) => TemplateResult) | null, help: HelpKey = "help.schedules.paused"): TemplateResult {
-    const guide = html`<af-help topic=${help}></af-help>`;
-    if (this.size.value !== "narrow") return html`<af-notice tone=${tone} text=${text}>${action ? action(false) : nothing}${guide}</af-notice>`;
-    return html`<af-notice tone=${tone} text=${text}>${guide}</af-notice>${action ? html`<div class="note-action">${action(true)}</div>` : nothing}`;
+    if (this.size.value !== "narrow") return html`<af-notice tone=${tone} text=${text} help=${help}>${action ? action(false) : nothing}</af-notice>`;
+    return html`<af-notice tone=${tone} text=${text} help=${help}></af-notice>${action ? html`<div class="note-action">${action(true)}</div>` : nothing}`;
   }
 
   /** Problems a row reports under its summary: one notice each, in the tone of the state. */
@@ -343,7 +342,7 @@ export class AfViewSchedules extends AfElement {
     const admin = s.state.isAdmin;
     const album = this.album(r.album_id);
     const { text: run, cls: runCls } = this.when(r);
-    const targets = this.names(r).join(", ");
+    const targets = placeLine(r, this.names(r));
     const notes = this.notes(r);
     return html`<div class="row ${r.enabled ? "" : "off"}" data-id=${r.id} role="listitem">
       <af-list-item class="main" ?selected=${this.selected === r.id} @af-activate=${() => (admin ? this.go(`/schedules/${r.id}`) : (this.selected = r.id))}>
@@ -351,7 +350,8 @@ export class AfViewSchedules extends AfElement {
         <b>${r.name || album?.name || t("sched.row.noAlbum")}</b>
         <span slot="meta" class="lines">
           <span class="sum">${r.source === "albums" && r.mode !== "static" ? summary(r, album?.name ?? "") : showsSentence(r, s.state.albums, false)}</span>
-          <span class="targets">${targets}<span class="run-inline ${runCls}">: ${run}</span></span>
+          <span class="targets">${targets}</span>
+          <span class="run-inline ${runCls}">${run}</span>
           ${this.neverNote(r)}
         </span>
       </af-list-item>
@@ -551,12 +551,8 @@ export class AfViewSchedules extends AfElement {
     const store = this.store.value;
     const { rotations, isAdmin } = store.state;
     const now = new Date(this.tick);
-    if (store.budgetExhausted()) {
-      return html`<af-empty tier="section" headline=${t("sched.exhausted.text", { left: untilNewDaySpelled(now) })}>
-        ${isAdmin ? html`<af-button variant="link" trailing-icon="external" href=${OPTIONS_URL}>${t("sched.exhausted.action")}</af-button>` : nothing}
-        <af-help slot="help" text topic="help.repair.budgetExhausted" about=${t("term.budgetExhausted")}></af-help>
-      </af-empty>`;
-    }
+    // a spent budget is said once, by the banner above the page; the rows say "Pausiert bis 0:00" themselves
+    if (store.budgetExhausted()) return nothing;
     if (rotations.every((r) => !r.enabled)) {
       return html`<af-empty tier="section" headline=${t("sched.allPaused.text")}>
         ${isAdmin ? html`<af-button variant="primary" icon="play" ?block=${this.size.value === "narrow"} @click=${() => void this.resumeAll()}>${t("sched.allPaused.action")}</af-button>` : nothing}
@@ -645,7 +641,7 @@ export class AfViewSchedules extends AfElement {
     const fact = booting || this.noMoreToday(new Date(this.tick)) ? "" : this.fact();
     const body = booting
       ? this.renderSkeleton()
-      : html`<af-sleep-section .now=${new Date(this.tick)} ?suggested=${this.suggesting}>
+      : html`<af-sleep-section .now=${new Date(this.tick)} ?suggested=${this.suggesting} ?announced=${!!this.noMoreToday(new Date(this.tick))}>
           <section slot="schedules">
             ${state.rotations.length > 0
               ? html`<div class="sub-head">
@@ -656,7 +652,7 @@ export class AfViewSchedules extends AfElement {
             ${this.renderList()}
           </section>
         </af-sleep-section>`;
-    return html`<af-page-header heading=${t("sched.title")} fact=${narrow ? "" : fact}><af-help topic="help.schedules" about=${t("sched.title")}></af-help></af-page-header>${body} ${state.isAdmin && !booting ? this.renderEditor() : nothing}`;
+    return html`<af-page-header heading=${t("sched.title")} fact=${narrow ? "" : fact}><af-help slot="help" topic="help.schedules" about=${t("sched.title")}></af-help></af-page-header>${body} ${state.isAdmin && !booting ? this.renderEditor() : nothing}`;
   }
 }
 

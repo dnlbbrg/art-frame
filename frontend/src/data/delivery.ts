@@ -281,8 +281,6 @@ export function phaseSwatch(d: DeliveryEntry): string {
       return "var(--af-sending)";
     case "shown":
       return "var(--af-success)";
-    case "replaced":
-      return "var(--af-accent)";
     case "failed":
       return "var(--af-danger)";
     case "unconfirmed":
@@ -291,22 +289,6 @@ export function phaseSwatch(d: DeliveryEntry): string {
       return "var(--af-line-strong)";
     default:
       return "var(--af-text-3)";
-  }
-}
-
-/** Phase text colour: status colours only through their text tokens. */
-export function phaseTextColor(phase: DeliveryPhase): string {
-  switch (phase) {
-    case "confirming":
-      return "var(--af-sending-text)";
-    case "shown":
-      return "var(--af-success-text)";
-    case "failed":
-      return "var(--af-danger-text)";
-    case "uploading":
-      return "var(--af-sending-text)";
-    default:
-      return "var(--af-text-2)";
   }
 }
 

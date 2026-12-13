@@ -30,4 +30,10 @@ describe("library view styles", () => {
     expect(css()).toMatch(/grid-template-columns: var\(--af-rail\) minmax\(0, 1fr\)/);
     expect(css()).toMatch(/\.selbar \{[^{}]*height: var\(--af-toolbar-h\)/);
   });
+
+  it("lets the wide selection bar grow to its labels and never shrinks its actions", () => {
+    expect(css()).toMatch(/\.selbar \{[^{}]*width: max-content/);
+    expect(css()).toMatch(/\.selbar \{[^{}]*max-width: calc\(100vw - 2 \* var\(--af-space-6\)\)/);
+    expect(css()).toMatch(/\.selbar af-button \{[^{}]*flex: none/);
+  });
 });

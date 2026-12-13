@@ -72,7 +72,10 @@ describe("empty-states-activity", () => {
     expect(attr(button, "variant")).toBe("primary");
     button.click();
     expect(navigated).toEqual(["/frames"]);
-    expect(empty.querySelector("[slot=after]")?.textContent).toBe("Die Bilder, die SwitchBot zuletzt gemeldet hat. Noch keines kam über Art Frame Studio.");
+    // the frames start on one line over equal stages, so the names share a baseline whatever the title lines below
+    const css = (customElements.get("af-view-activity") as unknown as { styles: Array<{ cssText: string }> }).styles.map((x) => x.cssText).join("\n");
+    expect(css).toMatch(/\.showing \{[^}]*align-items: flex-start/);
+    expect(empty.querySelector("[slot=after]")?.textContent).toBe("Hier siehst du die Bilder, die SwitchBot zuletzt gemeldet hat. Noch keines kam über Art Frame Studio.");
     const list = empty.querySelector("ul[slot=object].showing")!;
     expect(attr(list, "aria-label")).toBe(`Deine ${frames.length} Rahmen zeigen gerade`);
     const drawn = [...list.querySelectorAll("af-frame")];

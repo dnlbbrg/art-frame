@@ -173,7 +173,11 @@ export class AfField extends AfElement {
   }
 }
 
-/** Switch: 36 x 20 track, 16 px thumb, label on the left, the whole row is the hit area. */
+/**
+ * Switch: a 40 x 24 square-cornered track (never a pill) with one round 18 px thumb on a 3 px inset, label on the
+ * left, the whole row is the hit area. Off: a filled neutral track; on: the accent track. The thumb is the same
+ * white disc in both states and moves by transform only; the track sits at the row's right edge, first line.
+ */
 @customElement("af-switch")
 export class AfSwitch extends AfElement {
   static override styles = [
@@ -183,10 +187,11 @@ export class AfSwitch extends AfElement {
         display: block;
       }
       button {
-        display: flex;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
-        justify-content: space-between;
-        gap: var(--af-space-4);
+        align-content: center;
+        column-gap: var(--af-space-4);
         width: 100%;
         min-height: var(--af-control-h);
         padding: 0;
@@ -198,45 +203,59 @@ export class AfSwitch extends AfElement {
         text-align: left;
         cursor: pointer;
       }
-      @media (hover: hover) {
-        button:hover:not([aria-disabled="true"]) .track {
-          background-color: var(--af-text-2);
-        }
-        button[aria-checked="true"]:hover:not([aria-disabled="true"]) .track {
-          background-color: var(--af-switch-on);
+      @media (pointer: coarse) {
+        button {
+          min-height: var(--af-target-min);
         }
       }
       .desc {
-        display: block;
+        grid-column: 1;
         color: var(--af-text-2);
         font: var(--af-type-meta);
       }
       .track {
         position: relative;
-        flex: none;
-        width: var(--af-control-h);
-        height: var(--af-icon-size);
-        /* square-cornered like every other control, never a pill (Look v3); only the thumb is round */
-        border-radius: var(--af-radius-sm);
-        background: var(--af-line-strong);
+        grid-column: 2;
+        grid-row: 1;
+        justify-self: end;
+        width: var(--af-switch-w);
+        height: var(--af-switch-h);
+        /* square-cornered like every other control, never a pill (Look v3) */
+        border-radius: var(--af-radius-md);
+        background-color: var(--af-switch-off);
         transition: var(--af-state-transition);
       }
       .thumb {
         position: absolute;
-        top: var(--af-space-0);
-        left: var(--af-space-0);
-        width: var(--af-icon-sm);
-        height: var(--af-icon-sm);
+        top: var(--af-switch-inset);
+        left: var(--af-switch-inset);
+        width: calc(var(--af-switch-h) - 2 * var(--af-switch-inset));
+        height: calc(var(--af-switch-h) - 2 * var(--af-switch-inset));
         border-radius: var(--af-radius-round);
-        background: var(--af-surface-raised);
-        box-shadow: var(--af-shadow-rest);
-        transition: transform var(--af-dur-fast) var(--af-ease-std);
+        background-color: var(--af-switch-thumb);
+        box-shadow: var(--af-shadow-switch-thumb);
+        transition: transform var(--af-dur-base) var(--af-ease-out);
       }
       button[aria-checked="true"] .track {
-        background: var(--af-switch-on);
+        background-color: var(--af-switch-on);
       }
       button[aria-checked="true"] .thumb {
-        transform: translateX(var(--af-icon-sm));
+        transform: translateX(calc(var(--af-switch-w) - var(--af-switch-h)));
+      }
+      @media (hover: hover) {
+        button:hover:not([aria-disabled="true"]) .track {
+          background-color: var(--af-switch-off-hover);
+        }
+        button[aria-checked="true"]:hover:not([aria-disabled="true"]) .track {
+          background-color: var(--af-switch-on-hover);
+        }
+      }
+      /* pressed: the thumb settles a touch */
+      button:active:not([aria-disabled="true"]) .thumb {
+        transform: scale(var(--af-press-scale));
+      }
+      button[aria-checked="true"]:active:not([aria-disabled="true"]) .thumb {
+        transform: translateX(calc(var(--af-switch-w) - var(--af-switch-h))) scale(var(--af-press-scale));
       }
       button[aria-disabled="true"] {
         opacity: var(--af-disabled-opacity);
@@ -250,15 +269,8 @@ export class AfSwitch extends AfElement {
       button:focus-visible .track {
         outline: var(--af-rule-w) solid var(--af-focus);
         outline-offset: var(--af-focus-offset);
-        box-shadow: var(--af-focus-ring);
       }
-      button:active .thumb {
-        transform: scaleX(var(--af-lift-scale));
-      }
-      button[aria-checked="true"]:active .thumb {
-        transform: translateX(var(--af-icon-sm)) scaleX(var(--af-lift-scale));
-      }
-      /* reduced motion: the transforms jump, colour and opacity still ease */
+      /* reduced motion: the thumb jumps, the track colour still eases */
       @media (prefers-reduced-motion: reduce) {
         .thumb {
           transition: none;
@@ -288,8 +300,9 @@ export class AfSwitch extends AfElement {
       aria-disabled=${this.disabled ? "true" : "false"}
       @click=${this.toggle}
     >
-      <span class="text">${this.label}<slot></slot>${this.description ? html`<span class="desc">${this.description}</span>` : nothing}</span>
+      <span class="text">${this.label}<slot></slot></span>
       <span class="track"><span class="thumb"></span></span>
+      ${this.description ? html`<span class="desc">${this.description}</span>` : nothing}
     </button>`;
   }
 }

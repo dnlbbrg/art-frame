@@ -304,12 +304,22 @@ describe("activity row: result and reason", () => {
     ] as const) {
       const row = await open(r, delivery(phase, { error: phase === "failed" ? "Zeitüberschreitung" : null }));
       const p = row.shadowRoot!.querySelector<HTMLElement>(".detail .reason");
-      expect(p?.textContent?.trim() ?? null, phase).toBe(reason);
-      expect(p?.classList.contains("error") ?? false, phase).toBe(phase === "failed");
+      // a failure uses the shared notice (danger marker, sentence in the text token); the others stay a plain line
+      expect(p?.tagName === "AF-NOTICE", phase).toBe(phase === "failed");
+      expect(p ? (p.getAttribute("text") ?? p.textContent!.trim()) : null, phase).toBe(reason);
+      const status = row.shadowRoot!.querySelector<HTMLElement>(".status");
+      expect(status?.getAttribute("style") ?? "", phase).not.toMatch(/color:/);
       const buttons = [...row.shadowRoot!.querySelectorAll<HTMLElement>(".actions af-button")].map((b) => b.textContent!.trim());
       expect(buttons.includes("Erneut senden"), phase).toBe(resend);
       row.remove();
     }
+  });
+
+  it("marks a replaced job neutral, not with the panel red", async () => {
+    const r = await rig();
+    const row = await open(r, delivery("replaced"));
+    expect(row.shadowRoot!.querySelector<HTMLElement>(".status")?.getAttribute("style")).not.toContain("--af-accent");
+    row.remove();
   });
 
   it("explains the extra steps of a full frame inline", async () => {

@@ -83,3 +83,11 @@ describe("editor: a typable value is a value field, not a red link", () => {
     expect(css).not.toMatch(/--af-link-color: var\(--af-text\)/);
   });
 });
+
+describe("editor: the narrow header help mark", () => {
+  it("sits on the title line, not under the format", () => {
+    expect(css).toMatch(/\[data-size="narrow"\] \.c-title \{ display: grid;/);
+    expect(css).toMatch(/\[data-size="narrow"\] \.c-title af-help \{ grid-area: 1 \/ 2; \}/);
+    expect(css).not.toMatch(/\[data-size="narrow"\] \.c-title \{ flex-direction: column/);
+  });
+});

@@ -83,7 +83,6 @@ export const libraryViewStyles = css`
     gap: var(--af-space-2);
     padding: var(--af-space-2) 0;
     background: var(--af-surface-ground);
-    border-bottom: var(--af-border);
     min-height: var(--af-space-12);
   }
   /* the leading quiet album menu lines up its text with the content column (af-button's padding plus its border) */
@@ -226,8 +225,9 @@ export const libraryViewStyles = css`
     outline: var(--af-border-drop);
     outline-offset: calc(-1 * var(--af-rule-w));
   }
+  /* the refused drag draws no outline on the tiles: the dimmed grid and the danger notice say it, nothing touches the edge */
   .mains.drop.invalid {
-    outline: var(--af-border-drop-invalid);
+    outline: none;
   }
   .mains.drop.invalid lib-grid {
     opacity: var(--af-disabled-opacity);
@@ -263,7 +263,9 @@ export const libraryViewStyles = css`
     align-items: center;
     gap: var(--af-space-1);
     height: var(--af-toolbar-h);
-    max-width: min(var(--af-dialog-lg), calc(100vw - 2 * var(--af-space-6)));
+    /* grows to its content (a fixed box at left:50% would shrink to half the window); compact labels take over when even this overflows */
+    max-width: calc(100vw - 2 * var(--af-space-6));
+    width: max-content;
     padding: 0 var(--af-space-2) 0 var(--af-space-5);
     border-radius: var(--af-radius-md);
     background: var(--af-surface-inverse);
@@ -293,8 +295,7 @@ export const libraryViewStyles = css`
     font: var(--af-type-meta);
   }
   .selbar af-button {
-    flex: 0 1 auto;
-    min-width: 0;
+    flex: none;
   }
   .selbar .sep {
     flex: none;

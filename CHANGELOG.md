@@ -2,6 +2,27 @@
 
 All notable changes to Art Frame Studio. The format follows Keep a Changelog; versions follow SemVer.
 
+## [0.1.3] · 2026-12-13
+
+### Added
+
+- Frame page: "Edit" in the control bar opens the image studio with the picture the frame shows, and saving replaces it on the frame.
+
+### Changed
+
+- Switches have a round white knob on a filled track and read the same in light and dark mode.
+- Slideshows: "Your slideshows" shows the album and the place on separate lines, and weekdays are picked as plain text with a red line under the chosen days.
+- Slideshows: an exhausted request budget is said once instead of in three places.
+- Activity: every entry reads time, source and duration in the same order, for example "Duration 12 s".
+- Help marks appear once per section and sit at the end of their sentence.
+- Library and wall: one rule under the library toolbar, an import sheet only as tall as its content and an upload tile that stands out in dark mode.
+
+### Fixed
+
+- Battery: estimates such as "2 to 3 months" and dates no longer break across lines.
+- Library: the header no longer shows "0 pictures" while the library loads, and the image studio hides format, size and undo when a picture cannot be opened.
+- Slideshow sheet: "About 1 picture a day" instead of "1 pictures", and the sidebar icon appears even when Home Assistant loads its icons late.
+
 ## [0.1.2] · 2026-12-13
 
 ### Changed

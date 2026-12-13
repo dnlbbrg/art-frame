@@ -124,8 +124,7 @@ export class AfFramePhysical extends AfElement {
         <span class="value">${mat}</span>
         ${digital}
         ${g.faceEstimated && g.board ? html`<span class="helper">${t("frames.mat.faceEstimated", { face: g.face })}</span>` : nothing}
-      </div>
-      <span class="helper">${t("frames.physical.note")}</span>`;
+      </div>`;
   }
 }
 

@@ -143,6 +143,11 @@ export class AfObJourney extends AfElement {
         background: var(--af-success);
         color: var(--af-text-on-success);
       }
+      li.failed .mark {
+        border-color: var(--af-danger);
+        background: var(--af-danger);
+        color: var(--af-text-on-danger);
+      }
       li.waiting .mark {
         border-color: var(--af-sending);
         color: var(--af-sending-text);
@@ -167,6 +172,10 @@ export class AfObJourney extends AfElement {
       li.active .line,
       li.done .line {
         color: var(--af-text);
+      }
+      li.failed .line {
+        color: var(--af-danger-text);
+        font: var(--af-type-ui-strong);
       }
       li.active .line {
         font: var(--af-type-ui-strong);
@@ -200,6 +209,7 @@ export class AfObJourney extends AfElement {
   private readonly tick = new TickController(this);
 
   private mark(state: string, index: number): TemplateResult {
+    if (state.includes("failed")) return html`<af-icon class="tick" name="alert" aria-hidden="true"></af-icon>`;
     if (state.includes("done")) {
       return html`<af-icon class="tick" name="check" aria-hidden="true"></af-icon>`;
     }
@@ -246,7 +256,7 @@ export class AfObJourney extends AfElement {
             const done = i < at || (step === "arrived" && outcome === "shown");
             const active = !done && i === at && outcome === "running";
             const waiting = !done && i === at && outcome === "unconfirmed";
-            const state = `${done ? "done" : ""} ${active ? "active" : ""} ${waiting ? "waiting" : ""} ${step}`;
+            const state = `${done ? "done" : ""} ${active ? "active" : ""} ${waiting ? "waiting" : ""} ${failedHere ? "failed" : ""} ${step}`;
             const text =
               step === "arrived" ? (outcome === "shown" ? t("ob.image.step.arrivedText", { frame: name, time: shownAt }) : "") : active || waiting || failedHere ? t(`ob.image.step.${step}Text`) : "";
             return html`<li class=${state} aria-current=${active ? "step" : nothing}>
@@ -257,7 +267,7 @@ export class AfObJourney extends AfElement {
         </ol>
         ${outcome === "unconfirmed" ? html`<af-notice tone="warning" text=${t("ob.image.unconfirmed")}></af-notice>` : nothing}
         ${outcome === "failed"
-          ? html`<af-notice tone="danger" text=${t("ob.image.failed", { reason: failureReason(d.error, name) })}></af-notice>`
+          ? html`<af-notice tone="danger" text=${failureReason(d.error, name)}></af-notice>`
           : nothing}
         ${outcome !== "running" ? html`<div class="actions"><slot></slot></div>` : nothing}
       </div>`;

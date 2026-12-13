@@ -104,7 +104,7 @@ export function headline(r: BatteryRuntime, gen: Generation, nowMs: number): str
   if ((r.status === "estimate" || r.status === "lower_bound") && cappedLow(r, gen) && cap) return t("frames.bat.hCapped", { cap: capText(gen) });
   if (r.status === "estimate" && r.capped && cap) return t("frames.bat.hLowerCap", { when: atLeastDate(low, nowMs), cap: capText(gen) });
   if (r.status === "estimate") {
-    const rng = span(low, r.high, lang());
+    const rng = nb(span(low, r.high, lang()));
     const date = at(nowMs, r.days ?? low);
     if (low < SHORT_DAYS) return t("frames.bat.hShort", { span: rng, day: dayText(date, true) });
     return t("frames.bat.hEstimate", { when: nb(thirdText(date, now)), span: rng });
@@ -162,7 +162,7 @@ export function short(r: BatteryRuntime, gen: Generation): string {
 export function basis(r: BatteryRuntime): string | null {
   if (r.status !== "estimate" && r.status !== "lower_bound") return null;
   const days = count("daysSince", Math.floor(r.window_days));
-  const since = r.charged_at ? t("frames.bat.sinceCharge", { day: dayText(new Date(r.charged_at)) }) : t("frames.bat.sinceHistory");
+  const since = nb(r.charged_at ? t("frames.bat.sinceCharge", { day: dayText(new Date(r.charged_at)) }) : t("frames.bat.sinceHistory"));
   const out = [t("frames.bat.basis", { days, since, used: count("points", r.drop_points) })];
   if (r.reason === "few_points") out.push(t("frames.bat.rFew", { n: 4 * r.step }));
   else if (r.reason === "wide_range") out.push(t("frames.bat.rWide"));
@@ -214,7 +214,7 @@ export function summary(rows: BatteryRow[], nowMs: number): string {
   const [first, ...rest] = known;
   const until = (r: BatteryRow): string => untilText(r.runtime, r.gen, nowMs) ?? "";
   const lead = isSoon(first!.runtime)
-    ? t("frames.bat.next", { name: first!.name, span: span(first!.runtime.low ?? 0, first!.runtime.high, lang()), until: until(first!) })
+    ? t("frames.bat.next", { name: first!.name, span: nb(span(first!.runtime.low ?? 0, first!.runtime.high, lang())), until: until(first!) })
     : t("frames.bat.ok", { name: first!.name, until: until(first!) });
   const more = rest.map((r, i) => t(i === 0 ? "frames.bat.then" : "frames.bat.also", { name: r.name, until: until(r) }));
   if (unknown.length) more.push(t("frames.bat.noneYet", { names: unknown.map((r) => r.name).join(t("frames.bat.and")) }));

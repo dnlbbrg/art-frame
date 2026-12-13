@@ -50,4 +50,20 @@ describe("ticket text", () => {
     expect(readFileSync(join(__dirname, "../src/styles/tokens.css"), "utf8")).toMatch(/--af-ticket-figure-min:\s*9ch/);
     expect(figure).toMatch(/min-width:\s*var\(--af-ticket-figure-min\)/);
   });
+
+  it("drops the timer under the title on a narrow ticket", () => {
+    const css = (AfTicket.styles as unknown as Array<{ cssText: string }>).map((x) => x.cssText).join("\n");
+    expect(css).toMatch(/@container \(width < 480px\)\s*\{\s*[^@]*\.top\s*\{\s*flex-wrap:\s*wrap/);
+    expect(css).toMatch(/\.time\s*\{[^}]*flex-basis:\s*100%/);
+  });
+
+  it("shows the taking-too-long line once: no-status leaves it out", async () => {
+    const el = await mount("Weiße Rosen");
+    el.delivery = { ...el.delivery, created_at: new Date(Date.now() - 3 * 3600_000).toISOString() };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".usually.stuck")).not.toBeNull();
+    el.noStatus = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".usually.stuck")).toBeNull();
+  });
 });
