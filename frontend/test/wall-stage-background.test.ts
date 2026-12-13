@@ -178,7 +178,7 @@ describe("stage labels", () => {
     expect(shown(stage)).toEqual([]);
   });
 
-  it("draws the corner mark for offline and failed frames only, aria-hidden", async () => {
+  it("draws the corner mark for a failed frame only; an offline frame carries its mark on the picture", async () => {
     const { stage, ids } = await stageWithFrames();
     const online = store.state.frames.map((f) => ({ ...f, status: f.status && { ...f.status, online: true } }));
     (store as unknown as { set(p: object): void }).set({ frames: online, deliveries: [] });
@@ -189,8 +189,11 @@ describe("stage labels", () => {
     (store as unknown as { set(p: object): void }).set({ frames, deliveries: [failed] });
     await stage.updateComplete;
     const marks = [...stage.shadowRoot!.querySelectorAll<HTMLElement>(".mark")];
-    expect(marks.map((m) => [...m.classList].filter((c) => c !== "mark")[0])).toEqual(["offline", "failed"]);
+    expect(marks.map((m) => [...m.classList].filter((c) => c !== "mark")[0])).toEqual(["failed"]);
     expect(marks.every((m) => m.getAttribute("aria-hidden") === "true")).toBe(true);
+    const offline = stage.shadowRoot!.querySelector(`.slot[data-id="${ids[0]}"] af-frame`)!;
+    expect(offline.getAttribute("state")).toBe("offline");
+    expect(offline.hasAttribute("no-chip")).toBe(false);
   });
 
   it("names the room in the frame's accessible name, and nothing extra without an area", async () => {

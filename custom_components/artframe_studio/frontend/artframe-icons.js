@@ -1,1 +1,1 @@
-import{M as o,B as c,I as n}from"./chunks/mark-CT7j5GF2.js";const a={getIcon:async t=>({path:t===o?c:""}),getIconList:async()=>[{name:o}]},s=window;s.customIcons??={};s.customIcons[n]=a;export{a as artframeIcons};
+import{i as s,r as t,t as c}from"./chunks/mark-pwNogx41.js";var n={getIcon:async o=>({path:o==="mark"?c:""}),getIconList:async()=>[{name:s}]},a=window;a.customIcons??={};a.customIcons[t]=n;export{n as artframeIcons};

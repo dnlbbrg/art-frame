@@ -215,14 +215,14 @@ describe("Gen 1 on the dark stage (the black aluminium edge reads)", () => {
     expect(el).toContain("0 0 0 var(--af-frame-ring-w, var(--af-line-w)) var(--_ring)");
   });
 
-  it("no-chip hides the offline chip and keeps the grey filter", async () => {
-    const chip = (el: AfFrame): Element | null => el.shadowRoot!.querySelector(".chip");
-    const withChip = await frame({ state: "offline" });
-    expect(chip(withChip)).toBeTruthy();
-    const without = await frame({ state: "offline", noChip: true });
-    expect(chip(without)).toBeNull();
-    expect(without.getAttribute("state")).toBe("offline");
-    // the filter belongs to the offline state, not to the chip
-    expect(readFileSync(join(__dirname, "../src/components/af-frame-mat-styles.ts"), "utf8")).toMatch(/\[state="offline"\]\) \.layer \{\s*filter: grayscale\(0\.6\) contrast\(0\.92\)/);
+  it("offline puts one round mark in the middle of the picture and keeps the grey filter", async () => {
+    const el = await frame({ state: "offline" });
+    expect(el.shadowRoot!.querySelectorAll(".screen > .chip af-icon[name='offline']")).toHaveLength(1);
+    expect((await frame({ state: "idle" })).shadowRoot!.querySelector(".chip")).toBeNull();
+    const css = readFileSync(join(__dirname, "../src/components/af-frame-mat-styles.ts"), "utf8");
+    const chip = css.slice(css.indexOf("  .chip {"), css.indexOf("  .chip af-icon"));
+    expect(chip).toMatch(/left: 50%;[\s\S]*top: 50%;[\s\S]*translate: -50% -50%;/);
+    expect(chip).toContain("border-radius: var(--af-radius-round)");
+    expect(css).toMatch(/\[state="offline"\]\) \.layer \{\s*filter: grayscale\(0\.6\) contrast\(0\.92\)/);
   });
 });

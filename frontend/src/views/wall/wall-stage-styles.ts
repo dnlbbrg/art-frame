@@ -118,7 +118,8 @@ export const wallStageStyles = css`
       inset 0 0 0 var(--af-line-w) var(--af-wall-selected-edge);
     pointer-events: none;
   }
-  /* offline and failed keep a small square on the bezel corner at rest, always the top right one */
+  /* a failed delivery keeps a small square on the bezel corner at rest, always the top right one;
+     offline shows its mark in the middle of the picture (af-frame) */
   .mark {
     position: absolute;
     top: calc(var(--af-wall-mark-size) / -2);
@@ -132,12 +133,6 @@ export const wallStageStyles = css`
     box-shadow: var(--af-wall-label-shadow);
     pointer-events: none;
     animation: mark-in var(--af-dur-base) var(--af-ease-out);
-  }
-  .mark.offline {
-    background: none;
-    border-color: var(--af-wall-mark);
-    outline: var(--af-rule-w) solid var(--af-wall-mark-ring);
-    outline-offset: calc(-1 * var(--af-rule-w));
   }
   @keyframes mark-in {
     from {

@@ -77,7 +77,6 @@ export class AfShowsEditorDraft extends AfElement {
     let ownId: string | undefined;
     let replaceIds: string[] = [];
     let before: Rotation[] = [];
-    let windowsLocked = false;
     if (shows.kind === "own") {
       draft = structuredClone({ ...shows.rotation, id: undefined } as Draft);
       ownId = shows.rotation.id;
@@ -98,7 +97,7 @@ export class AfShowsEditorDraft extends AfElement {
     draft = { ...draft, ...normalizeRotation(draft), target_type: "frame", target_id: this.deviceId, replaces_place: true, enabled: true } as Draft;
     // a window that holds an album of its own (outside the source) is the schedules editor's business
     const ids = albumIdsOf(draft);
-    windowsLocked = draft.windows.length > 1 || (draft.source === "albums" && draft.windows.some((w) => !!w.album_id && !ids.includes(w.album_id)));
+    const windowsLocked = draft.windows.length > 1 || (draft.source === "albums" && draft.windows.some((w) => !!w.album_id && !ids.includes(w.album_id)));
     this.origin = { shows, ownId, replaceIds, before, windowsLocked };
     this.draft = draft;
     this.baseline = this.signature(draft);

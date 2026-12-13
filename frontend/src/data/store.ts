@@ -309,7 +309,7 @@ export class Store {
     const want = cache.images.length;
     const images: ImageEntry[] = [];
     let cursor: string | null = null;
-    let total = cache.total;
+    let total: typeof cache.total;
     try {
       do {
         const page: CommandMap["artframe_studio/library/list"]["res"] = await this.api.call("artframe_studio/library/list", {

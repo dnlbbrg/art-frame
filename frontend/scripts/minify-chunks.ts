@@ -1,4 +1,5 @@
-import { transformWithEsbuild, type Plugin } from "vite";
+import { transform } from "esbuild";
+import type { Plugin } from "vite";
 
 /**
  * Drops the whitespace of every emitted chunk. Vite's lib mode keeps it in ES output on purpose (it keeps
@@ -12,7 +13,7 @@ export function minifyChunkWhitespace(): Plugin {
     renderChunk: {
       order: "post",
       async handler(code, chunk) {
-        const out = await transformWithEsbuild(code, chunk.fileName, { loader: "js", format: "esm", target: "es2022", minifyWhitespace: true, legalComments: "none" });
+        const out = await transform(code, { sourcefile: chunk.fileName, loader: "js", format: "esm", target: "es2022", minifyWhitespace: true, legalComments: "none" });
         return { code: out.code, map: null };
       },
     },

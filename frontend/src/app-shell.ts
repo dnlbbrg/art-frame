@@ -395,7 +395,7 @@ export class ArtframeStudioPanel extends LitElement {
 
   /* The counter survives a reload with the history entries it stamped (sessionStorage per tab). */
   private seedSeq(): void {
-    let stored = 0;
+    let stored: number;
     try {
       stored = Number(globalThis.sessionStorage?.getItem("af-nav-seq")) || 0;
     } catch {

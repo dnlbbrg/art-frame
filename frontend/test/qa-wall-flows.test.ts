@@ -471,14 +471,10 @@ describe("the removal toast undoes that removal", () => {
     const bg = store.background(place.background_id);
     const shape = (id: string) => { const info = store.frame(id)?.info; return info ? shapeOf(info) : undefined; };
     const gone = atWallScale(structuredClone(place.placements), shape, wallScale(place, bg), false, bg?.free_areas ?? []).find((p) => p.device_id === stored.device_id)!;
-    const run = vi.fn();
-    const toast = store.toast.bind(store);
-    vi.spyOn(store, "toast").mockImplementation((text, options) => {
-      if (options?.action) run.mockImplementation(options.action.run);
-      return toast(text, options);
-    });
     act(view, "remove", gone.device_id);
     await settle(view);
+    // mount() already spies on store.toast; the undo action is on the call that carries one.
+    const run = vi.mocked(store.toast).mock.calls.find(([, options]) => options?.action)?.[1]?.action?.run as () => void;
     expect(store.place(placeId)!.placements.map((p) => p.device_id)).toEqual([other.device_id]);
     // a later live change: the other frame goes to its default spot
     act(view, "slot", other.device_id);
@@ -500,14 +496,10 @@ describe("the removal toast undoes that removal", () => {
     await settle(view);
     const s = stage(view);
     const gone = s.placements[0]!;
-    let undoToast: (() => void) | undefined;
-    const toast = store.toast.bind(store);
-    vi.spyOn(store, "toast").mockImplementation((text, options) => {
-      if (options?.action) undoToast = options.action.run;
-      return toast(text, options);
-    });
     act(view, "remove", gone.device_id);
     await settle(view);
+    // mount() already spies on store.toast; the undo action is on the call that carries one.
+    const undoToast = vi.mocked(store.toast).mock.calls.find(([, options]) => options?.action)?.[1]?.action?.run;
     expect(s.placements.some((p) => p.device_id === gone.device_id)).toBe(false);
     undoToast!();
     await settle(view);

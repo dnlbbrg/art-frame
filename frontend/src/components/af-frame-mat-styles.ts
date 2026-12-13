@@ -79,20 +79,28 @@ export const frameMatStyles = css`
   :host([state="offline"]) .layer {
     filter: grayscale(0.6) contrast(0.92);
   }
+  /* offline: a round mark in the middle of the picture, sized by the screen so it reads on a small
+         wall frame and stays quiet on a large one; the picture underneath keeps its grey filter */
   .chip {
     position: absolute;
-    right: var(--af-space-2);
-    bottom: var(--af-space-2);
+    left: 50%;
+    top: 50%;
     display: grid;
     place-items: center;
-    width: var(--af-icon-lg);
-    height: var(--af-icon-lg);
+    container-type: inline-size;
+    width: clamp(var(--af-space-6), 28%, var(--af-space-16));
+    aspect-ratio: 1;
+    translate: -50% -50%;
     background: var(--af-on-image-scrim);
-    border-radius: var(--af-radius-xs);
+    border-radius: var(--af-radius-round);
+    box-shadow:
+      0 0 0 var(--af-line-w) var(--af-on-image-line),
+      var(--af-shadow-float);
     color: var(--af-on-image);
+    pointer-events: none;
   }
   .chip af-icon {
-    --af-icon-px: var(--af-icon-sm);
+    --af-icon-px: 48cqi;
   }
   /* a frame without a picture: the panel in white light, in dark the ground of the room with one edge line; no mark */
   .empty {

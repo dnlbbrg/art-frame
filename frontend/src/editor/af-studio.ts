@@ -103,7 +103,7 @@ export class AfStudio extends LitElement {
       this.requestUpdate();
     }
     let stored: Recipe;
-    let rev = 0;
+    let rev: number;
     try {
       const reply = await store.actions.getEdit(image.id);
       rev = reply.rev;

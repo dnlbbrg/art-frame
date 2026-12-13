@@ -556,7 +556,7 @@ export class AfWallStage extends AfElement {
 
   /** Keyboard focus shows the label at once; a click focus (`:focus-visible` false) does not. */
   private onFocusIn(e: FocusEvent, id: string): void {
-    let visible = false;
+    let visible: boolean;
     try {
       visible = (e.target as HTMLElement).matches(":focus-visible");
     } catch {
@@ -736,7 +736,6 @@ export class AfWallStage extends AfElement {
         <div class="lift" slot="media">
           <af-frame
             shadow
-            no-chip
             orientation=${orientation}
             gen=${frameLook(info).gen}
             size=${frameLook(info).size}
@@ -753,7 +752,7 @@ export class AfWallStage extends AfElement {
           ></af-frame>
         </div>
       </af-thumb>
-      ${mark === "offline" || mark === "failed" ? html`<span class="mark ${mark}" aria-hidden="true"></span>` : nothing}
+      ${mark === "failed" ? html`<span class="mark failed" aria-hidden="true"></span>` : nothing}
       ${showHandles
         ? html`<div class="handles">
               ${(["nw", "ne", "sw", "se"] as const).map(

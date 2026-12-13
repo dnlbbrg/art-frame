@@ -278,7 +278,7 @@ export class AfBatteryOverview extends AfElement {
   private renderTrack(row: BatteryRow): TemplateResult {
     const r = row.runtime;
     const ticks = AXIS_TICKS.slice(1).map((tick) => html`<span class="gl" style=${this.pos(tick.days)}></span>`);
-    let marks: TemplateResult | typeof nothing = nothing;
+    let marks: TemplateResult | typeof nothing;
     const cap = vendorDays(row.gen);
     const low = r.low;
     if (r.status === "estimate" && !r.capped && low !== null && r.high !== null) {

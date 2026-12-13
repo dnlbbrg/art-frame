@@ -72,8 +72,6 @@ export class AfFrame extends AfElement {
   @property({ attribute: "mat-color" }) matColor = "";
   @property({ reflect: true }) state: FrameImageState = "idle";
   /** Hanging on a wall photo: drop shadow. */
-  /** Offline without the chip over the picture (the wall marks it on the bezel corner); the grey filter stays. */
-  @property({ type: Boolean, attribute: "no-chip" }) noChip = false;
   @property({ type: Boolean, reflect: true }) shadow = false;
   @property({ type: Boolean, reflect: true }) selected = false;
   @property({ type: Boolean, reflect: true }) interactive = false;
@@ -293,7 +291,7 @@ export class AfFrame extends AfElement {
       ${g.board ? html`<i class="board"></i>` : nothing}
       <div class="screen">
         <div class="mat ${hasMat ? "has-mat" : ""}">${body}</div>
-        ${this.state === "offline" && !this.noChip ? html`<span class="chip" aria-hidden="true"><af-icon name="offline"></af-icon></span>` : nothing}
+        ${this.state === "offline" ? html`<span class="chip" aria-hidden="true"><af-icon name="offline"></af-icon></span>` : nothing}
         ${this.renderArrival(hasMat)}
         <div class="sweep" aria-hidden="true"></div>
       </div>
