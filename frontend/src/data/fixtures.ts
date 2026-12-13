@@ -456,9 +456,11 @@ function usageFor(used: number, name: string, frames: FrameEntry[], nowMs: numbe
   const share = [3, 2, 3, 1];
   const shareSum = frames.reduce((a, _f, i) => a + (share[i % share.length] ?? 1), 0) || 1;
   const by_device: Record<string, number> = {};
-  let left = used;
+  // the device-list calls belong to no frame, as in the backend, so the rows add up to less than used
+  const left0 = used - Math.round(used * 0.03);
+  let left = left0;
   frames.forEach((f, i) => {
-    const n = i === frames.length - 1 ? left : Math.floor((used * (share[i % share.length] ?? 1)) / shareSum);
+    const n = i === frames.length - 1 ? left : Math.floor((left0 * (share[i % share.length] ?? 1)) / shareSum);
     by_device[f.info.device_id] = n;
     left -= n;
   });

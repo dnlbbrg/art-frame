@@ -15,7 +15,7 @@ import "./strings";
 /** The long side of the mini frame in a tile's "on this frame" mark, as in the library grid. */
 const MARK_FRAME_PX = 16;
 
-export function miniFrame(frame: FrameEntry): TemplateResult {
+function miniFrame(frame: FrameEntry): TemplateResult {
   const look = frameLook(frame.info);
   const g = geometryOf(look);
   return html`<af-frame

@@ -136,11 +136,6 @@ export const onboardingViewStyles = css`
     max-width: var(--af-measure);
     margin-bottom: var(--af-space-6);
   }
-  /* a docs link sits a small step under the text it belongs to (af-help text link), the same under the chapter lead
-     and under the examples' text */
-  af-help.help {
-    margin-top: var(--af-space-3);
-  }
   .label {
     display: block;
     margin-bottom: var(--af-space-2);
@@ -171,8 +166,9 @@ export const onboardingViewStyles = css`
   }
   .cards {
     display: grid;
-    /* a card holds the three size choices of a frame on one line */
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--af-popover-max)), 1fr));
+    /* a card holds the three size choices of a frame on one line; the cards share the whole row (auto-fit), so the
+       last one ends on the right page edge */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--af-popover-max)), 1fr));
     gap: var(--af-space-6);
   }
   :host([narrow]) .cards {

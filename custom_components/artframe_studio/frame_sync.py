@@ -36,7 +36,8 @@ from .const import (
     FRAME_SYNC_RETRY_SECONDS,
 )
 from .coordinator import ALBUM_REFRESH_SECONDS, fetch_bytes
-from .frame_sync_pacer import SyncPacer
+from .frame_dedupe import kept_frame_copy, library_twin
+from .frame_sync_pacer import SyncPacer, next_midnight
 from .imaging import InvalidImageError, upright
 from .library import DiskFullError, LibraryError
 from .models import AlbumEntry, FrameOrigin, FrameSyncState, FrameSyncStatus, log_id, stored_dict
@@ -71,11 +72,6 @@ async def _pause(seconds: float) -> None:
 
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
-
-def _next_midnight() -> datetime:
-    now = dt_util.now()
-    return dt_util.start_of_local_day(now) + timedelta(days=1)
 
 
 class FrameSync:
@@ -221,13 +217,6 @@ class FrameSync:
             return False
         return image.protected or not protected
 
-    def _is_live(self, image_id: str) -> bool:
-        """Return whether the library copy is outside the trash (the rail counts these)."""
-        try:
-            return not self._library.image(image_id).trashed_at
-        except LibraryError:
-            return False
-
     async def import_current(self) -> None:
         """Keep a copy of the picture the frame reports, from the bytes already in memory."""
         coordinator = self._coordinator
@@ -252,18 +241,19 @@ class FrameSync:
     async def _store_picture(
         self, raw: bytes, title: str | None, origin: FrameOrigin, *, link: bool
     ) -> str:
-        """Link a picture we delivered ourselves, else store its upright protected copy.
+        """Link a library picture it shows (a delivery first), else store an upright copy.
 
         Returns the library image id. Raises FrameSyncError when the stored bytes do not
         match the checksum the library recorded.
         """
-        if link and self.queue is not None:
-            delivered = await self.queue.delivered_image_for(raw)
-            if delivered is not None:
-                await self._library.add_origin(delivered, origin)
-                return delivered
         mounting = self._coordinator.frame.mounting
         stored = await self._hass.async_add_executor_job(upright, raw, mounting)
+        if link:
+            twin = await self.queue.delivered_image_for(raw) if self.queue else None
+            twin = twin or await library_twin(self._hass, self._library, stored)
+            if twin is not None:
+                await self._library.add_origin(twin, origin)
+                return twin
         image = await self._library.add(
             stored, title=title, source=FRAME_IMPORT_SOURCE, protected=True, origin=origin
         )
@@ -400,6 +390,13 @@ class FrameSync:
         except ApiUnavailableError as err:
             raise FrameSyncError(f"could not download album image {entry.album_id}") from err
 
+    async def repoint(self, old: str, new: str) -> None:
+        """Point the album entries and reported pictures kept as ``old`` at ``new``."""
+        for record in self._entries.values():
+            record["image_id"] = new if record["image_id"] == old else record["image_id"]
+        self._current = {k: new if v == old else v for k, v in self._current.items()}
+        await self._save()
+
     async def _record(self, album_id: int, image_id: str, key: str) -> None:
         """Remember the entry and save at once, so a restart only fetches what is missing."""
         self._entries[album_id] = {
@@ -470,14 +467,14 @@ class FrameSync:
         if state == "failed" and self._failed_at is not None:
             retry_at = self._failed_at + timedelta(seconds=FRAME_SYNC_RETRY_SECONDS)
         elif state == "budget":
-            retry_at = _next_midnight()
+            retry_at = next_midnight()
         images = {r["image_id"] for r in self._entries.values()} | set(self._current.values())
         removed = sum(1 for r in self._entries.values() if r.get("missing", 0) >= MISSING_LISTINGS)
         return FrameSyncStatus(
             state=state,
             done=self._done,
             total=self._total,
-            imported=len([i for i in images if self._is_live(i)]),
+            imported=sum(1 for i in images if kept_frame_copy(self._library, i)),
             removed=removed,
             failed=self._failed,
             synced_at=self._synced_at,

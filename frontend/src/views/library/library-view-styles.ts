@@ -15,9 +15,8 @@ export const libraryViewStyles = css`
   /* the shell's content column, kept here because the narrow grid runs edge to edge (bleed) */
   .page {
     box-sizing: border-box;
-    max-width: var(--af-content-max);
-    margin: 0 auto;
-    padding: var(--af-page-top) max(var(--af-gutter), var(--af-safe-right)) var(--af-page-end) max(var(--af-gutter), var(--af-safe-left));
+    padding-block: var(--af-page-top) var(--af-page-end);
+    padding-inline: var(--af-edge);
   }
   /* narrow: the title lives in the shell toolbar and the grid runs edge to edge (5.4.1) */
   :host([size="narrow"]) .page {

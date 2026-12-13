@@ -279,7 +279,7 @@ export function pollTier(fraction: number): "calm" | "tight" {
   return fraction >= 0.7 ? "tight" : "calm";
 }
 
-export type { PlannedLoad, Projection, EditorBudgetInput, EditorBudget } from "./forecast";
+export type { EditorBudgetInput, EditorBudget } from "./forecast";
 export { runOutTime, minutesToMidnight, projection, roundForecast, editorBudget, fittingIntervalFor } from "./forecast";
 
 /** How a suggested interval reads: a whole day as one change a day, whole hours in hours, else minutes. */

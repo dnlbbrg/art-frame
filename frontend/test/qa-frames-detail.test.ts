@@ -319,7 +319,7 @@ describe("frame detail buttons send their command", () => {
   });
 });
 
-describe("the screen says when a small frame is drawn larger than the one scale (O1)", () => {
+describe("the frame detail says when a small frame is drawn larger than the one scale (O1)", () => {
   const NOTE = "Größer gezeichnet als im Maßstab der anderen Rahmen";
   it("the detail of a 7.3 in next to a 31.5 in says it, the 31.5 in does not", async () => {
     const r = await rig({ fixture: "qaframes" });
@@ -331,7 +331,7 @@ describe("the screen says when a small frame is drawn larger than the one scale 
     expect((await detail(r2, big.info.device_id)).shadowRoot!.textContent).not.toContain(NOTE);
   });
 
-  it("the list says it once for a home of mixed sizes and not for a home of 13.3 in frames", async () => {
+  it("the list carries no scale note for a home of mixed sizes or of 13.3 in frames", async () => {
     const list = async (fixture: FixtureName): Promise<string> => {
       const r = await rig({ fixture });
       const el = document.createElement("af-view-frames");
@@ -345,7 +345,7 @@ describe("the screen says when a small frame is drawn larger than the one scale 
       document.body.innerHTML = "";
       return text;
     };
-    expect(await list("qaframes")).toContain("Kleine Rahmen sind hier größer gezeichnet, damit ihr Bild erkennbar bleibt. Maßstabsgetreu zeigt sie die Wand.");
+    expect(await list("qaframes")).not.toContain("Kleine Rahmen");
     expect(await list("default")).not.toContain("Kleine Rahmen");
   });
 });

@@ -3,7 +3,7 @@ import { FINAL_PHASES, type DeliveryEntry, type DeliveryPhase, type Place } from
 import { currentLanguage, t, type Params } from "../i18n";
 import { ApiError } from "./transport";
 
-export const DISMISS_KEY = "artframe_studio.dismissed";
+const DISMISS_KEY = "artframe_studio.dismissed";
 export const DISMISS_MAX = 100;
 
 /** Rank of a phase on its way to a final state (backing up and making room sit before uploading). */

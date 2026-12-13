@@ -18,6 +18,7 @@ from .runtime import ArtFrameConfigEntry
 STORE_NAMES = (
     "app_tokens",
     "battery_readings",
+    "frame_dedupe",
     "frame_settings",
     "frame_sync_downloads",
     "library_index",

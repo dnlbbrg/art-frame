@@ -40,14 +40,48 @@ const calm = async (page) => {
   await page.waitForTimeout(600);
 };
 
+/**
+ * The library as it behaves now: one tile per picture. The mock repeats the 20 demo photographs with a number
+ * ("Geranien vor dem Restaurant 2"), so repeats are dropped, and one original gets the quiet "on <frame>" mark.
+ */
+const oneEntryPerPicture = async (page) => {
+  await page.evaluate(() => {
+    const store = document.querySelector("artframe-studio-panel").store;
+    const sofa = store.state.frames.find((f) => f.info.name === "Sofa")?.info.device_id;
+    const keep = new Set();
+    const libraries = Object.fromEntries(
+      Object.entries(store.state.libraries).map(([key, cache]) => {
+        const seen = new Set();
+        const images = cache.images
+          .filter((i) => !/ \d+$/.test(i.title ?? "") && !seen.has(i.thumb_url) && seen.add(i.thumb_url))
+          .map((i) => (i.title === "Hof auf Ameland" && sofa ? { ...i, origins: [{ device_id: sofa, album_id: 1, object_key: "demo", added_at: i.created_at, removed_at: null }] } : i));
+        images.forEach((i) => keep.add(i.id));
+        return [key, { ...cache, images, total: images.length }];
+      }),
+    );
+    // album and source counts follow the pictures that are left
+    const albums = store.state.albums.map((a) => ({ ...a, image_ids: a.image_ids.filter((id) => keep.has(id)) }));
+    const frameSync = Object.fromEntries(Object.entries(store.state.frameSync).map(([id, st]) => [id, { ...st, imported: 0 }]));
+    const own = libraries["all|||"]?.images ?? [];
+    for (const i of own.filter((x) => x.source === "frame_import")) for (const o of i.origins ?? []) if (frameSync[o.device_id]) frameSync[o.device_id].imported += 1;
+    for (const [key, cache] of Object.entries(libraries)) {
+      if (!key.startsWith("imports")) continue;
+      const images = cache.images.filter((i) => i.source === "frame_import");
+      libraries[key] = { ...cache, images, total: images.length };
+    }
+    store.set({ libraries, albums, frameSync });
+  });
+  await page.waitForTimeout(600);
+};
+
 /** Shots: file name, fixture, route, theme and the wait before the picture. Every shot runs `calm` first. */
 const SHOTS = [
-  { file: "wall.png", fixture: "wallscale", route: "wall" },
-  { file: "wall-dark.png", fixture: "wallscale", route: "wall", dark: true },
-  { file: "frames.png", fixture: "default", route: "frames" },
+  { file: "wall.png", fixture: "wallscale", route: "wall", prepare: oneEntryPerPicture },
+  { file: "wall-dark.png", fixture: "wallscale", route: "wall", dark: true, prepare: oneEntryPerPicture },
+  { file: "frames.png", fixture: "wallscale", route: "frames", prepare: oneEntryPerPicture },
   { file: "frame-detail.png", fixture: "sourceOwnAlbums", route: "frames/AA0000000003", height: 1180 },
-  { file: "frame-shows.png", fixture: "sourceOwnAlbums", route: "frames/AA0000000003?shows=edit", wait: 2000 },
-  { file: "library.png", fixture: "default", route: "library" },
+  { file: "frame-shows.png", fixture: "sourceOwnAlbums", route: "frames/AA0000000003?shows=edit", wait: 2000, prepare: oneEntryPerPicture },
+  { file: "library.png", fixture: "default", route: "library", prepare: oneEntryPerPicture },
   { file: "image-studio.png", fixture: "default", route: "library/image/img-0001/studio", wait: 2500 },
   { file: "slideshows.png", fixture: "sleepnacht", route: "schedules" },
 ];
@@ -71,11 +105,14 @@ try {
       locale: "en-GB",
     });
     try {
+      // the editor formats numbers by the document language: English shots need "0.0°", not "0,0°"
+      await context.addInitScript(() => document.addEventListener("readystatechange", () => document.documentElement.setAttribute("lang", "en")));
       const page = await context.newPage();
       await page.goto(stateUrl(port, { fixture: shot.fixture, route: shot.route, dark: !!shot.dark, lang: "en" }), { waitUntil: "networkidle" });
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(shot.wait ?? 1500);
       await calm(page);
+      await shot.prepare?.(page);
       // no focus ring or marker left from loading
       await page.evaluate(() => {
         let el = document.activeElement;

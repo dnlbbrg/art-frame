@@ -46,13 +46,23 @@ export class AfToolbar extends AfElement {
         align-items: center;
         gap: var(--af-space-6);
         height: 100%;
-        padding: 0 var(--af-gutter);
-        padding-left: max(var(--af-gutter), var(--af-safe-left));
-        padding-right: max(var(--af-gutter), var(--af-safe-right));
+        /* the page edges (--af-edge): the brand mark and the last icon's glyph meet every view's content */
+        padding-inline: var(--af-edge);
       }
       :host([size="narrow"]) header {
         gap: var(--af-space-1);
-        padding: 0 var(--af-space-2) 0 var(--af-space-1);
+      }
+      /* an icon button at either end of the bar hangs by its glyph's inset, so the glyph (not the
+         invisible button box) meets the page edge, the way the brand mark does */
+      header > af-icon-button:first-child {
+        margin-inline-start: calc((var(--af-icon-size) - var(--af-control-h)) / 2);
+      }
+      /* a back chevron draws only the middle of its box: it hangs by that blank too */
+      header > af-icon-button[icon="previous"]:first-child {
+        margin-inline-start: calc((var(--af-icon-size) - var(--af-control-h)) / 2 - var(--af-chevron-blank) * var(--af-icon-size));
+      }
+      .settings {
+        margin-inline-end: calc((var(--af-icon-size) - var(--af-control-h)) / 2);
       }
       .brand {
         display: inline-flex;

@@ -35,7 +35,8 @@ describe("fixture modules", () => {
 
   it("builds every fixture exactly as the pre-split fixtures.ts did (SHA-256 of the canonical JSON, from 5632597)", () => {
     const old = JSON.parse(readFileSync(new URL("./fixtures/fixtures-5632597.hashes.json", import.meta.url), "utf8")) as Record<string, string>;
-    // every fixture of the split is still there, unchanged; modules added later are not pinned here
+    // every fixture of the split is still there, unchanged; modules added later are not pinned here.
+    // Rehashed once on purpose (8f0e2327): usage.by_device leaves the device-list calls without a frame.
     expect(FIXTURE_NAMES).toEqual(expect.arrayContaining(Object.keys(old)));
     const canonical = (v: unknown): unknown =>
       Array.isArray(v) ? v.map(canonical) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical((v as Record<string, unknown>)[k])])) : v;

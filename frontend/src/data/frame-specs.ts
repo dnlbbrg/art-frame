@@ -126,7 +126,7 @@ export function viewScale(slotPx: number, frames: readonly FrameLook[]): number 
  * drawn at the one scale. A smaller one is drawn at a share that falls in a straight line from TRUE_SCALE_FROM down
  * to MIN_SLOT_SHARE at no size at all: it depends on the long side only, so the drawn sizes keep the order of the
  * real ones (a 7.3 in is never drawn larger than a 31.5 in, wider mat or not). True scale for all stays on the wall
- * photo; the list and the detail say so when a frame is drawn larger (scaleRaised).
+ * photo; the detail says so when a frame is drawn larger (scaleRaised).
  */
 export const TRUE_SCALE_FROM = 0.8;
 export const MIN_SLOT_SHARE = 0.5;

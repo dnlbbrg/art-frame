@@ -105,11 +105,6 @@ def _with_origin(origins: list[FrameOrigin], origin: FrameOrigin | None) -> list
     return [*origins, origin]
 
 
-def _from_frames(image: LibraryImage) -> bool:
-    """Return True for a picture found on a frame (older backups carry only the source)."""
-    return bool(image.origins) or image.source == FRAME_IMPORT_SOURCE
-
-
 def _sort_key(image: LibraryImage) -> str:
     return f"{image.created_at.isoformat()}|{image.id}"
 
@@ -136,6 +131,10 @@ class Library:
 
     def _dir(self, image_id: str) -> Path:
         return self._root / image_id[:2] / image_id
+
+    def variants_dir(self, image_id: str) -> Path:
+        """Return the folder of one image's cached frame variants (what frames were sent)."""
+        return self._dir(image_id) / "variants"
 
     def _read_sidecars(self) -> list[LibraryImage]:
         """Scan the whole tree; remove directories that never got a sidecar."""
@@ -480,7 +479,8 @@ class Library:
                 i
                 for i in self._images.values()
                 if (i.trashed_at is not None) == (view == "trash")
-                and (view != "imports" or _from_frames(i))
+                # "Von Rahmen" holds the pictures only a frame has; a matched original is not one.
+                and (view != "imports" or i.source == FRAME_IMPORT_SOURCE)
                 and (frame is None or any(o.device_id == frame for o in i.origins))
                 and (album is None or album in i.albums)
             ),
@@ -507,7 +507,7 @@ class Library:
     ) -> tuple[builtins.list[LibraryImage], str | None]:
         """Return a newest-first page and the cursor of the next page, if any.
 
-        ``view`` picks the live library, only images found on a frame, or the trash.
+        ``view`` picks the live library, the pictures only a frame has, or the trash.
         ``frame`` keeps the images found on that frame (by origin, never by source).
         ``query`` keeps the images that hold every word of it (case and accents ignored) in
         what the panel shows of them; ``frame_names`` lets it find frames by name.

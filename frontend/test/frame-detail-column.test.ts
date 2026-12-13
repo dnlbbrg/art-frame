@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /** Frame detail, one column: the meta above the picture is the status line and one joined paragraph. */
 import { ContextProvider } from "@lit/context";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createMockTransport } from "../src/data/mock";
 import { sizeContext } from "../src/data/layout";
 import { Store, storeContext } from "../src/data/store";
@@ -13,6 +13,17 @@ import { checkMeasured, checkSource } from "../lab/gates/frame-detail-column.mjs
 
 beforeAll(() => setLanguage("de"));
 
+// every opened detail runs a store on the mock transport: stop it and take the host away after each test, so no late
+// update of the page lands after the test environment is gone
+const opened: { store: Store; host: HTMLElement }[] = [];
+afterEach(async () => {
+  for (const { store, host } of opened.splice(0)) {
+    store.stop();
+    host.remove();
+  }
+  await new Promise((r) => setTimeout(r, 0));
+});
+
 async function detail(): Promise<AfFrameDetail> {
   const store = new Store();
   await store.start(createMockTransport({ delayScale: 0, fixture: "default" }));
@@ -20,6 +31,7 @@ async function detail(): Promise<AfFrameDetail> {
   new ContextProvider(host, { context: storeContext, initialValue: store });
   new ContextProvider(host, { context: sizeContext, initialValue: "narrow" });
   document.body.append(host);
+  opened.push({ store, host });
   const el = document.createElement("af-frame-detail") as AfFrameDetail;
   el.deviceId = store.state.frames[0]!.info.device_id;
   host.append(el);

@@ -103,6 +103,10 @@ export class LibImport extends AfElement {
       af-list-item[disabled] {
         color: var(--af-text-3);
       }
+      /* a folder row hangs by its inset: its picture and words start on the sheet's content edge */
+      .pane > af-list-item {
+        margin-inline: calc(-1 * var(--af-row-inset));
+      }
       .grid {
         display: grid;
         grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -315,7 +319,7 @@ export class LibImport extends AfElement {
       return this.stack.length <= 1
         ? html`<div class="pane"><af-empty headline=${t("lib.import.empty")} text=${t("lib.import.emptyText")}>
             <af-button variant="primary" trailing-icon="external" href="/media-browser">${t("lib.import.emptyAction")}</af-button>
-            <af-help text topic="help.library.mediaSource"></af-help>
+            <af-help slot="help" text topic="help.library.mediaSource"></af-help>
           </af-empty></div>`
         : html`<div class="pane"><af-empty headline=${t("lib.import.folderEmpty", { folder: here })} text=${t("lib.import.folderEmptyText")}>
             <af-button icon="chevron-up" @click=${() => this.goto(this.stack.length - 2)}>${t("lib.import.folderEmptyAction")}</af-button>
@@ -335,7 +339,7 @@ export class LibImport extends AfElement {
         return html`<af-list-item ?disabled=${!ok} @af-activate=${() => ok && this.enter(f)}>
           <span slot="leading" class="glyph">${thumb ? html`<img src=${thumb} alt="" />` : html`<af-icon name="album"></af-icon>`}</span>
           ${f.title}
-          <span slot="trailing">${ok ? html`<af-icon name="next"></af-icon>` : noBytes ? nothing : t("lib.import.noBytes")}</span>
+          ${ok ? html`<af-icon slot="trailing" name="next"></af-icon>` : noBytes ? nothing : html`<span slot="trailing">${t("lib.import.noBytes")}</span>`}
         </af-list-item>`;
       })}
       ${images.length

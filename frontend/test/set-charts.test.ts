@@ -47,11 +47,11 @@ describe("readout figures", () => {
   it("names an hour: its calls, the running total and the share of the day used by then", () => {
     const hourly = day({ 7: 40, 9: 70, 10: 30 });
     expect(hourFigures(hourly, 9, 10)).toEqual({ hour: 9, calls: 70, running: 110, state: "past" });
-    expect(hourText(hourly, 9, 10, 5000)).toBe(`09:00 bis 10:00: 70 Abrufe, bis dahin 110 (2${NB}% des Anteils)`);
-    expect(hourText(hourly, 10, 10, 5000)).toBe(`10:00 bis 11:00, läuft gerade: 30 Abrufe, heute 140 (3${NB}% des Anteils)`);
+    expect(hourText(hourly, 9, 10, 5000)).toBe(`09:00 bis 10:00: 70 Abrufe, bis dahin 110 von ${formatNumber(5000)} (2${NB}%)`);
+    expect(hourText(hourly, 10, 10, 5000)).toBe(`10:00 bis 11:00, läuft gerade: 30 Abrufe, heute 140 von ${formatNumber(5000)} (3${NB}%)`);
     expect(hourText(hourly, 11, 10, 5000)).toBe("11:00 bis 12:00: kommt noch");
     expect(hourText(hourly, 23, 23, 5000), "the last hour ends at midnight").toMatch(/^23:00 bis 00:00/);
-    expect(hourText(day({ 9: 1 }), 9, 9, 5000), "one call is singular").toBe(`09:00 bis 10:00, läuft gerade: 1 Abruf, heute 1 (unter 1${NB}% des Anteils)`);
+    expect(hourText(day({ 9: 1 }), 9, 9, 5000), "one call is singular").toBe(`09:00 bis 10:00, läuft gerade: 1 Abruf, heute 1 von ${formatNumber(5000)} (unter 1${NB}%)`);
   });
 
   it("at rest names the busiest hour so far, never one still to come", () => {
@@ -63,11 +63,13 @@ describe("readout figures", () => {
 
   it("zero usage: no rest line, an hour reads as zero of the share", () => {
     expect(hourText(day({}), null, 14, 5000)).toBe("");
-    expect(hourText(day({}), 3, 14, 5000)).toBe(`03:00 bis 04:00: 0 Abrufe, bis dahin 0 (0${NB}% des Anteils)`);
+    expect(hourText(day({}), 3, 14, 5000)).toBe(`03:00 bis 04:00: 0 Abrufe, bis dahin 0 von ${formatNumber(5000)} (0${NB}%)`);
   });
 
   it("budget exhausted: the running total reads past the share", () => {
-    expect(hourText(day({ 1: 900, 2: 2400, 3: 2000 }), 3, 3, 5000)).toBe(`03:00 bis 04:00, läuft gerade: ${formatNumber(2000)} Abrufe, heute ${formatNumber(5300)} (106${NB}% des Anteils)`);
+    expect(hourText(day({ 1: 900, 2: 2400, 3: 2000 }), 3, 3, 5000)).toBe(
+      `03:00 bis 04:00, läuft gerade: ${formatNumber(2000)} Abrufe, heute ${formatNumber(5300)} von ${formatNumber(5000)} (106${NB}%)`,
+    );
   });
 
   it("missing data before the first fetch: no figures, no line", () => {
@@ -75,7 +77,7 @@ describe("readout figures", () => {
     expect(hourText([], 3, 3, 5000)).toBe("");
     expect(weekText([], null)).toBe("");
     expect(weekText([], 0)).toBe("");
-    expect(frameText([], null, 1, true)).toBe("");
+    expect(frameText([], null, true)).toBe("");
     expect(storageText([], null, 0)).toBe("");
   });
 
@@ -92,6 +94,23 @@ describe("readout figures", () => {
     expect(weekText(history, low)).toMatch(new RegExp(`, ${formatNumber(avg - history[low]!.used)} unter dem Schnitt$`));
   });
 
+  it("pins the 7-day average and the header percent as the backend sends the numbers", () => {
+    // 185 + 399 + 0 + 250 + 301 + 410 + 500 = 2 045 over 7 days = 292.14, shown as 292
+    const week = [185, 399, 0, 250, 301, 410, 500].map((used, i) => ({ day: `2026-12-0${i + 1}`, used, share: 2000 }));
+    expect(weekAverage(week)).toBe(292);
+    expect(weekText(week, null)).toBe("Schnitt 292 am Tag");
+    // the day's header: 677 of 2 000 is 33.85 percent, shown as 34 %
+    expect(shareText(677, 2000)).toBe(`34${NB}%`);
+    expect(shareText(1, 2000)).toBe(`unter 1${NB}%`);
+  });
+
+  it("the average is the mean of the finished days the backend sends, however many (a young install sends fewer than seven)", () => {
+    // six finished days, as the lab shows them: 19 760 over 6 days is 3 293, not 2 823 over 7
+    const six = [3120, 3480, 2890, 4210, 3650, 2410].map((used, i) => ({ day: `2026-12-0${i + 1}`, used, share: 5000 }));
+    expect(weekAverage(six)).toBe(3293);
+    expect(weekText(six, null)).toBe(`Schnitt ${formatNumber(3293)} am Tag`);
+  });
+
   it("an even day, a single day and an empty week", () => {
     const even = [
       { day: "2026-12-08", used: 100, share: 5000 },
@@ -105,29 +124,29 @@ describe("readout figures", () => {
     expect(weekText(empty, 3)).toMatch(/, genau im Schnitt$/);
   });
 
-  it("names a frame: its calls, its share and its last answer; at rest the busiest frame", () => {
+  it("names a frame: its calls and its last answer; at rest the busiest frame", () => {
     const rows: FrameUse[] = [
       { key: "a", name: "Flur", calls: 300, last: new Date(2026, 11, 10, 14, 32).getTime() },
       { key: "b", name: "Sofa", calls: 100, last: null },
     ];
-    expect(frameText(rows, null, 400, true)).toBe(`Am meisten: Flur mit 75${NB}%`);
-    expect(frameText(rows, 0, 400, true)).toBe(`Flur: 300 Abrufe heute, 75${NB}% von allen, letzte Antwort 14:32`);
-    expect(frameText(rows, 1, 400, true), "no answer yet, no time").toBe(`Sofa: 100 Abrufe heute, 25${NB}% von allen`);
-    expect(frameText(rows, 1, 400, false), "planned, not counted").toBe(`Sofa: etwa 100 Abrufe am Tag durch Diashows, 25${NB}% von allen`);
+    expect(frameText(rows, null, true)).toBe(`Am meisten: Flur mit 300`);
+    expect(frameText(rows, 0, true)).toBe(`Flur: 300 Abrufe heute, letzte Antwort 14:32`);
+    expect(frameText(rows, 1, true), "no answer yet, no time").toBe(`Sofa: 100 Abrufe heute`);
+    expect(frameText(rows, 1, false), "planned, not counted").toBe(`Sofa: etwa 100 Abrufe am Tag durch Diashows`);
   });
 
-  it("a single frame has no busiest-frame line; many frames keep every share", () => {
+  it("a single frame has no busiest-frame line; many frames keep their own count", () => {
     const one: FrameUse[] = [{ key: "a", name: "Flur", calls: 1, last: null }];
-    expect(frameText(one, null, 1, true)).toBe("");
-    expect(frameText(one, 0, 1, true)).toBe(`Flur: 1 Abruf heute, 100${NB}% von allen`);
+    expect(frameText(one, null, true)).toBe("");
+    expect(frameText(one, 0, true)).toBe(`Flur: 1 Abruf heute`);
     const many: FrameUse[] = Array.from({ length: 12 }, (_, i) => ({ key: `f${i}`, name: `Rahmen ${i + 1}`, calls: i === 7 ? 50 : 10, last: null }));
-    expect(frameText(many, null, 160, true)).toBe(`Am meisten: Rahmen 8 mit 31${NB}%`);
-    expect(frameText(many, 11, 160, true)).toBe(`Rahmen 12: 10 Abrufe heute, 6${NB}% von allen`);
+    expect(frameText(many, null, true)).toBe(`Am meisten: Rahmen 8 mit 50`);
+    expect(frameText(many, 11, true)).toBe(`Rahmen 12: 10 Abrufe heute`);
     const idle: FrameUse[] = [
       { key: "a", name: "Flur", calls: 0, last: null },
       { key: "b", name: "Sofa", calls: 0, last: null },
     ];
-    expect(frameText(idle, null, 1, true), "nobody called: no busiest frame").toBe("");
+    expect(frameText(idle, null, true), "nobody called: no busiest frame").toBe("");
   });
 
   it("names a storage part from the fixture: its share of the total, its count and the average size", () => {
@@ -182,7 +201,7 @@ describe("day curve readout", () => {
     expect(q(el, ".readout")!.textContent, "the first key starts at the current hour").toMatch(/^10:00 bis 11:00, läuft gerade/);
     key(plot, "ArrowLeft");
     await settle(el);
-    expect(q(el, ".readout")!.textContent).toBe(`09:00 bis 10:00: 70 Abrufe, bis dahin 110 (2${NB}% des Anteils)`);
+    expect(q(el, ".readout")!.textContent).toBe(`09:00 bis 10:00: 70 Abrufe, bis dahin 110 von ${formatNumber(5000)} (2${NB}%)`);
     expect(plot.getAttribute("aria-valuenow")).toBe("9");
     expect(plot.getAttribute("aria-valuetext")).toBe(q(el, ".readout")!.textContent);
     expect(qa(el, ".col.on")).toHaveLength(1);

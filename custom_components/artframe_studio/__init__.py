@@ -44,7 +44,7 @@ from .app_login import _load_app_tokens, _setup_app
 from .battery_history import async_backfill
 from .battery_runtime import Estimate
 from .battery_store import BatteryReadings
-from .capabilities import capabilities_for, generation_for
+from .capabilities import capabilities_for, generation_for, status_keys
 from .const import (
     CONF_APP_EMAIL,
     CONF_DAILY_SHARE,
@@ -61,7 +61,7 @@ from .device_list import _list_devices, _remember_devices, cached_devices
 from .entity import PLATFORMS
 from .house import HouseWatcher, resolve_frame
 from .library import Library
-from .models import Capability, FrameInfo, FrameStatus, log_id
+from .models import Capability, FrameInfo, log_id
 from .places import Places
 from .repairs import (
     async_clear_budget_exhausted,
@@ -121,18 +121,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-def _status_keys(status: FrameStatus) -> set[str]:
-    """Vendor status keys that were present, as the capability table expects them."""
-    keys = set()
-    if status.battery is not None:
-        keys.add("battery")
-    if status.firmware is not None:
-        keys.add("version")
-    if status.online is not None:
-        keys.add("onlineStatus")
-    return keys
-
-
 async def _build_frames(
     openapi: OpenApiClient,
     devices: list[dict[str, Any]],
@@ -147,7 +135,7 @@ async def _build_frames(
         if generation_for(device_type) is None:
             # Only unknown models need a live status to learn what they report.
             try:
-                keys = _status_keys(await openapi.status(device_id))
+                keys = status_keys(await openapi.status(device_id))
             except ApiAuthError:
                 raise
             except ApiError as err:
@@ -402,8 +390,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ArtFrameConfigEntry) ->
         await places.ensure_defaults(list(frames.values()), lambda d: _area_name_of(hass, entry, d))
         for queue in queues.values():
             await queue.resume_after_restart()
-        for sync in runtime.syncs.values():
-            entry.async_on_unload(await sync.async_start())
+        await _start_syncs(hass, entry, runtime)
     except BaseException:
         # A half started entry must not leave workers behind for the retry.
         await runtime.async_shutdown()
@@ -519,6 +506,17 @@ async def _build_queues(
         runtime.queues[device_id] = delivery_mod.DeliveryQueue(
             hass, entry, frame, coordinator, runtime.openapi, runtime.app, runtime.library, sync
         )
+
+
+async def _start_syncs(
+    hass: HomeAssistant, entry: ArtFrameConfigEntry, runtime: ArtFrameRuntime
+) -> None:
+    """Start every frame sync, then merge once the frame copies of library pictures."""
+    for sync in runtime.syncs.values():
+        entry.async_on_unload(await sync.async_start())
+    merge = (await _lane(hass, "frame_dedupe")).merge_frame_copies
+    merging = merge(hass, runtime.library, runtime.syncs)
+    entry.async_create_background_task(hass, merging, f"{DOMAIN} merge frame copies")
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: ArtFrameConfigEntry) -> None:

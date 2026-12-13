@@ -40,13 +40,46 @@ async function settings(name: FixtureName, now = NOW) {
 }
 
 describe("settings readouts", () => {
-  it("puts each part's share of the day under its count in the register, never on the app account's own limit", async () => {
+  it("the register shows absolute counts only: no percent on any row, the reserve and the app account read as apart", async () => {
     const { view } = await settings("default");
     const rows = qa<HTMLElement>(view, ".register li");
     const k = usage.by_kind!;
-    expect(rows[0]!.querySelector("b small")!.textContent).toBe(shareText(k.status, usage.share));
-    expect(rows.find((r) => r.textContent!.includes("Reserve"))!.querySelector("b small")!.textContent).toBe(`10${NB}%`);
-    expect(rows.find((r) => r.classList.contains("apart"))!.querySelector("b small")).toBeNull();
+    expect(rows[0]!.querySelector("b")!.textContent).toBe(formatNumber(k.status));
+    for (const r of rows) expect(r.querySelector("b")!.textContent, r.textContent!).not.toContain("%");
+    const reserve = rows.find((r) => r.textContent!.includes("Reserve"))!;
+    expect(reserve.classList.contains("apart")).toBe(true);
+    expect(reserve.querySelector("b")!.textContent).toBe(formatNumber(usage.reserve));
+    expect(reserve.querySelector(".lab small")!.textContent).toBe("Frei gehalten, kein Verbrauch");
+    const app = rows.find((r) => r.textContent!.includes("App-Konto"))!;
+    expect(app.classList.contains("apart")).toBe(true);
+    expect(app.querySelector("b")!.textContent).toBe(formatNumber(usage.app_calls!));
+  });
+
+  it("the header reads used of the share with its percent", async () => {
+    const { view } = await settings("default");
+    expect(q(view, ".big span")!.textContent).toBe(`von ${formatNumber(usage.share)} (${shareText(usage.used_today, usage.share)})`);
+  });
+
+  it("the per-frame rows and the line under them add up to the header when calls name no frame", async () => {
+    const { view, store } = await settings("default");
+    const ids = store.state.frames.map((f) => f.info.device_id);
+    // 677 calls today, 38 of them the device list: the frame rows hold the other 639
+    const by_device = Object.fromEntries(ids.map((id, i) => [id, [300, 200, 100, 39][i] ?? 0]));
+    const rows = ids.reduce((a, id) => a + by_device[id]!, 0);
+    (store.state as { usage: unknown }).usage = { ...store.state.usage, used_today: rows + 38, by_device };
+    view.requestUpdate();
+    await settle(view);
+    const shown = qa(view, ".pfs .pf .n").map((n) => Number(n.textContent!.replace(/\D/g, "")));
+    expect(shown.reduce((a, b) => a + b, 0)).toBe(rows);
+    expect(q(view, ".pfs")!.getAttribute("aria-label")).toBe(`Je Rahmen heute, ${formatNumber(rows)} Abrufe`);
+    expect(q(view, ".apart-calls")!.textContent).toBe(`Dazu 38 Abrufe ohne Rahmen (Geräteliste), zusammen\u00a0${formatNumber(rows + 38)}`);
+  });
+
+  it("the fixture's frame rows add up to less than the header, so the lab shows the case", async () => {
+    const { view } = await settings("default");
+    const rows = Object.values(usage.by_device!).reduce((a, b) => a + b, 0);
+    expect(rows).toBeLessThan(usage.used_today);
+    expect(q(view, ".apart-calls")!.textContent).toContain(`Dazu ${formatNumber(usage.used_today - rows)} Abrufe ohne Rahmen`);
   });
 
   it("a register row and its meter segment point at each other", async () => {
@@ -69,7 +102,7 @@ describe("settings readouts", () => {
     expect(q(view, ".register li.on")!.textContent).toContain("Befehle");
     expect(meter.highlight).toBe("command");
     const read = q<HTMLElement>(view, ".meter-read")!;
-    expect(read.textContent).toBe(`Befehle: ${formatNumber(usage.by_kind!.command)}, ${shareText(usage.by_kind!.command, usage.share)} des Anteils. Hochladen, Weiter, Zurück, Löschen`);
+    expect(read.textContent).toBe(`Befehle: ${formatNumber(usage.by_kind!.command)}. Hochladen, Weiter, Zurück, Löschen`);
     expect(read.classList.contains("on")).toBe(true);
     // the page reads the part out in its own line: no floating tip lies over the figure above the meter
     expect(meter.shadowRoot!.querySelector("af-tooltip"), "no floating tip in the Settings meter").toBeNull();
@@ -78,10 +111,10 @@ describe("settings readouts", () => {
     pointer(seg, "pointerleave", "mouse");
     pointer(reserve, "pointerenter", "mouse");
     await settle(view);
-    expect(read.textContent).toBe(`Reserve für Befehle: 500, 10${NB}% des Anteils. Hier pausieren die Statusabfragen, Befehle laufen weiter`);
+    expect(read.textContent).toBe(`Reserve für Befehle: 500. Hier pausieren die Statusabfragen, Befehle laufen weiter`);
     // a register row reads out in the same line, the app account with its own limit
     pointer(reserve, "pointerleave", "mouse");
-    const app = q<HTMLElement>(view, ".register li.apart")!;
+    const app = qa<HTMLElement>(view, ".register li.apart")[1]!;
     pointer(app, "pointerenter", "mouse");
     await settle(view);
     expect(read.textContent).toBe(`App-Konto: ${formatNumber(usage.app_calls!)} heute. Eigenes Limit, zählt nicht mit`);
@@ -101,19 +134,17 @@ describe("settings readouts", () => {
     expect(budgetRestText(0, 0, 0)).toBe("");
   });
 
-  it("a part too small to round to a percent reads under 1 % in the meter's label, the same as in the page's line", async () => {
-    // 3 confirmations of a 5000 share: 0.06 %, which a bare percent would round to 0
+  it("a part of the meter names its count and what it is, without a percent", async () => {
     const meter = document.createElement("af-budget-meter") as LitElement & { share: number; used: number; reserve: number; kinds: unknown; readout: boolean; compact: boolean };
     Object.assign(meter, { share: 5000, used: 1003, reserve: 500, kinds: { status: 1000, confirm: 3, command: 0 }, readout: true });
     document.body.append(meter);
     await settle(meter);
     const label = q(meter, ".seg.confirm [role=img]")!.getAttribute("aria-label")!;
-    expect(label).toBe(`Bestätigungen: 3, unter 1${NB}% des Anteils. Nach dem Hochladen`);
-    expect(label, "the same words as the page's readout").toContain(shareText(3, 5000));
+    expect(label).toBe("Bestätigungen: 3. Nach dem Hochladen");
     // the floating tip of the onboarding and editor meters says the same
     meter.readout = false;
     await settle(meter);
-    expect(q(meter, "af-tooltip.seg.confirm")!.getAttribute("text")).toContain(`unter 1${NB}% des Anteils`);
+    expect(q(meter, "af-tooltip.seg.confirm")!.getAttribute("text")).toBe("Bestätigungen: 3. Nach dem Hochladen");
   });
 
   it("the week strip marks today on the page's clock, never the wall clock", async () => {
@@ -130,18 +161,22 @@ describe("settings readouts", () => {
     expect(marked[0]).toBe(qa<HTMLElement>(strip, ".d").at(-1));
   });
 
+  it("gives the week strip one column per day shown, so the last day ends on the card's right edge", () => {
+    const css = (customElements.get("af-week-strip") as unknown as { styles: { cssText: string }[] }).styles.map((x) => x.cssText).join("");
+    expect(css).toMatch(/\.days \{[^}]*grid-auto-flow: column;[^}]*grid-auto-columns: minmax\(0, 1fr\)/);
+    expect(css).not.toMatch(/repeat\(7,/);
+  });
+
   it("reads the frames and the storage parts by keyboard, with the fixture's figures", async () => {
     const { view, store } = await settings("default");
     const s = store.state;
     const pfs = q<HTMLElement>(view, ".pfs")!;
     const busiest = s.frames.reduce((a, f) => ((usage.by_device![f.info.device_id] ?? 0) > (usage.by_device![a.info.device_id] ?? 0) ? f : a));
-    expect(q(view, ".block .readout")!.textContent).toMatch(new RegExp(`^Am meisten: ${busiest.info.name} mit \\d+${NB}%$`));
+    expect(q(view, ".block .readout")!.textContent).toMatch(new RegExp(`^Am meisten: ${busiest.info.name} mit ${usage.by_device![busiest.info.device_id]}$`));
     key(pfs, "ArrowDown");
     await settle(view);
     const first = s.frames[0]!;
-    expect(pfs.getAttribute("aria-valuetext")).toMatch(
-      new RegExp(`^${first.info.name}: ${formatNumber(usage.by_device![first.info.device_id]!)} Abrufe heute, \\d+${NB}% von allen, letzte Antwort \\d{2}:\\d{2}$`),
-    );
+    expect(pfs.getAttribute("aria-valuetext")).toMatch(new RegExp(`^${first.info.name}: ${formatNumber(usage.by_device![first.info.device_id]!)} Abrufe heute, letzte Antwort \\d{2}:\\d{2}$`));
     expect(qa(view, ".pfs.reading .pf.on")).toHaveLength(1);
     const store2 = q<HTMLElement>(view, ".store-scrub")!;
     expect(q(view, ".store .readout")!.textContent).toBe("312 Bilder in der Bibliothek");
@@ -232,7 +267,7 @@ describe("settings readouts", () => {
     expect(h, "the page's hour is the store's").toBe(new Date(NOW).getHours());
     const sum = hourly.slice(0, h + 1).reduce((a, b) => a + b, 0);
     expect(q(curve, ".readout")!.textContent).toBe(
-      `${String(h).padStart(2, "0")}:00 bis ${String((h + 1) % 24).padStart(2, "0")}:00, läuft gerade: ${formatNumber(hourly[h]!)} Abrufe, heute ${formatNumber(sum)} (${shareText(sum, 5000)} des Anteils)`,
+      `${String(h).padStart(2, "0")}:00 bis ${String((h + 1) % 24).padStart(2, "0")}:00, läuft gerade: ${formatNumber(hourly[h]!)} Abrufe, heute ${formatNumber(sum)} von ${formatNumber(usage.share)} (${shareText(sum, usage.share)})`,
     );
     expect(q(view, ".register li b")!.textContent, "the register still reads").toMatch(/\d/);
   });

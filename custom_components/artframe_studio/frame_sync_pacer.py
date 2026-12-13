@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.util import dt as dt_util
@@ -14,6 +15,11 @@ from .storage import VersionedStore
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.storage import Store
+
+
+def next_midnight() -> datetime:
+    """Return the next local midnight, when the daily cap starts again."""
+    return dt_util.start_of_local_day(dt_util.now()) + timedelta(days=1)
 
 
 class SyncPacer:

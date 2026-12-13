@@ -71,6 +71,10 @@ export class AfActivityRow extends AfElement {
       :host(:first-child) {
         border-top-color: transparent;
       }
+      /* the row hangs by its inset: its picture and words start on the page edge, its hover fill reaches past it */
+      af-list-item {
+        margin-inline: calc(-1 * var(--af-row-inset));
+      }
       .thumb {
         display: block;
         width: var(--af-thumb-xs);
@@ -209,6 +213,9 @@ export class AfActivityRow extends AfElement {
     }
     if (!phaseSpans(d).length) return nothing;
     const cols = phaseColumns(d);
+    // the guide link follows the last step sentence inline; without steps it is the closing line under the columns
+    const steps = cols.flatMap((c) => c.sub);
+    const guide = html`<af-help text topic="help.send.phases"></af-help>`;
     return html`<div>
       <af-delivery-progress no-labels .delivery=${d}></af-delivery-progress>
       <div class="cols">
@@ -220,10 +227,8 @@ export class AfActivityRow extends AfElement {
           >`,
         )}
       </div>
-      ${cols
-        .flatMap((c) => c.sub)
-        .map((s) => html`<p class="steps">${t(`phase.${s.id}.label`)}: ${t(`phase.${s.id}.done`)}</p>`)}
-      <af-help text topic="help.send.phases"></af-help>
+      ${steps.map((s, i) => html`<p class="steps">${t(`phase.${s.id}.label`)}: ${t(`phase.${s.id}.done`)}${i === steps.length - 1 ? html` ${guide}` : nothing}</p>`)}
+      ${steps.length ? nothing : html`<p class="steps">${guide}</p>`}
     </div>`;
   }
 

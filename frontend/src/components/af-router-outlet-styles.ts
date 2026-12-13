@@ -81,20 +81,18 @@ export const outletStyles = css`
   :host([locked]) .layer[data-state="active"] {
     overflow: hidden;
   }
-  /* One content width and one gutter scale for every screen (every view is equally wide). */
+  /* One left and one right edge for every screen, the app bar's (--af-edge): the page uses the full width. */
   .column {
     box-sizing: border-box;
-    max-width: var(--af-content-max);
     min-height: 100%;
-    margin: 0 auto;
-    padding: var(--af-page-top) max(var(--af-gutter), var(--af-safe-right)) var(--af-page-end) max(var(--af-gutter), var(--af-safe-left));
+    padding-block: var(--af-page-top) var(--af-page-end);
+    padding-inline: var(--af-edge);
     /* the column already carries the gutter: a page empty state inside it adds none of its own */
     --af-empty-inline: 0px;
   }
   /* Full bleed is the documented exception (wall, library): the screen owns its edges. A page empty state there
          brings the gutter itself, unless its host pads and sets --af-empty-inline: 0px. */
   .column.bleed {
-    max-width: none;
     padding: 0;
     --af-empty-inline: initial;
   }

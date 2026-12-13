@@ -40,6 +40,13 @@ export class AfSendButton extends AfElement {
         display: inline-flex;
         vertical-align: middle;
       }
+      /* a disabled reason wraps the split in its tooltip: the tooltip takes the host's width, so a block send button
+         still fills its column up to the content edge */
+      af-tooltip {
+        display: flex;
+        flex: 1;
+        min-width: 0;
+      }
       .split {
         display: inline-flex;
         align-items: stretch;

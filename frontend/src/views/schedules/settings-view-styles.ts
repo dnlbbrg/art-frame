@@ -197,6 +197,9 @@ export const settingsViewStyles = [
       font: var(--af-type-meta);
       color: var(--af-text-2);
     }
+    .apart-calls {
+      margin-top: var(--af-space-2);
+    }
     /* the legend is a typographic register: swatch, label, hint, figure right aligned */
     .register {
       display: grid;
@@ -242,6 +245,11 @@ export const settingsViewStyles = [
       display: flex;
       flex-direction: column;
       min-width: 0;
+    }
+    /* The help icon is as tall as its label's line: a flex row keeps the label box from reaching down onto the hint. */
+    .register li .lab > span {
+      display: flex;
+      align-items: center;
     }
     .register li .lab af-help {
       margin-inline-start: var(--af-space-1);

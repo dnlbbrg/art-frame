@@ -1,7 +1,7 @@
 /** Battery and sleep wire types, split from contract.ts (re-exported there). */
 
-export type BatteryStatus = "estimate" | "lower_bound" | "collecting" | "rising" | "not_draining" | "stale" | "no_history";
-export type BatteryReason = "few_points" | "wide_range" | "schedule_changed";
+type BatteryStatus = "estimate" | "lower_bound" | "collecting" | "rising" | "not_draining" | "stale" | "no_history";
+type BatteryReason = "few_points" | "wide_range" | "schedule_changed";
 
 /** How long one frame's battery lasts, made locally from the readings Home Assistant holds (no cloud request). Days are fractional. */
 export interface BatteryRuntime {

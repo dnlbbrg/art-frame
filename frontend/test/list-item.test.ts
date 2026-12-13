@@ -27,6 +27,17 @@ describe("af-list-item", () => {
     expect(info.shadowRoot!.querySelector("div.row")).not.toBeNull();
   });
 
+  it("gives the body the whole row when nothing trails: no gap before an empty tail", async () => {
+    const tail = (el: AfListItem): HTMLElement => el.shadowRoot!.querySelector(".tail") as HTMLElement;
+    expect(tail(await row()).hidden).toBe(true);
+    expect(tail(await row({ expandable: "" })).hidden).toBe(false);
+    const withValue = await row({}, 'Titel<span slot="trailing">52 %</span>');
+    await new Promise((r) => setTimeout(r));
+    await withValue.updateComplete;
+    expect(tail(withValue).hidden).toBe(false);
+    expect(css()).toMatch(/\.tail\[hidden\] \{ display: none; \}/);
+  });
+
   it("draws selected as the red rule alone: a pseudo-element that only fades, no fill or wash", () => {
     expect(css()).toMatch(/\.row::before \{[^}]*width: var\(--af-rule-w\)[^}]*background: var\(--af-selected-rule\)[^}]*opacity: 0/);
     expect(css()).toMatch(/:host\(\[selected\]\) \.row::before \{ opacity: 1; \}/);

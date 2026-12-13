@@ -181,6 +181,23 @@ describe("finished breakdown: times under the same four columns", () => {
     }
   });
 
+  it("puts the guide link inline after the last step sentence, or as the closing line when there are no steps", async () => {
+    for (const timings of [FULL, { prepare: 2, upload: 5, confirm: 6 }]) {
+      const row = await openRow(delivery("shown", { timings }));
+      const links = qa(row, "af-help[text]");
+      expect(links).toHaveLength(1);
+      const p = links[0]!.parentElement!;
+      expect(p.matches("p.steps")).toBe(true);
+      const steps = qa(row, "p.steps");
+      expect(steps.at(-1)).toBe(p);
+      // the words of the step come first, the link is the paragraph's last child
+      expect(p.lastElementChild).toBe(links[0]);
+      if (timings === FULL) expect(line(p)).toMatch(/^Platz schaffen: .+\S$/);
+      else expect(line(p)).toBe("");
+      row.remove();
+    }
+  });
+
   it("keeps the bar's columns and lets the times run as one line in a narrow row", () => {
     const css = cssOf(customElements.get("af-activity-row") as typeof LitElement);
     expect(css).toMatch(/\.cols \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
@@ -254,9 +271,12 @@ describe("activity: the search rule runs under the filter button", () => {
     expect(css).toMatch(/\.tools af-field\.search \{[^}]*margin-bottom: calc\(-1 \* var\(--af-line-w\)\)/);
   });
 
-  it("stacks the filter groups before they would wrap with a rule and an indent (1024 px)", async () => {
-    const view = await activity("wide");
-    expect(cssOf(view)).toMatch(/@container \(width < 1000px\) {\s*\.registers \{[^}]*flex-direction: column[^}]*\}\s*\.field \+ \.field \{[^}]*border-left: 0/);
+  it("keeps the groups and the search as items of one wrapping line, the search growing into the rest of it", async () => {
+    const css = cssOf(await activity("wide"));
+    expect(css).not.toMatch(/\.field \+ \.field/);
+    expect(css).not.toMatch(/margin-left: auto/);
+    expect(css).not.toMatch(/@container/);
+    expect(css).toMatch(/\.search \{[^}]*flex: 1 1 calc/);
   });
 
   it("has no phone row on a wide screen", async () => {

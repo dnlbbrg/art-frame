@@ -257,13 +257,8 @@ def prepare_variant(  # noqa: PLR0917
         else:
             canvas = Image.new("RGB", visual, _parse_color(contain_background))
         fitted = _contain(image, inner)
-        canvas.paste(
-            fitted,
-            (
-                offset[0] + (inner[0] - fitted.width) // 2,
-                offset[1] + (inner[1] - fitted.height) // 2,
-            ),
-        )
+        gap = ((inner[0] - fitted.width) // 2, (inner[1] - fitted.height) // 2)
+        canvas.paste(fitted, (offset[0] + gap[0], offset[1] + gap[1]))
 
     if mounting:
         canvas = canvas.rotate(mounting, expand=True)
@@ -373,11 +368,14 @@ def _cloud_frame(data: bytes) -> Image.Image:
     return image.resize(VARIANT_PORTRAIT, Image.Resampling.LANCZOS)
 
 
+def cloud_hash(data: bytes) -> int:
+    """Identity of a picture: the difference hash of what the cloud stores of it."""
+    return _dhash_of(_cloud_frame(data))
+
+
 def same_image(a: bytes, b: bytes) -> bool:
     """Return True when both show the same picture once the cloud's re-encoding is applied."""
-    return (_dhash_of(_cloud_frame(a)) ^ _dhash_of(_cloud_frame(b))).bit_count() <= (
-        DHASH_MAX_DISTANCE
-    )
+    return (cloud_hash(a) ^ cloud_hash(b)).bit_count() <= DHASH_MAX_DISTANCE
 
 
 def proof_preview(variant: bytes) -> bytes:

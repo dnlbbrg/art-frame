@@ -234,14 +234,12 @@ af-dialog > p { margin: 0; padding: 0 var(--af-space-6) var(--af-space-2); font:
   --c-h: var(--af-control-h);        /* every control: 36 with a mouse, 44 on touch and narrow */
   --c-icon: var(--af-icon-size);
   --c-item-icon: calc(var(--af-icon-size) + var(--af-space-0));
-  --c-max: var(--af-dialog-xl);                   /* the console's outer edges */
-  --c-mid: var(--af-dialog-lg);                    /* level 3: the control block on the centre axis */
-  --c-pad: var(--af-space-6);
+  --c-pad: var(--af-edge);                          /* the panel's page edge, the app bar's */
 }
 @media (pointer: coarse) { #app { --c-h: var(--af-control-h-lg); --c-icon: calc(var(--af-icon-size) + var(--af-space-0)); } }
 /* the shared buttons take the console's control height: 36 with a mouse, 44 on touch and narrow */
 #app af-button, #app af-icon-button, #app af-segmented { --af-control-h: var(--c-h); }
-#app[data-size="narrow"] { --c-h: var(--af-control-h-lg); --c-icon: calc(var(--af-icon-size) + var(--af-space-0)); --c-pad: var(--af-space-3); }
+#app[data-size="narrow"] { --c-h: var(--af-control-h-lg); --c-icon: calc(var(--af-icon-size) + var(--af-space-0)); }
 
 af-icon.i, svg.i { width: var(--c-icon); height: var(--c-icon); }
 af-icon.i.s16, svg.i.s16 { width: var(--af-space-4); height: var(--af-space-4); }
@@ -257,7 +255,7 @@ af-icon.i.s22, svg.i.s22 { width: var(--c-item-icon); height: var(--c-item-icon)
 .topbar {
   position: relative; z-index: var(--af-z-toolbar); display: grid; align-items: center; column-gap: var(--af-space-4);
   grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
-  min-height: var(--af-row-h); padding: var(--af-safe-top, 0px) var(--af-space-4) 0;
+  min-height: var(--af-row-h); padding: var(--af-safe-top, 0px) var(--af-edge) 0;
   background: var(--af-surface-raised); border-bottom: var(--af-border);
 }
 .tb-l, .tb-m, .tb-r { display: flex; align-items: center; min-width: 0; }
@@ -265,7 +263,7 @@ af-icon.i.s22, svg.i.s22 { width: var(--c-item-icon); height: var(--c-item-icon)
 .tb-m { justify-self: stretch; justify-content: center; gap: var(--af-space-3); overflow: hidden; }
 .tb-r { justify-self: end; gap: var(--af-space-1); }
 .tb-sep { width: var(--af-line-w); height: var(--af-space-6); background: var(--af-line); margin: 0 var(--af-space-2); flex: none; }
-.c-cancel { flex: none; }
+.c-cancel { flex: none; margin-inline-start: calc((var(--c-icon) - var(--c-h)) / 2); } /* hangs by the glyph inset: the x meets the page edge */
 .bl { display: flex; align-items: center; gap: var(--af-space-2); }
 /* the action group: the save slot (quiet Speichern, "Rahmen wählen" or the status) beside the one main action */
 .c-actions { display: flex; align-items: center; gap: var(--af-space-2); min-width: 0; }
@@ -274,6 +272,7 @@ af-icon.i.s22, svg.i.s22 { width: var(--c-item-icon); height: var(--c-item-icon)
 .c-send[hidden], .save-slot [hidden] { display: none; }
 .undo-group { display: flex; gap: var(--af-space-1); }
 .undo-group af-icon-button, .c-more { flex: none; }
+.tb-r > af-icon-button:last-child { margin-inline-end: calc((var(--c-icon) - var(--c-h)) / 2); } /* narrow: more ends the bar, hung like the x */
 .c-title { display: flex; align-items: baseline; gap: var(--af-space-3); min-width: 0; flex: 0 1 auto; padding-right: var(--af-space-2); }
 .c-title .title { font: var(--af-type-picture-lg); white-space: nowrap; margin: 0; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .c-title .fmt, .c-title .src-size { font: var(--af-type-meta); color: var(--af-text-3); white-space: nowrap; }
@@ -287,7 +286,7 @@ af-icon.i.s22, svg.i.s22 { width: var(--c-item-icon); height: var(--c-item-icon)
 #app[data-size="medium"] .tb-m { justify-content: flex-start; }
 
 /* narrow: the x at the left, the title with its format under it, undo, redo and more at the right; the action group sits in the foot */
-#app[data-size="narrow"] .topbar { grid-template-columns: auto minmax(0, 1fr) auto; padding-inline: var(--af-space-1); column-gap: var(--af-space-1); }
+#app[data-size="narrow"] .topbar { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--af-space-1); }
 #app[data-size="narrow"] .tb-m { justify-content: flex-start; gap: var(--af-space-2); }
 #app[data-size="narrow"] .tb-r { gap: 0; }
 #app[data-size="narrow"] .c-title { flex-direction: column; align-items: flex-start; gap: 0; padding: 0; }
@@ -312,38 +311,41 @@ af-icon.i.s22, svg.i.s22 { width: var(--c-item-icon); height: var(--c-item-icon)
   background: var(--af-surface-raised); border-radius: var(--af-radius-md); box-shadow: var(--af-shadow-float);
 }
 .vsep { width: var(--af-line-w); height: var(--af-space-5); background: var(--af-line); flex: none; }
-/* the view plate is the shared af-segmented: ink mark on its rail, no fill */
-/* narrow: the same words as everywhere (the row has the room), the views without their icons */
-#app[data-size="narrow"] .view-corner { padding: 0 var(--af-space-3) var(--af-space-2); }
+/* the view plate is the shared af-segmented (ink mark, no fill); narrow: no view icons, its parts close up to stay inside the page edges */
+#app[data-size="narrow"] .view-corner { padding: 0 var(--af-edge) var(--af-space-2); }
+#app[data-size="narrow"] .viewctl { gap: 0; }
 #app[data-size="narrow"] .vsep { height: var(--af-space-4); }
 
-/* ───────── Console ───────── */
+/* ───────── Console: every level runs from page edge to page edge, like the app bar ───────── */
 .console {
   position: relative; z-index: var(--af-z-toolbar); background: var(--af-surface-raised); border-top: var(--af-border);
   padding: 0 var(--c-pad) var(--af-safe-bottom, 0px);
 }
-.c-inner { max-width: var(--c-max); margin: 0 auto; }
-.lv { display: flex; align-items: center; justify-content: center; min-width: 0; }
+.lv { display: flex; align-items: center; justify-content: flex-start; min-width: 0; }
 
-/* level 1, mode: words with one red rule that slides along the hairline under them */
+/* level 1, mode: words from the left edge with one red rule that slides along the hairline under them */
 .lv1 { height: var(--af-space-12); border-bottom: var(--af-border); margin-inline: calc(-1 * var(--c-pad)); padding-inline: var(--c-pad); }
-.c-modes { display: flex; justify-content: center; height: 100%; --af-mark-level: var(--af-selected-rule); --af-place-mark: var(--af-selected-rule); }
-.c-modes af-segmented-nav { --af-nav-justify: center; max-width: 100%; }
+.c-modes { display: flex; justify-content: flex-start; height: 100%; --af-mark-level: var(--af-selected-rule); --af-place-mark: var(--af-selected-rule); }
+.c-modes af-segmented-nav { max-width: 100%; margin-inline-start: var(--af-tab-hang); } /* the first mode's word, not its hit box, meets the page edge */
+/* the tab host may shrink to 0 (tabs mode), which cut the last mode word by a few px on every width: keep the row at its
+   content width outside the narrow layout, where it spans the page and scrolls instead */
+.c-modes af-segmented-nav { min-width: max-content; }
 #app[data-size="narrow"] .c-modes { width: 100%; }
-#app[data-size="narrow"] .c-modes af-segmented-nav { --af-nav-justify: space-around; width: 100%; }
+#app[data-size="narrow"] .c-modes af-segmented-nav { --af-nav-justify: space-between; margin-inline: var(--af-tab-hang); width: calc(100% - 2 * var(--af-tab-hang)); max-width: none; min-width: 0; } /* first and last word on the page edges */
 
-/* level 2, tools of the mode: icon over a one-line label, every tile the same height.
+/* level 2, tools of the mode from the left edge: icon over a one-line label, every tile the same height.
    The value lives in level 3 only; the tile carries just the "changed" mark. */
 .lv2 { height: var(--af-space-16); padding-top: var(--af-space-1); }
 #app[data-size="narrow"] .lv2 { height: var(--af-space-16); }
 .c-itemsbar { display: flex; align-items: stretch; width: 100%; min-width: 0; }
 #app[data-size="narrow"] .c-itemsbar { margin-inline: calc(-1 * var(--c-pad)); width: calc(100% + 2 * var(--c-pad)); }
 .c-items {
-  display: flex; gap: var(--af-space-1); justify-content: safe center; overflow-x: auto; scrollbar-width: none; width: 100%; min-width: 0;
+  display: flex; gap: var(--af-space-1); justify-content: flex-start; overflow-x: auto; scrollbar-width: none; width: 100%; min-width: 0;
   overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--af-row-h);  /* engine.ts showSelected keeps 56 clear of the edge */
+  margin-inline-start: calc(-1 * var(--af-space-2)); /* hangs by the tile's padding (af-tool-item): the first label meets the page edge */
 }
 .c-items::-webkit-scrollbar { display: none; }
-#app[data-size="narrow"] .c-items { padding-inline: var(--af-space-2); gap: 0; }
+#app[data-size="narrow"] .c-items { padding-inline: var(--c-pad); gap: 0; margin-inline-start: 0; } /* the row bleeds to scroll, its first tile starts on the page edge (tiles widen to show half of the next one, see fitTiles) */
 /* where more tools wait, the row fades softly into the edge (only the mask's alpha counts) */
 .c-items.more-r { mask-image: linear-gradient(90deg, var(--af-text) calc(100% - var(--af-fade-edge)), transparent); }
 .c-items.more-l { mask-image: linear-gradient(90deg, transparent, var(--af-text) var(--af-fade-edge)); }
@@ -352,11 +354,11 @@ af-icon.i.s22, svg.i.s22 { width: var(--c-item-icon); height: var(--c-item-icon)
 #app[data-size="narrow"] .c-items { --af-tool-min-w: calc(var(--af-space-16) + var(--af-space-2)); --af-tool-pad: calc(var(--af-space-1) + var(--af-space-0)); }
 #app.folded .c-items { --af-tool-mark-scale: 0; }
 
-/* level 3, the control. One layout at every size: a block of at most 680 px on the centre axis. Head line: on the
-   left the name, then the value or a short note; on the right the actions. Under it the control at full width. */
+/* level 3, the control. One layout at every size, from edge to edge. Head line: on the left the name, then the
+   value or a short note; on the right the actions. Under it the control at full width. */
 .lv3 {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: var(--af-control-h-lg) var(--af-row-h); column-gap: var(--af-space-2);
-  align-items: center; padding: var(--af-space-1) max(0px, calc((100% - var(--c-mid)) / 2)) var(--af-space-2); border-top: var(--af-border);
+  align-items: center; padding: var(--af-space-1) 0 var(--af-space-2); border-top: var(--af-border);
 }
 .lv3 > .c-hl { grid-column: 1; grid-row: 1; }
 .lv3 > .c-vl { grid-column: 2; grid-row: 1; justify-self: start; }
@@ -438,8 +440,9 @@ af-icon.i.s22, svg.i.s22 { width: var(--c-item-icon); height: var(--c-item-icon)
 .foot { display: none; }
 #app[data-size="narrow"] .foot {
   display: flex; align-items: center; gap: var(--af-space-1); height: var(--af-row-h); border-top: var(--af-border);
-  margin-inline: calc(-1 * var(--c-pad)); padding-inline: var(--af-space-2);
+  margin-inline: calc(-1 * var(--c-pad)); padding-inline: var(--c-pad);
 }
+#app[data-size="narrow"] .foot .save-slot { margin-inline-start: calc(-1 * (var(--af-button-pad-x) + var(--af-line-w))); } /* its words meet the page edge */
 /* the action group takes the foot: the save slot at its natural width, the main action the rest */
 #app[data-size="narrow"] .foot .c-actions { flex: 1; }
 #app[data-size="narrow"] .foot .c-send { flex: 1; }
@@ -473,9 +476,7 @@ af-icon.i.s22, svg.i.s22 { width: var(--c-item-icon); height: var(--c-item-icon)
   position: absolute; inset: 0; z-index: var(--af-z-local-7);
 }
 /* I1 to I3 are page-tier statements: af-empty only pads top and bottom, the studio keeps the page gutter and the safe area at the sides */
-af-empty {
-  padding-inline: calc(var(--af-gutter) + var(--af-safe-left)) calc(var(--af-gutter) + var(--af-safe-right));
-}
+af-empty { padding-inline: var(--af-edge); }
 .stage-load { display: grid; place-content: center; justify-items: center; gap: var(--af-space-2); text-align: center; padding: var(--af-space-6); }
 /* the file cannot be opened: no picture to judge, so no grey ground and no frame; the statement stands on the page ground (af-empty) */
 #app.no-img .console, #app.no-img .ground, #app.no-img .rulers, #app.no-img .view-corner, #app.no-img .bezel-area > :is(canvas, .fit-bg, .frame-box, .overlay, .handles, .divider, .chip) { display: none; }

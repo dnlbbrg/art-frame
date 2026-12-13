@@ -7,10 +7,11 @@ export const dockStyles = css`
   }
   :host(:not([narrow])) {
     position: absolute;
-    right: calc(var(--af-dock-inset, 0px) + var(--af-space-6));
+    /* the bar's right side stands on the page edge (--af-edge), like the content under it */
+    right: calc(var(--af-dock-inset, 0px) + var(--af-edge));
     bottom: var(--af-space-6);
     z-index: var(--af-z-dock);
-    max-width: calc(100% - 2 * var(--af-space-6));
+    max-width: calc(100% - 2 * var(--af-edge));
     transition: right var(--af-dur-slow) var(--af-ease-out);
   }
   .summary {

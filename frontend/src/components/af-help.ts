@@ -22,6 +22,24 @@ export class AfHelp extends AfElement {
         display: inline-flex;
         vertical-align: middle;
       }
+      /* the text link is part of its sentence: inline, after the last word, in the sentence's own type (font inherits, no block of its own) */
+      :host([text]) {
+        display: inline;
+        vertical-align: baseline;
+      }
+      :host([text]) a {
+        display: inline;
+      }
+      /* the whole label and the icon are one unit: a line break never splits "Mehr dazu" or leaves the icon alone.
+         shortcut: a very long custom label cannot wrap, so keep labels to a few words or move to last-word nowrap */
+      :host([text]) .label {
+        white-space: nowrap;
+      }
+      :host([text]) af-icon {
+        display: inline-block;
+        vertical-align: middle;
+        margin-inline-start: var(--af-space-1);
+      }
       /* the icon box is taller than a line of meta text: it does not push the line apart */
       :host(:not([text])) {
         margin-block: calc(-1 * var(--af-space-1));
@@ -71,8 +89,21 @@ export class AfHelp extends AfElement {
 
   @property() topic: HelpKey = "help.home";
   @property() about = "";
-  /** Text link instead of the icon; the label is the slotted text. */
+  /** Text link instead of the icon; the label is the element's own text. */
   @property({ type: Boolean, reflect: true }) text = false;
+
+  // the label is the host's own text, rendered here so its last word can hold the icon (a slot cannot split a word off)
+  private readonly observer = new MutationObserver(() => this.requestUpdate());
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.observer.observe(this, { childList: true, characterData: true, subtree: true });
+  }
+
+  override disconnectedCallback(): void {
+    this.observer.disconnect();
+    super.disconnectedCallback();
+  }
 
   /** "Guide: <topic>", the tooltip and the first part of the accessible name. */
   private label(): string {
@@ -85,7 +116,10 @@ export class AfHelp extends AfElement {
     const href = helpUrl(this.topic);
     if (this.text) {
       // the visible words lead the accessible name, the topic and the new tab follow for screen readers
-      return html`<a href=${href} target="_blank" rel="noopener noreferrer"><slot>${t("help.more")}</slot><span class="sr-only">, ${name}</span><af-icon name="external" size="16"></af-icon></a>`;
+      const words = (this.textContent ?? "").trim() || t("help.more");
+      return html`<a href=${href} target="_blank" rel="noopener noreferrer"
+        ><span class="label">${words}<af-icon name="external" size="16"></af-icon></span><span class="sr-only">, ${name}</span></a
+      >`;
     }
     return html`<af-tooltip text=${label}>
       <a class="icon" href=${href} target="_blank" rel="noopener noreferrer" aria-label=${name}><af-icon name="question" size="16"></af-icon></a>

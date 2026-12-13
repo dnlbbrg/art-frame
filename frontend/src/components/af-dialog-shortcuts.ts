@@ -48,7 +48,7 @@ export class AfDialogShortcuts extends AfElement {
       .groups {
         columns: 3 var(--af-popover-min);
         column-gap: var(--af-space-8);
-        padding: var(--af-space-2) var(--af-space-6) 0;
+        padding: var(--af-space-2) var(--af-sheet-inset) 0;
       }
       section {
         break-inside: avoid;

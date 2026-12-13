@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .models import Capability, Support
+from .models import Capability, FrameStatus, Support
 
 _GENERATIONS = {"AI Art Frame": 1, "AI Art Frame 2": 2}
 _GEN1_UNSUPPORTED = {
@@ -65,3 +65,15 @@ def capabilities_for(
         else:
             caps[cap] = Support.UNSUPPORTED
     return caps
+
+
+def status_keys(status: FrameStatus) -> set[str]:
+    """Vendor status keys that were present, as the capability table expects them."""
+    keys = set()
+    if status.battery is not None:
+        keys.add("battery")
+    if status.firmware is not None:
+        keys.add("version")
+    if status.online is not None:
+        keys.add("onlineStatus")
+    return keys

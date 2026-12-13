@@ -31,9 +31,9 @@ function mountEnv(): { app: HTMLElement; popups: Popups } {
 }
 
 describe("studio states keep the page gutter", () => {
-  it("every af-empty in the studio (I1, I2, I3) pads its sides with the gutter plus the safe area", () => {
+  it("every af-empty in the studio (I1, I2, I3) pads its sides to the page edge (gutter or safe area)", () => {
     const body = rule("af-empty");
-    expect(body).toMatch(/padding-inline:\s*calc\(var\(--af-gutter\) \+ var\(--af-safe-left\)\) calc\(var\(--af-gutter\) \+ var\(--af-safe-right\)\)/);
+    expect(body).toMatch(/padding-inline:\s*var\(--af-edge\);/);
   });
 
   it("I3 offers the same primary action as I1 and I2", () => {

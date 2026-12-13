@@ -5,6 +5,7 @@
  */
 import type { DeliveryEntry, FrameEntry, FrameSyncState, FrameSyncStatus, Home, ImageEntry } from "../../api/contract";
 import { EMPTY_HOME } from "../../data/house";
+import { storedChip } from "./copies";
 import { formatClock, formatNumber, t } from "../../i18n";
 import { SIZE } from "../../styles/sizes";
 import type { LibraryQuery, LibraryView } from "../../data/store";
@@ -215,10 +216,9 @@ export function frameWithRoom(frame: FrameEntry, home: Home): string {
 }
 
 /**
- * The frame chip of a tile: the frame that shows the picture now (by id, so untitled copies match
- * too), or, in the frames' scopes, that it left a frame's album. The hint is the tooltip and the accessible
- * name ("Gerade auf Sofa (Wohnzimmer) und Flur"); a frame without a room shows its name alone.
- */
+ * The frame chip of a tile: the frame that shows the picture now (by id, so untitled copies match too), else the frames
+ * whose album holds it ("auf Sofa"), in the frames' scopes that it left a frame's album. The hint is the tooltip and the
+ * accessible name ("Gerade auf Sofa (Wohnzimmer) und Flur"); a frame without a room shows its name alone. */
 export function frameChip(image: ImageEntry, frames: readonly FrameEntry[], scope: Scope, home: Home = EMPTY_HOME): Required<TileChip> | null {
   const showing = frames.filter((f) => f.current_image_id === image.id);
   if (showing.length) {
@@ -226,7 +226,7 @@ export function frameChip(image: ImageEntry, frames: readonly FrameEntry[], scop
     const text = names.length === 1 ? names[0]! : `${names[0]!} +${names.length - 1}`;
     return { text, hint: t("lib.onFrames", { list: joinList(showing.map((f) => frameWithRoom(f, home))) }) };
   }
-  if (scope.view !== "imports") return null;
+  if (scope.view !== "imports") return storedChip(image, frames, (f) => frameWithRoom(f, home), joinList);
   const gone = (image.origins ?? []).find((o) => o.removed_at && (!scope.frame || o.device_id === scope.frame));
   if (!gone) return null;
   const name = frames.find((f) => f.info.device_id === gone.device_id)?.info.name;

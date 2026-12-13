@@ -70,7 +70,7 @@ export class AfViewSkeleton extends AfElement {
         height: 100%;
         min-height: calc(3 * var(--af-tile-min));
         /* the wall view's content edge, so the skeleton swaps for the view without a shift */
-        --_inline: max(var(--af-gutter), calc((100% - var(--af-content-max)) / 2 + var(--af-gutter)));
+        --_inline: var(--af-edge);
       }
       .tabs {
         display: flex;

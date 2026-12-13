@@ -1,5 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { property, query, state } from "lit/decorators.js";
+import { wallPickerGridStyles } from "./wall-picker-grid-styles";
 import { customElement } from "../../define";
 import type { ImageEntry } from "../../api/contract";
 import { uploadErrorText } from "../../data/upload-errors";
@@ -52,7 +53,7 @@ export class AfWallPicker extends AfElement {
         display: block;
         min-width: 0;
         /* the content column's edge (OWN2): the tray's contents line up with every other view */
-        --_inline: max(var(--af-gutter), calc((100% - var(--af-content-max)) / 2 + var(--af-gutter)));
+        --_inline: var(--af-edge);
       }
       /* the strip (wide and medium): 104 px, "Für" column, tiles, send with its reason. The tray
          has the whole row: the delivery dock floats above it (the wall view lifts it), so the strip
@@ -215,6 +216,14 @@ export class AfWallPicker extends AfElement {
         flex: none;
         width: var(--af-line-w);
       }
+      /* tiles that fit spread over the whole strip, so the row of pictures runs up to the send column (the page's
+         edges); a strip that scrolls has no free room and keeps its gap. The sentinel tucks under the last tile. */
+      .strip > .tile:not(:last-of-type) {
+        margin-inline-end: auto;
+      }
+      .strip > .sentinel {
+        margin-inline-start: calc(-1 * (var(--af-space-2) + var(--af-line-w)));
+      }
       .send {
         display: flex;
         flex-direction: column;
@@ -237,62 +246,8 @@ export class AfWallPicker extends AfElement {
       .why.alert {
         color: var(--af-danger-text);
       }
-      /* grid layout: the narrow picker sheet. The sheet lives in the top layer, so the host takes no room. */
-      :host([layout="grid"]) {
-        display: contents;
-      }
-      .head {
-        display: flex;
-        align-items: center;
-        gap: var(--af-space-2);
-        padding-bottom: var(--af-space-3);
-      }
-      .head .for-line {
-        flex: 1;
-        min-width: 0;
-        font: var(--af-type-meta);
-        color: var(--af-text-2);
-      }
-      .head .for-line strong {
-        color: var(--af-text);
-        font: var(--af-type-ui-strong);
-      }
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: var(--af-space-0);
-        flex: 1;
-        align-content: start;
-      }
-      .grid .tile {
-        width: 100%;
-        height: auto;
-        aspect-ratio: 3 / 4;
-        /* the sheet's grid scrolls up and down under a finger; a hold lifts the picture */
-        touch-action: pan-y;
-      }
-      .grid .sentinel {
-        grid-column: 1 / -1;
-        height: var(--af-line-w);
-        width: auto;
-      }
-      /* the sheet footer (af-sheet slot, as in the library's send sheet): the reason on its own line,
-         Abbrechen and Senden side by side in equal halves */
-      .why[slot="footer"],
-      af-notice[slot="footer"] {
-        flex: 1 1 100%;
-        max-width: none;
-        text-align: start;
-      }
-      /* a column host stretches its one child across the half: the split itself, or the tooltip that
-         wraps it while the send waits for a reason, so the button is as wide disabled as enabled */
-      af-send-button[slot="footer"] {
-        flex: 1 1 calc((100% - var(--af-space-3)) / 2);
-        flex-direction: column;
-        min-width: fit-content;
-        max-width: none;
-      }
     `,
+    wallPickerGridStyles,
   ];
 
   /** The frame the next image goes to. */

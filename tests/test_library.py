@@ -322,15 +322,15 @@ async def test_add_merges_origin_on_same_bytes(lib: Library) -> None:
 async def test_list_and_count_filter_by_frame(lib: Library) -> None:
     await lib.add(png((1, 1, 1)), title="mine", source="upload")
     one = await lib.add(png((2, 2, 2)), title=None, source="frame_import", origin=_origin("F1"))
-    # A delivered picture keeps its upload source but counts for the frame through its origin.
+    # A delivered picture keeps its upload source and its frame link, but is no frame import.
     shown = await lib.add(png((3, 3, 3)), title="shown", source="upload")
     await lib.add_origin(shown.id, _origin("F2", key="k2"))
     rows, _ = await lib.list(None, view="imports", frame="F2")
-    assert [i.id for i in rows] == [shown.id]
+    assert rows == []
     assert lib.count(view="imports", frame="F1") == 1
-    assert lib.count(view="imports") == 2
+    assert lib.count(view="imports") == 1
     assert lib.count() == 3
-    assert {i.id for i in (await lib.list(None, view="imports"))[0]} == {one.id, shown.id}
+    assert [i.id for i in (await lib.list(None, view="imports"))[0]] == [one.id]
 
 
 async def test_old_sidecar_loads_without_origins() -> None:

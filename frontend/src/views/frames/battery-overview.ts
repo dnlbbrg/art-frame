@@ -102,6 +102,13 @@ export class AfBatteryOverview extends AfElement {
         gap: var(--af-space-1) var(--af-space-4);
         padding: var(--af-space-1) 0;
       }
+      /* no forecast drawn yet: no track column, the percent ends on the right edge */
+      .row.bare {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+          "name pct"
+          "cap cap";
+      }
       @container (width < 600px) {
         .row {
           grid-template-columns: minmax(0, 1fr) auto;
@@ -310,7 +317,7 @@ export class AfBatteryOverview extends AfElement {
     const tone = row.level === null ? "ok" : batteryLevel(row.level);
     const href = `${this.basePath}/frames/${encodeURIComponent(row.deviceId)}`;
     return html`<af-list-item href=${href} aria-label=${rowLabel(row.name, row.level, headline(r, row.gen, this.now))} @click=${(e: MouseEvent) => navClick(e, this, href)}>
-      <div class="row">
+      <div class="row ${chart ? "" : "bare"}">
         <span class="nm"><b>${row.name}</b></span>
         ${row.level === null
           ? nothing

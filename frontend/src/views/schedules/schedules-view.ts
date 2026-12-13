@@ -412,7 +412,7 @@ export class AfViewSchedules extends AfElement {
       <div class="sub-head"><h2>${t("sched.sleep.schedules")}</h2></div>
       <af-empty tier="section" headline=${t("sched.empty.title")} text=${t(isAdmin ? "sched.empty.text" : "sched.empty.nonAdmin.text")}>
         ${isAdmin ? html`<af-button ?block=${this.size.value === "narrow"} @click=${() => this.go("/schedules/new")}>${t("sched.empty.action")}</af-button>` : nothing}
-        <af-help text topic="help.schedules"></af-help>
+        <af-help slot="help" text topic="help.schedules"></af-help>
       </af-empty>
     </div>`;
   }
@@ -455,12 +455,12 @@ export class AfViewSchedules extends AfElement {
     const s = this.store.value;
     const { isAdmin, frames, albums } = s.state;
     const narrow = this.size.value === "narrow";
-    const head = html`<af-empty headline=${t("sched.sug.head")} text=${t("sched.sug.text")}><af-help text topic="help.schedules.suggestion"></af-help></af-empty>`;
+    const head = html`<af-empty headline=${t("sched.sug.head")} text=${t("sched.sug.text")}><af-help slot="help" text topic="help.schedules.suggestion"></af-help></af-empty>`;
     const cache = s.library(this.previewQuery);
     if (cache?.done && cache.images.length === 0) {
       return html`<div class="none"><af-empty headline=${t("sched.sug.noImages.title")} text=${t("sched.sug.noImages.text")}>
         ${isAdmin ? html`<af-button ?block=${narrow} @click=${() => this.go("/library")}>${t("sched.sug.noImages.action")}</af-button>` : nothing}
-        <af-help text topic="help.schedules"></af-help>
+        <af-help slot="help" text topic="help.schedules"></af-help>
       </af-empty></div>`;
     }
     const sug = cache ? buildSuggestion(frames, cache.images) : null;
@@ -554,13 +554,13 @@ export class AfViewSchedules extends AfElement {
     if (store.budgetExhausted()) {
       return html`<af-empty tier="section" headline=${t("sched.exhausted.text", { left: untilNewDaySpelled(now) })}>
         ${isAdmin ? html`<af-button variant="link" trailing-icon="external" href=${OPTIONS_URL}>${t("sched.exhausted.action")}</af-button>` : nothing}
-        <af-help text topic="help.repair.budgetExhausted" about=${t("term.budgetExhausted")}></af-help>
+        <af-help slot="help" text topic="help.repair.budgetExhausted" about=${t("term.budgetExhausted")}></af-help>
       </af-empty>`;
     }
     if (rotations.every((r) => !r.enabled)) {
       return html`<af-empty tier="section" headline=${t("sched.allPaused.text")}>
         ${isAdmin ? html`<af-button variant="primary" icon="play" ?block=${this.size.value === "narrow"} @click=${() => void this.resumeAll()}>${t("sched.allPaused.action")}</af-button>` : nothing}
-        <af-help text topic="help.schedules.paused"></af-help>
+        <af-help slot="help" text topic="help.schedules.paused"></af-help>
       </af-empty>`;
     }
     const sentence = this.noMoreToday(now);

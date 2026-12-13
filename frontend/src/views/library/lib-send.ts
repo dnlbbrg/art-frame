@@ -48,7 +48,7 @@ export class LibSend extends AfElement {
         display: contents;
       }
       .list {
-        padding: var(--af-space-2) var(--af-space-6) 0;
+        padding: var(--af-space-2) var(--af-sheet-inset) 0;
       }
       af-list-item {
         display: block;
@@ -89,7 +89,7 @@ export class LibSend extends AfElement {
         width: var(--af-thumb-sm);
       }
       af-notice.offline {
-        margin: var(--af-space-2) var(--af-space-6) 0;
+        margin: var(--af-space-2) var(--af-sheet-inset) 0;
       }
       .empty {
         padding: var(--af-space-6) 0;
@@ -98,7 +98,7 @@ export class LibSend extends AfElement {
       .options {
         display: grid;
         gap: var(--af-space-4);
-        margin: var(--af-space-4) var(--af-space-6) 0;
+        margin: var(--af-space-4) var(--af-sheet-inset) 0;
         padding: var(--af-space-4) 0 var(--af-space-8);
         border-top: var(--af-border);
       }

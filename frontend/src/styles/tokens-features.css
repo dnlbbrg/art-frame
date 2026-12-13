@@ -71,4 +71,11 @@
   --af-track-h: var(--af-icon-lg);
   --af-track-tick-w: var(--af-rule-w);
   --af-track-tick-h: var(--af-icon-sm);
+
+  /* hangs (the page edges, --af-edge): a control at either end of a row moves out by its own inset, so its ink (not
+     its hit box) meets the edge */
+  --af-glyph-hang: calc((var(--af-icon-size) - var(--af-control-h)) / 2); /* an icon button's glyph */
+  --af-help-hang: calc((var(--af-icon-sm) - var(--af-control-h-sm)) / 2); /* the help icon (af-help) */
+  --af-tab-hang: calc(-1 * (var(--af-space-1) + var(--af-space-0))); /* a tab's word (af-segmented-nav tabs) */
+  --af-chevron-blank: 0.34; /* share of its box a left or right chevron (previous, next) leaves blank on each side */
 }

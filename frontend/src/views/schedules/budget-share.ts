@@ -14,7 +14,7 @@ export const ACCOUNT_REQUESTS = 10_000;
 export const SHARE_MIN = 1000;
 export const SHARE_MAX = 9500;
 /** The share moves in whole hundreds (backend const SHARE_STEP); the stepper jumps by five of them. */
-export const SHARE_GRAIN = 100;
+const SHARE_GRAIN = 100;
 const SHARE_STEP = 500;
 const SAVE_DELAY_MS = 450;
 const SAVED_SHOWN_MS = 2000;

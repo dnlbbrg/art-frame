@@ -88,6 +88,9 @@ export class AfEmpty extends AfElement {
         color: var(--af-text);
         margin-bottom: var(--af-space-2);
       }
+      p.closing {
+        margin-top: var(--af-space-3);
+      }
       ol {
         margin: var(--af-space-4) 0 0;
         padding-left: var(--af-space-6);
@@ -142,6 +145,7 @@ export class AfEmpty extends AfElement {
         margin-block: var(--af-object-gap);
       }
       :host([size="narrow"]) ol,
+      :host([size="narrow"]) .closing,
       :host([size="narrow"]) .hint {
         order: 3;
       }
@@ -209,10 +213,16 @@ export class AfEmpty extends AfElement {
       :host([tier="section"]) .statement {
         display: contents;
       }
-      :host([tier="section"]) h2 {
-        margin: 0;
+      /* the sentence and its guide link share one block that carries the type; the heading holds only the headline */
+      :host([tier="section"]) .sentence {
         font: var(--af-type-ui);
         color: var(--af-text-2);
+      }
+      :host([tier="section"]) h2 {
+        display: inline;
+        margin: 0;
+        font: inherit;
+        color: inherit;
       }
       :host([tier="section"]) .actions {
         margin-top: 0;
@@ -248,18 +258,13 @@ export class AfEmpty extends AfElement {
   @state() private hasArt = false;
   /** Whether real content stands in the `object` slot. */
   @state() private hasObject = false;
-  /**
-   * Whether a view slotted actions or an `after` part. Without them their rows take no room: an empty row would still
-   * add its gap and margin, a void under the sentence (`:has(*)` cannot tell, the slot itself is a child).
-   */
+  /** Whether a view slotted actions, an `after` part or a guide link: an empty row would still add its gap and margin (`:has(*)` cannot tell, the slot is a child). */
   @state() private hasActions = false;
   @state() private hasAfter = false;
+  @state() private hasHelp = false;
   private readonly size = new SizeController(this);
 
-  /**
-   * Whether the parent leaves the inline gutter to this state: no inline padding of its own. Checked after every
-   * render, because a size change (which renders) changes the gutters.
-   */
+  /** Whether the parent leaves the inline gutter to this state (no inline padding of its own); after every render, as a size change renders. */
   override updated(): void {
     const parent = this.parentElement ?? ((this.getRootNode() as ShadowRoot).host as HTMLElement | undefined);
     let edge = false;
@@ -281,14 +286,20 @@ export class AfEmpty extends AfElement {
   override render(): TemplateResult {
     this.setAttribute("size", this.size.value);
     const page = this.tier !== "section";
+    // a guide link (af-help text, slot="help") follows the sentence inline and inherits its type: one rule for every empty state
+    const help = html`<slot name="help" @slotchange=${(e: Event) => (this.hasHelp = filled(e))}></slot>`;
+    const gap = this.hasHelp ? " " : nothing;
+    // a lead-in that ends in a colon must not be interrupted: with causes the link follows the list, as its own closing line
+    const closing = page && this.causes.length > 0;
+    const headline = html`<h2 data-headline>${this.headline || t("empty.default")}</h2>`;
     return html`<div class="group">
       <div class="object ${this.hasObject ? "has" : ""}"><slot name="object" @slotchange=${this.onObject}></slot></div>
       <div class="statement">
         <div class="art" ?hidden=${!this.hasArt}><slot name="art" @slotchange=${this.onArt}></slot></div>
-        <h2 data-headline>${this.headline || t("empty.default")}</h2>
+        ${page ? headline : html`<div class="sentence">${headline}${gap}${help}</div>`}
         ${page && this.lead ? html`<p class="lead">${this.lead}</p>` : nothing}
-        ${page && this.text ? html`<p class="text">${this.text}</p>` : nothing}
-        ${page && this.causes.length ? html`<ol>${this.causes.map((c) => html`<li>${c}</li>`)}</ol>` : nothing}
+        ${page ? html`<p class="text" ?hidden=${!this.text && (closing || !this.hasHelp)}>${this.text}${closing ? nothing : html`${gap}${help}`}</p>` : nothing}
+        ${closing ? html`<ol>${this.causes.map((c) => html`<li>${c}</li>`)}</ol><p class="closing" ?hidden=${!this.hasHelp}>${help}</p>` : nothing}
         ${page && this.hint ? html`<div class="hint">${this.hint}</div>` : nothing}
         <div class="actions" ?hidden=${!this.hasActions}><slot @slotchange=${(e: Event) => (this.hasActions = filled(e))}></slot></div>
         <div class="after" ?hidden=${!this.hasAfter}><slot name="after" @slotchange=${(e: Event) => (this.hasAfter = filled(e))}></slot></div>

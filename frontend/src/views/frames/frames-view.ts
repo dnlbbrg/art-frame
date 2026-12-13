@@ -4,7 +4,6 @@ import { customElement } from "../../define";
 import { repeat } from "lit/directives/repeat.js";
 import type { BatteryReply, FrameEntry, HomeArea, ImageEntry } from "../../api/contract";
 import { frameState } from "../../data/frame-state";
-import { frameLook, homeLongest, scaleRaised } from "../../data/frame-specs";
 import type { House, HouseRoom, HouseSection } from "../../data/house";
 import { errorMessage, StoreController } from "../../data/store";
 import { ApiError } from "../../data/transport";
@@ -605,9 +604,6 @@ export class AfViewFrames extends AfElement {
     );
     // the page draws every frame at its size: say when a size is only the 13.3 in preset
     const assumed = state.frames.filter((f) => !f.info.size_class_set).length;
-    // the readable minimum draws small frames larger than the one scale: say so, the wall shows them to scale
-    const longest = homeLongest(state.frames);
-    const raised = state.frames.some((f) => scaleRaised(frameLook(f.info), longest));
     if (state.frames.length === 0) {
       const admin = state.isAdmin;
       return html`<div class="page">
@@ -627,7 +623,7 @@ export class AfViewFrames extends AfElement {
                 ? html`<af-button variant="primary" icon="rotate" ?loading=${this.searching} loading-label=${t("frames.empty.searching")} @click=${() => void this.searchAgain()}>${t("frames.empty.action")}</af-button>
                     <af-button variant="quiet" trailing-icon="external" @click=${() => emit(this, "af-navigate", REAUTH_HREF)}>${t("frames.empty.actionOpen")}</af-button>`
                 : nothing}
-              <af-help text topic=${admin ? "help.setup.noFrames" : "help.error.noFrames"}></af-help>
+              <af-help slot="help" text topic=${admin ? "help.setup.noFrames" : "help.error.noFrames"}></af-help>
             </af-empty>
           </div>
         </section>
@@ -641,7 +637,6 @@ export class AfViewFrames extends AfElement {
           <af-page-header heading=${t("nav.frames")} fact=${[head.title, head.fact].filter(Boolean).join(" ")} ?problem=${head.tone !== ""}>${this.narrow ? nothing : action}<af-help topic=${head.allOffline ? "help.frame.offline" : "help.frames"} about=${t("nav.frames")}></af-help></af-page-header>
           ${this.narrow && action !== nothing ? html`<div class="head-action">${action}</div>` : nothing}
           ${assumed ? html`<p class="assumed">${t(state.isAdmin ? "frames.assumed" : "frames.assumedViewer", { n: assumed })} <af-help topic="help.frame.size"></af-help></p>` : nothing}
-          ${raised ? html`<p class="assumed">${t("frames.scaleRaised")}</p>` : nothing}
         </div>
         <div class="col board ${this.narrow ? "" : "with-tray"}">
           <div class="house">${this.renderBoard(house, state.isAdmin, head.noSchedule)}</div>

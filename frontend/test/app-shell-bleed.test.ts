@@ -19,19 +19,20 @@ describe.each([
   ["router outlet", AfRouterOutlet.styles],
   ["app shell (boot states)", ArtframeStudioPanel.styles],
 ])("%s content column", (_name, styles) => {
-  it("caps every page at the one content width", () => {
+  it("pads every page to the app bar's edges and never caps its width", () => {
     const column = rules(styles).filter((r) => r.selectors.includes(".column"));
-    expect(column.some((r) => /max-width:\s*var\(--af-content-max\)/.test(r.body))).toBe(true);
+    expect(column.some((r) => /padding-inline:\s*var\(--af-edge\)/.test(r.body))).toBe(true);
+    expect(column.some((r) => /max-width/.test(r.body))).toBe(false);
   });
 
-  it("drops the column padding and width for a bleed screen, whatever sized rule pads the column", () => {
+  it("drops the column padding for a bleed screen, whatever sized rule pads the column", () => {
     const all = rules(styles);
     const padded = all
       .filter((r) => /padding/.test(r.body))
       .flatMap((r) => r.selectors)
       .filter((s) => /\.column$/.test(s));
     expect(padded.length).toBeGreaterThan(0);
-    const reset = all.filter((r) => /padding:\s*0\s*;/.test(r.body) && /max-width:\s*none/.test(r.body)).flatMap((r) => r.selectors).filter((s) => /\.column\.bleed$/.test(s));
+    const reset = all.filter((r) => /padding:\s*0\s*;/.test(r.body)).flatMap((r) => r.selectors).filter((s) => /\.column\.bleed$/.test(s));
     const best = Math.max(...reset.map(weight));
     for (const s of padded) expect(best, s).toBeGreaterThan(weight(s));
   });

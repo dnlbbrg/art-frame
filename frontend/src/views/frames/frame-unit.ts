@@ -82,7 +82,8 @@ export class AfFrameUnit extends AfElement {
         z-index: var(--af-z-raised);
         display: flex;
         align-items: center;
-        justify-content: center;
+        /* the drawn frame stands on the page's left edge, wherever its size leaves room */
+        justify-content: flex-start;
         width: var(--_fl);
         height: var(--_fl);
       }

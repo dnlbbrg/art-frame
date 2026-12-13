@@ -124,14 +124,14 @@ export class AfFramePicker extends AfElement {
       .rail {
         min-height: 0;
         overflow: auto;
-        padding: var(--af-space-4) var(--af-space-3) var(--af-space-4) var(--af-space-5);
+        padding: var(--af-space-4) var(--af-space-3) var(--af-space-4) var(--af-sheet-inset); /* the register hangs by its row padding */
         border-right: var(--af-border);
       }
       .main {
         min-height: 0;
         overflow: auto;
         overscroll-behavior: contain;
-        padding: var(--af-space-4) var(--af-space-5) var(--af-space-6);
+        padding: var(--af-space-4) var(--af-sheet-inset) var(--af-space-6);
       }
       .side {
         display: flex;
@@ -604,9 +604,10 @@ export class AfPickerUpload extends AfElement {
         display: flex;
         flex-direction: column;
       }
-      /* invisible until files are dragged over it, then the shared drop outline */
+      /* invisible until files are dragged over it (then the shared drop outline); it hangs by its inline padding: the words meet the edge */
       .drop {
         margin-block: auto;
+        margin-inline: calc(-1 * var(--af-space-4));
         padding: 0 var(--af-space-4) var(--af-space-4);
       }
       .drop.over {

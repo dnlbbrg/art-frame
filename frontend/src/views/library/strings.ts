@@ -1,8 +1,8 @@
 import { dictionaries } from "../../i18n";
+export { trashNote } from "./copies";
 
 /**
- * Strings of the library view. They are registered into the shared dictionaries when this module
- * loads, so the shared JSON files stay untouched by this module.
+ * Strings of the library view, registered into the shared dictionaries when this module loads (the shared JSON files stay untouched); `copies` registers its own.
  */
 const de: Record<string, string> = {
   "lib.send.d15": "15 Minuten",
@@ -57,7 +57,7 @@ const de: Record<string, string> = {
   "lib.empty.all": "Noch keine Bilder",
   "lib.empty.allText": "Deine Bilder liegen hier in Home Assistant, ohne die Grenze von 10\u00a0Bildern pro Rahmen.",
   "lib.empty.imports": "Noch keine Bilder von den Rahmen",
-  "lib.empty.importsText": "Sobald ein Rahmen meldet, was er zeigt, liegt hier eine geschützte Kopie davon.",
+  "lib.empty.importsText": "Sobald ein Rahmen ein Bild meldet, das nicht in der Bibliothek ist, liegt hier eine geschützte Kopie davon.",
   "lib.empty.upload": "Noch nichts hochgeladen",
   "lib.empty.uploadText": "Fotos vom Rechner oder Handy liegen hier. Von hier gehen sie auf jeden Rahmen.",
   "lib.empty.media": "Noch nichts aus Medien importiert",
@@ -337,7 +337,7 @@ const en: Record<string, string> = {
   "lib.empty.all": "No images yet",
   "lib.empty.allText": "Your images live here in Home Assistant, without a frame's limit of 10.",
   "lib.empty.imports": "No images from the frames yet",
-  "lib.empty.importsText": "Once a frame reports what it shows, a protected copy of it lands here.",
+  "lib.empty.importsText": "Once a frame reports an image that is not in the library, a protected copy of it lands here.",
   "lib.empty.upload": "Nothing uploaded yet",
   "lib.empty.uploadText": "Photos from your computer or phone live here. From here they go to any frame.",
   "lib.empty.media": "Nothing imported from media yet",

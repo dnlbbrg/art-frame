@@ -46,6 +46,7 @@ import {
   sortDeliveries,
 } from "./store-helpers";
 import { shapeOf } from "./frame-specs";
+import { frameOnly } from "./frame-copies";
 import { EMPTY_HOME, frameRef, houseOf, longRef, type House } from "./house";
 import { ApiError, type Transport, type UploadOptions } from "./transport";
 import { budgetExhaustedText, currentLanguage, onLanguageChange, t } from "../i18n";
@@ -144,13 +145,6 @@ function libraryKey(q: LibraryQuery): string {
 function queryOfKey(key: string): LibraryQuery {
   const [view, album, frame, ...rest] = key.split("|");
   return { view: (view || "all") as LibraryView, album: album || null, frame: frame || null, query: rest.join("|") };
-}
-
-/** True when a picture belongs in the imports view (and, with `frame`, to that frame). */
-function fromFrames(image: ImageEntry, frame: string): boolean {
-  const origins = image.origins ?? [];
-  if (frame) return origins.some((o) => o.device_id === frame);
-  return origins.length > 0 || image.source === "frame_import";
 }
 
 /** The bootstrap turns into "failed" after this long without an answer (also the longest a rescan waits). */
@@ -552,7 +546,7 @@ export class Store {
           (i) =>
             !known.has(i.id) &&
             !query &&
-            ((view === "all" && (!album || i.albums.includes(album))) || (view === "imports" && fromFrames(i, frame ?? ""))),
+            ((view === "all" && (!album || i.albums.includes(album))) || (view === "imports" && frameOnly(i, frame))),
         );
         list = [...fresh, ...list];
         libraries[key] = { ...cache, images: list, total: cache.total === null ? null : cache.total + fresh.length };

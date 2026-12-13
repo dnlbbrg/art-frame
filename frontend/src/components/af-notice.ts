@@ -72,6 +72,10 @@ export class AfNotice extends AfElement {
       .action {
         flex: none;
       }
+      /* a help icon ending the row hangs by its inset: its glyph meets the edge the notice stands on */
+      ::slotted(af-help:last-child) {
+        margin-inline-end: var(--af-help-hang);
+      }
       /* without an action the row takes no room: the slot itself is a child, so :has(*) cannot tell, the slotchange does */
       .action[hidden] {
         display: none;

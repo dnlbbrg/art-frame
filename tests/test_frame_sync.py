@@ -147,15 +147,15 @@ async def test_current_picture_of_own_delivery_links_existing_image(
 
 
 @pytest.mark.usefixtures("fast_delivery")
-async def test_delivered_picture_counts_for_its_frame(
+async def test_delivered_picture_stays_out_of_the_frame_imports(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, library: Library
 ) -> None:
     side = Side(hass, aioclient_mock, library, app=False)
     _queue, mine = await _delivered(side, 5)
     await side.sync.import_current()
-    assert [i.id for i in await imports(library)] == [mine.id]
-    assert [i.id for i in await imports(library, side.info.device_id)] == [mine.id]
-    assert library.count(view="imports", frame=side.info.device_id) == 1
+    assert await imports(library) == await imports(library, side.info.device_id) == []
+    assert library.count(view="imports", frame="AA0000000001") == side.sync.status().imported == 0
+    assert [o.device_id for o in (await library.get(mine.id)).origins] == [side.info.device_id]
 
 
 @pytest.mark.usefixtures("fast_delivery", "pauses")

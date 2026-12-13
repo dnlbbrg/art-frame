@@ -321,7 +321,10 @@ describe("activity row: result and reason", () => {
     ]);
     row.remove();
     const plain = await open(r, delivery("shown", { timings: { prepare: 2, upload: 5, confirm: 6 } }));
-    expect(plain.shadowRoot!.querySelectorAll(".steps")).toHaveLength(0);
+    // no step sentence: only the closing line that holds the guide link
+    const closing = [...plain.shadowRoot!.querySelectorAll(".steps")];
+    expect(closing.map((p) => p.textContent!.trim())).toEqual([""]);
+    expect(closing[0]!.querySelector("af-help[text]")).not.toBeNull();
   });
 
   it("is one shared list item: the status line sits in its meta slot under the title", async () => {

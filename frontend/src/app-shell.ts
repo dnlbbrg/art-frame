@@ -697,7 +697,7 @@ export class ArtframeStudioPanel extends LitElement {
           ${this.hass?.user?.is_admin
             ? html`<af-button variant="quiet" @click=${() => this.navigate("/config/logs")}>${t("shell.failed.logs")}</af-button>`
             : nothing}
-          <af-help text topic="help.diagnostics"></af-help>
+          <af-help slot="help" text topic="help.diagnostics"></af-help>
         </af-empty>
       </div></div>`;
     }
@@ -708,8 +708,8 @@ export class ArtframeStudioPanel extends LitElement {
           ${admin
             ? html`<af-button variant="primary" icon="plus" @click=${() => this.navigate("/config/integrations/dashboard/add?domain=artframe_studio")}
                 >${t("shell.notSetUp.add")}</af-button
-              ><af-help text topic="help.setup.install"></af-help>`
-            : html`<af-help text topic="help.roles"></af-help>`}
+              ><af-help slot="help" text topic="help.setup.install"></af-help>`
+            : html`<af-help slot="help" text topic="help.roles"></af-help>`}
         </af-empty>
       </div></div>`;
     }

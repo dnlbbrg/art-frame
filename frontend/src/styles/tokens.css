@@ -374,7 +374,8 @@
   --af-space-12: 48px;
   --af-space-16: 64px;
   --af-gutter: var(--af-space-8);
-  --af-content-max: 1440px;
+  /* the one left and right edge of every page and of the app bar: the gutter, or the safe area where it is wider */
+  --af-edge: max(var(--af-gutter), var(--af-safe-left), var(--af-safe-right));
   /* space above the first and below the last element of every page (nothing touches an edge) */
   --af-page-top: var(--af-space-8);
   --af-page-end: var(--af-space-16);

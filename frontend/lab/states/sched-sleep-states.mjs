@@ -1,6 +1,6 @@
 // Lab states of the schedules page: the empty and filled sleep section, the editor's interval, the spent budget
-// row and its statement, and the suggestion. `npm run lab -- --state-file p1-sched`.
-import es8 from "./es8-schedules.mjs";
+// row and its statement, and the suggestion. `npm run lab -- --state-file sched-sleep-states`.
+import emptyStates from "./empty-states-schedules.mjs";
 import sleep from "./schedules-sleep.mjs";
 
 const pick = (list, names) =>
@@ -17,6 +17,6 @@ export default [
   { name: "suggestion-en", fixture: "schedNone", route: "schedules", lang: "en" },
   { name: "editor", fixture: "default", route: "schedules/new" },
   ...pick(sleep, ["leer", "nacht"]),
-  ...pick(es8, ["none", "none-nonadmin", "all-paused", "no-more-today", "over-budget", "exhausted-schedules"]),
+  ...pick(emptyStates, ["none", "none-nonadmin", "all-paused", "no-more-today", "over-budget", "exhausted-schedules"]),
   { name: "plain-empty", fixture: "schedNoneOffline", route: "schedules" },
 ];

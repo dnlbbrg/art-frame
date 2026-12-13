@@ -127,9 +127,12 @@ describe("the Akkus section", () => {
     await section.updateComplete;
     expect(section.shadowRoot!.querySelector(".legend")).toBeNull();
     expect(text(section.shadowRoot!.querySelector(".summary"))).toBe("Noch für keinen Rahmen gibt es eine Prognose.");
+    // no track drawn: the row drops the track column, so the percent ends on the right edge
+    expect(section.shadowRoot!.querySelector(".row")!.classList.contains("bare")).toBe(true);
     section.rows = [collecting, { ...collecting, deviceId: "B", runtime: { ...base, status: "lower_bound", low: 60 } }] as unknown as AfBatteryOverview["rows"];
     await section.updateComplete;
     expect(section.shadowRoot!.querySelector(".legend")).toBeTruthy();
+    expect(section.shadowRoot!.querySelector(".row.bare")).toBeNull();
   });
 
   it("a row opens the frame through the router", async () => {

@@ -29,6 +29,7 @@ STORE_VERSIONS: Final[dict[str, tuple[int, int]]] = {
     "app_tokens": (1, 1),
     "battery_readings": (1, 1),
     "deliveries_": (1, 1),
+    "frame_dedupe": (1, 1),
     "frame_settings": (1, 1),
     "frame_sync_": (1, 1),
     "frame_sync_downloads": (1, 1),

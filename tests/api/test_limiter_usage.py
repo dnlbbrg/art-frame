@@ -43,6 +43,59 @@ async def test_projection_uses_rate_of_last_hour(
     assert limiter.usage_snapshot()["projected_until_midnight"] == 130 + 345
 
 
+async def test_usage_numbers_for_a_fixture_day(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Pin every figure of the Settings budget block for one fixture day."""
+    await set_utc(hass, freezer, "2026-12-10 00:00:00+00:00")
+    limiter = RequestLimiter(hass, daily_share=2000, reserve=500)
+    freezer.move_to("2026-12-10 09:10:00+00:00")
+    for _ in range(3):
+        await limiter.acquire("status", device_id="frame-a")
+    await limiter.acquire("status")  # the device list belongs to no frame
+    for _ in range(2):
+        await limiter.acquire("confirm", device_id="frame-a")
+    await limiter.acquire("command", device_id="frame-b")
+    for _ in range(2):
+        await limiter.acquire("app")
+    snap = limiter.usage_snapshot()
+    # used is the sum of the three counted kinds; the app account and the reserve are not in it
+    assert snap["used"] == 7
+    assert snap["by_kind"] == {"status": 4, "command": 1, "confirm": 2}
+    assert snap["app_calls"] == 2
+    assert snap["reserve"] == 500
+    assert snap["share"] == 2000
+    # per frame: only calls that name a frame, so the rows add up to less than used
+    assert snap["by_device"] == {"frame-a": 5, "frame-b": 1}
+    assert sum(snap["by_device"].values()) == snap["used"] - 1
+    # hourly counts the counted calls in the hour they were made, 7 at 09:xx and none elsewhere
+    assert snap["hourly"][9] == 7
+    assert sum(snap["hourly"]) == snap["used"]
+    # all 7 calls fall in the last hour: 7 per 3 600 s over the 14 h 50 min (53 400 s) left
+    assert snap["projected_until_midnight"] == 7 + int(7 / 3600 * 53400)
+
+
+async def test_history_holds_finished_days_only_and_feeds_the_week_average(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Six finished days are six entries (today never counts), the panel averages exactly these."""
+    await set_utc(hass, freezer, "2026-12-01 10:00:00+00:00")
+    limiter = RequestLimiter(hass, daily_share=2000, reserve=0)
+    for day, calls in enumerate([4, 6, 2, 8, 5, 3], start=1):
+        freezer.move_to(f"2026-12-{day:02d} 10:00:00+00:00")
+        for _ in range(calls):
+            await limiter.acquire("status")
+    freezer.move_to("2026-12-07 10:00:00+00:00")
+    for _ in range(9):
+        await limiter.acquire("status")
+    snap = limiter.usage_snapshot()
+    assert [h["day"] for h in snap["history"]] == [f"2026-12-0{d}" for d in range(1, 7)]
+    assert [h["used"] for h in snap["history"]] == [4, 6, 2, 8, 5, 3]
+    assert snap["used"] == 9  # today is not in the history
+    # the panel's "Schnitt" is the mean of the entries sent: 28 over 6 days
+    assert sum(h["used"] for h in snap["history"]) / len(snap["history"]) == 28 / 6
+
+
 async def test_state_thresholds(hass: HomeAssistant) -> None:
     limiter = RequestLimiter(hass, daily_share=100, reserve=10)
     for _ in range(84):

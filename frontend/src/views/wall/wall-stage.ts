@@ -44,6 +44,7 @@ import { wallStageStyles } from "./wall-stage-styles";
 import { wallLabelState } from "./wall-label-state";
 import { isDecoded, markDecoded } from "./preload";
 import { snapCorner, snapMove, type Guide, type SnapContext } from "./snap";
+import { BoxAspectController, wideWindow } from "./wall-wide";
 
 type Corner = "nw" | "ne" | "sw" | "se";
 
@@ -148,6 +149,7 @@ export class AfWallStage extends AfElement {
 
   private readonly store = new StoreController(this);
   private readonly tick = new TickController(this);
+  private readonly box = new BoxAspectController(this, () => this.renderRoot?.querySelector(".fit"), () => (this.photoBefore = this.photoEl?.getBoundingClientRect()));
   private drag?: Drag;
   private pinch?: { id: string; origin: Placement; dist0: number };
   private readonly pointers = new Map<number, { x: number; y: number }>();
@@ -232,7 +234,7 @@ export class AfWallStage extends AfElement {
   }
 
   private windowAspect(): number {
-    return this.crop || this.zoom ? this.aspect : PHOTO_ASPECT;
+    return this.box.wide ? this.box.aspect : this.crop || this.zoom ? this.aspect : PHOTO_ASPECT;
   }
 
   private measurePhoto(): void {
@@ -863,12 +865,10 @@ export class AfWallStage extends AfElement {
   /** The part of the photo the viewport shows, as fractions: the zoom window, the crop to the frames, or all of it. */
   private viewWindow(placed: Placement[]): Rect {
     if (this.zoom && this.zoomWin) return this.zoomWin;
-    if (this.crop)
-      return cropWindow(
-        placed.map((p) => rectOf(p, this.shape(p.device_id))),
-        this.aspect,
-      );
-    return { x: 0, y: 0, w: 1, h: 1 };
+    const wide = this.box.wide;
+    if (!wide && !this.crop) return { x: 0, y: 0, w: 1, h: 1 };
+    const boxes = placed.map((p) => rectOf(p, this.shape(p.device_id)));
+    return wide ? wideWindow(boxes, this.box.aspect) : cropWindow(boxes, this.aspect);
   }
 
   override render(): TemplateResult {

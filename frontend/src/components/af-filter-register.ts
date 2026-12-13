@@ -137,7 +137,11 @@ export class AfFilterRegister extends AfElement {
         font-variant-numeric: tabular-nums;
         display: inline-block;
       }
-      /* list form */
+      /* list form: its rows have no fill, their padding is hit area only, so the form hangs by it and the words meet the
+         edge of whatever holds it (a page, a rail) */
+      :host([variant="list"]) {
+        margin-inline: calc(-1 * var(--af-space-2));
+      }
       .list {
         display: flex;
         flex-direction: column;

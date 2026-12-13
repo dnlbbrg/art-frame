@@ -169,8 +169,7 @@ export class AfSleepDayLine extends AfElement {
           ? html`<af-disclosure variant="inline" heading=${t("sched.sleep.notesTitle")}>
               <p>${t("sched.sleep.note1")}</p>
               <p>${t("sched.sleep.note2")}</p>
-              <p>${t("sched.sleep.note3")}</p>
-              <p><af-help text topic="help.sleep.savings"></af-help></p>
+              <p>${t("sched.sleep.note3")} <af-help text topic="help.sleep.savings"></af-help></p>
             </af-disclosure>`
           : nothing}
       </div>`;

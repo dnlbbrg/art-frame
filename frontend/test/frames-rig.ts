@@ -42,7 +42,7 @@ export async function rig(options: { deleteError?: string } = {}): Promise<Rig> 
 }
 
 /** The sections below the fold follow the first frame (FRAMES-DETAIL-DEFER): wait for them. */
-export async function settled(el: HTMLElement & { updateComplete: Promise<unknown> }): Promise<void> {
+async function settled(el: HTMLElement & { updateComplete: Promise<unknown> }): Promise<void> {
   await vi.waitFor(() => expect((el as unknown as { settled: boolean }).settled).toBe(true));
   await el.updateComplete;
 }

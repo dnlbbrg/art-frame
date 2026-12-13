@@ -33,6 +33,7 @@ import "../../components/af-tooltip";
 import "./activity-row";
 import "./battery-chart";
 import { basis, chargeNote, CHARGE_TIME_SOURCE, headline as batteryHeadline, isSoon, vendorSource } from "./battery";
+import { frameDetailSectionStyles } from "./frame-detail-sections";
 import "./frame-album";
 import type { AlbumLoad } from "./frame-album";
 import "./frame-picker";
@@ -310,7 +311,7 @@ export class AfFrameDetail extends AfElement {
         align-items: center;
         gap: var(--af-space-1);
         min-height: var(--af-target-min);
-        margin-left: calc(-1 * var(--af-space-2));
+        margin-left: calc(-1 * var(--af-space-1)); /* hangs by its padding: the chevron meets the page edge */
         padding: 0 var(--af-space-3) 0 var(--af-space-1);
         border-radius: var(--af-radius-sm);
         font: var(--af-type-ui);
@@ -330,6 +331,8 @@ export class AfFrameDetail extends AfElement {
         background: var(--af-pressed);
       }
       .back af-icon {
+        /* the chevron draws only the middle of its box: it hangs by the blank, so its stroke meets the page edge */
+        margin-inline-start: calc(-1 * var(--af-chevron-blank) * var(--af-icon-px, var(--af-icon-size)));
         transition: transform var(--af-dur-fast) var(--af-ease-out);
       }
       .back:hover af-icon {
@@ -381,10 +384,15 @@ export class AfFrameDetail extends AfElement {
         height: var(--af-rule-w);
         background: var(--af-selected-rule);
       }
+      /* one column: the minis stand on the page's left edge, each drawn frame at the start of its box */
+      .one .mini {
+        place-items: center start;
+      }
       .mini .mark {
         position: absolute;
         top: var(--af-space-1);
-        right: var(--af-space-0);
+        /* on the box's corner: the last mini's mark meets the page's right edge */
+        right: 0;
         width: var(--af-mark);
         height: var(--af-mark);
         background: var(--swatch);
@@ -473,150 +481,8 @@ export class AfFrameDetail extends AfElement {
       .more-jobs-list {
         padding-block-end: var(--af-space-2);
       }
-      /* ------------------------------------------------------------ sections on the page ground */
-      /* the rhythm of the sections is sectionStyles; nothing here adds a margin to them */
-      /* one column: the battery sits outside .body, so it brings the page gutter itself (as a margin, so its
-         hairline runs in the column like the others) */
-      .one section.battery {
-        margin-inline: var(--fr-inline);
-      }
-      .bat-figure {
-        display: flex;
-        flex-direction: column;
-        gap: var(--af-info-sub-gap);
-        max-width: var(--af-measure);
-      }
-      .bat-pct {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--af-space-2);
-        font: var(--af-type-figure);
-        font-variant-numeric: tabular-nums;
-      }
-      .bat-pct.warn {
-        color: var(--af-warning-text);
-      }
-      .bat-pct.low {
-        color: var(--af-danger-text);
-      }
-      .bat-head {
-        display: flex;
-        align-items: baseline;
-        gap: var(--af-space-2);
-        margin: 0;
-        font: var(--af-type-body);
-        text-wrap: pretty;
-      }
-      .bat-small {
-        margin: 0;
-        font: var(--af-type-meta);
-        color: var(--af-text-2);
-        text-wrap: pretty;
-      }
-      .bat-small a {
-        color: var(--af-accent-text);
-      }
-      .bat-more {
-        display: flex;
-        flex-direction: column;
-        gap: var(--af-info-sub-gap);
-        max-width: var(--af-measure);
-      }
-      .sq.soon {
-        --swatch: var(--af-warning);
-        outline: var(--af-line-w) solid var(--af-warning-edge);
-        align-self: center;
-      }
-      .row-chev {
-        color: var(--af-text-2);
-      }
-      /* a text action under its text: a block of its own width, its label on the
-         text's left edge (a link has no padding or border), the text action gap above it */
-      p + .more-link,
-      dl + .more-link {
-        display: flex;
-        width: fit-content;
-        margin-top: var(--af-text-action-gap);
-      }
-      .rows {
-        display: block;
-      }
-      .orient-row {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--af-space-3) var(--af-space-5);
-      }
-      .orient-row af-segmented {
-        flex: 0 0 auto;
-        min-width: var(--af-toolbar-field-w);
-      }
-      .orient-help {
-        flex: 1 1 var(--af-wrap-basis);
-        margin: 0;
-        font: var(--af-type-meta);
-        color: var(--af-text-2);
-        text-wrap: pretty;
-      }
-      dl {
-        display: grid;
-        grid-template-columns: max-content minmax(0, 1fr);
-        gap: var(--af-space-2) var(--af-space-6);
-        margin: var(--af-info-head-gap) 0 0;
-        font: var(--af-type-ui);
-        font-weight: var(--af-weight-regular);
-      }
-      dt {
-        color: var(--af-text-2);
-      }
-      dd {
-        display: flex;
-        align-items: center;
-        gap: var(--af-space-2);
-        margin: 0;
-        min-width: 0;
-        overflow-wrap: anywhere;
-        font-variant-numeric: tabular-nums;
-      }
-      dd.id {
-        font: var(--af-type-code);
-      }
-      .doomed {
-        display: flex;
-        align-items: center;
-        gap: var(--af-space-3);
-        margin-top: var(--af-space-4);
-        padding: var(--af-space-3);
-        background: var(--af-surface-sunken);
-        border-radius: var(--af-radius-sm);
-      }
-      .doomed af-image {
-        flex: none;
-        width: var(--af-thumb-short);
-        height: var(--af-thumb-long);
-        border-radius: var(--af-radius-xs);
-      }
-      .doomed-text {
-        min-width: 0;
-      }
-      .doomed-title {
-        font: var(--af-type-picture);
-        overflow-wrap: anywhere;
-      }
-      .doomed-saved {
-        display: flex;
-        align-items: center;
-        gap: var(--af-space-1);
-        margin-top: var(--af-space-1);
-        color: var(--af-success-text);
-        font: var(--af-type-meta);
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .back af-icon {
-          transition: none;
-        }
-      }
     `,
+    frameDetailSectionStyles,
   ];
 
   @property({ attribute: "device-id" }) deviceId = "";

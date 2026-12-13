@@ -28,7 +28,7 @@ describe("first run: one look with the rest of the panel", () => {
   it("says a chapter's status with af-notice and keeps no local note or help styles", async () => {
     expect(css()).not.toMatch(/\.note \.swatch|\.help:hover|\.note\.red/);
     const el = await view("firstrun", "automation");
-    expect(el.shadowRoot?.querySelector("af-help.help[text]")).not.toBeNull();
+    expect(el.shadowRoot?.querySelector("p > af-help[text]")).not.toBeNull();
     expect(el.shadowRoot?.querySelector("p.note, span.swatch")).toBeNull();
   });
 });

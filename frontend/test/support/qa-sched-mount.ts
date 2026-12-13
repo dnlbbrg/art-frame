@@ -10,9 +10,9 @@ import { parseRoute } from "../../src/nav";
 import "../../src/views/schedules/schedules-view";
 
 /** The fields of a sent command this file reads. */
-export type SentPayload = { rotation: Rotation };
+type SentPayload = { rotation: Rotation };
 
-export const NOW = Date.UTC(2026, 11, 10, 12);
+const NOW = Date.UTC(2026, 11, 10, 12);
 
 export const settle = async (el: { updateComplete: Promise<unknown> }, rounds = 10): Promise<void> => {
   for (let i = 0; i < rounds; i += 1) {

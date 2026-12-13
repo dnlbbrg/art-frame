@@ -10,9 +10,9 @@ import { parseRoute } from "../../src/nav";
 import "../../src/views/schedules/schedules-view";
 
 /** The fields of a sent command this file reads. */
-export type SentPayload = { plan: SleepPlan };
+type SentPayload = { plan: SleepPlan };
 
-export const NOW = Date.UTC(2026, 11, 10, 12);
+const NOW = Date.UTC(2026, 11, 10, 12);
 /** The sheet writes and previews this long after the last edit (APPLY_MS 300 in sleep-editor.ts). */
 export const APPLIED = 400;
 
@@ -76,7 +76,7 @@ export async function openRow(m: Mounted, index: number): Promise<LitElement> {
   return sheet(m);
 }
 
-export async function sheet(m: Mounted): Promise<LitElement> {
+async function sheet(m: Mounted): Promise<LitElement> {
   await settle(m.section);
   const ed = q<LitElement>(m.section, "af-sleep-editor")!;
   await settle(ed);

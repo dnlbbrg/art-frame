@@ -118,15 +118,13 @@ export const shellStyles = css`
       opacity: 0;
     }
   }
-  /* the same column as the outlet's layers: one content width, one gutter scale */
+  /* the same column as the outlet's layers: the app bar's edges (--af-edge) */
   .column {
     box-sizing: border-box;
-    max-width: var(--af-content-max);
-    margin: 0 auto;
-    padding: var(--af-page-top) max(var(--af-gutter), var(--af-safe-right)) var(--af-page-end) max(var(--af-gutter), var(--af-safe-left));
+    padding-block: var(--af-page-top) var(--af-page-end);
+    padding-inline: var(--af-edge);
   }
   .column.bleed {
-    max-width: none;
     padding: 0;
   }
   /* a full-bleed screen's skeleton fills the content area like the screen will */

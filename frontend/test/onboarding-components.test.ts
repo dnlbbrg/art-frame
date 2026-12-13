@@ -108,7 +108,7 @@ describe("first run: frames chapter", () => {
     const cardCss = ((card.constructor as unknown as { styles: { cssText: string }[] }).styles).map((x) => x.cssText).join("");
     expect(cardCss).toMatch(/article \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
     const viewCss = ((el.constructor as unknown as { styles: { cssText: string }[] }).styles).map((x) => x.cssText).join("");
-    expect(viewCss).toMatch(/\.cards \{[^}]*minmax\(min\(100%, var\(--af-popover-max\)\), 1fr\)/);
+    expect(viewCss, "auto-fit: the cards share the row up to the right page edge").toMatch(/\.cards \{[^}]*repeat\(auto-fit, minmax\(min\(100%, var\(--af-popover-max\)\), 1fr\)/);
   });
 
   it("slides each frame card in by the sibling shift, with a real transform", async () => {

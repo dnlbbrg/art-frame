@@ -36,8 +36,6 @@ export { beginDrag, DragSession } from "./drag-session";
 
 /* ------------------------------------------------------------------ the ghost element */
 
-export type GhostPhase = "lift" | "carry" | "over" | "blocked" | "land" | "back";
-
 /**
  * The drawn ghost. `pos` follows the pointer at once; `box` scales around the grab point to the current shape and
  * `pic` counter-scales, so the picture keeps its aspect and shows the crop of the shape (transforms only).

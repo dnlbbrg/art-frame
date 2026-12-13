@@ -22,7 +22,7 @@ export function localDay(at: Date): string {
 }
 
 /** "14:00": the start of a local hour. */
-export function hourLabel(hour: number): string {
+function hourLabel(hour: number): string {
   return `${String(hour).padStart(2, "0")}:00`;
 }
 
@@ -62,7 +62,7 @@ export function hourText(hourly: readonly number[], active: number | null, now: 
   if (!f) return "";
   const range = t("set.read.hour", { from: hourLabel(f.hour), to: hourLabel((f.hour + 1) % 24) });
   if (f.state === "later") return t("set.read.later", { range });
-  const params = { range, n: f.calls, calls: formatNumber(f.calls), running: formatNumber(f.running ?? 0), pct: shareText(f.running ?? 0, share) };
+  const params = { range, n: f.calls, calls: formatNumber(f.calls), running: formatNumber(f.running ?? 0), share: formatNumber(share), pct: shareText(f.running ?? 0, share) };
   return t(f.state === "now" ? "set.read.now" : "set.read.past", params);
 }
 
@@ -91,7 +91,7 @@ export function dayFigures(history: readonly { day: string; used: number; share:
 }
 
 /** "Mi., 10.12." in the panel's language. */
-export function dayLabel(day: string): string {
+function dayLabel(day: string): string {
   return new Intl.DateTimeFormat(currentLanguage(), { weekday: "short", day: "numeric", month: "numeric" }).format(new Date(`${day}T12:00:00`));
 }
 
@@ -114,14 +114,14 @@ export interface FrameUse {
 }
 
 /** The readout line of the per-frame rows: the frame under the pointer, else the busiest frame. */
-export function frameText(rows: readonly FrameUse[], active: number | null, total: number, counted: boolean): string {
+export function frameText(rows: readonly FrameUse[], active: number | null, counted: boolean): string {
   if (active === null) {
     const top = rows.reduce<FrameUse | null>((best, r) => (r.calls > 0 && (!best || r.calls > best.calls) ? r : best), null);
-    return top && rows.length > 1 ? t("set.read.frameTop", { name: top.name, pct: shareText(top.calls, total) }) : "";
+    return top && rows.length > 1 ? t("set.read.frameTop", { name: top.name, calls: formatNumber(top.calls) }) : "";
   }
   const r = rows[active];
   if (!r) return "";
-  const params = { name: r.name, n: r.calls, calls: formatNumber(r.calls), pct: shareText(r.calls, total) };
+  const params = { name: r.name, n: r.calls, calls: formatNumber(r.calls) };
   const head = t(counted ? "set.read.frame" : "set.read.framePlan", params);
   return r.last === null ? head : t("set.read.frameLast", { head, time: formatClock(r.last) });
 }

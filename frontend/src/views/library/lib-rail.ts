@@ -134,9 +134,14 @@ export class LibRail extends AfElement {
         flex: 1;
         min-height: var(--af-space-6);
       }
+      /* the rule starts on the page edge, not where the hung rail's hover layer begins */
       .trash-wrap {
+        margin-inline-start: var(--af-row-inset);
         padding-top: var(--af-group-head-gap);
         border-top: var(--af-border);
+      }
+      .trash-wrap > * {
+        margin-inline-start: calc(-1 * var(--af-row-inset));
       }
     `,
   ];

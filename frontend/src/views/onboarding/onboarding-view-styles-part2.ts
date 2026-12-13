@@ -205,7 +205,7 @@ export const onboardingViewStylesPart2 = css`
   }
   .examples {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--af-ticket-w)), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--af-ticket-w)), 1fr)); /* the row up to the right edge */
     gap: var(--af-space-4);
   }
   .example {

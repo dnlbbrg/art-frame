@@ -234,7 +234,9 @@ export const weekStripStyles = [
     }
     .days {
       display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
+      /* one column per day shown: the last day ends on the card's right edge, even before the week is full */
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
       gap: var(--af-space-2);
     }
     .d {

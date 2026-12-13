@@ -24,6 +24,7 @@ import { makeArt } from "./art";
 import { measuredWidth, OWN_PHOTO_MM, wallScale } from "../views/wall/geometry";
 import { canCancel } from "./delivery";
 import { EMPTY_HOME } from "./house";
+import { frameOnly } from "./frame-copies";
 import { colorsFor, SIZE_CLASSES } from "./frame-specs";
 import { BATTERY } from "./fixtures/battery";
 import { SLEEP } from "./fixtures/sleep";
@@ -148,8 +149,7 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
       if (frame && view !== "imports") throw new ApiError("frame needs the imports view", "invalid_format");
       const words = foldText(query ?? "").split(/\s+/).filter(Boolean);
       let list = images.filter((i) => (view === "trash" ? i.trashed_at !== null : i.trashed_at === null));
-      // like the backend: a picture belongs to the frames by its origins (older copies by their source)
-      if (view === "imports") list = list.filter((i) => (frame ? i.origins.some((o) => o.device_id === frame) : i.origins.length > 0 || i.source === "frame_import"));
+      if (view === "imports") list = list.filter((i) => frameOnly(i, frame));
       if (album) list = list.filter((i) => i.albums.includes(album));
       // like the backend's search: shown title, description, tags, album names, credit, frame names
       const text = (i: ImageEntry): string =>

@@ -121,7 +121,7 @@ describe("alignment gate: the contract in the source", () => {
     ["the rail stops hanging", "views/library/library-view-styles.ts", "margin-inline-start: calc(-1 * var(--af-row-inset));", "", /hang/],
     ["a quiet button hangs by a raw step again", "views/library/lib-viewer.ts", "margin-inline-start: calc(-1 * (var(--af-button-pad-x) + var(--af-line-w)));", "margin-inline-start: calc(-1 * var(--af-space-4));", /lib-viewer.*hang/],
     ["the phone album menu stands off the page edge", "views/library/library-view-styles.ts", "calc(var(--af-gutter) - var(--af-button-pad-x) - var(--af-line-w))", "var(--af-space-1)", /phone/],
-    ["the bottom sheet title keeps its own inset", "components/af-sheet-styles.ts", "padding-inline-start: var(--af-space-4);", "padding-inline-start: var(--af-space-5);", /af-sheet/],
+    ["the bottom sheet title keeps its own inset", "components/af-sheet-styles.ts", "padding-inline-start: var(--af-sheet-inset);", "padding-inline-start: var(--af-space-5);", /af-sheet/],
     ["the menu items in a sheet stop hanging", "components/af-menu.ts", "margin-inline: calc(-1 * var(--af-space-3));", "margin-inline: 0;", /af-menu/],
     ["the onboarding frames lose their column", "views/onboarding/onboarding-view-styles-part2.ts", "inline-size: var(--af-thumb-xs);", "", /onboarding/],
   ])("fails when %s", (_name, file, from, to, message) => {

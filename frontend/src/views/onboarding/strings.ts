@@ -6,7 +6,7 @@ import { dictionaries, term } from "../../i18n";
 
 const STRINGS: Record<string, [de: string, en: string]> = {
   "ob.later": ["Später", "Later"],
-  "ob.laterHint": ["Du findest die Einrichtung jederzeit wieder unter Einstellungen.", "You can open the setup again any time from Settings."],
+  "ob.laterHint": ["Alles, was die Einrichtung abfragt, richtest du später unter Rahmen, Wand und Diashows ein.", "Everything the setup asks for can be set up later under Frames, Wall and Slideshows."],
   "ob.chapters": ["Kapitel der Einrichtung", "Setup chapters"],
   "ob.chapter.frames": ["Rahmen", "Frames"],
   "ob.chapter.walls": ["Wände", "Walls"],

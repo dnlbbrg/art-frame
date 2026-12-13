@@ -57,7 +57,7 @@ export const startOfDay = (ms: number): number => {
 };
 
 /** Day heading: "Heute", "Gestern", then "Montag, 7. Dezember". */
-export function dayLabel(dayStart: number, nowMs: number): string {
+function dayLabel(dayStart: number, nowMs: number): string {
   const today = startOfDay(nowMs);
   if (dayStart === today) return t("activity.today");
   if (dayStart === startOfDay(today - 1)) return t("activity.yesterday");
@@ -116,7 +116,7 @@ export function sourceLabel(source: string): string {
 }
 
 /** Seconds a delivery took, from creation to its last update; null while it is still moving. */
-export function durationSeconds(d: DeliveryEntry): number | null {
+function durationSeconds(d: DeliveryEntry): number | null {
   if (!FINAL_PHASES.has(d.phase)) return null;
   const s = (Date.parse(d.updated_at) - Date.parse(d.created_at)) / 1000;
   return Number.isFinite(s) ? Math.max(0, Math.round(s)) : null;

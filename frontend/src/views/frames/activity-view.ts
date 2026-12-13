@@ -61,7 +61,6 @@ export class AfViewActivity extends AfElement {
         min-height: var(--_fill, 0px);
       }
       .wrap {
-        container-type: inline-size;
         flex: 1;
       }
       /* empty log: the statement takes the free area, the examples stay pinned under it */
@@ -72,65 +71,37 @@ export class AfViewActivity extends AfElement {
       .wrap.empty > af-empty {
         flex: 1;
       }
+      /* the groups and the search are direct items of one wrapping line: whatever does not fit wraps whole, and the
+         search takes the rest of its line, so the layout never depends on how long the frame names are. The wide
+         column gap sets the groups and the search apart, so a register's last word never reads as cut off */
       .filters {
         display: flex;
         flex-wrap: wrap;
-        align-items: last baseline;
+        align-items: flex-end;
         gap: var(--af-space-3) var(--af-space-8);
         margin-bottom: var(--af-space-6);
         border-bottom: var(--af-border);
       }
-      .registers {
-        display: flex;
-        flex: 1;
-        flex-wrap: wrap;
-        align-items: stretch;
-        gap: var(--af-space-3) 0;
-        min-width: 0;
-      }
-      /* each filter group is a labelled field: its name above, the register below, a rule between groups */
+      /* each filter group is a labelled field: its name above, the register below, no rule between groups */
       .field {
         display: flex;
         flex-direction: column;
         min-width: 0;
         max-width: 100%;
       }
-      .field + .field {
-        margin-left: var(--af-space-6);
-        padding-left: var(--af-space-6);
-        border-left: var(--af-border);
-      }
       .field > span {
         font: var(--af-type-meta);
         color: var(--af-text-2);
       }
-      /* below 1000 px both registers do not fit one line: a wrapped group kept its rule and indent, so
-         they stack from here instead */
-      @container (width < 1000px) {
-        .registers {
-          flex-direction: column;
-          align-items: flex-start;
-          flex-basis: 100%;
-        }
-        .field + .field {
-          margin-left: 0;
-          padding-left: 0;
-          border-left: 0;
-        }
-        .search {
-          flex-basis: 100%;
-        }
-      }
       .search {
-        width: var(--af-toolbar-field-w);
-        max-width: 100%;
+        flex: 1 1 calc(var(--af-toolbar-field-w) * 0.75);
+        min-width: calc(var(--af-toolbar-field-w) * 0.75); /* never narrower than its placeholder: wraps instead of clipping */
       }
       af-field.search {
         display: block;
       }
-      /* the field's underline lies on the row's rule (pulled down by the line width), never a second line above it:
-         stacked below 1100 px it is the whole rule, wide it marks the field on it while its text keeps
-         the registers' baseline */
+      /* the field's underline lies on the row's rule (margin-bottom of minus one line width), never a second line
+         above it, while its text keeps the registers' baseline */
       .filters af-field.search {
         margin-bottom: calc(-1 * var(--af-line-w));
       }
@@ -489,15 +460,12 @@ export class AfViewActivity extends AfElement {
           : all.length === 0
           ? html`<af-empty headline=${t("activity.empty.title")} text=${t("activity.empty.text")}>
               <af-button variant="primary" @click=${() => emit(this, "af-navigate", `${this.basePath}/frames`)}>${t("activity.empty.action")}</af-button>
-              <af-help text topic="help.send"></af-help>
+              <af-help slot="help" text topic="help.send"></af-help>
             </af-empty>`
           : html`${filters}
               ${narrow
                 ? nothing
-                : html`<div class="filters">
-                    <div class="registers">${this.registers(counts)}</div>
-                    ${search}
-                  </div>`}
+                : html`<div class="filters">${this.registers(counts)}${search}</div>`}
               ${groups.length === 0
                 ? this.noMatch(forFrame, counts, now)
                 : groups.map(

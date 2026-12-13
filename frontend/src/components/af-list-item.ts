@@ -95,6 +95,10 @@ export class AfListItem extends AfElement {
         width: var(--af-lead-w);
         height: var(--af-lead-w);
       }
+      /* a row with nothing trailing gives its body the whole width: no gap before an empty tail */
+      .tail[hidden] {
+        display: none;
+      }
       .tail {
         display: inline-flex;
         flex: none;
@@ -105,6 +109,15 @@ export class AfListItem extends AfElement {
       }
       .chevron {
         transition: transform var(--af-dur-base) var(--af-ease-std);
+      }
+      /* a left or right chevron at either end of the row draws only the middle of its box: it hangs by that blank,
+         so its stroke (not its box) meets the row's content edge */
+      ::slotted(af-icon[slot="leading"][name="next"]),
+      ::slotted(af-icon[slot="leading"][name="previous"]) {
+        margin-inline-start: calc(-1 * var(--af-chevron-blank) * var(--af-icon-px, var(--af-icon-size)));
+      }
+      ::slotted(af-icon[slot="trailing"][name="next"]:last-child) {
+        margin-inline-end: calc(-1 * var(--af-chevron-blank) * var(--af-icon-px, var(--af-icon-size)));
       }
       :host([expanded]) .chevron {
         transform: rotate(180deg);
@@ -151,6 +164,8 @@ export class AfListItem extends AfElement {
   @property({ reflect: true }) density: "default" | "compact" = "default";
   /** The tab stop of a radiogroup (set by the group, see `syncStops`). */
   @state() private stop = true;
+  /** Whether anything is slotted into `trailing` (kept by slotchange; the first render reads the children). */
+  @state() private trailing = false;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -209,7 +224,8 @@ export class AfListItem extends AfElement {
     return html`${this.checkable ? html`<span class="check">${this.checked ? html`<af-icon name="check"></af-icon>` : nothing}</span>` : nothing}
       <slot name="leading"></slot>
       <span class="body"><span class="title"><slot></slot></span><span class="meta"><slot name="meta"></slot></span></span>
-      <span class="tail"><slot name="trailing"></slot>${this.expandable ? html`<af-icon class="chevron" name="chevron-down"></af-icon>` : nothing}</span>`;
+      <span class="tail" ?hidden=${!this.expandable && !this.trailing && !this.querySelector(":scope > [slot='trailing']")}
+        ><slot name="trailing" @slotchange=${(e: Event) => (this.trailing = (e.target as HTMLSlotElement).assignedNodes().length > 0)}></slot>${this.expandable ? html`<af-icon class="chevron" name="chevron-down"></af-icon>` : nothing}</span>`;
   }
 
   override render(): TemplateResult {

@@ -3,12 +3,6 @@ import { css } from "lit";
 /** The second half of the styles of af-view-settings; it follows the first in the cascade. */
 export const settingsViewStylesMore = [
   css`
-    /* the part's share of the day under its count, so a finger that taps a segment finds the share too */
-    .register li b small {
-      display: block;
-      font: var(--af-type-meta);
-      color: var(--af-text-3);
-    }
     .register li {
       transition: opacity var(--af-dur-fast) var(--af-ease-std);
     }
@@ -182,6 +176,10 @@ export const settingsViewStylesMore = [
       min-width: 0;
       margin-left: auto;
     }
+    /* the copy button ends the row: its glyph meets the page's right edge */
+    .path > af-icon-button:last-child {
+      margin-inline-end: calc((var(--af-icon-size) - var(--af-control-h-sm)) / 2);
+    }
     .path code {
       min-width: 0;
       font: var(--af-type-meta);
@@ -197,7 +195,8 @@ export const settingsViewStylesMore = [
     }
     .mini {
       display: grid;
-      place-items: center;
+      /* the drawn frame stands on the row's left edge, wherever its size leaves room */
+      place-items: center start;
       width: var(--af-thumb-sm);
     }
     /* ------------------------------------------------------------ about */

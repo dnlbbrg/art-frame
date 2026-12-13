@@ -38,6 +38,13 @@ export class AfPageHeader extends AfElement {
         align-items: center;
         gap: var(--af-space-2);
       }
+      /* the last icon hangs by its inset: its glyph meets the page's right edge, like the app bar's last icon */
+      ::slotted(af-help:last-child) {
+        margin-inline-end: var(--af-help-hang);
+      }
+      ::slotted(af-icon-button:last-child) {
+        margin-inline-end: var(--af-glyph-hang);
+      }
       :host([narrow]) {
         margin-bottom: var(--af-space-4);
       }

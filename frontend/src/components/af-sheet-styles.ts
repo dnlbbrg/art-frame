@@ -78,6 +78,9 @@ export const sheetStyles = css`
     box-shadow: var(--af-shadow-overlay);
     pointer-events: auto;
     will-change: transform;
+    /* one content inset per panel: the title, the body and the footer's actions start and end on it, and slotted
+       content that pads itself (a framed body has no inset of its own) reads it too */
+    --af-sheet-inset: var(--af-space-5);
   }
   .mode-side .panel,
   .mode-docked .panel {
@@ -99,6 +102,7 @@ export const sheetStyles = css`
     max-height: 100%;
     border-radius: var(--af-radius-md);
     padding: var(--af-space-6);
+    --af-sheet-inset: var(--af-space-6);
   }
   /* One top inset for every bottom sheet (at least 64 px, more below a notch): no sheet ever
          reaches up to the top edge, its content scrolls inside instead. */
@@ -109,6 +113,7 @@ export const sheetStyles = css`
     border-radius: var(--af-radius-lg) var(--af-radius-lg) 0 0;
     padding-bottom: var(--af-safe-bottom);
     overflow: hidden;
+    --af-sheet-inset: var(--af-space-4);
   }
   /* every bottom sheet without a peek detent takes the height its content needs (up to full):
          its options and the card it confirms are never cut while half the screen stays empty */
@@ -170,8 +175,12 @@ export const sheetStyles = css`
     align-items: center;
     gap: var(--af-space-1);
     min-height: var(--af-toolbar-h);
-    padding: 0 var(--af-space-3) 0 var(--af-space-5);
+    padding: 0 var(--af-sheet-inset);
     border-bottom: var(--af-border);
+  }
+  /* the close button hangs by its glyph's inset: the x ends on the content edge like the footer's actions */
+  .close {
+    margin-inline-end: calc((var(--af-icon-size) - var(--af-control-h)) / 2);
   }
   .mode-dialog header {
     min-height: 0;
@@ -202,13 +211,18 @@ export const sheetStyles = css`
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
-    padding: var(--af-space-5);
+    padding: var(--af-sheet-inset);
     font: var(--af-type-body);
     /* the body pads: an empty state in a sheet adds no gutter of its own */
     --af-empty-inline: 0px;
   }
   .mode-dialog .body {
     padding: 0;
+  }
+  /* list rows slotted into a padded body hang by their row inset: their words start on the content edge and their
+     hover fill reaches into the padding */
+  .layer:not(.framed) .body ::slotted(af-list-item) {
+    margin-inline: calc(-1 * var(--af-row-inset));
   }
   .skeleton-body {
     display: contents;
@@ -218,7 +232,7 @@ export const sheetStyles = css`
     display: flex;
     justify-content: flex-end;
     gap: var(--af-space-2);
-    padding: var(--af-space-4);
+    padding: var(--af-space-4) var(--af-sheet-inset);
     border-top: var(--af-border);
   }
   .mode-dialog footer {
@@ -233,12 +247,12 @@ export const sheetStyles = css`
   }
   /* on a phone every option row in the sheet is a full touch target (filter register list) */
   .mode-bottom .body {
-    padding: var(--af-space-4);
+    padding: var(--af-sheet-inset);
     --af-register-row: var(--af-target-min);
   }
   /* the title stands on the body's left edge */
   .mode-bottom:not(.framed) header {
-    padding-inline-start: var(--af-space-4);
+    padding-inline-start: var(--af-sheet-inset);
   }
 
   /* Sized dialogs (size="sm|md|lg|xl"): a framed panel with title, sub line and close in a
@@ -249,6 +263,7 @@ export const sheetStyles = css`
     max-height: min(var(--_h), 100%);
     padding: 0;
     overflow: hidden;
+    --af-sheet-inset: var(--af-space-6);
   }
   :host([size="sm"]) .framed {
     --_w: var(--af-dialog-sm);
@@ -271,7 +286,7 @@ export const sheetStyles = css`
   }
   .framed.mode-dialog header {
     align-items: flex-start;
-    padding: var(--af-space-5) var(--af-space-4) var(--af-space-3) var(--af-space-6);
+    padding: var(--af-space-5) var(--af-sheet-inset) var(--af-space-3);
   }
   .framed.mode-dialog .close {
     display: inline-flex;
@@ -324,7 +339,7 @@ export const sheetStyles = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--af-space-3);
-    padding: var(--af-space-4) var(--af-space-6);
+    padding: var(--af-space-4) var(--af-sheet-inset);
     border-top: var(--af-border);
   }
   /* the meta line keeps the framed dialog header's bottom space instead of touching the rule */
@@ -343,7 +358,7 @@ export const sheetStyles = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--af-space-3);
-    padding: var(--af-space-3) var(--af-space-4);
+    padding: var(--af-space-3) var(--af-sheet-inset);
     --af-button-quiet-line: var(--af-line-strong);
   }
   .mode-bottom footer ::slotted(*) {

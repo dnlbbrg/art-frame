@@ -160,7 +160,7 @@ export function animate(el: Element, keyframes: Keyframe[], options: AnimateOpti
 }
 
 /** The JS twin of `--af-ease-out` for values a script steps itself (a figure counting up): expo out. */
-export function easeOutValue(progress: number): number {
+function easeOutValue(progress: number): number {
   const p = Math.min(1, Math.max(0, progress));
   return p >= 1 ? 1 : 1 - 2 ** (-10 * p);
 }

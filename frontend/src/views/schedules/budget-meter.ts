@@ -110,12 +110,12 @@ export class AfBudgetMeter extends AfElement {
     return this.share > 0 ? Math.min(100, (Math.max(0, n) / this.share) * 100) : 0;
   }
 
-  /** The tip of a part: its count, its share of the day and, for the kinds of call, what it is. */
+  /** The tip of a part: its count and, for the kinds of call, what it is (the kinds have no share, only the fallback shows one). */
   private tip(cls: string, n: number, key: string): string {
     const hint = PART_HINT[cls];
     // the same words as the page's readout and register: "unter 1 %" for a part that rounds to nothing
     const pct = shareText(n, this.share);
-    return hint ? t("set.reg.tip", { label: t(key), n: formatNumber(Math.round(n)), pct, hint: t(hint) }) : `${t(key)}: ${formatNumber(Math.round(n))} (${pct})`;
+    return hint ? t("set.reg.tip", { label: t(key), n: formatNumber(Math.round(n)), hint: t(hint) }) : `${t(key)}: ${formatNumber(Math.round(n))} (${pct})`;
   }
 
   /** A part under the pointer or focused (or left): tell the page, which marks it here and in its register. */

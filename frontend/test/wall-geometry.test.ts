@@ -19,6 +19,7 @@ import {
   DEFAULT_SHAPE,
   type Shape,
 } from "../src/views/wall/geometry";
+import { wideWindow } from "../src/views/wall/wall-wide";
 import { frameGeometry } from "../src/data/frame-specs";
 
 const P: Shape = DEFAULT_SHAPE;
@@ -183,6 +184,18 @@ describe("wall geometry", () => {
     const lone = rectOf(p({ x: 0.05, width: 0.08 }), P);
     const three = cropWindow([lone, pairA, pairB], 390 / 844);
     expect(inside(pairA, three) && inside(pairB, three)).toBe(true);
+  });
+
+  it("shows the photo's whole width in a box wider than the photo, cropping top and bottom around the frames", () => {
+    const frames = [rectOf(p({ x: 0.2, y: 0.3, width: 0.1 }), P), rectOf(p({ x: 0.7, y: 0.35, width: 0.1 }), P)];
+    const wide = wideWindow(frames, 2496 / 1112);
+    expect(wide.x).toBe(0);
+    expect(wide.w).toBe(1);
+    expect(wide.h).toBeCloseTo(PHOTO_ASPECT / (2496 / 1112), 6);
+    for (const f of frames) expect(f.y >= wide.y && f.y + f.h <= wide.y + wide.h, "every frame stays in view").toBe(true);
+    // a box as wide as the photo or narrower shows all of it
+    expect(wideWindow(frames, PHOTO_ASPECT)).toEqual({ x: 0, y: 0, w: 1, h: 1 });
+    expect(wideWindow(frames, 4 / 3)).toEqual({ x: 0, y: 0, w: 1, h: 1 });
   });
 
   it("letterboxes the whole photo in the narrow editor until a small frame is selected, then zooms to it", () => {

@@ -6,8 +6,8 @@
  */
 import { currentLanguage, type Lang } from "../i18n";
 
-export const DE_BASE = "https://alles-automatisch.de/lernen/art-frame-studio";
-export const EN_BASE = "https://github.com/dnlbbrg/art-frame";
+const DE_BASE = "https://alles-automatisch.de/lernen/art-frame-studio";
+const EN_BASE = "https://github.com/dnlbbrg/art-frame";
 
 /** German page of a topic: the part after `art-frame-studio-`, empty for the overview page. */
 export type HelpPage = "" | "einrichten" | "fehlerbehebung" | "wand-rahmen" | "bibliothek" | "bildstudio" | "bilder-senden" | "diashows" | "akku-abrufe" | "automationen";
@@ -32,7 +32,6 @@ export const HELP = {
   "help.options.reconfigure": ["einrichten", "token-und-secret-erneuern", "renew-token-and-secret"],
   "help.options.reauthApp": ["einrichten", "neu-anmelden-beim-app-konto", "sign-in-to-the-app-account-again"],
   "help.roles": ["einrichten", "wer-was-darf-admin-und-andere-nutzer", "who-may-do-what-admins-and-other-users"],
-  "help.remove": ["einrichten", "art-frame-studio-entfernen", "remove-art-frame-studio"],
   "help.error.invalidAuth": ["fehlerbehebung", "token-oder-secret-wird-nicht-angenommen", "token-or-secret-is-not-accepted"],
   "help.error.clockSkew": ["fehlerbehebung", "die-uhr-von-home-assistant-geht-falsch", "the-home-assistant-clock-is-wrong"],
   "help.error.cannotConnect": ["fehlerbehebung", "switchbot-cloud-nicht-erreichbar", "switchbot-cloud-not-reachable"],
@@ -158,7 +157,6 @@ export const HELP = {
   "help.automation.entities": ["automationen", "entitaeten-pro-rahmen", "entities-per-frame"],
   "help.automation.events": ["automationen", "ereignisse-und-ausloeser", "events-and-triggers"],
   "help.automation.examples": ["automationen", "beispiele", "examples"],
-  "help.automation.coreUpload": ["automationen", "die-upload-aktion-der-switchbot-cloud-integration", "the-upload-action-of-the-switchbot-cloud-integration"],
   "help.diagnostics": ["automationen", "diagnose-und-protokoll", "diagnostics-and-log"],
 } as const satisfies Record<string, readonly [HelpPage, string, string]>;
 

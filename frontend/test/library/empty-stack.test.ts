@@ -106,7 +106,7 @@ describe("copy and actions follow the source", () => {
   it("Von Rahmen: pictures arrive once a frame reports what it shows", async () => {
     const { view } = await mount("/library/imports");
     expect(state(view).getAttribute("headline")).toBe("Noch keine Bilder von den Rahmen");
-    expect(state(view).getAttribute("text")).toBe("Sobald ein Rahmen meldet, was er zeigt, liegt hier eine geschützte Kopie davon.");
+    expect(state(view).getAttribute("text")).toBe("Sobald ein Rahmen ein Bild meldet, das nicht in der Bibliothek ist, liegt hier eine geschützte Kopie davon.");
   });
 });
 

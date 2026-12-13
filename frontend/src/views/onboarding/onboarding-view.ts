@@ -311,12 +311,14 @@ export class AfViewOnboarding extends AfElement {
 
   private intro(step: StepId, title: string, lead: string, extra: TemplateResult | typeof nothing = nothing): TemplateResult {
     const index = CHAPTERS.indexOf(step as ChapterId);
+    // the docs link follows the lead inline in its type (the shared guide link rule); without a lead it closes the intro
+    const help = step !== "done" ? html`<af-help text topic=${STEP_HELP[step as ChapterId]}>${t("ob.help")}</af-help>` : null;
     return html`<div class="intro">
       ${index > 0 ? html`<span class="label">${t("ob.stepOf", { n: index + 1, total: CHAPTERS.length })}</span>` : nothing}
       <h1>${title}</h1>
-      ${lead ? html`<p class="lead">${lead}</p>` : nothing}
+      ${lead ? html`<p class="lead">${lead}${help ? html` ${help}` : nothing}</p>` : nothing}
       ${extra}
-      ${step !== "done" ? html`<af-help class="help" text topic=${STEP_HELP[step as ChapterId]}>${t("ob.help")}</af-help>` : nothing}
+      ${!lead && help ? html`<p class="lead closing">${help}</p>` : nothing}
     </div>`;
   }
 
@@ -1058,8 +1060,7 @@ export class AfViewOnboarding extends AfElement {
         <section aria-labelledby="ex-h">
           <div class="examples-intro">
             <h2 id="ex-h">${t("ob.auto.examples")}</h2>
-            <p>${t("ob.auto.examplesText")}</p>
-            <af-help class="help" text topic="help.automation">${t("ob.auto.docs")}</af-help>
+            <p>${t("ob.auto.examplesText")} <af-help text topic="help.automation">${t("ob.auto.docs")}</af-help></p>
           </div>
           <div class="examples">
             ${examples.map(
@@ -1091,13 +1092,12 @@ export class AfViewOnboarding extends AfElement {
     return html`<div class="end">
       <div>
         <h1>${t("ob.end.title")}</h1>
-        <p class="lead">${t("ob.end.text")}</p>
+        <p class="lead">${t("ob.end.text")} <af-help text topic="help.onboarding">${t("ob.end.docs")}</af-help></p>
         <p class="summary">${t("ob.end.summary", { frames: t("ob.end.frames", { n: frames }), walls: t("ob.end.walls", { n: walls }) })}</p>
         <div class="row">
           <af-button variant="primary" ?block=${narrow} @click=${() => emit(this, "af-navigate", `${this.basePath}/wall${place ? `/${encodeURIComponent(place.id)}` : ""}`)}>${t("ob.end.toWall")}</af-button>
           <af-button variant="quiet" ?block=${narrow} @click=${() => this.restart()}>${t("ob.end.restart")}</af-button>
         </div>
-        <af-help class="help" text topic="help.onboarding">${t("ob.end.docs")}</af-help>
       </div>
       ${place && bg
         ? html`<af-wall-stage .labels=${this.size.value !== "narrow"} .interactive=${false} .placements=${place.placements} .wallMm=${wallScale(place, bg)} .slots=${bg.default_slots} .areas=${bg.free_areas ?? []} background=${bg.url} place-name=${place.name}></af-wall-stage>`

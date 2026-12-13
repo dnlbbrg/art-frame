@@ -443,9 +443,9 @@ export interface Usage {
   app_calls?: number;
   /** Used requests per local hour, 24 entries. */
   hourly?: number[];
-  /** Requests of today per device id. */
+  /** Requests of today per device id. Calls that name no frame (the device list) are in used_today only, so the sum can be lower. */
   by_device?: Record<string, number>;
-  /** The last seven days, oldest first. */
+  /** The finished days before today, at most seven and fewer on a young install, oldest first. */
   history?: { day: string; used: number; share: number }[];
 }
 

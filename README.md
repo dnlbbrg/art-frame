@@ -47,12 +47,12 @@ All screenshots show the English interface. They are rendered from the panel's l
 
 <table align="center"><tr>
 <td align="center" valign="top"><img width="440" alt="The frames page: four online frames with their picture, next change and battery forecast, and the library on the right" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/frames.png"><br><sub>Frames</sub></td>
-<td align="center" valign="top"><img width="440" alt="The detail page of one frame: its picture in a frame, state, battery, the Shows section and the pictures on the frame" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/frame-detail.png"><br><sub>A frame in detail</sub></td>
+<td align="center" valign="top"><img width="440" alt="The detail page of one frame: its picture in a frame, state, battery, the Slideshow section and the pictures on the frame" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/frame-detail.png"><br><sub>A frame in detail</sub></td>
 </tr></table>
 
-**What a frame shows.** The Shows section says in one sentence what a frame displays and why. Change opens the editor: the mode (Static, Shuffled, In order) and the source (Albums, Whole library or Pictures on the frame).
+**What a frame shows.** The Slideshow section says in one sentence what a frame displays and why. Change opens the editor: the mode (Off, Shuffled, In order) and the source (Albums, Whole library or Pictures on the frame).
 
-<p align="center"><img width="720" alt="The detail page of a frame with the editor What Sofa shows open on the right: mode Static, Shuffled or In order, and the source Albums with a list of albums" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/frame-shows.png"><br><sub>The Shows editor on a frame</sub></p>
+<p align="center"><img width="720" alt="The detail page of a frame with the Slideshow on Sofa panel open on the right: the modes Off, Shuffled and In order, and the source Albums with a list of albums" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/frame-shows.png"><br><sub>The slideshow editor on a frame</sub></p>
 
 **Library and image studio.**
 
@@ -143,7 +143,7 @@ App accounts that sign in with a confirmation code cannot be connected. Leave bo
 
 ### Step 5: First run in the panel
 
-After setup, Art Frames appears in the sidebar. The first visit walks you through four chapters: frames, walls, a first image and automation. You can run it again from Settings, About.
+After setup, Art Frames appears in the sidebar. The first visit walks you through four chapters: frames, walls, a first image and automation. Every "Learn more" link in the panel sits right after the sentence it explains and opens the matching section of this README. The views share one page edge, so the wall picture uses the full width.
 
 ### Name and orient the frames
 
@@ -167,7 +167,7 @@ In the options of the integration you can connect a different app account or dis
 
 ### Renew token and secret
 
-SwitchBot creates a new token when you sign out and in again in the SwitchBot app. Home Assistant then asks you to re-authenticate: copy the new token and secret from the developer options. Library, walls and slideshows are kept. You can also do this any time with Reconfigure on the integration.
+SwitchBot creates a new token when you sign out and in again in the SwitchBot app. Home Assistant then asks you to re-authenticate: copy the new token and secret from the developer options. Library, walls and slideshows are kept.
 
 ### Sign in to the app account again
 
@@ -431,7 +431,7 @@ A file that is already in the library is not stored again; the panel points to t
 
 ### Storage on the server
 
-Settings shows how much the library uses and how much is free on the server.
+Settings shows how much the library uses and how much is free on the server. The About list there has the entries "Documentation", "Actions for automations", "Automation examples", "What Art Frame Studio cannot do" and "Report a problem"; administrators also find "Open integration options" and "Download diagnostics".
 
 ### Albums
 
@@ -439,7 +439,7 @@ Albums group pictures for sending and slideshows. A picture can be in several al
 
 ### Search, sort, filter
 
-Search by title, filter by format and source.
+Search by title, filter by format and source. A picture you sent to a frame stays in the library once; the original carries a quiet mark with the frame's name ("on Sofa", or just "Sofa" while the frame shows it). "From frames" lists only pictures that exist on a frame alone. When you update, a one-time merge moves frame copies of pictures that are already in the library to the trash and links the frame to the library picture.
 
 ### Select several images
 
@@ -451,7 +451,7 @@ Admins can import pictures from Home Assistant media sources into the library.
 
 ### Save the pictures from the frames
 
-With an app account the pictures already on your frames are copied into the library.
+With an app account the pictures already on your frames are copied into the library. A picture you sent from the library is not copied again: its tile names the frame that holds it, and "From frames" lists only pictures that exist on a frame alone. Copies saved before this lie in the trash once their picture is found in the library, and their frame link moves to that picture.
 
 ### Trash
 
@@ -571,7 +571,7 @@ Steps through the pictures stored on the frame.
 
 ### Activity
 
-Every job of every frame with its phases and reason.
+Every job of every frame with its phases and reason. The filters sit on one line above the list: the result, the frame and a search field. With long frame names the search wraps below the filters.
 
 ## Slideshows and sleep times
 
@@ -655,7 +655,7 @@ From 85 % the budget is tight. Used up means status reads stop until midnight.
 
 ### A worked example
 
-Settings shows the requests per frame today.
+Settings shows "Requests today" against one base, your daily share, for example 1,400 of 5,000 (28 %). Each frame row shows its absolute number of requests, and a line such as "Plus 12 requests without a frame (device list), 1,412 in all" adds the calls that belong to no frame. The week chart is titled "Recent days".
 
 ### The battery forecast
 
@@ -749,10 +749,6 @@ Frames with a battery offer the device trigger Battery runs out ("Battery runtim
 ### Examples
 
 The activity page lists copyable examples. The [action reference](#actions-reference) lists every field.
-
-### The upload action of the SwitchBot Cloud integration
-
-The core SwitchBot Cloud integration has its own upload action. It does not use the library or confirm the picture.
 
 ### Diagnostics and log
 

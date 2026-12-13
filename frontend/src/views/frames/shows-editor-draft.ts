@@ -331,7 +331,7 @@ export class AfShowsEditorDraft extends AfElement {
   }
 }
 
-export function blank(): Draft {
+function blank(): Draft {
   return {
     target_type: "frame",
     target_id: "",

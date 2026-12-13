@@ -1,6 +1,6 @@
 {
   "name": "artframe-studio-panel",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
@@ -21,6 +21,8 @@
     "lab:motion": "node lab/motion-capture.mjs",
     "lab:bounded": "node lab/bounded-scroll.mjs",
     "lab:tabs": "node lab/tabs-clip.mjs",
+    "lab:edges": "node lab/gates/edges.mjs",
+    "lab:help": "node lab/gates/help-inline.mjs",
     "check-components": "node scripts/check-components.mjs",
     "check-tokens": "node scripts/check-tokens.mjs",
     "check-bundle": "node scripts/check-bundle.mjs",

@@ -36,7 +36,7 @@ import "./lib-grid";
 import "../../components/af-icon";
 import "./lib-rail";
 import "./lib-viewer";
-import "./strings";
+import { trashNote } from "./strings";
 
 /** The guide topic for a rejected upload, by the server's or the browser's reason. */
 function rejectionHelp(code: string | undefined): HelpKey {
@@ -1361,7 +1361,7 @@ export class AfViewLibrary extends AfElement {
       return html`<div class="top" role="toolbar" aria-label=${t("lib.toolbar")}>
         <div class="row ${hidden ? "text-end" : ""}">${this.scopeMenu()}${this.albumActions()}<span class="grow"></span><span class="count" role="status">${this.factCount(count)}</span>${hidden ? nothing : this.sortMenu()}</div>
         ${this.searchOpen ? this.searchNode() : nothing}
-        ${this.scope.view === "trash" ? html`<div class="note"><span>${t("lib.trash.note")}</span>${this.emptyTrashButton(count)}</div>` : nothing}
+        ${this.scope.view === "trash" ? html`<div class="note"><span>${trashNote(this.store.value.library({ view: "trash" })?.images ?? [])}</span>${this.emptyTrashButton(count)}</div>` : nothing}
         ${this.scope.view === "imports" && !hidden && this.syncLine() ? html`<div class="note sync"><span role="status">${syncText(this.syncLine()!)}</span>${this.syncAction()}</div>` : nothing}
       </div>`;
     }
@@ -1424,8 +1424,8 @@ export class AfViewLibrary extends AfElement {
     const free = this.diskFree();
     const headline = t("lib.diskFull");
     const action = html`<af-button variant="primary" icon="trash" @click=${() => this.goScope("trash")}>${t("lib.diskFullAction")}</af-button>`;
-    const help = html`<af-help text topic="help.repair.storageLow"></af-help>`;
-    if (count > 0) return this.sentence(headline, html`${action}${help}`);
+    const help = html`<af-help slot="help" text topic="help.repair.storageLow"></af-help>`;
+    if (count > 0) return this.sentence(headline, action, help);
     // a failed upload without a free space figure still says what to do, without a number
     return html`<af-empty class="state" headline=${headline} text=${free === null ? t("lib.err.diskFull") : t("lib.diskFullText", { free: freeWords(free) })}>${action}${help}</af-empty>`;
   }
@@ -1450,10 +1450,11 @@ export class AfViewLibrary extends AfElement {
   }
 
   /** One section tier sentence with its small action: in one row, on a phone the action under the sentence. */
-  private sentence(headline: string, action: TemplateResult): TemplateResult {
+  private sentence(headline: string, action: TemplateResult, help: TemplateResult): TemplateResult {
+    // the guide link goes into af-empty's help slot at every width, so it follows the sentence
     return this.narrow
-      ? html`<div class="line stack"><af-empty tier="section" headline=${headline}></af-empty>${action}</div>`
-      : html`<af-empty class="line" tier="section" headline=${headline}>${action}</af-empty>`;
+      ? html`<div class="line stack"><af-empty tier="section" headline=${headline}>${help}</af-empty>${action}</div>`
+      : html`<af-empty class="line" tier="section" headline=${headline}>${action}${help}</af-empty>`;
   }
 
   /** Every album is empty although the library has pictures. */
@@ -1463,7 +1464,7 @@ export class AfViewLibrary extends AfElement {
     if (this.scope.view !== "all" || this.scope.album || this.scope.source || this.q || this.format !== "all" || this.fillAlbum) return nothing;
     if (!albums.length || this.images().length === 0 || albums.some((a) => a.image_ids.length > 0)) return nothing;
     const first = albums[0]!;
-    return this.sentence(t("lib.albums.allEmpty", { n: albums.length }), html`<af-button size="sm" @click=${() => this.fillFromLibrary(first.id)}>${t("lib.albums.allEmptyAction")}</af-button><af-help text topic="help.library.albums"></af-help>`);
+    return this.sentence(t("lib.albums.allEmpty", { n: albums.length }), html`<af-button size="sm" @click=${() => this.fillFromLibrary(first.id)}>${t("lib.albums.allEmptyAction")}</af-button>`, html`<af-help slot="help" text topic="help.library.albums"></af-help>`);
   }
 
   private emptyState(count: number, loading: boolean, error: string | null): TemplateResult | typeof nothing {
@@ -1481,14 +1482,14 @@ export class AfViewLibrary extends AfElement {
       return html`<af-empty class="state" headline=${t("lib.empty.search", { q: this.q })} text=${t("lib.empty.searchText")}>
         ${this.picturesRow()}
         <af-button variant="secondary" icon="close" @click=${() => this.onSearch("")}>${t("lib.searchClear")}</af-button>
-        <af-help text topic="help.library.search"></af-help>
+        <af-help slot="help" text topic="help.library.search"></af-help>
       </af-empty>`;
     }
     if (this.format !== "all" && this.formatBase().length > 0) return this.filterEmpty();
     if (s.view === "trash") {
       return html`<af-empty class="state" headline=${t("lib.empty.trash")} text=${t("lib.empty.trashText")}>
         <af-button variant="secondary" @click=${() => this.goScope("all")}>${t("lib.empty.toAll")}</af-button>
-        <af-help text topic="help.library.trash"></af-help>
+        <af-help slot="help" text topic="help.library.trash"></af-help>
       </af-empty>`;
     }
     if (s.view === "imports") return this.importsEmpty();
@@ -1503,7 +1504,7 @@ export class AfViewLibrary extends AfElement {
         ${this.picturesRow()}
         <af-button variant="primary" icon="library" data-action="fill" @click=${() => this.fillFromLibrary(album)}>${t("lib.empty.albumFill")}</af-button>
         ${this.admin ? html`<af-button variant="quiet" icon="upload" @click=${() => this.pickFiles()}>${t("lib.empty.allUpload")}</af-button>` : nothing}
-        <af-help text topic="help.library.albums"></af-help>
+        <af-help slot="help" text topic="help.library.albums"></af-help>
       </af-empty>`;
     }
     // The frames' pictures are on their way: say so instead of "no pictures yet".
@@ -1521,7 +1522,7 @@ export class AfViewLibrary extends AfElement {
             ? [t("lib.empty.allSyncing"), this.admin ? t("lib.empty.allSyncingText") : ""]
             : [t("lib.empty.all"), t("lib.empty.allText")];
     const guide: HelpKey = media ? "help.library.import" : copying ? "help.library.frameSync" : "help.library.upload";
-    return html`<af-empty class="state" headline=${headline} text=${text}>${this.framesRow()}${actions}<af-help text topic=${guide}></af-help>${formats}</af-empty>`;
+    return html`<af-empty class="state" headline=${headline} text=${text}>${this.framesRow()}${actions}<af-help slot="help" text topic=${guide}></af-help>${formats}</af-empty>`;
   }
 
   /** A format filter (and the album it sits in) leaves nothing although the scope has pictures. */
@@ -1565,10 +1566,10 @@ export class AfViewLibrary extends AfElement {
   private importsEmpty(): TemplateResult {
     const line = this.syncLine();
     const text = line ? syncText(line) : t("lib.empty.importsText");
-    const sync = html`<af-help text topic="help.library.frameSync"></af-help>`;
+    const sync = html`<af-help slot="help" text topic="help.library.frameSync"></af-help>`;
     if (this.scope.frame) return html`<af-empty class="state" headline=${t("lib.empty.frame", { frame: this.scopeName() })} text=${text}>${sync}</af-empty>`;
     const state = Object.values(this.store.value.state.frameSync);
-    if (state.some((x) => x.state === "failed")) return html`<af-empty class="state" headline=${t("lib.empty.importsFailed")} text=${text}>${this.syncAction()}<af-help text topic="help.library.frameSyncFails"></af-help></af-empty>`;
+    if (state.some((x) => x.state === "failed")) return html`<af-empty class="state" headline=${t("lib.empty.importsFailed")} text=${text}>${this.syncAction()}<af-help slot="help" text topic="help.library.frameSyncFails"></af-help></af-empty>`;
     if (state.some((x) => x.state === "waiting" || x.state === "syncing")) return html`<af-empty class="state" headline=${t("lib.empty.importsSyncing")} text=${text}>${sync}</af-empty>`;
     return html`<af-empty class="state" headline=${t("lib.empty.imports")} text=${t("lib.empty.importsText")}>
       ${this.framesRow()}
@@ -1764,7 +1765,7 @@ export class AfViewLibrary extends AfElement {
         : head.fact === "hits"
           ? t("lib.hits", { n: count, q: this.q })
           : head.fact === "trash"
-            ? t("lib.trash.note")
+            ? trashNote(store.library({ view: "trash" })?.images ?? [])
             : head.fact === "imports"
               ? // an empty list carries the sync line (and its action) in its empty state, said once
                 empty

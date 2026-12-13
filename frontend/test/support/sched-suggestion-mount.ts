@@ -9,7 +9,7 @@ import type { Rotation, SleepPlan } from "../../src/api/contract";
 import "../../src/views/schedules/schedules-view";
 
 /** The fields of a sent command this file reads. */
-export type SentPayload = { rotation: Rotation; plan: SleepPlan; image_id: string };
+type SentPayload = { rotation: Rotation; plan: SleepPlan; image_id: string };
 
 export const NOW = Date.UTC(2026, 11, 10, 12);
 

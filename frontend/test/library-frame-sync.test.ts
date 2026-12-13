@@ -219,7 +219,7 @@ describe("frame pictures in the library", () => {
     for (const f of doneStore.state.frames) doneStore.applyEvent({ type: "frame_sync", device_id: f.info.device_id, status: status({ imported: 0 }) });
     await settle(done.view);
     expect(empty(done.view)!.getAttribute("headline")).toBe("Noch keine Bilder von den Rahmen");
-    expect(empty(done.view)!.getAttribute("text")).toBe("Sobald ein Rahmen meldet, was er zeigt, liegt hier eine geschützte Kopie davon.");
+    expect(empty(done.view)!.getAttribute("text")).toBe("Sobald ein Rahmen ein Bild meldet, das nicht in der Bibliothek ist, liegt hier eine geschützte Kopie davon.");
     document.body.replaceChildren();
 
     const failed = await mount("/library/imports", "framesync");

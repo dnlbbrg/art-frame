@@ -853,7 +853,7 @@ async function activity(size: PanelSize) {
 }
 
 describe("activity filters", () => {
-  it("on a wide screen shows each filter group as a labelled field, a rule between them, never a pill", async () => {
+  it("on a wide screen shows each filter group as a labelled field, no rule between them, never a pill", async () => {
     const { view, host } = await activity("wide");
     const fields = qa<HTMLElement>(view, ".filters .field");
     expect(fields.map((f) => f.querySelector(":scope > span")!.textContent)).toEqual(["Ergebnis", "Rahmen"]);
@@ -865,7 +865,7 @@ describe("activity filters", () => {
       expect(reg.shadowRoot!.querySelector("[role='radiogroup']")!.getAttribute("aria-label")).toBe(reg.label);
     }
     const css = cssOf(view);
-    expect(css).toMatch(/\.field \+ \.field \{[^}]*border-left: var\(--af-border\)/);
+    expect(css).not.toMatch(/\.field \+ \.field/);
     expect(css).not.toMatch(/border-radius: 999|--af-radius-pill/);
     expect(q(view, ".tools")).toBeNull();
     host.remove();

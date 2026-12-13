@@ -1391,7 +1391,7 @@ export class AfViewWall extends AfElement {
       return html`<div class="empty-wrap wide"><af-empty headline=${t("term.noFrames")} text=${t("wall.noFramesText")}>
         <!-- the buttons go straight into af-empty's actions row: on a phone af-empty stacks them full width like every page empty -->
         ${this.isAdmin ? html`<af-button variant="primary" trailing-icon="external" href="/config/integrations/integration/artframe_studio">${t("wall.checkIntegration")}</af-button>` : nothing}
-        ${this.isAdmin ? html`<af-help text topic="help.setup.noFrames">${t("wall.setupHelp")}</af-help>` : html`<af-help text topic="help.wall"></af-help>`}
+        ${this.isAdmin ? html`<af-help slot="help" text topic="help.setup.noFrames">${t("wall.setupHelp")}</af-help>` : html`<af-help slot="help" text topic="help.wall"></af-help>`}
       </af-empty></div>`;
     }
     // frames and no wall: only an admin gets here (everyone else sees the plain row, renderEmptyPlain)

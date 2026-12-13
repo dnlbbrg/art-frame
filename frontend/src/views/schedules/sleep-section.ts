@@ -288,7 +288,7 @@ export class AfSleepSection extends AfElement {
         ${admin
           ? html`<af-button ?block=${narrow} @click=${() => (this.sheet = { kind: "new", seed: nightSeed(t("sched.sleep.nightName")) })}>${t("sched.sleep.emptyNight")}</af-button>`
           : nothing}
-        <af-help text topic="help.sleep" about=${t("sched.sleep.sleepTitle")}></af-help>
+        <af-help slot="help" text topic="help.sleep" about=${t("sched.sleep.sleepTitle")}></af-help>
       </af-empty>
       ${suggest ? html`<p class="suggest">${t("sched.sleep.emptySuggest", { skipped: suggest.skipped, planned: suggest.planned })}</p>` : nothing}
       ${admin

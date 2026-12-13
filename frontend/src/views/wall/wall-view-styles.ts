@@ -7,7 +7,7 @@ export const wallViewStyles = css`
     min-width: 0;
     /* the content column's edge (OWN2): bar and tray line up with every other view, the stage
        between them is the one documented full-bleed exception */
-    --_inline: max(var(--af-gutter), calc((100% - var(--af-content-max)) / 2 + var(--af-gutter)));
+    --_inline: var(--af-edge);
   }
   /* wide and medium: the wall runs under the shell's dock padding and keeps the dock clear itself
      (the dock floats above the tray, see syncDockLift, and the stage ends above the dock bar, see
@@ -60,8 +60,11 @@ export const wallViewStyles = css`
     position: sticky;
     top: 0;
     min-height: var(--af-space-12);
-    padding: 0 var(--af-space-2) 0 var(--af-gutter);
+    padding: 0 var(--_inline);
     gap: var(--af-space-1);
+  }
+  :host([size="narrow"]) .places > af-help:last-child {
+    margin-inline-end: var(--af-help-hang);
   }
   .places {
     flex: 1;
@@ -73,6 +76,13 @@ export const wallViewStyles = css`
   af-wall-tabs {
     min-width: 0;
     max-width: 100%;
+  }
+  /* the first tab's word and the last help icon's glyph meet the page edges, not their hit boxes */
+  .places > af-wall-tabs:first-child {
+    margin-inline-start: var(--af-tab-hang);
+  }
+  .tools > af-help:last-child {
+    margin-inline-end: var(--af-help-hang);
   }
   .places > af-help {
     flex: none;
