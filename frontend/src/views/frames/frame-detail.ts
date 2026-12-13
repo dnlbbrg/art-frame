@@ -311,8 +311,9 @@ export class AfFrameDetail extends AfElement {
         align-items: center;
         gap: var(--af-space-1);
         min-height: var(--af-target-min);
-        margin-left: calc(-1 * var(--af-space-1)); /* hangs by its padding: the chevron meets the page edge */
-        padding: 0 var(--af-space-3) 0 var(--af-space-1);
+        /* the same inset on both sides of the fill; it hangs by that inset, so the chevron's stroke still meets the page edge */
+        margin-inline-start: calc(-1 * var(--af-space-3));
+        padding: 0 var(--af-space-3);
         border-radius: var(--af-radius-sm);
         font: var(--af-type-ui);
         color: var(--af-text-2);
@@ -1057,10 +1058,11 @@ export class AfFrameDetail extends AfElement {
   }
 
   /** "Erneut prüfen" asks the cloud for the frame's status now: a real secondary button, disabled when the day's share is used up. */
+  /** The recheck button alone: the notice it stands in brings the one help mark of the row. */
   private renderRecheck(): TemplateResult {
     return html`<af-button class="recheck-btn" size="sm" variant="secondary" icon="rotate" ?disabled=${this.store.value.budgetExhausted()} ?loading=${this.busy === "recheck"} @click=${() => void this.command("recheck")}
       >${t("action.recheck")}</af-button
-    ><af-help topic="help.frame.recheck" about=${t("action.recheck")}></af-help>`;
+    >`;
   }
 
   /** The battery block: the percent, what the forecast says, what it rests on, the history and where the figures come from. */

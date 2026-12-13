@@ -1,0 +1,652 @@
+import{Bt as D,Et as K,Gt as c,H as rt,Ht as v,K as Ae,Lt as ot,Mt as a,R as N,Tt as T,Ut as w,Vt as te,Xt as R,Y as se,Yt as ie,at as P,bt as le,ct as xe,et as $e,g as ke,it as z,nt as We,ot as k,qt as r,st as nt,tt as re,v as h,wt as j,xt as ce,z as U}from"./roving-BS_IYZzm.js";import{t as G}from"./repeat-CAEcpGgq.js";import{n as Ue,r as lt}from"./strings-Cm4Zvu5V.js";import{Dt as oe,Et as je,Tt as L,f as E,ft as Ye,jt as Se,kt as dt,m as Ve,u as W}from"./directive-helpers-BIP-LJwf.js";import{n as Xe}from"./nav-D059oPIz.js";import{a as ct,i as ft,n as ht,r as pt,t as mt}from"./af-drag-ghost-BZtQIPw8.js";import"./af-empty-D6k05vy7.js";import"./af-frame-D1gbvwuS.js";import{t as ut}from"./af-help-DA5EZ01t.js";import"./af-page-header-BylXacYl.js";import{f as Y,n as Ie}from"./delivery-CyGfsGAh.js";import{t as Qe}from"./ticker-B7KN_9UP.js";import{m as vt,n as gt}from"./sleep-logic-tNAQHwnV.js";import"./af-confirm-DgK4eGsN.js";import"./af-disclosure-B9TqpgRL.js";import{t as bt}from"./activity-row-Dmhx4NwY.js";import{f as Ge,g as Oe,m as wt,o as yt,r as Je}from"./af-menu-JOKT0b9c.js";import"./af-notice-DVxESxoc.js";import"./af-segmented-CbJov5vR.js";import{n as $t}from"./af-ticket-BORoaX4v.js";import{i as xt,t as kt}from"./describe-BybqW_LO.js";import{a as _t,c as At,d as St,f as Fe,h as It,i as X,l as Ze,m as Ot,n as Te,o as Ce,p as Ft,r as Tt,s as Ct,t as me,u as fe}from"./frame-unit-BvmRNf4r.js";import"./af-progress-line-Bg8OOws9.js";import"./af-skeleton-CpcSw_O6.js";import{_ as Re,a as J,b as Rt,f as Mt,g as Et,h as Dt,l as Pt,m as M,n as zt,o as qt,p as Lt,r as Nt,t as Bt,u as Kt,v as Me,y as V}from"./logic-Ffshpopj.js";import{n as ae,r as _e,t as Ht}from"./ui-BS5a7FD7.js";import{n as Wt,r as Ut,t as jt}from"./frame-picker-BLHvDXqf.js";import{H as Yt,K as Vt}from"./logic-C497k_DC.js";import{C as Xt,_ as Qt,a as Gt,c as Jt,d as Zt,f as de,g as ea,i as ta,l as aa,m as sa,n as et,o as ge,p as ia,r as ra,s as oa,t as na,u as Ee,v as la}from"./shows-logic-BtMu5tcj.js";import"./budget-meter-DVnkQ0FY.js";import{n as De,r as da,t as ca}from"./frame-physical-CiVqpXvN.js";import{n as fa,r as ha,t as pa}from"./chrome-Bw_0xRXA.js";import"./strings-Cq3qPWj9.js";import"./af-filter-register-DgN0GppD.js";var Pe=864e5,be=1e3,ze=160,we=10,he=class extends z{constructor(...e){super(...e),this.reply=null,this.now=0}static{this.styles=[P,R`:host{display: block;min-width: 0;--_gutter: var(--af-space-10);}.chart{position: relative;margin: var(--af-space-8) 0 calc(var(--af-space-12) + var(--af-info-flow)) var(--_gutter);height: var(--af-chart-h);font: var(--af-type-tick);color: var(--af-text-2);font-variant-numeric: tabular-nums;}svg{display: block;width: 100%;height: 100%;overflow: visible;fill: none;}path{vector-effect: non-scaling-stroke;}.grid{stroke: var(--af-line);stroke-width: var(--af-line-w);}.now{stroke: var(--af-text-2);stroke-width: var(--af-line-w);}.rise{stroke: var(--af-line-strong);stroke-width: var(--af-line-w);stroke-dasharray: var(--af-space-0) var(--af-space-1);}.fan{stroke: var(--af-text-2);stroke-width: var(--af-line-w);stroke-dasharray: var(--af-space-0) var(--af-space-1);}.mid{stroke: var(--af-text);stroke-width: var(--af-line-w);stroke-dasharray: var(--af-space-2) var(--af-space-1);}.hist{stroke: var(--af-text);stroke-width: var(--af-rule-w);stroke-linejoin: round;}.yl{position: absolute;right: 100%;padding-right: var(--af-space-2);top: calc(var(--_y) * 100%);translate: 0 -50%;white-space: nowrap;}.xl{position: absolute;top: calc(100% + var(--af-space-1));left: calc(var(--_x) * 100%);translate: -50% 0;white-space: nowrap;}.xl.l{translate: 0 0;}.xl.r{translate: -100% 0;}.xl.today{color: var(--af-text);}.mk{position: absolute;top: 0;left: calc(var(--_x) * 100%);translate: -50% -100%;white-space: nowrap;}.basis{position: absolute;top: calc(100% + var(--af-space-6));left: calc(var(--_x) * 100%);width: calc(var(--_w) * 100%);border-top: var(--af-border-strong);text-align: center;}.basis span{display: block;padding-top: var(--af-space-1);white-space: nowrap;}`]}render(){const e=this.reply?.runtime,t=this.reply?.history??[];if(!e||t.length===0||e.level===null||e.low===null||e.status!=="estimate"&&e.status!=="lower_bound")return c;const s=e.status==="estimate"&&!e.capped&&e.high!==null,i=$=>(Date.parse($)-this.now)/Pe,o=t.map(([$,ve])=>[i(ve),$]),l=o[0][0],d=s?e.high:e.low,f=Math.max(d,-l*.5)*1.08,p=$=>($-l)/(f-l)*be,u=$=>we+(1-$/100)*140;let m=`M${p(o[0][0]).toFixed(1)} ${u(o[0][1]).toFixed(1)}`;for(const[$,ve]of o.slice(1))m+=`H${p($).toFixed(1)}V${u(ve).toFixed(1)}`;m+=`H${p(0).toFixed(1)}`;const g=(s?[e.low,e.high]:[e.low]).map($=>ie`<path class="fan" d="M${p(0)} ${u(e.level)}L${p($)} ${u(0)}"></path>`),y=s&&e.days!==null?ie`<path class="mid" d="M${p(0)} ${u(e.level)}L${p(e.days)} ${u(0)}"></path>`:c,b=$=>($-l)/(f-l),O=e.charged_at?i(e.charged_at):null,q=O!==null&&O>l&&b(0)-b(O)>.12,C=s&&e.days!==null?e.days:e.low,F=$=>At(new Date(this.now+$*Pe)),_=$=>`--_x:${b($).toFixed(4)}`,ue=b(0)>.18;return r`<div class="chart" role="img" aria-label=${a("frames.bat.chartLabel")}>
+      ${[100,50,0].map($=>r`<span class="yl" style="--_y:${(u($)/ze).toFixed(4)}">${K($)}</span>`)}
+      <svg viewBox="0 0 ${be} ${ze}" preserveAspectRatio="none" aria-hidden="true">
+        ${[0,50,100].map($=>ie`<path class="grid" d="M0 ${u($)}H${be}"></path>`)}
+        ${q?ie`<path class="rise" d="M${p(O)} ${we/2}V${150}"></path>`:c}
+        <path class="now" d="M${p(0)} ${we/2}V${150}"></path>
+        ${g}${y}
+        <path class="hist" d=${m}></path>
+      </svg>
+      ${q?r`<span class="mk" style=${_(O)}>${a("frames.bat.rise")}</span>`:c}
+      ${ue?r`<span class="xl l" style="--_x:0">${F(l)}</span>`:c}
+      <span class="xl today" style=${_(0)}>${a("frames.bat.today")}</span>
+      ${b(C)-b(0)>.14?r`<span class="xl ${b(C)>.88?"r":""}" style=${_(Math.min(C,f))}>${F(C)}</span>`:c}
+      ${e.window_days>0?r`<div class="basis" style="--_x:${b(-e.window_days).toFixed(4)};--_w:${(b(0)-b(-e.window_days)).toFixed(4)}">
+            <span>${a("frames.bat.basisRule",{n:Math.max(1,Math.floor(e.window_days))})}</span>
+          </div>`:c}
+    </div>`}};h([w({attribute:false})],he.prototype,"reply",void 0);h([w({type:Number})],he.prototype,"now",void 0);he=h([D("af-battery-chart")],he);var ma=1440,pe=class extends z{constructor(...e){super(...e),this.rows=[],this.name=""}static{this.styles=[P,R`:host{display: block;max-width: var(--af-measure);}:host([hidden]){display: none;}h3{margin: 0 0 var(--af-info-sub-gap);font: var(--af-type-sub);}ul{margin: 0;padding: 0;list-style: none;font: var(--af-type-ui);font-variant-numeric: tabular-nums;}li{display: flex;justify-content: space-between;gap: var(--af-space-4);padding: var(--af-space-2) 0;border-top: var(--af-border);}li.current{font: var(--af-type-ui-strong);}.set{margin-left: var(--af-space-2);font: var(--af-type-meta);color: var(--af-text-2);}.range{text-align: right;}p{margin: var(--af-info-sub-gap) 0 0;font: var(--af-type-meta);color: var(--af-text-2);text-wrap: pretty;}`]}willUpdate(){this.toggleAttribute("hidden",this.rows.length===0)}render(){if(this.rows.length===0)return c;const e=this.rows.find(s=>s.current),{rows:t}=kt(this.rows,e?Math.round(ma/e.per_day):0);return r`<h3>${a("frames.bat.whatIf.title")}</h3>
+      <ul>
+        ${t.map(s=>r`<li class=${s.now?"current":""}>
+            <span>${s.label}${s.now?r`<span class="set">${a("frames.bat.whatIf.set")}</span>`:c}</span>
+            <span class="range">${s.range}</span>
+          </li>`)}
+      </ul>
+      ${this.rows.some(s=>s.method==="bounds")?r`<p>${a("frames.bat.whatIf.bounds",{name:this.name})}</p>`:c}`}};h([w({attribute:false})],pe.prototype,"rows",void 0);h([w()],pe.prototype,"name",void 0);pe=h([D("af-battery-what-if")],pe);var ua=R`.one section.battery{margin-inline: var(--fr-inline);}.bat-figure{display: flex;flex-direction: column;gap: var(--af-info-sub-gap);max-width: var(--af-measure);}.bat-pct{display: inline-flex;align-items: center;gap: var(--af-space-2);font: var(--af-type-figure);font-variant-numeric: tabular-nums;}.bat-pct.warn{color: var(--af-warning-text);}.bat-pct.low{color: var(--af-danger-text);}.bat-head{display: flex;align-items: baseline;gap: var(--af-space-2);margin: 0;font: var(--af-type-body);text-wrap: pretty;}.bat-small{margin: 0;font: var(--af-type-meta);color: var(--af-text-2);text-wrap: pretty;}.bat-small a{color: var(--af-accent-text);}.bat-more{display: flex;flex-direction: column;gap: var(--af-info-sub-gap);max-width: var(--af-measure);}.sq.soon{--swatch: var(--af-warning);outline: var(--af-line-w) solid var(--af-warning-edge);align-self: center;}.row-chev{color: var(--af-text-2);}p + .more-link, dl + .more-link{display: flex;width: fit-content;margin-top: var(--af-text-action-gap);}.rows{display: block;}.orient-row{display: flex;flex-wrap: wrap;align-items: center;gap: var(--af-space-3) var(--af-space-5);}.orient-row af-segmented{flex: 0 0 auto;min-width: var(--af-toolbar-field-w);}.orient-help{flex: 1 1 var(--af-wrap-basis);margin: 0;font: var(--af-type-meta);color: var(--af-text-2);text-wrap: pretty;}dl{display: grid;grid-template-columns: max-content minmax(0, 1fr);gap: var(--af-space-2) var(--af-space-6);margin: var(--af-info-head-gap) 0 0;font: var(--af-type-ui);font-weight: var(--af-weight-regular);}dt{color: var(--af-text-2);}dd{display: flex;align-items: center;gap: var(--af-space-2);margin: 0;min-width: 0;overflow-wrap: anywhere;font-variant-numeric: tabular-nums;}dd.id{font: var(--af-type-code);}.doomed{display: flex;align-items: center;gap: var(--af-space-3);margin-top: var(--af-space-4);padding: var(--af-space-3);background: var(--af-surface-sunken);border-radius: var(--af-radius-sm);}.doomed af-image{flex: none;width: var(--af-thumb-short);height: var(--af-thumb-long);border-radius: var(--af-radius-xs);}.doomed-text{min-width: 0;}.doomed-title{font: var(--af-type-picture);overflow-wrap: anywhere;}.doomed-saved{display: flex;align-items: center;gap: var(--af-space-1);margin-top: var(--af-space-1);color: var(--af-success-text);font: var(--af-type-meta);}@media (prefers-reduced-motion: reduce){.back af-icon{transition: none;}}`;$t({"load.album.title":["Rahmen wird nach seinem Album gefragt","Asking the frame for its album"]});var H=class extends z{constructor(...e){super(...e),this.load={status:"loading"},this.gen1=false,this.orientation="portrait",this.admin=false,this.settingsHref="",this.store=new W(this)}static{this.styles=[P,xe,me,R`:host{display: block;}.count{font: var(--af-type-meta);color: var(--af-text-2);font-variant-numeric: tabular-nums;}.count.almost, .count.full{color: var(--af-warning-text);}.strip{display: grid;grid-template-columns: repeat(5, minmax(0, 1fr));gap: var(--af-space-4) var(--af-space-3);}.strip > af-tooltip{display: block;min-width: 0;}.cell{position: relative;display: flex;flex-direction: column;gap: var(--af-space-2);min-width: 0;outline-offset: var(--af-focus-offset);}.thumb{position: relative;aspect-ratio: 3 / 4;background: var(--af-surface-sunken);border-radius: var(--af-radius-xs);overflow: hidden;box-shadow: var(--af-shadow-thumb);transition: transform var(--af-dur-fast) var(--af-ease-std);}@media (hover: hover){.cell:hover .thumb{transform: translateY(calc(-1 * var(--af-space-0)));}}.cell:active .thumb{transform: scale(var(--af-press-scale));}:host([orientation="landscape"]) .thumb{aspect-ratio: 4 / 3;}.thumb af-image{width: 100%;height: 100%;}.cell:focus-visible{outline: none;}.cell:focus-visible .thumb{box-shadow: var(--af-picture-focus-ring);}.cell.on .thumb::after{content: "";position: absolute;left: 0;right: 0;bottom: 0;height: var(--af-sweep-w);background: var(--af-picture-select);transform-origin: left center;animation: draw var(--af-dur-slow) var(--af-ease-out) both;}@keyframes draw{from{transform: scaleX(0);}}@media (prefers-reduced-motion: reduce){.cell.on .thumb::after{animation: none;}.cell:hover .thumb{transform: none;}}af-notice, af-inline-error, af-skeleton-gate{margin-top: var(--af-info-flow);}af-notice{padding-block: 0;}.sec-head + *{margin-top: 0;}`]}noApp(){try{return this.admin&&this.store.state.appConnection==="none"}catch{return false}}action(e,t,s){return this.admin?r`<af-button size="sm" href=${t} icon=${s??c} @click=${i=>ae(i,this,t)}>${e}</af-button>`:c}head(e,t){const s=t==="almost"?`, ${a("frames.album.almostFull")}`:t==="full"?`, ${a("frames.album.full")}`:"";return r`<div class="sec-head">
+      <h2 class="section-heading">${a("frames.album.title")} <af-help topic="help.frame.album" about=${a("frames.album.title")}></af-help></h2>
+      <span class="count ${t??""}">${e}${s}${t==="full"?r` <af-help topic="help.frame.full"></af-help>`:c}</span>
+    </div>`}render(){const e=this.load;if(e.status==="error"&&(e.code==="app_not_connected"||e.code==="app_auth_failed"))return e.code==="app_auth_failed"?r`${this.head("",null)}<af-notice tone="warning" text=${a("frames.album.lost.title")} detail=${a("frames.album.lost.text")}
+            >${this.action(a("frames.album.lost.action"),Xe,"external")}</af-notice
+          >`:r`${this.head("",null)}<af-notice tone="neutral" text=${a("frames.album.connect.text")}
+            >${this.action(a("frames.album.connect.action"),this.settingsHref)}</af-notice
+          >`;if(e.status==="error")return r`${this.head("",null)}<af-inline-error
+        headline=${a("frames.album.unavailable")}
+        message=${a("frames.album.unavailable.text")}
+        retry-label=${a("frames.album.unavailable.action")}
+      ></af-inline-error>`;if(e.status==="loading")return r`${this.head("",null)}<af-skeleton-gate loading
+        ><af-progress-line slot="skeleton" text=${a("load.album.title")}></af-progress-line
+      ></af-skeleton-gate>`;const{entries:t,capacity:s}=e,i=zt(t.length,s),o=a("frames.album.count",{n:T(t.length),max:T(s)});return r`${this.head(o,i==="ok"?null:i)}
+      <div class="strip" role="list">
+        ${t.map((l,d)=>{const f=l.title??a("frames.album.slot",{n:d+1}),p=l.on_frame?`${f}, ${a("frames.album.showing")}`:f;return r`<af-tooltip text=${p}>
+            <div class="cell ${l.on_frame?"on":""}" role="listitem" tabindex="0" aria-label=${p}>
+              <div class="thumb"><af-image src=${l.proxied_thumb_url} alt="" eager></af-image></div>
+            </div>
+          </af-tooltip>`})}
+      </div>
+      ${i==="full"&&this.noApp()?r`<af-notice tone="warning" text=${a("frames.album.full.title")} detail=${a("frames.album.full.text")}
+            >${this.action(a("frames.album.full.action"),this.settingsHref)}</af-notice
+          >`:c}
+      ${this.gen1?r`<af-notice tone="neutral" text=${a("frames.album.gen1")}><af-help topic="help.frame.gen1Rotation"></af-help></af-notice>`:c}`}};h([w({attribute:false})],H.prototype,"load",void 0);h([w({type:Boolean})],H.prototype,"gen1",void 0);h([w({reflect:true})],H.prototype,"orientation",void 0);h([w({type:Boolean})],H.prototype,"admin",void 0);h([w({attribute:"settings-href"})],H.prototype,"settingsHref",void 0);H=h([D("af-frame-album")],H);var Z=class extends z{constructor(...e){super(...e),this.deviceId="",this.basePath="",this.frameAlbumCount=null,this.store=new W(this),this.tick=new Qe(this)}static{this.styles=[P,xe,R`:host{display: block;}af-list-item{margin: 0 calc(-1 * var(--af-row-inset));}.sentence{display: block;max-width: var(--af-measure);font: var(--af-type-body);color: var(--af-text);white-space: normal;text-wrap: pretty;transition: opacity var(--af-dur-fast) var(--af-ease-std);}.lines{display: grid;}.lines span{display: block;font: var(--af-type-meta);color: var(--af-text-2);}.lines span + span{margin-top: var(--af-space-0);}af-icon.lead{color: var(--af-text-2);}af-notice + af-notice{margin-top: var(--af-space-2);}.skeleton{display: grid;gap: var(--af-space-2);max-width: var(--af-measure);}@media (prefers-reduced-motion: reduce){.sentence{transition: none;}}`]}edit(){k(this,"af-edit")}go(e){k(this,"af-navigate",e)}async resume(){const e=this.store.value;try{const t=ge(de(this.deviceId,e.state));t&&await e.actions.setRotationEnabled(t.id,true)}catch(t){e.toast(a("frames.commandFailed",{reason:E(t)}),{tone:"red"})}}action(e){switch(e.action){case"resume":return r`<af-button size="sm" variant="secondary" @click=${()=>{this.resume()}}>${a("shows.resume")}</af-button>`;case"change":return r`<af-button size="sm" variant="secondary" @click=${()=>this.edit()}>${a("shows.edit")}</af-button>`;case"add":return r`<af-button size="sm" variant="secondary" @click=${()=>this.go(`${this.basePath}/library`)}>${a("shows.state.addPictures")}</af-button>`;case"sleep":return r`<af-button size="sm" variant="secondary" @click=${()=>this.go(`${this.basePath}/schedules`)}>${a("shows.state.neverAction")}</af-button>`;default:return c}}render(){const e=this.store.value,{state:t}=e,s=e.frame(this.deviceId),i=t.status==="ready"&&(()=>{const _=de(this.deviceId,t);return _.kind!=="several"&&ge(_)?.mode!=="rotate"})(),o=r`<div class="sec-head">
+      <h2 class="section-heading">${a("shows.title")} <af-help topic="help.schedules" about=${a("shows.title")}></af-help></h2>
+      ${t.isAdmin&&t.status==="ready"?r`<af-button class="more-link" variant="link" @click=${()=>this.edit()}>${a(i?"shows.setup":"shows.edit")}</af-button>`:c}
+    </div>`;if(!s||t.status!=="ready")return r`<section class="sec">
+        ${o}
+        <div class="skeleton" aria-hidden="true"><af-skeleton line></af-skeleton><af-skeleton line style="--af-skeleton-w: 60%"></af-skeleton></div>
+      </section>`;const l=new Date(this.tick.now),d=de(this.deviceId,t),f=ge(d),p=Zt(d,t.albums,s),u=!!f&&f.enabled&&f.mode==="rotate",m=t.sleep.frames.find(_=>_.device_id===this.deviceId),g=u&&d.kind!=="several"?sa(m,s.next_change?.at??null,l):"",y=d.kind==="several"?xt(d.rotations.map(_=>_.name||t.albums.find(ue=>ue.id===_.album_id)?.name||a("sched.row.noAlbum"))):aa(d),b=la({shows:d,albums:t.albums,entry:s,frameName:e.frameName(this.deviceId),sleep:m,budgetExhausted:e.budgetExhausted(),isAdmin:t.isAdmin,now:l,libraryTotal:e.library({})?.total??null,frameAlbumCount:this.frameAlbumCount}),O=ia(d.kind==="several"?null:f),q=d.kind==="several"&&t.isAdmin?`${this.basePath}/schedules`:"",C=r`<af-icon class="lead" slot="leading" name=${O} size="20" aria-hidden="true"></af-icon>
+      <span class="sentence">${p}</span>
+      <span slot="meta" class="lines">${g?r`<span>${g}</span>`:c}${y?r`<span>${y}</span>`:c}</span>
+      ${t.isAdmin?r`<af-icon slot="trailing" name="next" size="18" aria-hidden="true"></af-icon>`:c}`,F=t.isAdmin?r`<af-list-item href=${q} @click=${_=>this.rowClick(_,q)}>${C}</af-list-item>`:r`<af-list-item static>${C}</af-list-item>`;return r`<section class="sec">
+      ${o}${F} ${b.map(_=>r`<af-notice tone=${_.tone} text=${_.text}>${this.action(_)}${_.help?r`<af-help topic=${_.help}></af-help>`:c}</af-notice>`)}
+    </section>`}rowClick(e,t){if(!t){this.edit();return}e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(e.preventDefault(),this.go(t))}};h([w({attribute:"device-id"})],Z.prototype,"deviceId",void 0);h([w({attribute:"base-path"})],Z.prototype,"basePath",void 0);h([w({attribute:false})],Z.prototype,"frameAlbumCount",void 0);Z=h([D("af-frame-shows")],Z);var va=R`.form{display: flex;flex-direction: column;gap: var(--af-space-6);padding: var(--af-space-1) 0 var(--af-space-4);}fieldset{margin: 0;padding: 0;border: 0;min-width: 0;}legend{padding: 0;margin-bottom: var(--af-space-2);font: var(--af-type-ui-strong);}.live{margin: 0;max-width: var(--af-measure);font: var(--af-type-body);color: var(--af-text);text-wrap: pretty;}.helper{margin-top: var(--af-space-2);font: var(--af-type-meta);color: var(--af-text-2);}.helper.warn{color: var(--af-warning-text);}.helper.err{color: var(--af-danger-text);}.group{border: var(--af-border);border-radius: var(--af-radius-md);overflow: hidden;}.group > af-list-item{border-bottom: var(--af-border);}.group > af-list-item:last-child{border-bottom: 0;}.group af-disclosure{border-top: 0;}.cover{flex: none;width: var(--af-thumb-xs);aspect-ratio: 3 / 4;border-radius: var(--af-radius-xs);background: var(--af-pressed);outline: var(--af-line-w) solid var(--af-line-on-text);outline-offset: calc(-1 * var(--af-line-w));}.picture{flex: none;width: var(--af-thumb-xs);aspect-ratio: 3 / 4;border-radius: var(--af-radius-xs);overflow: hidden;}.order{min-width: var(--af-space-4);text-align: end;font: var(--af-type-meta);font-variant-numeric: tabular-nums;color: var(--af-text-2);}.range{font: var(--af-type-meta);font-variant-numeric: tabular-nums;color: var(--af-text-2);}.empty{color: var(--af-warning-text);}.stale{opacity: var(--af-dim-stale);}.meta-sk{display: block;--af-skeleton-w: 70%;}.row2{display: flex;flex-wrap: wrap;gap: var(--af-space-3);align-items: center;padding: var(--af-space-2) var(--af-row-inset) var(--af-space-3);}.row2 af-segmented{flex: 0 1 var(--af-tile-min);}.interval{flex: none;}.span{display: flex;flex-direction: column;gap: var(--af-space-3);}.times{display: grid;grid-template-columns: 1fr 1fr;gap: var(--af-space-3);}.send{margin-top: var(--af-space-3);}.link-row{display: flex;flex-wrap: wrap;align-items: baseline;gap: var(--af-space-3);}.link-row p{margin: 0;font: var(--af-type-body);color: var(--af-text);}.back .helper{max-width: var(--af-measure);}.footer{width: 100%;display: flex;flex-direction: column;gap: var(--af-space-2);padding-bottom: var(--af-space-3);}.cost{margin: 0;max-width: var(--af-measure);font: var(--af-type-meta);color: var(--af-text-2);transition: opacity var(--af-dur-base) var(--af-ease-std);}.actions{display: flex;flex-wrap: wrap;align-items: center;gap: var(--af-space-3);}.costs{display: flex;flex-direction: column;gap: var(--af-space-2);}.actions .spacer{flex: 1;}.err{margin: 0;font: var(--af-type-meta);color: var(--af-danger-text);}`;var ga=4e3,ba=2e3,I=class extends z{constructor(...n){super(...n),this.open=false,this.deviceId="",this.basePath="",this.frameAlbumCount=null,this.store=new W(this),this.draft=qe(),this.baseline="",this.origin={shows:{kind:"none"},ownId:void 0,replaceIds:[],before:[],windowsLocked:false},this.preview=null,this.previewing=false,this.saving=false,this.error="",this.custom=false,this.unit="min",this.discardOpen=false,this.pickerOpen=false,this.switched=false,this.creatingAlbum=false,this.debounce=0,this.previewSeq=0,this.switchedTimer=0,this.requested=new Set}willUpdate(n){n.has("open")&&this.open&&this.begin()}disconnectedCallback(){super.disconnectedCallback(),window.clearTimeout(this.debounce),window.clearTimeout(this.switchedTimer)}begin(){const{state:n}=this.store.value,e=de(this.deviceId,n);let t,s,i=[],o=[];if(e.kind==="own")t=structuredClone({...e.rotation,id:void 0}),s=e.rotation.id,o=[e.rotation];else if(e.kind==="several"){const f=e.rotations.filter(u=>u.target_type==="frame"),p=f[0]??e.rotations[0];t=structuredClone({...p,id:void 0}),s=f[0]?.id,i=f.slice(1).map(u=>u.id),o=f}else if(e.kind==="wall")t=structuredClone({...e.rotations[0],id:void 0});else{const f=n.albums.find(p=>p.image_ids.length>0)??n.albums[0];t={...qe(),album_id:f?.id??"",album_ids:f?[f.id]:[],mode:"static"}}t={...t,...Jt(t),target_type:"frame",target_id:this.deviceId,replaces_place:true,enabled:true};const l=ra(t),d=t.windows.length>1||t.source==="albums"&&t.windows.some(f=>!!f.album_id&&!l.includes(f.album_id));this.origin={shows:e,ownId:s,replaceIds:i,before:o,windowsLocked:d},this.draft=t,this.baseline=this.signature(t),this.custom=!et.includes(t.interval_minutes),this.unit=t.interval_minutes%60===0?"h":"min",this.error="",this.preview=null,this.saving=false,this.discardOpen=false,this.pickerOpen=false,this.switched=false,this.queuePreview(true),this.ensureLibrary()}signature(n){const{id:e,...t}=n;return JSON.stringify(t)}dirty(){return this.signature(this.draft)!==this.baseline}async ensureLibrary(){const n=this.store.value;try{let e=n.library({})??await n.loadLibrary({},false,200);for(;!e.done&&!e.error&&!e.loading&&e.images.length<ba;)e=await n.loadLibrary({},true,200);for(const t of n.state.albums)this.requested.has(t.id)||this.coverOf(t)||t.image_ids.length===0||(this.requested.add(t.id),n.loadLibrary({album:t.id},false,1).catch(()=>{}))}catch{}this.requestUpdate()}coverOf(n){const e=this.store.value;return(n.cover_image_id?e.image(n.cover_image_id):void 0)??e.library({album:n.id})?.images[0]}patch(n){this.draft={...this.draft,...n},this.error="",this.queuePreview()}modeId(){return this.draft.mode==="static"?"static":this.draft.order==="shuffle"?"shuffle":"sequential"}setMode(n){n==="static"?this.patch({mode:"static"}):this.patch({mode:"rotate",order:n})}setSource(n){if(n==="frame"){const e=this.draft.mode==="rotate"&&this.draft.order==="shuffle";this.patch({source:n,order:"sequential"}),e&&this.flagSwitched();return}this.patch({source:n})}flagSwitched(){this.switched=true,window.clearTimeout(this.switchedTimer),this.switchedTimer=window.setTimeout(()=>this.switched=false,ga)}toggleAlbum(n){const e=this.draft.album_ids.includes(n)?this.draft.album_ids.filter(t=>t!==n):[...this.draft.album_ids,n];this.patch({album_ids:e,album_id:e[0]??""})}removeAlbum(n){const e=this.draft.album_ids.filter(t=>t!==n);this.patch({album_ids:e,album_id:e[0]??""})}setTime(n){this.origin.windowsLocked||(n?this.draft.windows.length===0&&this.patch({windows:[{days:[...Je],...na,album_id:this.draft.album_ids[0]??""}]}):this.patch({windows:[]}))}setWindow(n){this.patch({windows:this.draft.windows.map((e,t)=>t===0?{...e,...n}:e)})}setUnit(n){this.unit=n;const e=this.draft.interval_minutes;n==="h"&&e%60!==0&&this.patch({interval_minutes:Math.max(1,Math.round(e/60))*60})}albums(){return this.store.value.state.albums}payload(){const n=this.albums(),e=new Set(n.map(l=>l.id)),t=this.draft.album_ids.filter(l=>e.has(l)),s=this.draft.windows,i=this.origin.windowsLocked?s:s.map(l=>({...l,album_id:t[0]??""})),o=this.origin.before.find(l=>l.id===this.origin.ownId);return{...this.origin.ownId?{id:this.origin.ownId}:{},target_type:"frame",target_id:this.deviceId,replaces_place:true,mode:this.draft.mode,source:this.draft.source,album_ids:t,album_id:t[0]??"",order:this.draft.source==="frame"?"sequential":this.draft.order,interval_minutes:this.draft.interval_minutes,windows:i,enabled:true,...o?.name?{name:o.name}:{}}}queuePreview(n=false){window.clearTimeout(this.debounce),this.previewing=true;const e=async()=>{const t=++this.previewSeq;try{const s=await this.store.value.actions.previewRotationUsage(this.payload());t===this.previewSeq&&(this.preview=s)}catch{t===this.previewSeq&&(this.preview=null)}finally{t===this.previewSeq&&(this.previewing=false)}};this.debounce=window.setTimeout(()=>{e()},n?0:300)}costOf(){return this.preview?.per_interval.find(n=>n.minutes===this.draft.interval_minutes)??null}blocked(){const n=this.draft;return n.mode==="static"?"":n.source==="albums"&&this.draft.album_ids.filter(e=>this.albums().some(t=>t.id===e)).length===0?a("shows.source.albumsNone"):n.interval_minutes>=Ge(1)?n.windows.some(e=>e.days.length===0)?a("sched.ed.noDays"):n.windows.some(e=>Number.isNaN(Oe(e.start))||Number.isNaN(Oe(e.end))||e.start===e.end)||wt(n.windows).size>0?a("sched.ed.block.window"):this.costOf()?.fits===false?a("sched.ed.block.budget"):"":a("sched.ed.block.interval")}close(){k(this,"af-close")}cancel(){this.saving||(this.dirty()?this.discardOpen=true:this.close())}async save(){if(this.blocked()||this.saving)return;const n=this.store.value;if(this.draft.mode==="static"&&this.origin.shows.kind==="none")return this.close();this.saving=true,this.error="";try{await n.actions.saveFrameShows(this.deviceId,this.payload(),this.origin.replaceIds);const e=this.origin.replaceIds.length>0?{label:a("shows.ed.undo"),run:()=>{this.restore(this.origin.before)}}:void 0;n.toast(a("term.saved"),{tone:"green",...e?{action:e}:{}}),this.close()}catch(e){this.error=e instanceof Error&&e.message?a("sched.ed.saveFailedWhy",{reason:e.message}):a("sched.ed.saveFailed"),this.saving=false}}async restore(n){const e=this.store.value;try{await e.actions.restoreRotations(n)}catch{e.toast(a("sched.toast.saveFailed"),{tone:"red"})}}async backToWall(){const n=this.store.value,e=this.origin.before,t=this.origin.shows.kind==="own"?this.origin.shows.replacesWalls:[];if(!(e.length===0||this.saving)){this.saving=true;try{for(const s of e)await n.actions.deleteRotation(s.id);n.toast(a("shows.ed.backToWallDone",{frame:n.frameName(this.deviceId),wall:t.map(s=>s.name).join(", ")}),{tone:"green",action:{label:a("shows.ed.undo"),run:()=>{this.restore(e)}}}),this.close()}catch(s){this.error=s instanceof Error&&s.message?a("sched.ed.saveFailedWhy",{reason:E(s)}):a("sched.ed.saveFailed"),this.saving=false}}}};h([w({type:Boolean})],I.prototype,"open",void 0);h([w({attribute:"device-id"})],I.prototype,"deviceId",void 0);h([w({attribute:"base-path"})],I.prototype,"basePath",void 0);h([w({attribute:false})],I.prototype,"frameAlbumCount",void 0);h([v()],I.prototype,"draft",void 0);h([v()],I.prototype,"preview",void 0);h([v()],I.prototype,"previewing",void 0);h([v()],I.prototype,"saving",void 0);h([v()],I.prototype,"error",void 0);h([v()],I.prototype,"custom",void 0);h([v()],I.prototype,"unit",void 0);h([v()],I.prototype,"discardOpen",void 0);h([v()],I.prototype,"pickerOpen",void 0);h([v()],I.prototype,"switched",void 0);h([v()],I.prototype,"creatingAlbum",void 0);function qe(){return{target_type:"frame",target_id:"",album_id:"",album_ids:[],source:"albums",mode:"rotate",replaces_place:true,interval_minutes:180,windows:[],order:"shuffle",enabled:true}}var wa=class extends I{renderLive(){const n=this.store.value,e=n.frame(this.deviceId),t=ea(this.draft,this.albums(),!!e?.reported_may_lag),s=n.frameName(this.deviceId),i=this.origin.shows,o=i.kind==="wall"&&this.origin.before.length===0?r`<af-notice tone="neutral" text=${a("shows.ed.inherit",{frame:s,wall:i.places.map(l=>l.name).join(", ")})}></af-notice>`:i.kind==="several"?r`<af-notice tone="neutral" text=${a("shows.ed.replaceSeveral",{n:i.rotations.length,frame:s})}></af-notice>`:c;return r`<p class="live" aria-live="polite">${t}</p>
+      ${o}`}renderMode(){const n=this.draft.source==="frame",e=this.store.value.frame(this.deviceId),t=!!e&&Rt(e);return r`<fieldset>
+      <legend>${a("shows.ed.mode")} <af-help topic="help.schedules" about=${a("shows.ed.mode")}></af-help></legend>
+      <af-segmented
+        class="mode"
+        label=${a("shows.ed.mode")}
+        .options=${[{id:"static",label:a("shows.mode.static"),icon:"still"},{id:"shuffle",label:a("shows.mode.shuffle"),icon:"shuffle",disabled:n,disabledReason:n?a("shows.mode.shuffleFrameOff"):""},{id:"sequential",label:a("shows.mode.sequential"),icon:"ordered"}]}
+        .value=${this.modeId()}
+        @af-change=${s=>this.setMode(s.detail)}
+      ></af-segmented>
+      <div class="helper" aria-live="polite">${a(`shows.mode.${this.modeId()}Meta`)}</div>
+      ${this.switched?r`<div class="helper" role="status">${a("shows.modeSwitched")}</div>`:c}
+      ${t?r`<af-notice tone="warning" text=${a("shows.state.ownSlideshow")}></af-notice>`:c}
+    </fieldset>`}renderPicture(){const n=this.store.value,e=n.frame(this.deviceId);if(!e)return r``;const t=Ue({entry:e,delivery:n.activeDelivery(this.deviceId),externalAt:n.state.externalChange[this.deviceId],nowMs:Date.now()});return r`<fieldset>
+      <legend>${a("shows.ed.picture")}</legend>
+      <div class="group">
+        <af-list-item static>
+          ${e.current_url?r`<af-image class="picture" slot="leading" src=${e.current_url} avg-color=${e.avg_color??""} alt="" eager></af-image>`:r`<span class="picture" slot="leading"></span>`}
+          ${e.current_title??a("shows.ed.pictureUnknown")}
+          <span slot="meta">${t.text}</span>
+        </af-list-item>
+      </div>
+      <af-button class="send" variant="secondary" icon="send" @click=${()=>this.pickerOpen=true}>${a("shows.ed.sendOther")}</af-button>
+      <div class="helper">${a("shows.ed.sendOtherHelp")}</div>
+    </fieldset>`}renderCover(n){const e=this.coverOf(n);return e?r`<af-image class="cover" slot="leading" thumb=${e.thumb_url} avg-color=${e.avg_color} edge-light eager></af-image>`:r`<span class="cover" slot="leading"></span>`}async albumFromAll(){const n=this.store.value;if(!this.creatingAlbum){this.creatingAlbum=true;try{n.invalidateLibrary({});let e=await n.loadLibrary({},false,200);for(;!e.done&&!e.error&&!e.loading;)e=await n.loadLibrary({},true,200);if(!e.done)throw new Error(e.error??"library incomplete");const t=await n.actions.createAlbum(a("sched.ed.albumAllName"),e.images.map(s=>s.id));this.patch({album_ids:[t.id],album_id:t.id})}catch{this.error=a("sched.ed.albumFromAllFailed")}finally{this.creatingAlbum=false}}}renderAlbums(){const n=this.store.value,e=this.albums(),t=this.draft.album_ids,s=oa(this.draft,e);if(e.length===0&&s.length===0){const o=n.library({})?.total??0;return r`<af-empty tier="section" headline=${a("shows.album.none")}>
+        ${o>0?r`<af-button icon="plus" ?loading=${this.creatingAlbum} @click=${()=>{this.albumFromAll()}}>${a("shows.album.fromAll")}</af-button>`:r`<af-button icon="upload" @click=${()=>k(this,"af-navigate",`${this.basePath}/library`)}>${a("shows.album.upload")}</af-button>`}
+      </af-empty>`}const i=t.length>=2&&this.draft.order==="sequential"&&this.draft.mode==="rotate";return r`<af-disclosure heading=${a("shows.source.albums")} open>
+      <div class="group">
+        ${e.map(o=>{const l=t.includes(o.id),d=o.image_ids.length;return r`<af-list-item checkable .checked=${l} @af-toggle=${()=>this.toggleAlbum(o.id)}>
+            ${this.renderCover(o)}${o.name}
+            <span slot="meta" class=${d===0?"empty":""}>${d===0?a("shows.album.empty"):a("shows.album.count",{n:d})}</span>
+            ${l&&i?r`<span slot="trailing" class="order">${t.indexOf(o.id)+1}</span>`:c}
+          </af-list-item>`})}
+        ${s.map(o=>r`<af-list-item checkable checked @af-toggle=${()=>this.removeAlbum(o)}> <span class="cover" slot="leading"></span>${a("shows.album.deleted")} </af-list-item>`)}
+      </div>
+      ${s.length>0?r`<div class="helper">${a("shows.album.dropped")}</div>`:c}
+    </af-disclosure>`}renderPool(){const n=this.store.value,e=this.draft;if(e.source!=="albums")return c;const t=Xt(n.frame(this.deviceId).info),s=Qt(e,this.albums(),n.library({})?.images??[],n.library({})?.total??null,this.frameAlbumCount,t.orientation);if(!s.total)return c;const i=n.frameName(this.deviceId),o=s.fit!==null?a("shows.poolFit",{n:T(s.total),fit:T(s.fit),orientation:a(`shows.orientation.${t.orientation}`),frame:i}):a("shows.pool",{n:T(s.total)}),l=e.album_ids.flatMap(f=>this.albums().find(p=>p.id===f)?.name??[]).map(f=>a("shows.quote",{name:f})),d=e.mode==="rotate"&&e.order==="sequential"&&l.length>=2?` ${a("shows.poolOrder",{first:l[0],rest:new Intl.ListFormat(ce(),{style:"long",type:"conjunction"}).format(l.slice(1))})}`:"";return r`<div class="helper">${o}${d}</div>`}renderSource(){const n=this.store.value,e=n.frame(this.deviceId),t=this.draft,s=this.albums(),i=t.album_ids.filter(u=>s.some(m=>m.id===u)),o=new Set(i.flatMap(u=>s.find(m=>m.id===u)?.image_ids??[])).size,l=n.library({})?.total??null,d=e?.info.capabilities.next_previous==="supported",f=e?.info.capabilities.upload_joins_rotation==="unsupported",p=(u,m,g,y)=>r`<af-list-item radio ?selected=${t.source===u} @af-activate=${()=>this.setSource(u)}>
+        <af-icon slot="leading" name=${m} size="20" aria-hidden="true"></af-icon>${g}<span slot="meta">${y}</span>
+      </af-list-item>`;return r`<fieldset>
+      <legend>${a("shows.ed.source")} <af-help topic="help.schedules.order" about=${a("shows.ed.source")}></af-help></legend>
+      <div class="group" role="radiogroup" aria-label=${a("shows.ed.source")}>
+        ${p("albums","album",a("shows.source.albums"),i.length===0?a("shows.source.albumsNone"):a("shows.source.albumsMeta",{n:i.length,pictures:T(o)}))}
+        ${t.source==="albums"?this.renderAlbums():c}
+        ${p("library","library",a("shows.source.library"),l===null?"\u2026":a("shows.source.libraryMeta",{n:l}))}
+        ${d?p("frame","frames",a("shows.source.frame"),this.frameAlbumCount===null?a("shows.source.frameMetaUnknown"):a("shows.source.frameMeta",{n:this.frameAlbumCount,max:10})):c}
+      </div>
+      ${this.renderPool()} ${t.source==="frame"&&f?r`<div class="helper">${a("shows.state.gen1")}</div>`:c}
+    </fieldset>`}},Le=class extends wa{static{this.styles=[P,va]}renderPresets(){const e=this.store.value.frame(this.deviceId)?.status?.battery??null,t=this.draft,s=Ge(1),i=et.map(m=>Ee(m,this.preview,this.deviceId,typeof e=="number"?e:null,s)),o=this.preview!==null,l=(m,g,y,b,O,q,C,F)=>r`<af-list-item radio density="compact" data-key=${m} ?disabled=${b} ?selected=${g} @af-activate=${y}>
+        ${O}
+        <span slot="meta" class=${this.previewing&&o?"stale":""}>${q??r`<af-skeleton class="meta-sk" line></af-skeleton>`}</span>
+        ${C?r`<span slot="trailing" class="range">${C}</span>`:c} ${F?r`<div slot="detail">${F}</div>`:c}
+      </af-list-item>`,d=t.interval_minutes<s,f=this.unit==="h"?t.interval_minutes/60:t.interval_minutes,p=this.custom?Ee(t.interval_minutes,this.preview,this.deviceId,typeof e=="number"?e:null,s):null,u=r`<div class="row2">
+        <af-field
+          class="interval"
+          variant="value"
+          chars="4"
+          type="decimal"
+          stepper
+          .min=${this.unit==="h"?1:5}
+          .step=${this.unit==="h"?1:5}
+          aria-name=${a("sched.ed.interval")}
+          ?error=${d}
+          .value=${Number.isFinite(f)?String(f):""}
+          @af-input=${m=>{const g=Number(m.detail),y=m.detail!==""&&Number.isFinite(g),b=y?Math.round(g*(this.unit==="h"?60:1)):0;y&&this.unit==="h"&&!Number.isInteger(g)&&(this.unit="min"),this.patch({interval_minutes:b})}}
+        ></af-field>
+        <af-segmented
+          label=${a("sched.ed.unit")}
+          .options=${[{id:"min",label:a("sched.unit.min")},{id:"h",label:a("sched.unit.h")}]}
+          .value=${this.unit}
+          @af-change=${m=>this.setUnit(m.detail==="min"?"min":"h")}
+        ></af-segmented>
+      </div>
+      ${d?r`<div class="helper err">${a("sched.ed.intervalMin",{min:s,n:1})}</div>`:c}`;return r`<fieldset>
+      <legend>${a("sched.ed.interval")} <af-help topic="help.schedules.minInterval" about=${a("sched.ed.interval")}></af-help></legend>
+      <div class="group" role="radiogroup" aria-label=${a("sched.ed.interval")}>
+        ${i.map(m=>l(String(m.minutes),!this.custom&&t.interval_minutes===m.minutes,()=>{this.custom=false,this.unit=m.minutes%60===0?"h":"min",this.patch({interval_minutes:m.minutes})},m.disabled,m.label,m.meta,m.range))}
+        ${l("custom",this.custom,()=>this.custom=true,false,a("shows.preset.custom"),this.custom?p?.meta??null:"",this.custom?p?.range??null:null,this.custom?u:void 0)}
+      </div>
+    </fieldset>`}renderTime(){const e=this.store.value,t=this.draft,s=e.state.sleep.frames.find(m=>m.device_id===this.deviceId),i=e.state.sleep.plans.filter(m=>m.enabled&&s?.plan_ids.includes(m.id)),o={frame:m=>e.frameName(m),place:m=>e.state.places.find(g=>g.id===m)?.name??"",rotation:m=>e.state.rotations.find(g=>g.id===m)?.name??""},l=new Intl.DateTimeFormat(ce(),{weekday:"short"}),d=new Intl.DateTimeFormat(ce(),{weekday:"long"}),f=m=>l.format(new Date(2024,0,1+m)).replace(".","").slice(0,2),p=t.windows[0],u=this.origin.windowsLocked?r`<div class="link-row">
+          <p>${a("shows.time.many",{n:t.windows.length})}</p>
+          <af-button variant="link" @click=${()=>k(this,"af-navigate",`${this.basePath}/schedules/${this.origin.ownId??""}`)}>${a("shows.time.edit")}</af-button>
+        </div>`:r`<af-segmented
+            label=${a("shows.ed.time")}
+            .options=${[{id:"all",label:a("shows.time.allDay")},{id:"between",label:a("shows.time.between")}]}
+            .value=${p?"between":"all"}
+            @af-change=${m=>this.setTime(m.detail==="between")}
+          ></af-segmented>
+          ${p?c:r`<div class="helper">${a("shows.time.allDayHelp")}</div>`}
+          ${p?r`<div class="span">
+                  <af-segmented
+                    multiple
+                    label=${a("shows.ed.time")}
+                    .options=${Je.map(m=>({id:String(m),label:f(m),ariaLabel:d.format(new Date(2024,0,1+m))}))}
+                    .values=${p.days.map(String)}
+                    @af-change=${m=>this.setWindow({days:m.detail.map(Number).sort()})}
+                  ></af-segmented>
+                  <div class="times">
+                    <af-field label=${a("sched.ed.from")} type="time" .value=${p.start} @af-input=${m=>this.setWindow({start:m.detail})}></af-field>
+                    <af-field label=${a("sched.ed.to")} type="time" .value=${p.end} @af-input=${m=>this.setWindow({end:m.detail})}></af-field>
+                  </div>
+                  ${p.days.length===0?r`<div class="helper err">${a("sched.ed.noDays")}</div>`:c}
+                </div>`:c}`;return r`<fieldset>
+      <legend>${a("shows.ed.time")} <af-help topic="help.schedules.windows" about=${a("shows.ed.time")}></af-help></legend>
+      ${u} ${i.map(m=>r`<div class="helper">${a("shows.time.sleep",{plan:a("shows.quote",{name:vt(m,o,e.state.places)})})}</div>`)}
+      ${this.origin.ownId&&s?.dead_rotation_ids.includes(this.origin.ownId)?r`<div class="helper warn">${a("shows.time.never")}</div>`:c}
+    </fieldset>`}renderCost(){const e=this.store.value,t=this.draft,s=e.state.usage,i=this.costOf(),o=this.preview,l=Gt({mode:t.mode,source:t.source,deviceId:this.deviceId,cost:t.mode==="static"?null:i,callsPerChange:o?.calls_per_change??0,share:s.share,batteryRange:ta(o?.battery[this.deviceId],t.interval_minutes)}),d=e.budgetExhausted(),f=t.mode==="static"?0:i?.requests_per_day??0,p=i?.projected??s.used_today,u=o?.limit??s.share,m=d?"over":yt(p,u);return r`<div class="costs">
+      ${l?r`<p class="cost ${this.previewing?"stale":""}" aria-live="polite">${l}</p>`:c}
+      <af-budget-meter
+        compact
+        .used=${s.used_today}
+        .others=${Math.max(0,p-s.used_today-f)}
+        .mine=${f}
+        .share=${s.share}
+        .projected=${null}
+        level=${m}
+        ?stale=${this.previewing}
+      ></af-budget-meter>
+    </div>`}renderBack(){const e=this.store.value,t=this.origin.shows.kind==="own"?this.origin.shows.replacesWalls:[];if(t.length===0||this.origin.before.length===0)return c;const s=t.map(i=>i.name).join(", ");return r`<fieldset class="back">
+      <af-button variant="destructive-quiet" icon="trash" ?disabled=${this.saving} @click=${()=>{this.backToWall()}}>${a("shows.ed.backToWall",{wall:s})}</af-button>
+      <div class="helper">${a("shows.ed.backToWallHelp",{frame:e.frameName(this.deviceId),wall:s})}</div>
+    </fieldset>`}renderFooter(e){return r`<div slot="footer" class="footer">
+      ${this.error?r`<p class="err" role="alert">${this.error}</p>`:c}
+      <div class="actions">
+        <span class="spacer"></span>
+        <af-button @click=${()=>this.cancel()}>${a("action.cancel")}</af-button>
+        <af-button variant="primary" ?loading=${this.saving} loading-label=${a("action.saving")} disabled-reason=${e} ?disabled=${e!==""} @click=${()=>{this.save()}}
+          >${a("action.save")}</af-button
+        >
+      </div>
+    </div>`}render(){const e=this.store.value;if(!e.frame(this.deviceId))return r``;const t=this.draft,s=this.blocked(),i=t.mode==="rotate";return r`<af-sheet ?open=${this.open} focus-title heading=${a("shows.ed.title",{frame:e.frameName(this.deviceId)})} @af-close=${()=>this.cancel()}>
+        <div class="form">
+          ${this.renderLive()} ${this.renderMode()} ${i?r`${this.renderSource()} ${this.renderPresets()} ${this.renderTime()}`:this.renderPicture()} ${this.renderCost()}
+          ${this.renderBack()}
+        </div>
+        ${this.renderFooter(s)}
+      </af-sheet>
+      <af-confirm
+        ?open=${this.discardOpen}
+        heading=${a("shows.ed.discard")}
+        confirm-label=${a("shows.ed.discardConfirm")}
+        @af-cancel=${()=>this.discardOpen=false}
+        @af-confirm=${()=>{this.discardOpen=false,this.close()}}
+      ></af-confirm>
+      <af-frame-picker device-id=${this.deviceId} ?open=${this.pickerOpen} @af-close=${()=>this.pickerOpen=false}></af-frame-picker>`}};Le=h([D("af-shows-editor")],Le);var Ne=450,ya=2e3,Be=["blur","black","white"],$a=["portrait","landscape"];function tt(){return $a.map(n=>({id:n,label:a(`frames.orientation.${n}`),icon:n}))}function at(n){return(n+180)%360}var B=class extends z{constructor(...e){super(...e),this.deviceId="",this.open=false,this.name="",this.mat=0,this.status="idle",this.message="",this.store=new W(this),this.timer=0,this.statusTimer=0,this.pending={}}static{this.styles=[P,R`.form{display: flex;flex-direction: column;gap: var(--af-space-6);}.group{display: flex;flex-direction: column;gap: var(--af-space-2);}.label{font: var(--af-type-ui-strong);}.helper{font: var(--af-type-meta);color: var(--af-text-2);}.rooms{display: flex;flex-direction: column;}.floor{padding: var(--af-space-2) var(--af-space-4) 0;font: var(--af-type-meta);color: var(--af-text-3);}.status{display: inline-flex;align-items: center;gap: var(--af-space-2);min-height: var(--af-icon-lg);font: var(--af-type-meta);color: var(--af-text-2);opacity: 0;transform: translateY(var(--af-space-0));transition: opacity var(--af-dur-fast) var(--af-ease-out), transform var(--af-dur-fast) var(--af-ease-out);}.status.on{opacity: 1;transform: none;}.status.error{color: var(--af-danger-text);}.status .swatch{width: var(--af-mark);height: var(--af-mark);background: var(--af-success);}.status.error .swatch{background: var(--af-danger);}`]}willUpdate(e){if(e.has("open")&&this.open){const t=this.store.value.frame(this.deviceId)?.info;this.name=t?.name??"",this.mat=t?.mat_percent??0,this.status="idle"}}disconnectedCallback(){super.disconnectedCallback(),window.clearTimeout(this.timer),window.clearTimeout(this.statusTimer)}queue(e,t){this.pending={...this.pending,...e},window.clearTimeout(this.timer),this.timer=window.setTimeout(()=>{this.flush()},t)}async flush(){const e=this.pending;if(this.pending={},!!Object.keys(e).length){try{await this.store.value.actions.updateFrame(this.deviceId,e),this.status="saved",this.message=a("frames.settings.saved")}catch(t){this.status="error",this.message=a("frames.settings.failed",{reason:E(t)})}window.clearTimeout(this.statusTimer),this.status==="saved"&&(this.statusTimer=window.setTimeout(()=>this.status="idle",ya))}}close(){this.timer&&(window.clearTimeout(this.timer),this.flush()),k(this,"af-preview",null),k(this,"af-close")}renderRoomPicker(e){const t=this.store.value.state.home;if(t.areas.length===0)return c;const s=(l,d)=>r`<af-list-item radio density="compact" ?selected=${e===l} @af-activate=${()=>this.queue({area_id:l},0)}>${d}</af-list-item>`,i=new Set(t.floors.map(l=>l.floor_id)),o=[...t.floors.map(l=>({name:l.name,areas:t.areas.filter(d=>d.floor_id===l.floor_id)})),{name:"",areas:t.areas.filter(l=>!l.floor_id||!i.has(l.floor_id))}].filter(l=>l.areas.length>0);return r`<div class="group">
+      <span class="label">${a("frames.settings.room")}</span>
+      <div class="rooms" role="radiogroup" aria-label=${a("frames.settings.room")}>
+        ${s(null,a("frames.settings.noRoom"))}
+        ${o.map(l=>r`${l.name?r`<span class="floor">${l.name}</span>`:c}${l.areas.map(d=>s(d.area_id,d.name))}`)}
+      </div>
+    </div>`}render(){const e=this.store.value.frame(this.deviceId)?.info;return e?r`<af-sheet ?open=${this.open} heading=${a("frames.settings.title")} @af-close=${t=>{t.stopPropagation(),this.close()}}>
+      <af-help slot="header-actions" topic="help.frame.settings" about=${a("frames.settings.title")}></af-help>
+      <div class="form">
+        <af-field
+          label=${a("frames.settings.name")}
+          placeholder=${e.name}
+          helper=${a("frames.settings.nameHelper")}
+          .value=${this.name}
+          @af-input=${t=>{this.name=t.detail,t.detail.trim()&&this.queue({name:t.detail.trim()},Ne)}}
+        ></af-field>
+        ${this.renderRoomPicker(e.area_id??null)}
+        <div class="group">
+          <span class="label">${a("frames.orientation")}</span>
+          <af-segmented
+            label=${a("frames.orientation")}
+            .options=${tt()}
+            value=${Y(e.mounting)}
+            @af-change=${t=>this.queue({orientation:t.detail},0)}
+          ></af-segmented>
+          <span class="helper">${a("frames.orientation.helper")}</span>
+        </div>
+        <div class="group">
+          <af-switch
+            label=${a("frames.settings.flipped")}
+            ?checked=${e.mounting===90||e.mounting===180}
+            @af-change=${()=>this.queue({mounting:at(e.mounting)},0)}
+          ></af-switch>
+          <span class="helper">${a("frames.settings.flippedHelper")} <af-help topic="help.frame.upsideDown" about=${a("frames.settings.flipped")}></af-help></span>
+        </div>
+        <af-slider
+          label=${a("frames.settings.mat")}
+          min="0"
+          max="20"
+          step="1"
+          default-value="0"
+          .value=${this.mat}
+          .format=${t=>K(t)}
+          @af-input=${t=>{this.mat=t.detail,k(this,"af-preview",{mat:t.detail}),this.queue({mat_percent:t.detail},Ne)}}
+        ></af-slider>
+        <div class="group">
+          <span class="label">${a("frames.settings.background")}</span>
+          <af-segmented
+            label=${a("frames.settings.background")}
+            .options=${Be.map(t=>({id:t,label:a(`frames.settings.background.${t}`)}))}
+            value=${Be.includes(e.contain_background)?e.contain_background:"blur"}
+            @af-change=${t=>this.queue({contain_background:t.detail},0)}
+          ></af-segmented>
+          <span class="helper">${a("frames.settings.backgroundHelper")}</span>
+        </div>
+        <div class="status ${this.status==="idle"?"":"on"} ${this.status==="error"?"error":""}" role="status" aria-live="polite">
+          ${this.status==="idle"?c:r`<span class="swatch"></span><span>${this.message}</span>`}
+        </div>
+      </div>
+    </af-sheet>`:c}};h([w({attribute:"device-id"})],B.prototype,"deviceId",void 0);h([w({type:Boolean,reflect:true})],B.prototype,"open",void 0);h([v()],B.prototype,"name",void 0);h([v()],B.prototype,"mat",void 0);h([v()],B.prototype,"status",void 0);h([v()],B.prototype,"message",void 0);B=h([D("af-frame-settings")],B);var Q=n=>!!n.status&&!n.status?.reported&&!n.current_url;function xa(n,e,t){const s=n.status,i=s?.online,o=s?.battery,l=typeof o=="number"&&i!==false?J(o):"ok",d=s?lt(n,t):false,f=s?a("frames.checkedAt",{time:j(s.observed_at)}):"",p=[M(e,"online_status")&&typeof i=="boolean"?r`<span class="fact ${i?"":"bad"}"
+          ><i class="sq" style="--swatch:${i?"var(--af-success)":"var(--af-danger)"}"></i>${i?a("frame.online"):a("frame.offline")}</span
+        >`:null,f?r`<span class="fact ${d&&i!==false?"warn":""}">${f}</span>`:null,V(n)&&typeof o=="number"&&!Q(n)?r`<span class="fact ${l==="ok"?"":l}" title=${a("frame.battery",{percent:K(o)})}
+          ><af-icon name=${ke(o)} size="18"></af-icon>${K(o)}</span
+        >`:null].filter(g=>g!==null),u=r`<af-help topic="help.frames.states"></af-help>`,m=p.pop();return r`<div class="facts">${p}${m?r`<span class="fact-tail">${m}${u}</span>`:u}</div>`}var ka=R`.facts{display: flex;flex-wrap: wrap;align-items: center;gap: var(--af-space-1) var(--af-space-5);margin-top: var(--af-space-2);font: var(--af-type-ui);font-weight: var(--af-weight-regular);color: var(--af-text-2);font-variant-numeric: tabular-nums;}.one .facts{gap: var(--af-space-1) var(--af-space-3);font: var(--af-type-meta);}.fact, .fact-tail{display: inline-flex;align-items: center;gap: var(--af-space-2);}.fact-tail{white-space: nowrap;}.fact.bad, .fact.low{color: var(--af-danger-text);}.fact.warn{color: var(--af-warning-text);}`;function Ke(n){return n.phase==="failed"||n.phase==="unconfirmed"?3:Ye.has(n.phase)?1:2}var _a=8,Aa=N.sweep,He=(n,e)=>[n.size_class_set?"":a("frames.sizeAssumed"),dt(L(n),e)?a("frames.scaleRaisedOne"):""].filter(Boolean).join(". "),ye=900,ne=600,Sa=19;function st(n){n.classList.toggle("fade-start",n.scrollLeft>0),n.classList.toggle("fade-end",n.scrollLeft+n.clientWidth<n.scrollWidth-1)}function Ia(n){const e=n.querySelector("[aria-current=page]");if(e){const t=n.getBoundingClientRect(),s=e.getBoundingClientRect();s.left<t.left?n.scrollLeft+=s.left-t.left:s.right>t.right&&(n.scrollLeft+=s.right-t.right)}st(n)}var x=class extends z{constructor(...e){super(...e),this.deviceId="",this.basePath="",this.album={status:"loading"},this.battery=null,this.batteryAt=0,this.batteryKey="",this.batteryDone="",this.morphFrom=null,this.holding=false,this.shownDevice="",this.pickerOpen=false,this.showsOpen=false,this.pickerTemporary=false,this.settingsOpen=false,this.deleteOpen=false,this.deleting=false,this.busy="",this.previewMat=null,this.turning=false,this.settled=false,this.settleFor="",this.flipping=false,this.width=0,this.frameWidth=0,this.resize=new ResizeObserver(([t])=>{const s=t?.contentRect.width??0;s!==this.width&&(this.width=s)}),this.store=new W(this),this.tick=new Qe(this),this.size=new ot(this),this.albumKey="",this.albumSignedAt=0,this.shownOrientation="",this.shownMounting=-1,this.flipShown=-1,this.toolbarSig="",this.announced="",this.onKey=t=>{t.key!=="Escape"||t.defaultPrevented||this.pickerOpen||this.settingsOpen||this.deleteOpen||t.composedPath().some(s=>s instanceof HTMLElement&&(/^(INPUT|TEXTAREA|SELECT)$/.test(s.tagName)||s.tagName==="AF-MENU"||s.getAttribute("role")==="dialog"))||!this.inFront()||!this.store.value.frame(this.deviceId)||k(this,"af-navigate",`${this.basePath}/frames`)}}static{this.styles=[P,ka,xe,nt,me,R`:host{display: block;min-width: 0;container-type: inline-size;}a{color: inherit;}.detail{min-height: var(--_fill, 0px);}.detail.wide{display: grid;grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);align-items: start;min-height: calc(var(--_fill, 0px) + var(--af-dock-h, 0px));margin-bottom: calc(-1 * var(--af-dock-h, 0px));}.wide .stage-col{position: sticky;top: 0;display: flex;flex-direction: column;height: var(--_fill, 100vh);min-height: var(--af-stage-min-h);padding: var(--af-space-6) var(--af-space-8) var(--af-space-6) var(--fr-inline);}.holding.wide .side > :not(.nav-row), .holding.one > :not(.top):not(.control-dock){opacity: 0;}.wide .side{align-self: stretch;min-width: 0;padding: var(--af-space-6) var(--fr-inline) calc(var(--af-space-16) + var(--af-dock-h, 0px)) var(--af-space-10);background: var(--af-surface-ground);box-shadow: calc(-1 * var(--af-line-w)) 0 0 var(--af-line);}.stage{position: relative;flex: 1;display: flex;flex-direction: column;align-items: center;justify-content: center;min-height: 0;}.stage af-frame{--af-frame-w: var(--frame-w, 60%);}.caption{text-align: center;padding: var(--af-space-3) 0 var(--af-space-4);}.picture{margin: 0;font: var(--af-type-picture-lg);text-wrap: balance;}.source{margin: 0;font: var(--af-type-ui);font-weight: var(--af-weight-regular);color: var(--af-text-2);}.meta{font: var(--af-type-meta);color: var(--af-text-2);}.caption .meta{margin-top: var(--af-space-1);}.flip{display: flex;flex-wrap: wrap;align-items: center;justify-content: center;gap: 0 var(--af-space-1);margin-top: var(--af-space-2);font: var(--af-type-meta);color: var(--af-text-2);}.control-dock{display: flex;justify-content: center;}.control{display: flex;align-items: center;gap: var(--af-space-1);max-width: 100%;padding: var(--af-space-1);background: var(--af-surface-raised);border-radius: var(--af-radius-md);box-shadow: var(--af-shadow-float);}.control .sep{flex: none;width: var(--af-line-w);height: var(--af-icon-lg);margin: 0 var(--af-space-1);background: var(--af-line);}.pos.pending{visibility: hidden;}.pos{min-width: var(--af-counter-w);padding: 0 var(--af-space-1);text-align: center;font: var(--af-type-ui);color: var(--af-text-2);font-variant-numeric: tabular-nums;white-space: nowrap;}.detail.one{display: flex;flex-direction: column;}.one .top{padding: var(--af-space-4) var(--fr-inline) 0;}.one .stage{margin-top: var(--af-space-4);}.one .body{padding: 0 var(--fr-inline) var(--af-space-12);}.one .control-dock{position: sticky;bottom: 0;z-index: var(--af-z-sticky);margin-top: var(--af-space-4);padding: var(--af-space-2) var(--fr-inline) calc(var(--af-space-2) + var(--af-safe-bottom));background: var(--af-surface-ground);box-shadow: 0 calc(-1 * var(--af-line-w)) 0 var(--af-line);}.one .control-dock:focus-within{z-index: var(--af-z-sheet);}.one .control{width: 100%;gap: 0;padding: 0;background: none;box-shadow: none;}.one .control .pick{flex: 0 1 auto;min-width: 0;}.one .pos{flex: 1 0 auto;min-width: max-content;}.one .control:not(:has(.pos)) .pick + .sep{margin-left: auto;}.nav-row{display: flex;align-items: center;justify-content: space-between;gap: var(--af-space-3);min-height: var(--af-target-min);}.back{display: inline-flex;align-items: center;gap: var(--af-space-1);min-height: var(--af-target-min);margin-inline-start: calc(-1 * var(--af-space-3));padding: 0 var(--af-space-3);border-radius: var(--af-radius-sm);font: var(--af-type-ui);color: var(--af-text-2);text-decoration: none;transition: color var(--af-dur-fast) var(--af-ease-std), background-color var(--af-dur-fast) var(--af-ease-std);}@media (hover: hover){.back:hover{background: var(--af-hover);}}.back:active{background: var(--af-pressed);}.back af-icon{margin-inline-start: calc(-1 * var(--af-chevron-blank) * var(--af-icon-px, var(--af-icon-size)));transition: transform var(--af-dur-fast) var(--af-ease-out);}.back:hover af-icon{transform: translateX(calc(-1 * var(--af-space-0)));}.switcher{display: flex;align-items: center;gap: var(--af-space-1);min-width: 0;margin-left: auto;overflow-x: auto;overflow-y: hidden;--af-focus-offset: calc(-1 * var(--af-rule-w));}.switcher > af-tooltip{flex: none;}.one .switcher{justify-content: flex-start;margin-left: 0;}.mini{position: relative;display: grid;place-items: center;width: var(--af-target-min);height: var(--af-target-min);border-radius: var(--af-radius-sm);transition: background-color var(--af-dur-fast) var(--af-ease-std);}.mini:hover{background: var(--af-hover);}.mini:active{background: var(--af-pressed);}.mini af-frame{pointer-events: none;}.mini[aria-current="page"]::after{content: "";position: absolute;left: var(--af-space-2);right: var(--af-space-2);bottom: var(--af-line-w);height: var(--af-rule-w);background: var(--af-selected-rule);}.one .mini{place-items: center start;}.mini .mark{position: absolute;top: var(--af-space-1);right: 0;width: var(--af-mark);height: var(--af-mark);background: var(--swatch);box-shadow: 0 0 0 var(--af-rule-w) var(--af-surface-ground);}.dev{padding-top: var(--af-space-4);}.one .dev{padding-top: var(--af-space-2);}h1{margin: 0;font: var(--af-type-page);overflow-wrap: anywhere;}.one .about{margin: var(--af-space-1) 0 0;font: var(--af-type-meta);color: var(--af-text-2);}.one .below{margin-top: var(--af-space-3);font: var(--af-type-meta);color: var(--af-text-2);}.one .below .hangs{margin: 0;font: inherit;}.hangs, .where{margin: var(--af-space-1) 0 0;font: var(--af-type-ui);font-weight: var(--af-weight-regular);color: var(--af-text-2);}.inline-link{color: var(--af-text);text-decoration: underline;text-decoration-color: var(--af-line-strong);text-underline-offset: var(--af-underline-offset);transition: var(--af-state-transition);}@media (hover: hover){.inline-link:hover{text-decoration-color: currentColor;}}.one af-empty.never{margin-inline: var(--fr-inline);}af-empty.never{min-height: 0;padding: var(--af-space-6) 0 0;align-content: start;justify-content: start;}.notices{display: flex;flex-direction: column;margin-top: var(--af-info-flow);}.notices:empty{display: none;}.one .notices{margin: var(--af-info-flow) var(--fr-inline) 0;}.notices af-ticket{width: 100%;border: var(--af-border);border-radius: var(--af-radius-md);overflow: clip;}.more-jobs-list{padding-block-end: var(--af-space-2);}`,ua]}connectedCallback(){super.connectedCallback(),window.addEventListener("keydown",this.onKey),this.resize.observe(this);const e=_e(this);e&&(this.mainObserver=new ResizeObserver(()=>{const t=parseFloat(getComputedStyle(e).paddingBottom)||0;this.style.setProperty("--_fill",`${Math.max(0,e.clientHeight-t)}px`)}),this.mainObserver.observe(e))}disconnectedCallback(){super.disconnectedCallback(),window.removeEventListener("keydown",this.onKey),this.announceBack(""),this.resize.disconnect(),this.stageObserver?.disconnect(),this.mainObserver?.disconnect()}willUpdate(e){if(e.has("route")&&this.route?.query.shows==="edit"&&this.store.value.state.isAdmin&&(this.showsOpen=true),e.has("deviceId")&&this.deviceId!==this.settleFor&&this.settled&&this.hasUpdated){this.settleFor=this.deviceId,this.morphFrom=this.stageBoxes(),this.holding=true;const t=this.deviceId;setTimeout(()=>{this.deviceId===t&&(this.holding=false)},Aa)}else if(e.has("deviceId")&&this.deviceId!==this.settleFor){this.settleFor=this.deviceId,this.settled=false;const t=this.deviceId;requestAnimationFrame(()=>setTimeout(()=>{this.deviceId===t&&(this.settled=true)}))}}loadBattery(e){if(!V(e))return;const t=this.deviceId,s=`${t}|${e.status?.battery}|${new Date().toDateString()}`;s!==this.batteryKey&&(this.batteryKey.startsWith(`${t}|`)||(this.battery=null),this.batteryKey=s,this.store.value.actions.batteryRuntime(t).then(i=>{s===this.batteryKey&&(this.batteryDone=s,this.battery=i,this.batteryAt=Date.now())},()=>{s===this.batteryKey&&(this.batteryDone=s,this.battery=null,this.requestUpdate())}))}updated(e){const t=this.store.value.frame(this.deviceId);if(!t)return;this.loadBattery(t),this.holding&&(!V(t)||this.batteryDone===this.batteryKey)&&(this.holding=false);const s=e;s.has("holding")&&s.get("holding")&&!this.holding&&this.fadeFacts();const i=`${this.deviceId}|${t.status?.reported?.object_key??""}|${this.store.value.state.appAuthFailed}`,o=this.store.value.state.signedAt;i!==this.albumKey?(i.startsWith(`${this.albumKey.split("|")[0]}|`)||(this.album={status:"loading"}),this.albumKey=i,this.albumSignedAt=o,this.loadAlbum(t)):o!==this.albumSignedAt&&(this.albumSignedAt=o,this.album.status==="ready"&&this.loadAlbum(t,false));const l=this.renderRoot.querySelector(".stage");l&&l!==this.observedStage&&(this.observedStage=l,this.stageObserver?.disconnect(),this.stageObserver=new ResizeObserver(()=>this.fitFrame()),this.stageObserver.observe(l)),this.fitFrame();for(const p of this.renderRoot.querySelectorAll(".switcher"))p.dataset.shown!==this.deviceId&&(p.dataset.shown=this.deviceId,Ia(p));this.morphFrom&&!this.isUpdatePending&&(this.morph(this.morphFrom),this.morphFrom=null);const d=Y(t.info.mounting),f=this.shownDevice===this.deviceId;this.shownDevice=this.deviceId,f&&this.shownOrientation&&d!==this.shownOrientation?this.playTurn(d):f&&this.shownMounting>=0&&t.info.mounting!==this.shownMounting&&t.info.mounting!==this.flipShown&&this.playFlip(),this.shownOrientation=d,t.info.mounting===this.flipShown&&(this.flipShown=-1),this.shownMounting=t.info.mounting,this.syncToolbar(t)}syncToolbar(e){const t=this.size.value==="narrow",s=t?{title:e.info.name,actions:[]}:null,i=ha(s);i!==this.toolbarSig&&(this.toolbarSig=i,k(this,fa,s)),this.announceBack(t?e.info.name:"")}announceBack(e){if(e===this.announced)return;const t=s=>window.dispatchEvent(new CustomEvent(pa,{detail:s}));this.announced&&t({title:this.announced,href:null}),this.announced=e,e&&t({title:e,href:`${this.basePath}/frames`,label:a("frames.missing.back")})}inFront(){let e=this;for(;e;){if(e instanceof HTMLElement&&e.inert)return false;e=e.parentNode??(e instanceof ShadowRoot?e.host:null)}return this.isConnected}async playFlip(){const e=this.renderRoot.querySelector(".stage af-frame");if(e){if(re()){await se(e,[{opacity:0},{opacity:1}],{duration:N.base,easing:U.std});return}await se(e,[{transform:`rotate(-180deg) scale(${Ae.select})`},{transform:"none"}],{duration:N.sweep,easing:U.out})}}async flip(){const e=this.store.value,t=e.frame(this.deviceId);if(!t||this.flipping)return;const s=at(t.info.mounting);this.flipping=true,this.flipShown=s,this.playFlip();try{await e.actions.updateFrame(this.deviceId,{mounting:s})}catch(i){this.flipShown=-1,this.playFlip(),e.toast(a("frames.settings.failed",{reason:E(i)}),{tone:"red"})}finally{this.flipping=false}}stageRoom(){const e=globalThis.innerHeight||800;return this.width>0&&this.width<ne?this.store.value.dockDeliveries().some(t=>t.device_id===this.deviceId)?Math.min(e*.32,260):Math.min(e*.45,380):Math.min(e*.52,440)}fitFrame(){const e=this.observedStage,t=this.store.value,s=t.frame(this.deviceId);if(!e||!s)return;const i=oe(t.state.frames),o=this.width<ye,l=e.querySelector(".caption")?.offsetHeight??0,d=o?this.stageRoom():Math.max(0,e.clientHeight-l),f=Math.min(e.clientWidth*(o?.86:.84),d*(o?.94:.88),Sa*Bt),p=Se(L(s.info),f,i),u=Math.max(0,Math.floor(je(L(s.info)).w*p));u&&Math.abs(u-this.frameWidth)>=1&&(this.frameWidth=u)}stageBoxes(){const e=this.renderRoot.querySelector(".stage"),t=new Set([e?.querySelector("af-frame"),e?.querySelector(".caption"),this.renderRoot.querySelector(".control-dock")]);for(let s=e?.nextElementSibling;s;s=s.nextElementSibling)t.add(s);return new Map([...t].filter(s=>!!s).map(s=>[s,s.getBoundingClientRect()]))}morph(e){if(!re())for(const[t,s]of e){if(!t.isConnected)continue;const i=t.getBoundingClientRect();if(i.width<1||i.height<1)continue;const o=t.localName==="af-frame",l=o?s.width/i.width:1,d=o?s.height/i.height:1,f=s.left-i.left,p=s.top-i.top;if(Math.abs(f)<1&&Math.abs(p)<1&&Math.abs(l-1)<.01&&Math.abs(d-1)<.01)continue;const u=`${We(f,p)} scale(${l}, ${d})`;$e(t,[{transform:u,transformOrigin:"0 0"},{transform:"none",transformOrigin:"0 0"}],{duration:N.slow,easing:U.out})}}fadeFacts(){if(!re())for(const e of this.renderRoot.querySelectorAll(".wide .side > :not(.nav-row), .detail.one > :not(.top):not(.control-dock)"))$e(e,rt,{duration:N.base,easing:U.std})}async playTurn(e){const t=this.renderRoot.querySelector(".stage af-frame");if(t){if(re()){await se(t,[{opacity:0},{opacity:1}],{duration:N.base,easing:U.std});return}await se(t,[{transform:`rotate(${e==="landscape"?-90:90}deg) scale(${Ae.select})`},{transform:"none"}],{duration:N.sweep,easing:U.out})}}async savePhysical(e){const t=this.store.value;try{await t.actions.updateFrame(this.deviceId,e)}catch(s){t.toast(a("frames.settings.failed",{reason:E(s)}),{tone:"red"})}}async setOrientation(e){const t=this.store.value;this.turning=true;try{await t.actions.updateFrame(this.deviceId,{orientation:e})}catch(s){t.toast(a("frames.settings.failed",{reason:E(s)}),{tone:"red"})}finally{this.turning=false}}async loadAlbum(e,t=true){const s=this.store.value;if(!M(e.info,"album_list"))return;if(s.state.appAuthFailed){this.album={status:"error",code:"app_auth_failed"};return}const i=this.deviceId;try{const o=await s.actions.frameAlbum(i,t);i===this.deviceId&&(this.album={status:"ready",entries:o.entries,capacity:o.capacity})}catch(o){i===this.deviceId&&t&&(this.album={status:"error",code:o instanceof Ve?o.code:"unknown"})}}retryAlbum(){const e=this.store.value.frame(this.deviceId);e&&(this.album={status:"loading"},this.loadAlbum(e))}async command(e){this.busy=e;try{await this.store.value.actions.frameCommand(this.deviceId,e)}catch(t){this.store.value.toast(a("frames.commandFailed",{reason:E(t)}),{tone:"red"})}finally{this.busy=""}}go(e){return t=>ae(t,this,e)}async onMenu(e,t){const s=this.store.value;switch(e){case"help":window.open(ut("help.frame.more"),"_blank","noopener,noreferrer");break;case"temporary":this.pickerTemporary=true,this.pickerOpen=true;break;case"rotation":{const i=Re(this.deviceId,s.state.places,s.state.rotations);if(!i)break;try{await s.actions.setRotationEnabled(i.id,!i.enabled)}catch(o){s.toast(a("frames.commandFailed",{reason:E(o)}),{tone:"red"})}break}case"download":if(t.current_url){const i=document.createElement("a");i.href=t.current_url,i.download=`${t.current_title??t.info.name}.jpg`,i.click()}break;case"crop":{const i=Me(s.state.deliveries,t.info.device_id);i&&k(this,"af-navigate",Vt(this.basePath,i,{for:[t.info.device_id],tool:"crop",return:"frame"}));break}case"shows":this.showsOpen=true;break;case"settings":this.settingsOpen=true;break;case"delete":this.deleteOpen=true}}oldestOnFrame(){if(this.album.status==="ready")return this.album.entries.reduce((e,t)=>!e||t.image_index<e.image_index?t:e,void 0)}async confirmDelete(){const e=this.store.value;this.deleting=true;try{await e.actions.deleteOnFrame(this.deviceId,"oldest"),this.deleteOpen=false,e.toast(a("frames.delete.done"),{tone:"green"}),this.retryAlbum()}catch(t){e.toast(a("frames.delete.failed",{reason:E(t)}),{tone:"red"})}finally{this.deleting=false}}renderWhere(e){const t=this.store.value.state.home,s=t.areas.find(d=>d.area_id===e.area_id),i=s?.floor_id?t.floors.find(d=>d.floor_id===s.floor_id):void 0,o=(e.label_ids??[]).map(d=>t.labels.find(f=>f.label_id===d)?.name).filter(Boolean),l=[s?i?a("frames.detail.where",{room:s.name,floor:i.name}):s.name:"",...o].filter(Boolean).join(", ");return l?r`<p class="where">${l}</p>`:c}renderSwitcher(){const e=this.store.value,t=e.house().flat;if(t.length<2)return c;const s=oe(e.state.frames),i=o=>L(o.info);return r`<nav class="switcher no-scrollbar fade-x" aria-label=${a("frames.switcher")} @scroll=${o=>st(o.currentTarget)}>
+      ${G(t,o=>o.info.device_id,o=>{const l=o.info.device_id,d=`${this.basePath}/frames/${encodeURIComponent(l)}`,f=Y(o.info.mounting),p=o.status?.online===false,u=e.activeDelivery(l),m=p?"var(--af-danger)":u?"var(--af-sending)":"";return r`<af-tooltip text=${o.info.name}>
+            <a class="mini ${f}" href=${d} aria-label=${o.info.name} aria-current=${l===this.deviceId?"page":"false"} @click=${this.go(d)}>
+              <af-frame orientation=${f} gen=${i(o).gen} size=${i(o).size} color=${i(o).color} .scale=${Se(i(o),36,s)} src=${o.current_url??""} avg-color=${o.avg_color??""} state=${o.status?p||o.current_url?"idle":"empty":"loading"} .sweep=${false} .arrival=${Ie(e.lastDelivery(l),o.confirm_stats,this.tick.now)}></af-frame>
+              ${m?r`<i class="mark" style="--swatch:${m}" aria-hidden="true"></i>`:c}
+            </a>
+          </af-tooltip>`})}
+    </nav>`}renderBack(){const e=`${this.basePath}/frames`;return r`<a class="back" href=${e} @click=${this.go(e)}><af-icon name="previous" size="18"></af-icon>${a("nav.frames")}</a>`}hangsOf(e){const t=this.store.value,s=Lt(e.device_id,t.state.places),i=s.length===0&&Dt(e.device_id,t.state.places).length>0,o=a(`frames.orientation.${Y(e.mounting)}`),l=s.map((d,f)=>{const p=`${this.basePath}/wall/${d.id}`,u=f===0?"":f===s.length-1?` ${a("frames.and")} `:", ";return r`${u}<a class="inline-link" href=${p} @click=${this.go(p)}>${d.name}</a>`});return s.length?r`${a("frames.hangs",{how:o,n:s.length})} ${l}`:i?o:a("frames.hangs.none",{how:o})}renderHangs(e){const t=He(e,oe(this.store.value.state.frames));return r`<p class="below">${t?`${t}. `:c}<span class="hangs">${this.hangsOf(e)}</span></p>`}renderDev(e){const t=this.store.value,s=e.info,i=this.width<ye,o=He(s,oe(t.state.frames));return r`<header class="dev">
+      <h1 class=${this.size.value==="narrow"?"sr-only":""}>${t.frameName(s.device_id)}</h1>
+      ${this.renderWhere(s)}
+      ${i?c:r`<p class="phys">${De(s)}${o?`. ${o}`:""}</p>`}
+      ${xa(e,s,this.tick.now)}
+      ${i?r`<p class="about">${De(s)} <af-help topic="help.frame.detail"></af-help></p>`:r`<p class="hangs">${this.hangsOf(s)} <af-help topic="help.frame.detail"></af-help></p>`}
+    </header>`}recheckCost(){const e=this.store.value,t=e.state.usage,s=Math.max(0,t.share-t.used_today);return e.budgetExhausted()?le():a("frames.recheck.cost",{left:T(s),share:T(t.share)})}renderRecheck(){return r`<af-button class="recheck-btn" size="sm" variant="secondary" icon="rotate" ?disabled=${this.store.value.budgetExhausted()} ?loading=${this.busy==="recheck"} @click=${()=>{this.command("recheck")}}
+      >${a("action.recheck")}</af-button
+    >`}renderBattery(e){const t=e.info,s=this.battery,i=s?.runtime,o=e.status?.battery;if(!V(e)||typeof o!="number"||!i||this.batteryKey.split("|")[0]!==this.deviceId)return c;const l=this.batteryAt,d=J(o),f=Ct(i),p=_t(i),u=It(t.generation),m=this.store.value.state.sleep.frames.find(b=>b.device_id===t.device_id),g=m&&m.skipped_7d>0?gt(m,t.generation,new Date(l)):null,y=t.generation===1||t.generation===2?a(`frames.bat.vendor${t.generation}`):null;return r`<section class="sec battery" aria-label=${a("frames.bat.title")} data-number=${i.status==="estimate"||i.status==="lower_bound"?"1":c}>
+      <div class="sec-head"><h2 class="section-heading">${a("frames.bat.detail")} <af-help topic="help.battery" about=${a("frames.bat.detail")}></af-help></h2></div>
+      <div class="bat-figure">
+        <span class="bat-pct ${d==="ok"?"":d}"><af-icon name=${ke(o)} size="20"></af-icon>${K(o)}</span>
+        <p class="bat-head ${fe(i)?"soon":""}">${fe(i)?r`<i class="sq soon"></i>${a("frames.bat.soon")} `:c}${Ze(i,t.generation,l)} <af-help topic="help.battery.states"></af-help></p>
+        ${f?r`<p class="bat-small">${f}</p>`:c}
+        ${p?r`<p class="bat-small">${p} <af-help topic="help.battery.source"></af-help></p>`:c}
+      </div>
+      <af-battery-chart .reply=${s} .now=${l}></af-battery-chart>
+      <af-battery-what-if .rows=${s?.what_if??[]} name=${t.name}></af-battery-what-if>
+      ${g?r`<p class="bat-small">${g}</p>`:c}
+      <af-disclosure heading=${a("frames.bat.more")}>
+        <div class="bat-more">
+          ${y&&u?r`<p class="bat-small">${y} <a class="inline-link" href=${u} target="_blank" rel="noopener">${a("frames.bat.source")}</a> <af-help topic="help.battery.vendor"></af-help></p>`:c}
+          ${t.generation===1?r`<p class="bat-small">${a("frames.bat.charge1")} <a class="inline-link" href=${Tt} target="_blank" rel="noopener">${a("frames.bat.source")}</a></p>`:c}
+          <p class="bat-small">${a("frames.bat.trigger")} <af-help topic="help.battery.trigger"></af-help></p>
+        </div>
+      </af-disclosure>
+    </section>`}renderNever(e){if(!Q(e)||e.status?.online===false)return c;const t=e.info;return r`<af-empty class="never" headline=${a("frames.noImage.title")} text=${a("frames.noImage.text",{frame:t.name})}>
+      ${M(t,"upload")?r`<af-button
+            variant="primary"
+            icon="send"
+            ?disabled=${this.store.value.budgetExhausted()}
+            disabled-reason=${le()}
+            @click=${()=>{this.pickerTemporary=false,this.pickerOpen=true}}
+            >${a("frames.noImage.action")}</af-button
+          >`:c}
+    </af-empty>`}renderNotices(e){const t=this.store.value,s=e.info,i=e.status,o=[];if(i?.online===false?o.push(r`<af-notice tone="danger" text=${a("frames.notice.offline",{time:j(i.observed_at)})} detail=${this.recheckCost()}>${this.renderRecheck()}<af-help topic="help.frame.offline"></af-help></af-notice>`):V(e)&&typeof i?.battery=="number"&&J(i.battery)!=="ok"&&o.push(r`<af-notice class="low-battery" tone=${J(i.battery)==="low"?"danger":"warning"} text=${a("frames.notice.lowBattery",{name:s.name})}></af-notice>`),e.temporary){const p=e.temporary.restores_title?a("frames.notice.temporary",{time:j(e.temporary.until),title:e.temporary.restores_title}):a("frames.notice.temporaryNoTitle",{time:j(e.temporary.until)});o.push(r`<af-notice class="temporary" tone="neutral" text=${p}>
+        <af-button size="sm" variant="secondary" ?loading=${this.busy==="restore"} @click=${()=>{this.command("restore")}}>${a("frames.notice.restore")}</af-button>
+        <af-help topic="help.send.temporary" about=${a("term.temporary")}></af-help>
+      </af-notice>`)}e.schedule_paused&&o.push(r`<af-notice class="schedule-paused" tone="neutral" text=${a("frames.notice.schedulePaused",{time:j(e.schedule_paused.until)})}>
+        ${t.state.isAdmin?r`<af-button size="sm" variant="secondary" ?loading=${this.busy==="resume_schedule"} @click=${()=>{this.command("resume_schedule")}}>${a("frames.notice.resumeSchedule")}</af-button>`:c}
+        <af-help topic="help.schedules.paused"></af-help>
+      </af-notice>`),i?.reported&&e.reported_may_lag&&i.online!==false&&o.push(r`<af-notice tone="neutral" text=${a("frame.mayLag.text")} detail=${this.recheckCost()}>${this.renderRecheck()}<af-help topic="help.frame.mayLag"></af-help></af-notice>`);const l=[...t.dockDeliveries().filter(p=>p.device_id===s.device_id)].sort((p,u)=>Ke(u)-Ke(p)),d=p=>r`<af-ticket flat no-frame .delivery=${p}></af-ticket><af-help text topic=${bt(p.phase,p.error)}></af-help>`,f=l.slice(1);return r`<div class="notices flow" aria-live="polite">${o}${l[0]?d(l[0]):c}${f.length>0?r`<af-disclosure class="more-jobs" heading=${a("frames.moreJobs",{n:f.length})}
+            ><div class="more-jobs-list flow">${G(f,p=>p.id,d)}</div></af-disclosure
+          >`:c}</div>`}renderSource(e){if(!e.status?.reported&&!e.current_url)return a("frame.noImage");const t=Mt(this.basePath,e);return t?r`<a class="inline-link" href=${t} @click=${this.go(t)}>${a("frames.appImage")}</a>`:a("frames.appImage")}renderStage(e,t){const s=this.store.value,i=e.info,o=e.status,l=o?o.online===false?"offline":e.current_url?"idle":"empty":"loading";return r`<div class="stage">
+        <af-frame
+          shadow
+          style=${this.frameWidth?`--frame-w:${this.frameWidth}px`:""}
+          orientation=${Y(i.mounting)}
+          gen=${L(i).gen}
+          size=${L(i).size}
+          color=${L(i).color}
+          src=${e.current_url??""}
+          avg-color=${e.avg_color??""}
+          alt=${t??""}
+          .mat=${this.previewMat??i.mat_percent}
+          state=${l}
+          .arrival=${Ie(s.lastDelivery(i.device_id),e.confirm_stats,this.tick.now)}
+        ></af-frame>
+      <div class="caption">
+        ${t?r`<p class="picture">${t}</p>`:Q(e)&&o?.online!==false?c:r`<p class="source">${this.renderSource(e)}</p>`}
+        ${o?.reported&&e.reported_may_lag?c:o?.reported?.shown_since?r`<div class="meta">${a("frame.showingSince",{time:j(o.reported.shown_since)})}</div>`:o?.reported?r`<div class="meta">${a("phase.shown.label")}</div>`:c}
+        ${s.state.isAdmin?r`<div class="flip">
+              <span>${a("frames.flip.ask")}</span>
+              <af-button class="flip-btn" size="sm" variant="quiet" icon="rotate" ?loading=${this.flipping} aria-label=${a("frames.flip.label",{name:i.name})} @click=${()=>{this.flip()}}
+                >${a("frames.flip")}</af-button
+              >
+            </div>`:c}
+      </div>
+      </div>`}renderControl(e,t){const s=e.info,i=M(s,"upload"),o=M(s,"next_previous");if(!i&&!o&&t.length===0)return c;const l=e.status?.online===false,d=this.album.status==="ready"?Nt(this.album.entries):null,f=!d&&this.album.status==="loading"&&M(s,"album_list")&&!this.store.value.state.appAuthFailed,p=this.store.value.budgetExhausted(),u=[];if(i&&!(Q(e)&&!l)&&u.push(r`<af-button
+        class="pick"
+        variant="primary"
+        icon="library"
+        ?disabled=${p}
+        disabled-reason=${le()}
+        @click=${()=>{this.pickerTemporary=false,this.pickerOpen=true}}
+        >${a(this.width>0&&this.width<ne?"frames.control.pickShort":"frame.pickImage")}</af-button
+      >`),o){const m=l||this.busy!=="";u.push(r`${u.length?r`<span class="sep"></span>`:c}
+        <af-icon-button icon="previous" label=${a("frames.previous")} ?disabled=${m} @click=${()=>{this.command("previous")}}></af-icon-button>
+        ${d?r`<span class="pos" aria-live="polite">${a(this.width<ne?"frames.control.positionShort":"frames.control.position",{n:T(d.n),of:T(d.of)})}</span>`:f?r`<span class="pos pending" aria-hidden="true">${a(this.width<ne?"frames.control.positionShort":"frames.control.position",{n:T(1),of:T(1)})}</span>`:c}
+        <af-icon-button icon="next" label=${a("frames.next")} ?disabled=${m} @click=${()=>{this.command("next")}}></af-icon-button>
+        <af-help topic="help.frame.nextPrevious"></af-help>`)}return t.length&&u.push(r`${u.length?r`<span class="sep"></span>`:c}
+        <af-menu .items=${t} label=${a("action.more")} placement="top-end" @af-select=${m=>{this.onMenu(m.detail.id,e)}}>
+          <af-icon-button slot="trigger" icon="more" label=${a("action.more")}></af-icon-button>
+        </af-menu>`),u.length===0?c:r`<div class="control-dock"><div class="control" role="toolbar" aria-label=${a("frames.control",{name:s.name})}>${u}</div></div>`}renderSections(e,t,s){const i=this.store.value,o=e.info,l=i.state.isAdmin,d=Y(o.mounting),f=L(o),p=i.state.usage.by_device?.[o.device_id],u=e.status,m=`${this.basePath}/activity/${o.device_id}`,g=Q(e),y=g&&this.album.status==="ready"&&this.album.entries.length===0?r`<af-empty class="slots" tier="section" headline=${a("frames.noImage.slots",{max:T(this.album.capacity)})}></af-empty>`:c;return r`
+      <af-frame-shows device-id=${this.deviceId} base-path=${this.basePath} .frameAlbumCount=${this.album.status==="ready"?this.album.entries.length:null} @af-edit=${()=>this.showsOpen=true}></af-frame-shows>
+      ${M(o,"album_list")?r`<section class="sec">
+            <af-frame-album
+              .load=${this.album}
+              orientation=${d}
+              ?gen1=${o.capabilities.upload_joins_rotation==="unsupported"}
+              ?admin=${l}
+              settings-href=${this.basePath}/settings
+              @af-retry=${()=>this.retryAlbum()}
+            ></af-frame-album>
+            ${y}
+          </section>`:c}
+      <section class="sec">
+        <div class="sec-head">
+          <h2 class="section-heading">${a("frames.history")} <af-help topic="help.frame.history" about=${a("frames.history")}></af-help></h2>
+          ${t.length||s?r`<af-button class="more-link" variant="link" href=${m} @click=${this.go(m)}>${a("frames.showAll")}</af-button>`:c}
+        </div>
+        ${t.length?r`<div class="rows">${G(t,b=>b.id,b=>r`<af-activity-row compact .delivery=${b}></af-activity-row>`)}</div>`:r`<af-empty tier="section" headline=${s?a("frames.history.onTicket"):g?a("frames.noImage.history",{frame:o.name}):a("frames.history.empty")}></af-empty>`}
+      </section>
+      <section class="sec physical">
+        <div class="sec-head"><h2 class="section-heading">${a("frames.physical.title")} <af-help topic="help.frame.size" about=${a("frames.physical.title")}></af-help></h2></div>
+        <af-frame-physical
+          .info=${o}
+          ?readonly=${!l}
+          @af-patch=${b=>{this.savePhysical(b.detail)}}
+        ></af-frame-physical>
+      </section>
+      ${l?r`<section class="sec">
+            <div class="sec-head"><h2 class="section-heading">${a("frames.orientation")} <af-help topic="help.frame.orientation" about=${a("frames.orientation")}></af-help></h2></div>
+              <div class="orient-row orient">
+                <af-segmented
+                  label=${a("frames.orientation")}
+                  aria-busy=${String(this.turning)}
+                  .options=${tt()}
+                  value=${d}
+                  @af-change=${b=>{this.setOrientation(b.detail)}}
+                ></af-segmented>
+                <p class="orient-help">${a("frames.orientation.helper")}</p>
+              </div>
+          </section>`:c}
+      <!-- the device data is a section of its own: the disclosure's hairline is its divider -->
+      <af-disclosure class="sec-row data-disclosure" variant="row" heading=${a("frames.data.title")}>
+        <div class="data">
+          <dl>
+            <dt>${a("frames.data.model")}</dt><dd>${o.model}</dd>
+            ${o.generation?r`<dt>${a("frames.data.generation")}</dt><dd>${o.generation}</dd>`:c}
+            ${M(o,"firmware")&&(u?.firmware??o.firmware)?r`<dt>${a("frames.data.firmware")}</dt><dd>${u?.firmware??o.firmware}</dd>`:c}
+            <dt>${a("frames.data.resolution")}</dt><dd>${Et(o.mounting)}</dd>
+            <dt>${a("frames.data.mounting")}</dt><dd>${a("frames.data.mountingValue",{orientation:a(`frames.orientation.${d}`),degrees:o.mounting})}</dd>
+            <dt>${a("frames.size")}</dt><dd>${da(f.size)}${o.size_class_set?"":`, ${a("frames.sizeAssumedShort")}`}</dd>
+            <dt>${a("frames.frame")}</dt><dd>${ca(f.gen,f.color)}</dd>
+            <dt>${a("frames.data.mat")}</dt><dd>${K(o.mat_percent)}</dd>
+            ${typeof p=="number"?r`<dt>${a("frames.data.requests")}</dt><dd>${T(p)}</dd>`:c}
+            <dt>${a("frames.data.id")}</dt>
+            <dd class="id">${o.device_id}
+              <af-icon-button size="sm" icon="copy" label=${a("action.copy")} @click=${async()=>{const b=await Ht(o.device_id);i.toast(b?a("frames.data.copied"):a("activity.copyFailed"),{tone:b?"green":"red"})}}></af-icon-button>
+            </dd>
+          </dl>
+          <af-button class="more-link" variant="link" trailing-icon="external" href="/config/integrations/integration/artframe_studio" @click=${this.go("/config/integrations/integration/artframe_studio")}
+            >${a("frames.data.openHa")}</af-button
+          >
+          <p class="bat-small"><af-help text topic="help.frame.deviceData" about=${a("frames.data.title")}></af-help> <af-help text topic="help.automation.entities">${a("frames.data.entities")}</af-help></p>
+        </div>
+      </af-disclosure>`}render(){const e=this.store.value,t=e.frame(this.deviceId);if(!t)return r`<af-empty headline=${a("frames.missing.title")} text=${a("frames.missing.text")}>
+        <af-button variant="primary" @click=${()=>k(this,"af-navigate",`${this.basePath}/frames`)}>${a("frames.missing.back")}</af-button>
+      </af-empty>`;const s=t.info,i=e.state.isAdmin,o=Re(s.device_id,e.state.places,e.state.rotations),l=e.dockDeliveries().some(F=>F.device_id===s.device_id&&!Ye.has(F.phase)),d=()=>this.settled?this.renderSections(t,Kt(e.state.deliveries,s.device_id,_a),l):c,f=this.album.status==="ready"?this.album.entries.find(F=>F.on_frame)?.title:null,p=t.current_title??(M(s,"gallery_titles")?f:null)??null,u=qt(s,i,e.state.appAuthFailed),m=this.deleteOpen?this.oldestOnFrame():void 0,g=[];M(s,"upload")&&g.push({id:"temporary",label:a("frames.menu.temporary"),icon:"timer"}),o&&g.push({id:"rotation",label:o.enabled?a("frames.menu.pause"):a("frames.menu.resume"),icon:o.enabled?"pause":"play"}),Me(e.state.deliveries,s.device_id)&&g.push({id:"crop",label:a("frames.menu.crop"),icon:"edit"}),t.current_url&&g.push({id:"download",label:a("frames.menu.download"),icon:"download"}),i&&g.push({id:"shows",label:a("shows.menu"),icon:"schedules"}),i&&g.push({id:"settings",label:a("frames.menu.settings"),icon:"settings"}),u.available&&g.push({id:"delete",label:a("frames.menu.delete"),icon:"trash",destructive:true}),g.length&&g.push({id:"help",label:a("frames.menu.help"),icon:"question"});const y=this.width>=ye,b=this.renderSwitcher(),O=this.size.value==="narrow",q=O&&b===c?c:r`<div class="nav-row">${O?c:this.renderBack()}${b}</div>`,C=y?r`<div class="detail wide surround ${this.holding?"holding":""}">
+          <section class="stage-col">
+            <div class="nav-row">${this.renderBack()}</div>
+            ${this.renderStage(t,p)}
+            ${this.renderControl(t,g)}
+          </section>
+          <section class="side">
+            <div class="nav-row">${this.renderSwitcher()}</div>
+            ${this.renderDev(t)}
+            ${this.renderNever(t)}
+            ${this.renderNotices(t)}
+            ${this.renderBattery(t)}
+            ${d()}
+          </section>
+        </div>`:r`<div class="detail one ${this.holding?"holding":""}">
+          <div class="top surround">
+            ${q}
+            ${this.renderDev(t)}
+            ${this.renderStage(t,p)}
+            ${this.renderHangs(t.info)}
+          </div>
+          ${this.renderNever(t)}
+          ${this.renderNotices(t)}
+          ${this.renderBattery(t)}
+          ${this.renderControl(t,g)}
+          <div class="body">${d()}</div>
+        </div>`;return r`${C}
+      ${i?r`<af-shows-editor
+            device-id=${this.deviceId}
+            base-path=${this.basePath}
+            .frameAlbumCount=${this.album.status==="ready"?this.album.entries.length:null}
+            ?open=${this.showsOpen}
+            @af-close=${()=>this.showsOpen=false}
+            @af-navigate=${()=>this.showsOpen=false}
+          ></af-shows-editor>`:c}
+      <af-frame-picker device-id=${this.deviceId} ?open=${this.pickerOpen} ?temporary=${this.pickerTemporary} @af-close=${()=>this.pickerOpen=false}></af-frame-picker>
+      ${i?r`<af-frame-settings
+            device-id=${this.deviceId}
+            ?open=${this.settingsOpen}
+            @af-close=${()=>{this.settingsOpen=false,this.previewMat=null}}
+            @af-preview=${F=>this.previewMat=F.detail?.mat??null}
+          ></af-frame-settings>`:c}
+      <af-confirm
+        ?open=${this.deleteOpen}
+        ?busy=${this.deleting}
+        heading=${a("frames.delete.title",{frame:s.name})}
+        text=${a("frames.delete.text")}
+        confirm-label=${a("frames.delete.confirm")}
+        @af-cancel=${()=>this.deleteOpen=false}
+        @af-confirm=${()=>{this.confirmDelete()}}
+      >
+        <af-help text topic="help.frame.deleteOldest"></af-help>
+        ${m?r`<div class="doomed">
+              <af-image src=${m.proxied_thumb_url} alt="" eager></af-image>
+              <div class="doomed-text">
+                <div class="doomed-title">${m.title??a("common.untitled")}</div>
+                <div class="doomed-saved"><af-icon name="check" size="16"></af-icon>${a("frames.delete.saved")}</div>
+              </div>
+            </div>`:c}
+      </af-confirm>
+    `}};h([w({attribute:"device-id"})],x.prototype,"deviceId",void 0);h([w({attribute:"base-path"})],x.prototype,"basePath",void 0);h([v()],x.prototype,"album",void 0);h([v()],x.prototype,"battery",void 0);h([v()],x.prototype,"batteryAt",void 0);h([v()],x.prototype,"holding",void 0);h([v()],x.prototype,"pickerOpen",void 0);h([v()],x.prototype,"showsOpen",void 0);h([w({attribute:false})],x.prototype,"route",void 0);h([v()],x.prototype,"pickerTemporary",void 0);h([v()],x.prototype,"settingsOpen",void 0);h([v()],x.prototype,"deleteOpen",void 0);h([v()],x.prototype,"deleting",void 0);h([v()],x.prototype,"busy",void 0);h([v()],x.prototype,"previewMat",void 0);h([v()],x.prototype,"turning",void 0);h([v()],x.prototype,"settled",void 0);h([v()],x.prototype,"flipping",void 0);h([v()],x.prototype,"width",void 0);h([v()],x.prototype,"frameWidth",void 0);x=h([D("af-frame-detail")],x);var ee=class extends z{constructor(...e){super(...e),this.rows=[],this.now=0,this.basePath="",this.pos=t=>`--_x:${X(t).toFixed(4)}`}static{this.styles=[P,me,R`:host{display: block;min-width: 0;container-type: inline-size;}section{margin-top: var(--af-space-10);}.head{display: flex;flex-wrap: wrap;align-items: baseline;justify-content: space-between;gap: var(--af-space-1) var(--af-space-6);margin: 0 0 var(--af-space-3);padding-bottom: var(--af-space-2);border-bottom: var(--af-border);}h2{margin: 0;font: var(--af-type-section);}.legend{display: flex;flex-wrap: wrap;gap: var(--af-space-1) var(--af-space-4);margin: 0;font: var(--af-type-caption);color: var(--af-text-2);}.legend span{display: inline-flex;align-items: center;gap: var(--af-space-2);}.legend i{display: inline-block;width: var(--af-space-6);border-top: var(--af-space-1) solid var(--af-text);}.legend i.dot{border-top: var(--af-rule-w) dotted var(--af-text-2);}.legend i.tk, .legend i.cm{width: 0;height: var(--af-space-3);border-top: 0;border-left: var(--af-rule-w) solid var(--af-text);}.legend i.cm{border-left-color: var(--af-text-2);}.summary{display: flex;align-items: baseline;gap: var(--af-space-2);max-width: var(--af-measure);margin: 0 0 var(--af-space-4);font: var(--af-type-body);text-wrap: pretty;}.sq.soon{--swatch: var(--af-warning);outline: var(--af-line-w) solid var(--af-warning-edge);align-self: center;}.row{display: grid;grid-template-columns: minmax(0, 1fr) var(--af-space-16) minmax(0, 2fr);grid-template-areas: "name pct track" ". . cap";align-items: center;gap: var(--af-space-1) var(--af-space-4);padding: var(--af-space-1) 0;}.row.bare{grid-template-columns: minmax(0, 1fr) auto;grid-template-areas: "name pct" "cap cap";}@container (width < 600px){.row{grid-template-columns: minmax(0, 1fr) auto;grid-template-areas: "name pct" "track track" "cap cap";}}.nm{grid-area: name;display: flex;flex-direction: column;min-width: 0;overflow-wrap: anywhere;}.nm b{font: var(--af-type-ui-strong);}.nm span{font: var(--af-type-meta);color: var(--af-text-3);}.pc{grid-area: pct;display: inline-flex;align-items: center;gap: var(--af-space-1);font: var(--af-type-ui-strong);font-variant-numeric: tabular-nums;}.pc.warn{color: var(--af-warning-text);}.pc.low{color: var(--af-danger-text);}.cap{grid-area: cap;margin: 0;font: var(--af-type-meta);color: var(--af-text-2);text-wrap: pretty;}.cap.soon{color: var(--af-warning-text);}.cap .sq{--swatch: var(--af-warning);outline: var(--af-line-w) solid var(--af-warning-edge);margin-right: var(--af-space-1);vertical-align: baseline;}.track{grid-area: track;position: relative;height: var(--af-space-6);min-width: 0;}.track > *{position: absolute;left: calc(var(--_x, 0) * 100%);}.base{left: 0;right: 0;top: 50%;border-top: var(--af-border);}.gl{top: 0;bottom: 0;border-left: var(--af-border);}.solid{left: 0;top: calc(50% - var(--af-space-0));width: calc(var(--_x) * 100%);height: var(--af-space-1);background: var(--af-text);}.solid.held{background: var(--af-text-3);}.range{top: 50%;width: calc(var(--_w) * 100%);border-top: var(--af-rule-w) dotted var(--af-text-2);}.tick{top: calc(50% - var(--af-space-2));height: var(--af-space-4);border-left: var(--af-rule-w) solid var(--af-text);}.capmark{top: calc(50% - var(--af-space-2));height: var(--af-space-4);border-left: var(--af-rule-w) solid var(--af-text-2);}.today{left: 0;top: 0;bottom: 0;border-left: var(--af-rule-w) solid var(--af-text);}.ring{left: 0;top: calc(50% - var(--af-mark-lg) / 2);width: var(--af-mark-lg);height: var(--af-mark-lg);border: var(--af-rule-w) solid var(--af-line-strong);border-radius: var(--af-radius-round);}.rows{margin-inline: calc(-1 * var(--af-row-inset));}.axis{display: grid;grid-template-columns: minmax(0, 1fr) var(--af-space-16) minmax(0, 2fr);gap: var(--af-space-4);}.axis .track{grid-column: 3;height: var(--af-space-5);}@container (width < 600px){.axis{grid-template-columns: minmax(0, 1fr);}.axis .track{grid-column: 1;}}.ax{top: 0;translate: -50% 0;font: var(--af-type-tick);color: var(--af-text-3);white-space: nowrap;}.ax.first{translate: 0 0;}.ax.end{translate: -100% 0;}@container (width < 600px){.ax.minor{display: none;}}`]}renderTrack(e){const t=e.runtime,s=Te.slice(1).map(d=>r`<span class="gl" style=${this.pos(d.days)}></span>`);let i;const o=Ot(e.gen),l=t.low;if(t.status==="estimate"&&!t.capped&&l!==null&&t.high!==null){const d=(X(t.high)-X(l)).toFixed(4);i=r`<span class="solid" style=${this.pos(l)}></span
+        ><span class="range" style="${this.pos(l)};--_w:${d}"></span><span class="tick" style=${this.pos(t.days??l)}></span><span class="today"></span>`}else if(l!==null&&o!==null&&(t.status==="estimate"||t.status==="lower_bound"||t.status==="stale")){const d=l<o?(X(o)-X(l)).toFixed(4):null;i=r`<span class="solid ${t.status==="stale"?"held":""}" style=${this.pos(l)}></span>
+        ${d?r`<span class="range" style="${this.pos(l)};--_w:${d}"></span>`:c}<span class="capmark" style=${this.pos(o)}></span><span class="today"></span>`}else l!==null&&(t.status==="estimate"||t.status==="lower_bound"||t.status==="stale")?i=r`<span class="solid ${t.status==="stale"?"held":""}" style=${this.pos(l)}></span><span class="today"></span>`:i=r`<span class="ring"></span>`;return r`<div class="track" aria-hidden="true"><span class="base"></span>${s}${i}</div>`}renderAxis(){const e=Te.filter(t=>t.label!==null);return r`<af-list-item static density="compact" aria-hidden="true"><div class="axis">
+      <div class="track">
+        ${e.map((t,s)=>{const i=["ax",s===0?"first":"",s===e.length-1?"end":"",[7,91.3,365].includes(t.days)?"minor":""].join(" ");return r`<span class=${i} style=${this.pos(t.days)}>${a(`frames.bat.${t.label}`)}</span>`})}
+      </div>
+    </div></af-list-item>`}renderRow(e,t=true,s=true){const i=e.runtime,o=Ce(i,e.gen,this.now),l=fe(i),d=e.level===null?"ok":J(e.level),f=`${this.basePath}/frames/${encodeURIComponent(e.deviceId)}`;return r`<af-list-item href=${f} aria-label=${St(e.name,e.level,Ze(i,e.gen,this.now))} @click=${p=>ae(p,this,f)}>
+      <div class="row ${t?"":"bare"}">
+        <span class="nm"><b>${e.name}</b></span>
+        ${e.level===null?c:r`<span class="pc ${d==="ok"?"":d}"><af-icon name=${ke(e.level)} size="16"></af-icon>${K(e.level)}</span>`}
+        ${t?this.renderTrack(e):c}
+        ${s?r`<p class="cap ${l?"soon":""}">${l?r`<i class="sq"></i>${a("frames.bat.soon")} `:c}${o}</p>`:c}
+      </div>
+    </af-list-item>`}render(){if(this.rows.length===0)return c;const e=[...this.rows].sort((l,d)=>Fe(l.runtime)-Fe(d.runtime)),t=e[0]!==void 0&&fe(e[0].runtime),s=e.some(l=>l.runtime.low!==null&&["estimate","lower_bound","stale"].includes(l.runtime.status)),i=new Set(e.map(l=>Ce(l.runtime,l.gen,this.now))),o=!s&&e.length>1&&i.size===1?[...i][0]??null:null;return r`<section aria-labelledby="akkus">
+      <div class="head">
+        <h2 id="akkus">${a("frames.bat.title")} <af-help topic="help.battery" about=${a("frames.bat.title")}></af-help></h2>
+        ${s?r`<p class="legend">
+          <span><i></i>${a("frames.bat.legSolid")}</span><span><i class="dot"></i>${a("frames.bat.legRange")}</span
+          ><span><i class="tk"></i>${a("frames.bat.legTick")}</span><span><i class="cm"></i>${a("frames.bat.legCap")}</span>
+        </p>`:c}
+      </div>
+      <p class="summary">${t?r`<i class="sq soon"></i>`:c}<span>${o??Ft(this.rows,this.now)}</span></p>
+      <div class="rows">${s?this.renderAxis():c}${e.map(l=>this.renderRow(l,s,o===null))}</div>
+    </section>`}};h([w({attribute:false})],ee.prototype,"rows",void 0);h([w({type:Number})],ee.prototype,"now",void 0);h([w({attribute:"base-path"})],ee.prototype,"basePath",void 0);ee=h([D("af-battery-overview")],ee);var Oa=R`:host{display: block;min-width: 0;}:host([layout="side"]){position: sticky;top: var(--af-space-6);}.panel{display: flex;flex-direction: column;min-height: 0;background: var(--af-surface-raised);border: var(--af-border);border-radius: var(--af-radius-md);}:host([layout="side"]) .panel{max-height: max(var(--af-popover-max), var(--_avail, var(--af-stage-min-h)));}.panel[data-drop="over"]{outline: var(--af-border-drop);outline-offset: calc(-1 * var(--af-rule-w));}.head{display: grid;grid-template-columns: minmax(0, 1fr);gap: var(--af-space-1);padding: var(--af-card-pad) var(--af-card-pad) 0;}.title-row{display: flex;align-items: center;gap: var(--af-space-3);min-height: var(--af-control-h-sm);}h2{flex: 1;min-width: 0;margin: 0;font: var(--af-type-section);}.hint{margin: 0;font: var(--af-type-meta);color: var(--af-text-2);text-wrap: pretty;}.hint.warning{color: var(--af-warning-text);}.tools{display: flex;align-items: center;min-height: var(--af-field-h);margin-top: var(--af-space-2);}.tools > *{flex: 1;min-width: 0;}.body{flex: 1 1 auto;min-height: 0;overflow-y: auto;overscroll-behavior: contain;padding: var(--af-space-4) var(--af-card-pad) var(--af-card-pad);scrollbar-width: thin;}.grid{display: grid;grid-template-columns: repeat(auto-fill, minmax(var(--af-frame-mini), 1fr));gap: var(--af-space-4) var(--af-space-3);align-items: start;}:host([layout="strip"]) .body{overflow: auto hidden;scroll-snap-type: x proximity;scroll-padding-inline: var(--af-card-pad);}:host([layout="strip"]) .grid{grid-template-columns: none;grid-auto-flow: column;grid-auto-columns: var(--af-frame-mini);}:host([layout="strip"]) .cell{scroll-snap-align: start;}.cell{position: relative;min-width: 0;--_ratio: 1 / 1;}.tile{cursor: grab;touch-action: manipulation;user-select: none;-webkit-user-select: none;-webkit-touch-callout: none;}.tile[disabled]{cursor: not-allowed;}.line{display: block;overflow: hidden;white-space: nowrap;text-overflow: ellipsis;font: var(--af-type-meta);color: var(--af-text-3);}.line.titled{font: var(--af-type-ui-strong);color: var(--af-text);}.on{position: absolute;inset: 0 0 auto;aspect-ratio: var(--_ratio);display: flex;align-items: flex-end;padding: var(--af-space-1);pointer-events: none;}.mark{display: inline-flex;align-items: center;gap: var(--af-space-1);height: var(--af-chip-height);max-width: 100%;padding: 0 calc(var(--af-space-1) + var(--af-space-0));border-radius: var(--af-radius-xs);background: var(--af-on-image-scrim);color: var(--af-on-image);font: var(--af-type-caption);line-height: var(--af-chip-height);white-space: nowrap;overflow: hidden;text-overflow: ellipsis;}.mark af-frame{flex: none;}.sk{display: grid;gap: var(--af-space-2);}.sk af-skeleton:first-child{--af-skeleton-ratio: var(--_ratio);--af-skeleton-h: auto;}.sentinel{width: var(--af-line-w);height: var(--af-line-w);}.state{padding: var(--af-space-4) var(--af-card-pad) var(--af-card-pad);}.state af-inline-error{flex-direction: column;align-items: flex-start;}.upload{margin-top: var(--af-space-3);}`,it="recent",Fa=864e5;function Ta(n){const e=new Set(n.map(jt));return e.size!==1?{css:"1 / 1",value:1}:e.has("landscape")?{css:"4 / 3",value:4/3}:{css:"3 / 4",value:.75}}function Ca(n,e,t=ce()){const s=new Date(n),i=f=>new Date(f.getFullYear(),f.getMonth(),f.getDate()).getTime(),o=Math.round((i(new Date(e))-i(s))/Fa);if(o<=0)return a("frames.tray.addedToday");if(o===1)return a("frames.tray.addedYesterday");const l=s.getFullYear()===new Date(e).getFullYear(),d=new Intl.DateTimeFormat(t==="de"?"de-DE":"en-GB",{day:"numeric",month:"short",...l?{}:{year:"numeric"}}).format(s);return a("frames.tray.addedOn",{date:d})}function Ra(n,e,t,s){if(n.title?.trim())return{text:n.title.trim(),titled:true};const i=e.find(o=>n.albums.includes(o.id));if(i)return{text:a("frames.tray.inAlbum",{album:i.name}),titled:false};for(const o of n.origins??[]){const l=t(o.device_id);if(l)return{text:a("frames.tray.fromFrame",{frame:l}),titled:false}}return{text:Ca(n.created_at,s),titled:false}}function Ma(n,e){return e.filter(t=>t.current_image_id===n.id)}var Ea=16;function Da(n){const e=L(n.info),t=je(e);return r`<af-frame
+    aria-hidden="true"
+    gen=${e.gen}
+    size=${e.size}
+    color=${e.color}
+    orientation=${e.orientation}
+    .scale=${Ea/Math.max(t.w,t.h)}
+    .sweep=${false}
+  ></af-frame>`}function Pa(n){const{image:e,store:t}=n,s=Ra(e,t.state.albums,d=>t.frame(d)?t.frameName(d):null,n.now),i=Ma(e,t.state.frames),o=i.map(d=>t.frameName(d.info.device_id)),l=[s.titled?s.text:a("frames.tray.picture",{line:s.text}),o.length?a("frames.tray.onFrames",{list:o.join(", ")}):""].filter(Boolean).join(", ");return r`<div class="cell" data-id=${e.id}>
+    <af-thumb
+      class="tile"
+      pressed
+      ?selected=${n.armed}
+      ?disabled=${n.budget}
+      ratio=${n.ratio.css}
+      .image=${e}
+      label=${a("frames.tray.send",{title:l})}
+      @pointerdown=${n.onDown}
+      @click=${n.onArm}
+      @keydown=${{handleEvent:n.onKey,capture:true}}
+      @dragstart=${d=>d.preventDefault()}
+    >
+      <span slot="caption" class="line ${s.titled?"titled":""}" data-title=${s.text}>${s.text}</span>
+    </af-thumb>
+    ${i.length?r`<span class="on" aria-hidden="true"><span class="mark">${Da(i[0])}${o.length>1?`${o[0]} +${o.length-1}`:o[0]}</span></span>`:c}
+  </div>`}function za(n,e,t,s){return r`${n?r`<af-button class="upload" variant="secondary" size="sm" icon="upload" ?loading=${e} loading-label=${a("picker.uploading")} @click=${t}
+            >${a("frames.tray.empty.action")}</af-button
+          >`:c}
+    <input
+      type="file"
+      multiple
+      hidden
+      accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+      @change=${i=>{const o=i.target;s([...o.files??[]]),o.value=""}}
+    />`}function qa(n,e){return r`<div class="body" aria-busy="true">
+    <div class="grid" style="--_ratio:${n}">
+      ${Array.from({length:e},()=>r`<div class="cell sk" aria-hidden="true"><af-skeleton></af-skeleton><af-skeleton line></af-skeleton></div>`)}
+    </div>
+  </div>`}function La(n){return r`<div class="state">
+    <af-inline-error headline=${a("frames.tray.failed.title")} message=${a("frames.tray.failed.text")} retry-label=${a("frames.tray.failed.action")} @af-retry=${n}></af-inline-error>
+  </div>`}function Na(n,e,t){return r`<lib-send ?open=${!!n} .images=${n?[n]:[]} .preselect=${[]} @lib-close=${e} @lib-sent=${e} @lib-schedule=${t}></lib-send>`}function Ba(n,e,t,s){const i=e==="recent"?t:n.library({view:"all"})?.total??null,o=[{id:it,label:a("frames.tray.recent"),...i!=null?{count:i}:{}},...n.state.albums.map(l=>({id:l.id,label:l.name,count:l.image_ids.length}))];return r`<af-filter-register label=${a("frames.picker.albums")} hide-legend .options=${o} value=${e} @af-change=${l=>s(l.detail)}></af-filter-register>`}var A=class extends z{constructor(...e){super(...e),this.layout="side",this.armedId="",this.basePath="",this.album=it,this.query="",this.searchOpen=false,this.uploading=false,this.fileOver=false,this.sendFor=null,this.sendLoaded=false,this.store=new W(this),this.searchTimer=0,this.lastKey="",this.scroller=null,this.frame=0,this.onPageScroll=()=>{cancelAnimationFrame(this.frame),this.frame=requestAnimationFrame(()=>this.measure())},this.onKeydown=t=>{t.key!=="Escape"||!this.searchOpen||(t.preventDefault(),t.stopPropagation(),this.closeSearch(true))},this.openSearch=async()=>{this.searchOpen=true,await this.updateComplete,this.field?.focus()},this.onTileKey=(t,s)=>{if(t.key!=="Enter"||t.repeat||t.altKey||t.ctrlKey||t.metaKey||(t.preventDefault(),t.stopImmediatePropagation(),this.store.value.budgetExhausted()))return;const{direct:i}=Yt(this.store.value.state.frames);if(i){k(this,"tray-send",{image:s,deviceId:i.info.device_id});return}this.store.value.state.frames.length&&(this.sendFor=s,this.sendLoaded||import("./lib-send-PHweMxjd.js").then(()=>this.sendLoaded=true))},this.onFileOver=t=>{this.store.value.state.isAdmin&&[...t.dataTransfer?.types??[]].includes("Files")&&(t.preventDefault(),this.fileOver=true)},this.onFileLeave=t=>{const s=t.currentTarget,i=s.getBoundingClientRect();t.clientX>i.left&&t.clientX<i.right&&t.clientY>i.top&&t.clientY<i.bottom||s.contains(t.relatedTarget)||(this.fileOver=false)},this.onFileDrop=t=>{this.fileOver=false,this.store.value.state.isAdmin&&[...t.dataTransfer?.types??[]].includes("Files")&&(t.preventDefault(),this.uploadFiles([...t.dataTransfer?.files??[]]))}}static{this.styles=[P,Oa]}get libraryQuery(){return{view:"all",album:this.album==="recent"?null:this.album,query:this.query}}connectedCallback(){super.connectedCallback(),this.addEventListener("keydown",this.onKeydown)}disconnectedCallback(){super.disconnectedCallback(),this.removeEventListener("keydown",this.onKeydown),this.observer?.disconnect(),this.sizeObserver?.disconnect(),this.scroller?.removeEventListener("scroll",this.onPageScroll),this.scroller=null,cancelAnimationFrame(this.frame),window.clearTimeout(this.searchTimer),this.drag?.abort()}firstUpdated(){this.scroller=_e(this),this.scroller?.addEventListener("scroll",this.onPageScroll,{passive:true}),typeof ResizeObserver=="function"&&(this.sizeObserver=new ResizeObserver(this.onPageScroll),this.scroller&&this.sizeObserver.observe(this.scroller),this.sizeObserver.observe(this)),this.measure()}updated(e){super.updated(e);const t=JSON.stringify(this.libraryQuery);t!==this.lastKey&&(this.lastKey=t,this.store.value.loadLibrary(this.libraryQuery)),this.observer?.disconnect();const s=this.sentinel;s&&typeof IntersectionObserver=="function"&&(this.observer=new IntersectionObserver(i=>{const o=this.store.value.library(this.libraryQuery);i.some(l=>l.isIntersecting)&&o&&!o.done&&!o.loading&&this.store.value.loadLibrary(this.libraryQuery,true)}),this.observer.observe(s)),e.has("layout")&&this.measure()}measure(){const e=this.scroller;if(this.layout!=="side"||!e)return;const t=getComputedStyle(this),s=parseFloat(t.top)||0,i=e.getBoundingClientRect(),o=parseFloat(getComputedStyle(e).paddingBottom)||0,l=Math.max(this.getBoundingClientRect().top,i.top+s),d=this.parentElement?.getBoundingClientRect().bottom??Number.POSITIVE_INFINITY,f=Math.round(Math.min(i.bottom-o-s,d)-l);f>0&&this.style.setProperty("--_avail",`${f}px`)}closeSearch(e=false){window.clearTimeout(this.searchTimer),this.query="",this.searchOpen&&(this.searchOpen=false,e&&this.updateComplete.then(()=>this.searchToggle?.shadowRoot?.querySelector("button")?.focus()))}onTileDown(e,t,s){if(e.button!==0||this.store.value.budgetExhausted())return;const i=e.currentTarget;this.drag=ht({host:this.dragHost??this.renderRoot,down:e,picture:pt(t,s),source:()=>i.isConnected?ct(i):null,hit:(o,l)=>this.dropAt?.(o,l)??null,scrollers:()=>[this.scroller],onStart:()=>{k(this,"tray-arm",null),i.toggleAttribute("dragging",true)},onMove:(o,l,d)=>k(this,"tray-over",d?.id??""),onDrop:(o,l,d)=>{k(this,"tray-send",{image:t,deviceId:d.id})},onEnd:()=>{i.toggleAttribute("dragging",false),k(this,"tray-over",""),this.drag=void 0}})}async uploadFiles(e){if(!Ut(e).length||this.uploading)return;this.uploading=true;const t=this.store.value,s=await Wt(t,e,this.album==="recent"?null:this.album);this.uploading=false,s.length&&(t.invalidateLibrary(this.libraryQuery),this.lastKey="",this.requestUpdate())}renderTools(e){const t=this.store.value;return this.searchOpen?r`<af-field
+        variant="search"
+        label=${a("frames.picker.search")}
+        placeholder=${a("frames.picker.search")}
+        .value=${this.query}
+        @af-input=${s=>{window.clearTimeout(this.searchTimer),this.searchTimer=window.setTimeout(()=>this.query=s.detail,220)}}
+      ></af-field>`:Ba(t,this.album,e,s=>{this.album=s,k(this,"tray-arm",null)})}renderBody(e,t,s){const i=this.store.value,o=i.library(this.libraryQuery);if(!o||o.loading&&e.length===0)return qa(t.css,this.layout==="side"?12:6);if(o.error&&e.length===0)return La(()=>{i.invalidateLibrary(this.libraryQuery),this.lastKey="",this.requestUpdate()});if(e.length===0)return this.query?r`<div class="state">
+          <af-empty tier="section" headline=${a("frames.tray.noMatch",{query:this.query})}></af-empty>
+          <af-button class="upload" size="sm" icon="close" @click=${()=>this.closeSearch(true)}>${a("frames.tray.clearSearch")}</af-button>
+        </div>`:r`<div class="state">
+        <af-empty tier="section" headline=${this.album==="recent"?a("frames.tray.emptyText"):a("frames.tray.emptyAlbum")}></af-empty>
+        ${za(i.state.isAdmin,this.uploading,()=>this.fileInput?.click(),d=>{this.uploadFiles(d)})}
+      </div>`;const l=Date.now();return r`<div class="body">
+      <div class="grid" role="group" aria-label=${a("nav.library")} style="--_ratio:${t.css}">
+        ${G(e,d=>d.id,d=>Pa({image:d,ratio:t,budget:s,now:l,store:i,armed:this.armedId===d.id,onDown:f=>this.onTileDown(f,d,t.value),onKey:f=>this.onTileKey(f,d),onArm:()=>k(this,"tray-arm",this.armedId===d.id?null:d)}))}
+        ${o.done?c:r`<div class="sentinel" aria-hidden="true"></div>`}
+      </div>
+    </div>`}renderSend(){if(!this.sendLoaded)return c;const e=this.sendFor;return Na(e,()=>this.sendFor=null,()=>{this.sendFor=null,k(this,"af-navigate",`${this.basePath}/schedules`)})}render(){const e=this.store.value,t=e.library(this.libraryQuery),s=t?.images??[],i=e.budgetExhausted(),o=Ta(e.state.frames),l=`${this.basePath}/library`,d=this.album==="recent"&&!this.query&&!!t&&!t.loading&&!t.error&&s.length===0,f=i?le():a("frames.tray.hint");return r`<section class="panel" aria-label=${a("nav.library")} data-drop=${this.fileOver?"over":""} @dragover=${this.onFileOver} @dragleave=${this.onFileLeave} @drop=${this.onFileDrop}>
+      <header class="head">
+        <div class="title-row">
+          <h2>${a("nav.library")}</h2>
+          ${d?c:r`<af-button class="more" variant="link" href=${l} @click=${p=>ae(p,this,l)}>${a("frames.showAll")}</af-button>
+                  <af-icon-button
+                    class="search-toggle"
+                    size="sm"
+                    icon=${this.searchOpen?"close":"search"}
+                    label=${this.searchOpen?a("action.close"):a("frames.tray.searchOpen")}
+                    @click=${()=>this.searchOpen?this.closeSearch(true):void this.openSearch()}
+                  ></af-icon-button>`}
+        </div>
+        ${d&&!i?c:r`<p class="hint ${i?"warning":""}">${f}</p>`}
+        ${d?c:r`<div class="tools">${this.renderTools(t?.total??null)}</div>`}
+      </header>
+      ${this.renderBody(s,o,i)} ${this.renderSend()}
+    </section>`}};h([w({reflect:true})],A.prototype,"layout",void 0);h([w({attribute:"armed-id"})],A.prototype,"armedId",void 0);h([w({attribute:false})],A.prototype,"dropAt",void 0);h([w({attribute:false})],A.prototype,"dragHost",void 0);h([w({attribute:"base-path"})],A.prototype,"basePath",void 0);h([v()],A.prototype,"album",void 0);h([v()],A.prototype,"query",void 0);h([v()],A.prototype,"searchOpen",void 0);h([v()],A.prototype,"uploading",void 0);h([v()],A.prototype,"fileOver",void 0);h([v()],A.prototype,"sendFor",void 0);h([v()],A.prototype,"sendLoaded",void 0);h([te(".sentinel")],A.prototype,"sentinel",void 0);h([te("af-field")],A.prototype,"field",void 0);h([te(".search-toggle")],A.prototype,"searchToggle",void 0);h([te("input[type=file]")],A.prototype,"fileInput",void 0);A=h([D("af-frames-tray")],A);var S=class extends z{constructor(...e){super(...e),this.basePath="",this.pickFor="",this.pickOpen=false,this.reloading=false,this.searching=false,this.narrow=false,this.wide=false,this.side=false,this.armed=null,this.dropOn="",this.store=new W(this),this.rects=new Map,this.rectsWidth=0,this.order="",this.battery=new Map,this.batteryAt=0,this.batteryKey="",this.onKey=t=>{t.key==="Escape"&&(this.armed||this.trayEl?.drag)&&(this.armed=null,this.endDrag())}}static{this.styles=[P,me,mt,R`:host{display: block;min-width: 0;}.page{display: flex;flex-direction: column;min-height: var(--_fill, 0px);}.assumed{margin: var(--af-space-2) 0 0;max-width: var(--af-measure);font: var(--af-type-meta);color: var(--af-text-2);text-wrap: pretty;}.col{padding-inline: var(--fr-inline);}.wall{overflow-x: clip;flex: 1 0 auto;display: flex;flex-direction: column;padding: var(--af-page-top) 0 var(--af-page-end);}:host([narrow]) .wall{padding: var(--af-space-4) 0 var(--af-page-end);}.head af-page-header{margin-bottom: 0;}.head-action{margin-top: var(--af-space-3);}.board{display: grid;grid-template-columns: minmax(0, 1fr);gap: 0 var(--af-space-12);align-items: start;padding-top: var(--af-space-6);}:host([side]) .board.with-tray{grid-template-columns: minmax(0, 1fr) clamp(var(--af-popover-max), 30%, var(--af-side-sheet));grid-template-rows: auto 1fr;column-gap: var(--af-space-10);}:host([side]) .board.with-tray > af-frames-tray{grid-column: 2;grid-row: 1 / span 2;}:host([side]) .board.with-tray > af-battery-overview{grid-column: 1;grid-row: 2;}af-frames-tray[layout="strip"]{margin-top: var(--af-space-10);}.armed .board{padding-bottom: var(--af-space-16);}:host([narrow]) .board{padding-top: var(--af-space-2);}.house{min-width: 0;}.floors{display: flex;flex-wrap: wrap;align-items: flex-start;gap: var(--af-space-10) var(--af-space-12);min-width: 0;}:host([narrow]) .floors{flex-direction: column;flex-wrap: nowrap;gap: var(--af-space-6);}.floor{flex: 1 1 auto;min-width: 0;}:host([narrow]) .floor{width: 100%;}.floor-head{display: flex;align-items: baseline;gap: var(--af-space-2);margin: 0 0 var(--af-space-3);padding-bottom: var(--af-space-2);border-bottom: var(--af-border);font: var(--af-type-section);}.count{font: var(--af-type-meta);color: var(--af-text-3);}.rooms{display: grid;grid-template-columns: repeat(auto-fill, minmax(var(--af-popover-max), 1fr));gap: var(--af-space-4) var(--af-space-10);}:host([narrow]) .rooms{grid-template-columns: minmax(0, 1fr);gap: var(--af-space-2);}.room{min-width: 0;}.room-head{display: flex;align-items: center;gap: var(--af-space-2);margin: 0;padding: var(--af-space-2) 0;font: var(--af-type-sub);color: var(--af-text);}.room-mark{flex: none;width: calc(var(--af-space-6) + var(--af-space-1));height: calc(var(--af-space-6) + var(--af-space-1));border-radius: var(--af-radius-sm);box-shadow: var(--af-ring-hairline);object-fit: cover;color: var(--af-text-2);}ha-icon.room-mark{--mdc-icon-size: var(--af-icon-size);display: inline-flex;align-items: center;justify-content: center;box-shadow: none;}.room-fact{margin: 0 0 var(--af-space-1);font: var(--af-type-meta);color: var(--af-text-3);}.items{display: grid;grid-template-columns: minmax(0, 1fr);}.note{display: grid;grid-template-columns: auto minmax(0, 1fr);gap: var(--af-space-1) var(--af-space-3);max-width: var(--af-measure);margin-top: var(--af-space-6);padding-top: var(--af-space-4);border-top: var(--af-border);color: var(--af-text-2);}.note af-icon{grid-row: span 2;margin-top: var(--af-space-0);}.note strong{font: var(--af-type-ui-strong);color: var(--af-text);}.note span{font: var(--af-type-ui);}.col.fill{flex: 1;display: flex;flex-direction: column;}.col.fill af-empty{flex: 1;}.armbar{position: sticky;bottom: calc(var(--af-space-4) + var(--af-safe-bottom));z-index: var(--af-z-selection-bar);display: flex;align-items: center;gap: var(--af-space-3);width: min(var(--af-measure), calc(100% - 2 * var(--af-gutter)));margin: calc(-1 * (var(--af-control-h-lg) + var(--af-space-4) * 2)) auto var(--af-space-4);padding: var(--af-space-2) var(--af-space-2) var(--af-space-2) var(--af-space-3);background: var(--af-surface-raised);border-radius: var(--af-radius-md);box-shadow: var(--af-shadow-float);font: var(--af-type-ui);animation: rise var(--af-dur-base) var(--af-ease-out);}.armbar af-image{flex: none;width: var(--af-thumb-xs);height: var(--af-thumb-sm);border-radius: var(--af-radius-xs);}.armbar span{flex: 1;min-width: 0;text-wrap: pretty;}@keyframes rise{from{opacity: 0;transform: translateY(var(--af-shift-under));}}@media (prefers-reduced-motion: reduce){.armbar{animation: none;}}`]}connectedCallback(){super.connectedCallback(),window.addEventListener("keydown",this.onKey);const e=_e(this);e&&(this.mainObserver=new ResizeObserver(()=>{const t=parseFloat(getComputedStyle(e).paddingBottom)||0;this.style.setProperty("--_fill",`${Math.max(0,e.clientHeight-t)}px`)}),this.mainObserver.observe(e))}disconnectedCallback(){super.disconnectedCallback(),window.removeEventListener("keydown",this.onKey),this.widthObserver?.disconnect(),this.mainObserver?.disconnect(),this.endDrag()}willUpdate(e){super.willUpdate(e),this.hasUpdated||this.measure(this.getBoundingClientRect().width)}firstUpdated(){this.widthObserver=new ResizeObserver(([e])=>this.measure(e?.contentRect.width??0)),this.widthObserver.observe(this)}updated(e){super.updated(e),this.glide(),this.route?.params[0]||this.loadBattery()}loadBattery(){const e=this.store.value,t=e.state.frames.filter(V),s=`${new Date().toDateString()}|${t.map(i=>`${i.info.device_id}:${i.status?.battery}`).join(",")}`;s!==this.batteryKey&&(this.batteryKey=s,Promise.all(t.map(async i=>{try{return[i.info.device_id,await e.actions.batteryRuntime(i.info.device_id)]}catch{return null}})).then(i=>{s===this.batteryKey&&(this.batteryAt=Date.now(),this.battery=new Map(i.filter(o=>o!==null)))}))}batteryRows(){const e=this.store.value;return e.state.frames.flatMap(t=>{const s=this.battery.get(t.info.device_id)?.runtime;return s?[{deviceId:t.info.device_id,name:e.frameName(t.info.device_id),gen:t.info.generation,level:t.status?.battery??null,runtime:s}]:[]})}glide(){const e=[...this.renderRoot.querySelectorAll("af-frame-unit")],t=this.getBoundingClientRect(),s=[...new Set(e.map(d=>d.parentElement))],i=e.map(d=>`${d.getAttribute("device-id")}@${s.indexOf(d.parentElement)}`).join(","),o=i!==this.order&&t.width===this.rectsWidth,l=new Map;for(const d of e){const f=d.getAttribute("device-id")??"",p=getComputedStyle(d).transform,u=p.startsWith("matrix")?new DOMMatrixReadOnly(p):{e:0,f:0},m=d.getBoundingClientRect(),g=new DOMRect(m.left-t.left-u.e,m.top-t.top-u.f,m.width,m.height);l.set(f,g);const y=this.rects.get(f);if(!y||!o)continue;const b=y.left-g.left,O=y.top-g.top;Math.abs(b)<1&&Math.abs(O)<1||$e(d,[{transform:We(b,O)},{transform:"none"}],{duration:N.push})}this.rects=l,this.rectsWidth=t.width,this.order=i}measure(e){if(!e)return;const t=e<600;t!==this.narrow&&(this.narrow=t,this.toggleAttribute("narrow",t));const s=e>=1100;s!==this.wide&&(this.wide=s,this.toggleAttribute("wide",s));const i=e>=900;i!==this.side&&(this.side=i,this.toggleAttribute("side",i))}headAction(e,t){if(e.allOffline)return r`<af-button variant="primary" icon="rotate" ?block=${this.narrow} ?loading=${this.reloading} @click=${()=>{this.reload()}}>${a("frames.allOffline.action")}</af-button>`;if(!e.noSchedule||!t)return c;const s=`${this.basePath}/schedules/new`;return r`<af-button variant="secondary" icon="plus" ?block=${this.narrow} href=${s} @click=${i=>ae(i,this,s)}>${a("frames.next.create")}</af-button>`}async searchAgain(){this.searching=true;try{await this.store.value.rescanFrames()}finally{this.searching=false}}async reload(){this.reloading=true;try{await this.store.value.bootstrap()}finally{this.reloading=false}}async send(e,t){const s=this.store.value;try{await s.actions.send({image_ids:[e.id],targets:[t],fit:"cover",temporary_seconds:null})}catch(i){const o=i instanceof Ve&&i.code==="budget_exhausted"?a("term.budgetExhausted"):E(i);s.toast(a("frames.sendFailed",{reason:o}),{tone:"red"})}}endDrag(){this.trayEl?.drag?.cancel()}unitHit(e,t){for(const s of this.renderRoot.querySelectorAll("af-frame-unit")){const i=s.getBoundingClientRect();if(e<i.left||e>i.right||t<i.top||t>i.bottom)continue;const o=s.deviceId,l=this.store.value,d=l.frame(o)?.status?.online===false,f=ft(s);return{id:o,accepts:true,shape:f,land:f,reason:d?a("targets.noteOffline",{name:l.frameName(o)}):void 0}}return null}get sizeClass(){return this.narrow?"narrow":this.wide?"wide":"medium"}renderUnit(e,t){return r`<af-frame-unit
+      device-id=${e.info.device_id}
+      href="${this.basePath}/frames/${encodeURIComponent(e.info.device_id)}"
+      size=${this.sizeClass}
+      ?in-room=${t}
+      ?target=${!!this.armed||this.dropOn===e.info.device_id}
+      ?drop=${this.dropOn===e.info.device_id}
+      .runtime=${this.batteryAt?this.battery.get(e.info.device_id)?.runtime??null:void 0}
+      .now=${this.batteryAt}
+      @af-pick-image=${s=>{this.pickFor=s.detail.deviceId,this.pickOpen=true}}
+      @af-unit-choose=${s=>{const i=this.armed;this.armed=null,i&&this.send(i,s.detail.deviceId)}}
+    ></af-frame-unit>`}renderItems(e,t){return r`<div class="items">${G(e,s=>s.info.device_id,s=>this.renderUnit(s,t))}</div>`}roomMark(e){return e.picture?r`<img class="room-mark" src=${e.picture} alt="" loading="lazy" />`:e.icon&&customElements.get("ha-icon")?r`<ha-icon class="room-mark" icon=${e.icon}></ha-icon>`:c}renderRoom(e,t){return r`<section class="room" aria-label=${e.area.name}>
+      <h3 class="room-head">${this.roomMark(e.area)}<span>${e.area.name}</span></h3>
+      ${t?r`<p class="room-fact">${a("frames.room.noSchedule")}</p>`:c}
+      ${this.renderItems(e.frames,true)}
+    </section>`}renderSection(e,t,s){const i=e.kind==="floor"?e.floor?.name??"":e.kind==="nofloor"?a("frames.floor.none"):a("frames.room.none"),o=r`<span class="count">${a("count.frames",{n:e.count})}</span>`,l=t?r`<h2 class="floor-head"><span class="floor-name">${i}</span>${o}</h2>`:c;return e.kind==="noroom"?r`<div class="floor" data-kind=${e.kind}>
+        ${l}
+        <section class="room" aria-label=${a("frames.room.none")}>
+          ${t?c:r`<h3 class="room-head">${a("frames.room.none")}</h3>`}
+          <p class="room-fact">${a("frames.room.noneFact")}</p>
+          ${this.renderItems(e.frames,false)}
+        </section>
+      </div>`:r`<div class="floor" data-kind=${e.kind}>${l}<div class="rooms">${e.rooms.map(d=>this.renderRoom(d,s))}</div></div>`}renderBoard(e,t,s){return e.hasRooms?r`<div class="floors">${e.sections.map(i=>this.renderSection(i,e.floorHeadings,s))}</div>`:r`<div class="floors"><div class="floor">${this.renderItems(e.flat,false)}</div></div>
+        ${t?r`<div class="note">
+              <af-icon name="info"></af-icon>
+              <strong>${a("frames.note.title")}</strong>
+              <span>${a("frames.note.text")} <af-help topic="help.frames.rooms" about=${a("frames.note.title")}></af-help></span>
+            </div>`:c}`}renderTray(){return r`<af-frames-tray
+      layout=${this.side?"side":"strip"}
+      base-path=${this.basePath}
+      armed-id=${this.armed?.id??""}
+      .dropAt=${(e,t)=>this.unitHit(e,t)}
+      .dragHost=${this.renderRoot}
+      @tray-arm=${e=>this.armed=e.detail}
+      @tray-over=${e=>{e.detail!==this.dropOn&&(this.dropOn=e.detail)}}
+      @tray-send=${e=>{this.send(e.detail.image,e.detail.deviceId)}}
+    ></af-frames-tray>`}renderList(){const e=this.store.value.state,t=this.store.value.house(),s=this.store.value,i=Date.now(),o=Pt(e.frames,i,f=>Ue({entry:f,delivery:s.activeDelivery(f.info.device_id),externalAt:e.externalChange[f.info.device_id],nowMs:i}),f=>s.frameName(f.info.device_id)),l=e.frames.filter(f=>!f.info.size_class_set).length;if(e.frames.length===0){const f=e.isAdmin;return r`<div class="page">
+        <section class="wall surround">
+          <div class="col head">
+            <af-page-header heading=${a("nav.frames")}><af-help topic="help.frames" about=${a("nav.frames")}></af-help></af-page-header>
+          </div>
+          <div class="col fill">
+            <af-empty
+              headline=${a("frames.empty.title")}
+              lead=${a("frames.empty.text")}
+              text=${a("frames.empty.lead")}
+              .causes=${[1,2,3].map(p=>a(`frames.empty.cause${p}`))}
+              hint=${f?"":a("frames.empty.nonAdmin")}
+            >
+              ${f?r`<af-button variant="primary" icon="rotate" ?loading=${this.searching} loading-label=${a("frames.empty.searching")} @click=${()=>{this.searchAgain()}}>${a("frames.empty.action")}</af-button>
+                    <af-button variant="quiet" trailing-icon="external" @click=${()=>k(this,"af-navigate",Xe)}>${a("frames.empty.actionOpen")}</af-button>`:c}
+              <af-help slot="help" text topic=${f?"help.setup.noFrames":"help.error.noFrames"}></af-help>
+            </af-empty>
+          </div>
+        </section>
+      </div>`}const d=this.headAction(o,e.isAdmin);return r`<div class="page ${this.armed?"armed":""}">
+      <section class="wall surround">
+        <div class="col head">
+          <af-page-header heading=${a("nav.frames")} fact=${[o.title,o.fact].filter(Boolean).join(" ")} ?problem=${o.tone!==""}>${this.narrow?c:d}<af-help topic=${o.allOffline?"help.frame.offline":"help.frames"} about=${a("nav.frames")}></af-help></af-page-header>
+          ${this.narrow&&d!==c?r`<div class="head-action">${d}</div>`:c}
+          ${l?r`<p class="assumed">${a(e.isAdmin?"frames.assumed":"frames.assumedViewer",{n:l})} <af-help topic="help.frame.size"></af-help></p>`:c}
+        </div>
+        <div class="col board ${this.narrow?"":"with-tray"}">
+          <div class="house">${this.renderBoard(t,e.isAdmin,o.noSchedule)}</div>
+          ${this.narrow?c:this.renderTray()}
+          <af-battery-overview .rows=${this.batteryRows()} .now=${this.batteryAt} base-path=${this.basePath}></af-battery-overview>
+        </div>
+      </section>
+      ${this.armed?r`<div class="armbar" role="status">
+            <af-image src=${this.armed.thumb_url} avg-color=${this.armed.avg_color} alt="" eager></af-image>
+            <span>${this.armed.title?.trim()?a("frames.arm.prompt",{title:this.armed.title.trim()}):a("frames.arm.promptPicture")}</span>
+            <af-button variant="quiet" @click=${()=>this.armed=null}>${a("action.cancel")}</af-button>
+          </div>`:c}
+      <af-frame-picker device-id=${this.pickFor} ?open=${this.pickOpen} @af-close=${()=>this.pickOpen=false}></af-frame-picker>
+    </div>`}render(){const e=this.route?.params[0];return e?r`<af-frame-detail device-id=${e} base-path=${this.basePath} .route=${this.route}></af-frame-detail>`:this.renderList()}};h([w({attribute:false})],S.prototype,"route",void 0);h([w()],S.prototype,"basePath",void 0);h([v()],S.prototype,"pickFor",void 0);h([v()],S.prototype,"pickOpen",void 0);h([v()],S.prototype,"reloading",void 0);h([v()],S.prototype,"searching",void 0);h([v()],S.prototype,"narrow",void 0);h([v()],S.prototype,"wide",void 0);h([v()],S.prototype,"side",void 0);h([te("af-frames-tray")],S.prototype,"trayEl",void 0);h([v()],S.prototype,"armed",void 0);h([v()],S.prototype,"dropOn",void 0);h([v()],S.prototype,"battery",void 0);h([v()],S.prototype,"batteryAt",void 0);S=h([D("af-view-frames")],S);export{S as AfViewFrames};

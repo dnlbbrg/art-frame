@@ -155,6 +155,8 @@ interface FrameStatus {
   firmware: string | null;
   reported: ReportedImage | null;
   observed_at: Iso;
+  /** The first poll that saw the frame offline; null while online or unknown. */
+  offline_since: Iso | null;
 }
 
 export interface AlbumEntry {

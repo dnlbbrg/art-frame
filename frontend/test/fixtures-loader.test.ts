@@ -38,8 +38,19 @@ describe("fixture modules", () => {
     // every fixture of the split is still there, unchanged; modules added later are not pinned here.
     // Rehashed once on purpose (8f0e2327): usage.by_device leaves the device-list calls without a frame.
     expect(FIXTURE_NAMES).toEqual(expect.arrayContaining(Object.keys(old)));
+    // offline_since joined the status after the split (0.1.2); the hashes keep proving the split changed nothing else
+    const later = new Set(["offline_since"]);
     const canonical = (v: unknown): unknown =>
-      Array.isArray(v) ? v.map(canonical) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical((v as Record<string, unknown>)[k])])) : v;
+      Array.isArray(v)
+        ? v.map(canonical)
+        : v && typeof v === "object"
+          ? Object.fromEntries(
+              Object.keys(v)
+                .filter((k) => !later.has(k))
+                .sort()
+                .map((k) => [k, canonical((v as Record<string, unknown>)[k])]),
+            )
+          : v;
     for (const [name, expected] of Object.entries(old)) {
       const actual = createHash("sha256").update(JSON.stringify(canonical(JSON.parse(JSON.stringify(buildFixture(name, NOW)))))).digest("hex");
       expect(actual, name).toBe(expected);

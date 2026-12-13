@@ -30,6 +30,11 @@ export interface FrameState {
 /** The blue "changed elsewhere" mark stays for six seconds. */
 export const EXTERNAL_CHANGE_MS = 6000;
 
+/** When the frame went offline: the first poll that saw it, else the latest poll (an older backend sends none). */
+export function offlineSince(status: NonNullable<FrameEntry["status"]>): string {
+  return status.offline_since ?? status.observed_at;
+}
+
 export function isStale(entry: FrameEntry, nowMs: number): boolean {
   const observed = entry.status ? Date.parse(entry.status.observed_at) : NaN;
   if (Number.isNaN(observed)) return false;
@@ -52,7 +57,7 @@ export function frameState({ entry, delivery, externalAt, nowMs }: FrameStateInp
       kind: "offline",
       swatch: "var(--af-danger)",
       color: "var(--af-danger-text)",
-      text: t("frame.offlineSince", { time: formatClock(status.observed_at) }),
+      text: t("frame.offlineSince", { time: formatClock(offlineSince(status)) }),
     };
   }
   if (delivery && !FINAL_PHASES.has(delivery.phase)) {

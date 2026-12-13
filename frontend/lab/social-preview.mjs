@@ -5,7 +5,7 @@
  *   node lab/social-preview.mjs [--out <file>]
  *
  * Puts docs/images/wall.png (a README shot, render it first with lab/readme-shots.mjs) into a window next to the
- * title and a German subline, composed in HTML, screenshots it at 1280 x 640, strips PNG text chunks and checks size
+ * title and an English subline, composed in HTML, screenshots it at 1280 x 640, strips PNG text chunks and checks size
  * and dimensions (exit 1 otherwise). Uses the installed Roboto (the face of the panel inside Home Assistant) and falls
  * back to the system sans. Needs no Home Assistant.
  *
@@ -23,9 +23,9 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) =>
 export const WIDTH = 1280;
 export const HEIGHT = 640;
 export const MAX_BYTES = 1_000_000;
-// the words on the preview (on screen text, German like the guides on alles-automatisch.de)
+// the words on the preview, English like the README and the shot inside it
 export const TITLE = "Art Frame Studio";
-export const SUBLINE = "Eigene Bilder, Diashows und deine Wand für den SwitchBot AI Art Frame in Home Assistant.";
+export const SUBLINE = "Your own pictures, slideshows and your wall for the SwitchBot AI Art Frame in Home Assistant.";
 const ACCENT = "#b21318"; // --_ink-red in frontend/src/styles/tokens.css
 const TEXT_CHUNKS = new Set(["tEXt", "zTXt", "iTXt"]);
 

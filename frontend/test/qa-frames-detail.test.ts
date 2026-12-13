@@ -213,6 +213,7 @@ describe("frame detail buttons send their command", () => {
     const id = r.store.state.frames[0]!.info.device_id;
     patchFrame(r, id, (f) => ({ ...f, status: { ...f.status!, online: false } }));
     const el = await detail(r, id);
+    expect(el.shadowRoot!.querySelectorAll('af-notice[tone="danger"] af-help')).toHaveLength(1);
     await press(el, el.shadowRoot!.querySelector('af-notice[tone="danger"] .recheck-btn'));
     expect(commands(r)).toEqual([{ device_id: id, command: "recheck" }]);
   });
@@ -222,6 +223,7 @@ describe("frame detail buttons send their command", () => {
     const id = r.store.state.frames.find((f) => f.status?.reported)!.info.device_id;
     patchFrame(r, id, (f) => ({ ...f, reported_may_lag: true, status: { ...f.status!, online: true } }));
     const el = await detail(r, id);
+    expect(el.shadowRoot!.querySelectorAll('af-notice[tone="neutral"] af-help')).toHaveLength(1);
     await press(el, el.shadowRoot!.querySelector('af-notice[tone="neutral"] .recheck-btn'));
     expect(commands(r)).toEqual([{ device_id: id, command: "recheck" }]);
   });

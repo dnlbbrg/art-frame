@@ -91,6 +91,7 @@
   --af-destructive-text: var(--_ink-red);
   --af-text-on-destructive: var(--_ink-white);
   --af-icon-rest: var(--af-text-2); /* icon button at rest; hover darkens it to --af-text */
+  --af-help-rest: #858585; /* the help mark at rest: quieter than any action, 3.4:1 on the page, hover darkens it to --af-text */
 
   /* ---- 7. Interaction states (one system of state layers) ----
      Hover and pressed are one neutral black layer laid over whatever surface the control sits on,
@@ -586,6 +587,7 @@
   --af-text: #e6e6e6;
   --af-text-2: #bdbdbd;
   --af-text-3: #a3a3a3;
+  --af-help-rest: #8a8a8a;
   --af-text-on-inverse: #212121;
   --af-text-on-present-2: #a6a6a6;
 

@@ -13,10 +13,11 @@ issue or notes and tick every line. Steps are in [MANUAL.md section 4](../MANUAL
       `docs/decisions.md`.
 - [ ] Version equal in `manifest.json`, `pyproject.toml` and `frontend/package.json`, and equal to the tag
       (`v<version>`).
-- [ ] `CHANGELOG.md` section for the version, with its breaking changes and migrations.
+- [ ] `CHANGELOG.md` section for the version, breaking changes as one alert on top, `scripts/release-notes.sh <version>`
+      green.
 - [ ] `README.md` current (install, setup, removal, data and privacy, daily limit).
 - [ ] Brand images present in `custom_components/artframe_studio/brand/` (at least `icon.png`).
 - [ ] `hacs.json` minimum Home Assistant version is the oldest version tested.
 - [ ] Repository public, description and topics set, issues enabled, licence file present.
 - [ ] Restore drill done for this release; date written in [MANUAL.md section 7](../MANUAL.md#7-backup-and-restore-drill).
-- [ ] Full GitHub release created from the tag, no ZIP asset attached.
+- [ ] Full GitHub release created with `scripts/release-notes.sh <version> --publish` (title = tag), no ZIP asset.

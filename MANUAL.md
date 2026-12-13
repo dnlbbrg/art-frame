@@ -67,9 +67,14 @@ Commit the bundle in its own commit ("Bundle: ...") after the source commit. Rai
    `frontend/package.json`.
 3. Move the `Unreleased` section of `CHANGELOG.md` under the new version with today's date.
 4. Tag `v<version>` (for example `v0.1.0`) on the commit that holds the matching bundle, push the tag.
-5. Create a full GitHub release from the tag with the changelog section as notes. Attach no ZIP asset: the
-   Marketplace then uses the source archive, which contains `hacs.json`
+5. Create a full GitHub release with `scripts/release-notes.sh <version> --publish`: it takes the changelog section
+   as notes, lints them for the Home Assistant update dialog and titles the release with the tag. Attach no ZIP
+   asset: the Marketplace then uses the source archive, which contains `hacs.json`
    (HACS reads it from the source archive).
+
+The changelog section is the text Home Assistant shows in its update dialog, every release since the installed one
+stacked. Write it for users: `###` sections, one line per bullet (at most 160 characters, at most 10 bullets), no
+file or function names; a change the user must act on goes first as one `> [!WARNING]` or `> [!IMPORTANT]`.
 
 ## 5. Rollback
 

@@ -32,6 +32,12 @@ describe("af-wall-label (wall labels)", () => {
     expect(q(busy, ".state .sq")).toBeTruthy();
   });
 
+  it("marks offline with the wifi-off icon, not a square", async () => {
+    const off = await label({ name: "Bett", kind: "offline", text: "Offline seit 3:27" });
+    expect(q(off, ".state.offline af-icon[name='offline']")).toBeTruthy();
+    expect(q(off, ".state.offline .sq")).toBeNull();
+  });
+
   it("drops the area from the start of the name", async () => {
     expect(stripAreaPrefix("Büro Rahmen links", "Büro")).toBe("Rahmen links");
     expect(stripAreaPrefix("Büroleuchte", "Büro")).toBe("Büroleuchte");

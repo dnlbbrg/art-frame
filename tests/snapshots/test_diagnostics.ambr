@@ -85,6 +85,7 @@
           'display_mode': 0,
           'firmware': 'V1',
           'observed_at': '2026-12-10T12:00:00+00:00',
+          'offline_since': None,
           'online': True,
           'reported': dict({
             'object_key': '**REDACTED**',
@@ -140,6 +141,7 @@
           'display_mode': 0,
           'firmware': 'V1',
           'observed_at': '2026-12-10T12:00:00+00:00',
+          'offline_since': None,
           'online': True,
           'reported': dict({
             'object_key': '**REDACTED**',
@@ -195,6 +197,7 @@
           'display_mode': 0,
           'firmware': 'V1',
           'observed_at': '2026-12-10T12:00:00+00:00',
+          'offline_since': None,
           'online': True,
           'reported': dict({
             'object_key': '**REDACTED**',
@@ -250,6 +253,7 @@
           'display_mode': 0,
           'firmware': 'V1',
           'observed_at': '2026-12-10T12:00:00+00:00',
+          'offline_since': None,
           'online': True,
           'reported': dict({
             'object_key': '**REDACTED**',

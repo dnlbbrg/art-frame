@@ -22,6 +22,7 @@ STORE_NAMES = (
     "frame_settings",
     "frame_sync_downloads",
     "library_index",
+    "offline_since",
     "limiter",
     "places",
     "rotations",

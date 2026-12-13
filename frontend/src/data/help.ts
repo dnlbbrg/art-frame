@@ -76,7 +76,6 @@ export const HELP = {
   "help.frames.states": ["wand-rahmen", "was-die-zustaende-bedeuten", "what-the-states-mean"],
   "help.frames.rooms": ["wand-rahmen", "raeume-aus-home-assistant", "rooms-from-home-assistant"],
   "help.frame.detail": ["wand-rahmen", "ein-rahmen-im-detail", "a-frame-in-detail"],
-  "help.frame.recheck": ["wand-rahmen", "erneut-pruefen", "check-again"],
   "help.frame.more": ["wand-rahmen", "das-menue-mehr", "the-more-menu"],
   "help.frame.album": ["wand-rahmen", "auf-dem-rahmen-das-album", "on-the-frame-the-album"],
   "help.frame.history": ["wand-rahmen", "verlauf", "history"],

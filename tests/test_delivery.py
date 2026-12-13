@@ -419,6 +419,19 @@ async def test_temporary_not_restored_over_newer_choice(
     assert await env.queue.restore() is None
 
 
+async def test_restart_tells_listeners_the_latest_delivery(env: Env) -> None:
+    delivery = await env.send(1)
+    await env.settle()
+    assert env.phase(delivery) is DeliveryPhase.SHOWN
+    await env.queue.async_unload()
+
+    env.build_queue()
+    seen: list[DeliveryPhase] = []
+    env.queue.async_add_listener(lambda d: seen.append(d.phase))
+    await env.queue.resume_after_restart()
+    assert seen == [DeliveryPhase.SHOWN]
+
+
 async def test_stale_mid_pipeline_delivery_expires_after_restart(
     env: Env, freezer: FrozenDateTimeFactory
 ) -> None:

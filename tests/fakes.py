@@ -80,6 +80,7 @@ class FakeFrame:
         self._mock = aioclient_mock
         self.album: list[dict[str, Any]] = []  # newest first
         self.displayed: str | None = None
+        self.online: bool | None = True
         self.next_id = 1
         self.pending: list[list[Any]] = []  # [polls_left, key]
         self.upload_delay_polls = 0
@@ -135,7 +136,7 @@ class FakeOpenApi:
                 f.pending.remove(item)
         now = dt_util.utcnow()
         reported = ReportedImage(f.displayed, f"{HOST}/{f.displayed}", now) if f.displayed else None
-        return FrameStatus(device_id, True, 80, 0, "1.0", reported, now)
+        return FrameStatus(device_id, f.online, 80, 0, "1.0", reported, now)
 
     async def upload(self, device_id: str, jpeg: bytes) -> None:
         """Store the image on the frame unless an error is scripted."""

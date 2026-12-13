@@ -1,6 +1,7 @@
 /** What the wall label says about a frame: only a state that matters. Pure. */
 import type { DeliveryEntry, FrameEntry } from "../../api/contract";
 import { phaseLabel } from "../../data/delivery";
+import { offlineSince } from "../../data/frame-state";
 import { formatClock, t } from "../../i18n";
 import type { WallLabelKind } from "../../components/af-wall-label";
 import "./strings";
@@ -18,7 +19,7 @@ const IDLE: WallLabelState = { kind: "", text: "" };
  * does the dismissal in the dock. Temporary shows, stale data and "changed elsewhere" stay in the frame sheet.
  */
 export function wallLabelState(entry: FrameEntry, active: DeliveryEntry | undefined, last: DeliveryEntry | undefined, dismissed: readonly string[]): WallLabelState {
-  if (entry.status?.online === false) return { kind: "offline", text: t("frame.offlineSince", { time: formatClock(entry.status.observed_at) }) };
+  if (entry.status?.online === false) return { kind: "offline", text: t("frame.offlineSince", { time: formatClock(offlineSince(entry.status)) }) };
   if (active) return { kind: active.phase === "queued" ? "waiting" : "sending", text: phaseLabel(active) };
   if (last?.phase === "failed" && !dismissed.includes(last.id)) return { kind: "failed", text: t("wall.label.failed") };
   return IDLE;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DeliveryEntry, DeliveryPhase, FrameEntry } from "../src/api/contract";
-import { setLanguage } from "../src/i18n";
+import { formatClock, setLanguage } from "../src/i18n";
 import { wallLabelState } from "../src/views/wall/wall-label-state";
 
 setLanguage("de", "24");
@@ -19,6 +19,20 @@ describe("wallLabelState", () => {
     const s = wallLabelState(frame({ online: false }), delivery("uploading"), undefined, []);
     expect(s.kind).toBe("offline");
     expect(s.text).toMatch(/^Offline seit /);
+  });
+
+  it("offline shows when the frame went offline, not the latest poll", () => {
+    const entry = frame({ online: false });
+    entry.status = { ...entry.status!, offline_since: "2026-12-11T03:27:00Z" };
+    const text = wallLabelState(entry, undefined, undefined, []).text;
+    expect(text).toBe(`Offline seit ${formatClock("2026-12-11T03:27:00Z")}`);
+    expect(text).not.toContain(formatClock("2026-12-11T14:20:00Z"));
+  });
+
+  it("offline falls back to the latest poll without offline_since", () => {
+    const entry = frame({ online: false });
+    entry.status = { ...entry.status!, offline_since: null };
+    expect(wallLabelState(entry, undefined, undefined, []).text).toBe(`Offline seit ${formatClock("2026-12-11T14:20:00Z")}`);
   });
 
   it("queued is waiting", () => {

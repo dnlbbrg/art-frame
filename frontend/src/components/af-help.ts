@@ -40,9 +40,21 @@ export class AfHelp extends AfElement {
         vertical-align: middle;
         margin-inline-start: var(--af-space-1);
       }
-      /* the icon box is taller than a line of meta text: it does not push the line apart */
+      /* the icon sits on the middle of the capitals beside it, in running text and in a baseline-aligned row alike:
+         the host is one cap high and stands on the baseline, the 28 px target hangs centred over it, so it neither
+         rides high nor pushes the line apart */
       :host(:not([text])) {
-        margin-block: calc(-1 * var(--af-space-1));
+        position: relative;
+        display: inline-block;
+        width: var(--af-control-h-sm);
+        height: 1cap;
+        vertical-align: baseline;
+      }
+      :host(:not([text])) af-tooltip {
+        position: absolute;
+        inset-inline-start: 0;
+        top: 50%;
+        translate: 0 -50%;
       }
       a {
         position: relative;
@@ -61,7 +73,7 @@ export class AfHelp extends AfElement {
         width: var(--af-control-h-sm);
         height: var(--af-control-h-sm);
         border-radius: var(--af-radius-sm);
-        color: var(--af-icon-rest);
+        color: var(--af-help-rest);
       }
       /* keeps a 44 px hit area on touch pointers */
       a::after {

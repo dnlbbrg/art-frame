@@ -2,7 +2,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
 import { customElement } from "../../define";
 import { arrivalFor, orientationFor } from "../../data/delivery";
-import { frameState } from "../../data/frame-state";
+import { frameState, offlineSince } from "../../data/frame-state";
 import { SizeController } from "../../data/layout";
 import { StoreController, errorMessage } from "../../data/store";
 import { TickController } from "../../data/ticker";
@@ -191,7 +191,7 @@ export class AfWallFrameDetail extends AfElement {
       <af-frame-label class="state" device-id=${info.device_id}></af-frame-label>
       ${delivery ? html`<af-ticket narrow static .delivery=${delivery}></af-ticket>` : nothing}
       ${online === false && entry.status
-        ? html`<af-notice tone="danger" text=${t("wall.offlineNote", { frame: info.name, time: formatClock(entry.status.observed_at) })}></af-notice>`
+        ? html`<af-notice tone="danger" text=${t("wall.offlineNote", { frame: info.name, time: formatClock(offlineSince(entry.status)) })}></af-notice>`
         : nothing}
       <dl class="rows">
         ${entry.current_url

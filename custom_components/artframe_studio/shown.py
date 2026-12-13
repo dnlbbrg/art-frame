@@ -3,6 +3,7 @@
 The coordinator only knows when the reported image changed while it was running. This
 store keeps the last reported object key and its ``shown_since`` per frame, so a restart
 that finds the same image again keeps the moment of the change instead of forgetting it.
+A sibling store keeps when each frame was first seen offline, the same way.
 """
 
 from __future__ import annotations
@@ -31,6 +32,10 @@ class ShownSinceStore:
         """Create the store; call ``load`` once before use."""
         self._store: Store[dict[str, Any]] = VersionedStore(hass, "shown_since", atomic_writes=True)
         self._data: dict[str, tuple[str, datetime | None]] = {}
+        self._offline_store: Store[dict[str, Any]] = VersionedStore(
+            hass, "offline_since", atomic_writes=True
+        )
+        self._offline: dict[str, datetime] = {}
 
     async def load(self, device_ids: Iterable[str]) -> None:
         """Read the stored entries of these frames; entries of removed frames are dropped."""
@@ -49,6 +54,29 @@ class ShownSinceStore:
             self._data[device_id] = parsed
         if set(raw) != set(self._data):
             self._schedule_save()
+        raw_offline = await self._offline_store.async_load()
+        self._offline = {}
+        if isinstance(raw_offline, dict):
+            for device_id, value in raw_offline.items():
+                since = _parse_time(value)
+                if device_id in known and since is not None:
+                    self._offline[device_id] = since
+            if set(raw_offline) != set(self._offline):
+                self._schedule_offline_save()
+
+    def offline_since(self, device_id: str) -> datetime | None:
+        """Return when the frame was first seen offline, None when none is stored."""
+        return self._offline.get(device_id)
+
+    def remember_offline(self, device_id: str, since: datetime | None) -> None:
+        """Keep when the frame went offline (None once it is not offline); saved with a delay."""
+        if self._offline.get(device_id) == since:
+            return
+        if since is None:
+            del self._offline[device_id]
+        else:
+            self._offline[device_id] = since
+        self._schedule_offline_save()
 
     def shown_since(self, device_id: str, object_key: str) -> datetime | None:
         """Return the stored start of this image, None when another image was stored."""
@@ -67,9 +95,16 @@ class ShownSinceStore:
     async def async_flush(self) -> None:
         """Write the entries now instead of after the save delay (before a backup)."""
         await self._store.async_save(self._serialize())
+        await self._offline_store.async_save(self._serialize_offline())
 
     def _schedule_save(self) -> None:
         self._store.async_delay_save(self._serialize, SAVE_DELAY_SECONDS)
+
+    def _schedule_offline_save(self) -> None:
+        self._offline_store.async_delay_save(self._serialize_offline, SAVE_DELAY_SECONDS)
+
+    def _serialize_offline(self) -> dict[str, Any]:
+        return {device_id: since.isoformat() for device_id, since in self._offline.items()}
 
     def _serialize(self) -> dict[str, Any]:
         return {
@@ -91,10 +126,14 @@ def _parse(item: Any) -> tuple[str, datetime | None] | None:
         return None
     if raw_since is None:
         return key, None
+    since = _parse_time(raw_since)
+    return None if since is None else (key, since)
+
+
+def _parse_time(raw: Any) -> datetime | None:
+    """Return the timezone aware time of a stored string, None when it is unreadable."""
     try:
-        since = dt_util.parse_datetime(raw_since) if isinstance(raw_since, str) else None
+        since = dt_util.parse_datetime(raw) if isinstance(raw, str) else None
     except ValueError:
         return None
-    if since is None or since.tzinfo is None:
-        return None
-    return key, since
+    return since if since is not None and since.tzinfo is not None else None

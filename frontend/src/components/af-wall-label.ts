@@ -1,6 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
 import { customElement } from "../define";
+import "./af-icon";
 import { AfElement, baseStyles } from "../styles/base";
 
 export type WallLabelKind = "" | "sending" | "waiting" | "offline" | "failed";
@@ -122,8 +123,10 @@ export class AfWallLabel extends AfElement {
         --sq: var(--wl-danger);
         color: var(--wl-danger);
       }
-      .state.offline .sq {
-        background: none;
+      /* offline names its state with the same wifi-off icon the picture carries */
+      .state af-icon {
+        flex: none;
+        --af-icon-px: var(--af-icon-sm);
       }
       .state.failed {
         --sq: var(--wl-danger);
@@ -164,7 +167,7 @@ export class AfWallLabel extends AfElement {
     const name = stripAreaPrefix(this.name, this.area);
     return html`<div class="l1">
         <span class="name">${name}</span>
-        ${this.kind && this.text ? html`<span class="state ${this.kind}"><i class="sq"></i>${this.text}</span>` : nothing}
+        ${this.kind && this.text ? html`<span class="state ${this.kind}">${this.kind === "offline" ? html`<af-icon name="offline"></af-icon>` : html`<i class="sq"></i>`}${this.text}</span>` : nothing}
       </div>
       ${room ? html`<div class="room">${room}</div>` : nothing}`;
   }

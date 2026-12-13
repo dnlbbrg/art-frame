@@ -275,6 +275,10 @@ class DeliveryQueue(RestoreMixin):
             if not delivery.phase.is_final:
                 self._library.pin(delivery.image_id, delivery.id)
         await self._save()
+        # The entities were added before this load: tell them the latest delivery, or the
+        # state sensor reads unknown after a restart until the next delivery changes.
+        if self._deliveries:
+            self._notify(max(self._deliveries.values(), key=lambda d: d.updated_at))
         if any(not d.phase.is_final for d in self._deliveries.values()):
             self._ensure_worker()
 

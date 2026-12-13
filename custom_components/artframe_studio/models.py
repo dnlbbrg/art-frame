@@ -172,7 +172,11 @@ class ReportedImage(Serializable):
 
 @dataclass(frozen=True, slots=True)
 class FrameStatus(Serializable):
-    """One status observation of a frame."""
+    """One status observation of a frame.
+
+    `offline_since` is the first poll that saw the frame offline, None while it is online
+    or its state is unknown.
+    """
 
     device_id: str
     online: bool | None
@@ -181,6 +185,7 @@ class FrameStatus(Serializable):
     firmware: str | None
     reported: ReportedImage | None
     observed_at: datetime
+    offline_since: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)

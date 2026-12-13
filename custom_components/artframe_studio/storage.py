@@ -34,6 +34,7 @@ STORE_VERSIONS: Final[dict[str, tuple[int, int]]] = {
     "frame_sync_": (1, 1),
     "frame_sync_downloads": (1, 1),
     "library_index": (1, 1),
+    "offline_since": (1, 1),
     "limiter": (1, 2),
     "places": (1, 2),
     "rotations": (1, 2),

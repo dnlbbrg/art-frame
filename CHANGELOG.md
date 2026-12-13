@@ -2,44 +2,43 @@
 
 All notable changes to Art Frame Studio. The format follows Keep a Changelog; versions follow SemVer.
 
+## [0.1.2] · 2026-12-13
+
+### Changed
+
+- Wall: an offline frame shows a wifi-off mark in the middle of its picture, and its label uses the same icon.
+- Help marks are a quieter grey, sit centred on the text beside them and appear at most once per row.
+- Frame page: the back link has the same space on both sides when you hover it.
+
+### Fixed
+
+- "Offline since" shows when the frame went offline instead of the last check, also after a Home Assistant restart.
+- After a restart the delivery status sensor shows the last delivery again instead of unknown.
+
 ## [0.1.1] · 2026-12-13
 
 ### Changed
 
-- One page edge for the app bar and every view; the wall picture is wider.
-- Activity: the filter header is one line (result, frame, search). Long frame names wrap the search below.
-- Library: a picture sent to a frame appears once. The original carries a quiet mark with the frame's name, and
-  "From frames" lists only pictures that exist on a frame alone.
-- Settings: "Requests today" uses one base (the daily share), shows absolute numbers per frame, explains calls
-  without a frame, and the week chart is titled "Recent days". Four entries left the About list.
-- Frames: the list no longer carries the sentence about small frames drawn larger.
-- Every "Learn more" help link now sits inline right after its sentence, in the same type size.
+- Wall: the picture is wider, and the app bar and every view share one page edge.
+- Activity: the filter header fits on one line; long frame names move the search below it.
+- Library: a picture sent to a frame appears once, with a quiet mark naming the frame.
+- Settings: "Requests today" shows absolute numbers per frame and explains calls without a frame.
+- Frames: the list no longer says that small frames are drawn larger.
+- Help: every "Learn more" link sits right after its sentence, in the same type size.
 
 ### Fixed
 
-- Duplicate library pictures from frame copies: a one-time merge moves the copies to the trash and links the
-  frame to the library picture.
-- Image studio: the mode tabs keep their full width, so the last mode ("Framing") is no longer cut.
+- Library: duplicate pictures from frame copies move to the trash once, and the frame links to the library picture.
+- Image studio: the last mode tab, "Framing", is no longer cut off.
 - First-run setup: the "Later" hint no longer points at a Settings entry that was removed.
 
 ## [0.1.0] · 2026-12-12
 
 ### Added
 
-- First public release: Home Assistant integration for SwitchBot AI Art Frames with a full-window panel (wall,
-  frames, library, slideshows, image studio), entities, actions, device triggers, repairs, diagnostics and media
-  source.
+- First release: a full-window panel for SwitchBot AI Art Frames with wall, frames, library, slideshows and image studio.
+- Entities, actions, device triggers, repairs, diagnostics and a media source for every frame.
 
-### Breaking changes and migrations
+### Deprecated
 
-These migrations run once when a development build is updated to this version. They are one-way: an older build
-cannot read the result. Take a Home Assistant backup first ([MANUAL.md section 5](MANUAL.md#5-rollback)).
-
-- Quiet hours of rotations become sleep plans for the whole frame (`custom_components/artframe_studio/sleep.py`,
-  `_migrate_quiet_hours`). The repair `quiet_hours_widened` lists the affected slideshows.
-- `quiet_hours_start` and `quiet_hours_end` of `artframe_studio.start_rotation` are deprecated (repair
-  `deprecated_quiet_hours_fields`).
-- A flat app token file of older builds is deleted; sign in to the app account again
-  (`custom_components/artframe_studio/__init__.py`).
-- A plain text app password in the entry options is removed after a successful login.
-- Panel frame names move into Home Assistant's device name (`name_by_user`); the panel name is dropped.
+- `quiet_hours_start` and `quiet_hours_end` of `artframe_studio.start_rotation`: set the frame's sleep plan instead.

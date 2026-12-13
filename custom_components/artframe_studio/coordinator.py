@@ -141,8 +141,22 @@ class FrameCoordinator(DataUpdateCoordinator[FrameStatus]):
             self._readings.record_poll(self.frame.device_id, status.battery, status.observed_at)
         await self._refresh_cache(status)
         status = await self._with_shown_since(status)
+        status = self._with_offline_since(status)
         await self._refresh_album()
         return status
+
+    def _with_offline_since(self, status: FrameStatus) -> FrameStatus:
+        """Stamp the poll that first saw the frame offline; kept while it stays offline."""
+        if status.online is not False:
+            since = None
+        elif self.data is not None:
+            since = self.data.offline_since or status.observed_at
+        else:
+            stored = self._shown.offline_since(self.frame.device_id) if self._shown else None
+            since = stored or status.observed_at
+        if self._shown is not None:
+            self._shown.remember_offline(self.frame.device_id, since)
+        return replace(status, offline_since=since)
 
     async def _with_shown_since(self, status: FrameStatus) -> FrameStatus:
         """Stamp when the reported image changed.

@@ -267,6 +267,7 @@ function frameEntry(
             }
           : null,
       observed_at: observed,
+      offline_since: spec.online === false ? observed : null,
     },
     current_url: art?.url ?? null,
     avg_color: art?.avg ?? null,
