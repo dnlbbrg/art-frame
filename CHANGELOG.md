@@ -6,7 +6,8 @@ All notable changes to Art Frame Studio. The format follows Keep a Changelog; ve
 
 ### Changed
 
-- Send: one dialog instead of a list floating over it. It shows the picture as it lands on the chosen frame, lists every frame with a small preview of the picture on that frame, and ends in one button such as "Send to 2 frames".
+- Send: one dialog shows the picture as it lands on the chosen frame and lists every frame with its own small preview.
+- Send: one button says what happens, such as "Send to 2 frames".
 - Send: Fill and Fit each say in one sentence what they do, and "Only for a while" says that the frame goes back to its previous picture.
 
 ### Fixed
