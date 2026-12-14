@@ -148,16 +148,16 @@ describe("C15: no frame can receive", () => {
     // the sheet sizes to its content and the notice carries no second help mark next to the sheet's
     expect(inside(el, "af-dialog")!.getAttribute("detent")).toBe("fit");
     expect(inside(el, "af-notice af-help")).toBeNull();
-    // two frames: none is chosen yet, the picker stays enabled
-    const choose = [...el.shadowRoot!.querySelectorAll("af-button")].find((b) => b.getAttribute("variant") === "secondary" && b.textContent?.includes("Rahmen"))!;
-    expect(choose.hasAttribute("disabled")).toBe(false);
+    // two frames: none is chosen yet, both stay choosable and the send waits for a choice
+    expect(el.shadowRoot!.querySelectorAll("af-list-item[checkable]")).toHaveLength(2);
+    expect(inside(el, "af-button[variant=primary]")!.hasAttribute("disabled")).toBe(true);
     // one frame: it is chosen at once and its row follows the notice
     document.body.replaceChildren();
     const single = await send([frame("A1", "Sofa", false, "/a.jpg")]);
     const row = single.el.shadowRoot!.querySelector("af-list-item")!;
     expect(row).not.toBeNull();
     expect(inside(single.el, "af-notice")!.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(inside(single.el, "af-send-button")!.hasAttribute("disabled")).toBe(false);
+    expect(inside(single.el, "af-button[variant=primary]")!.hasAttribute("disabled")).toBe(false);
   });
 
   it("C15: the action checks again through the store's bootstrap", async () => {

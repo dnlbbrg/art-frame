@@ -69,16 +69,16 @@ describe("one group label style", () => {
 });
 
 describe("send sheet rows", () => {
-  it("every frame glyph sits centred in one fixed 36 px lead box", () => {
+  it("every preview tile sits centred in one fixed lead box, so every frame name starts at one x", () => {
     const lead = rule(cssOf(send), ".lead");
     expect(lead).toMatch(/flex: none/);
-    expect(lead).toMatch(/place-items: center/);
-    expect(lead).toMatch(/inline-size: calc\(var\(--af-space-8\) \+ var\(--af-space-1\)\)/);
+    expect(lead).toMatch(/justify-content: center/);
+    expect(lead).toMatch(/inline-size: var\(--af-thumb-md\)/);
     expect(rule(cssOf(send), ".mini")).toBe("");
   });
 
-  it("the split send button fills the footer row its wrapper takes on a phone", () => {
-    expect(rule(cssOf(send), ".send af-send-button")).toMatch(/flex: 1/);
+  it("the primary button fills the footer row its wrapper takes on a phone", () => {
+    expect(rule(cssOf(send), ".send af-button")).toMatch(/flex: 1/);
   });
 });
 

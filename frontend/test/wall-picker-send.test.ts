@@ -69,10 +69,9 @@ describe("wall send without a chosen frame", () => {
     expect(dialog).not.toBeNull();
     expect(dialog.open).toBe(true);
     expect(dialog.images.map((i) => i.id)).toEqual([tile.image.id]);
-    // nothing chosen yet and several frames: the "Senden an" list is already open, the first step is picking targets
-    const targets = () => dialog.shadowRoot?.querySelector("af-frame-targets") as (HTMLElement & { open: boolean }) | null;
-    await settle(picker, () => targets()?.open);
-    expect(targets()?.open).toBe(true);
+    // nothing is chosen yet and nothing floats over the dialog: the frames are listed in it
+    expect(dialog.shadowRoot?.querySelector("af-frame-targets")).toBeNull();
+    expect(dialog.shadowRoot?.querySelectorAll("af-list-item[checkable]").length).toBeGreaterThan(1);
 
     dialog.dispatchEvent(new CustomEvent("lib-close"));
     await picker.updateComplete;

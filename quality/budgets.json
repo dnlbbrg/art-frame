@@ -5,16 +5,16 @@
   "bundle": {
     "_doc": "gzip is zlib level 9 per .js file; entry is the chunk artframe-studio.js imports, chunk is every other .js file, total_raw is all .js files together in bytes",
     "entry_gzip": {
-      "measured": 52997,
-      "budget": 55647
+      "measured": 52153,
+      "budget": 54761
     },
     "chunk_gzip": {
-      "measured": 61925,
-      "budget": 65022
+      "measured": 61919,
+      "budget": 65015
     },
     "total_raw": {
-      "measured": 1633732,
-      "budget": 1715419
+      "measured": 1624390,
+      "budget": 1705610
     }
   },
   "runtime_packages_frontend": {

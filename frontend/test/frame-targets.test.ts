@@ -125,6 +125,7 @@ describe("ticking", () => {
     const library = (await mount({ selected: [], context: "library" })).shadowRoot!.querySelector(".note")!.textContent;
     expect(library).toBe("Wähle mindestens einen Rahmen.");
     expect((await mount({ selected: ["1", "2"], stage: "portrait" })).shadowRoot!.querySelector(".note")!.textContent).toContain("Sofa hängt quer");
+    expect((await mount({ selected: ["3"], stage: "landscape" })).shadowRoot!.querySelector(".note")!.textContent).toContain("Garderobe hängt hoch und bekommt");
     expect((await mount({ selected: ["5"], stage: "landscape" })).shadowRoot!.querySelector(".note")!.textContent).toBe("Fenster ist offline. Das Bild erscheint, sobald sich der Rahmen meldet.");
     expect((await mount({ selected: ["1"], stage: "portrait" })).shadowRoot!.querySelector(".note")).toBeNull();
   });

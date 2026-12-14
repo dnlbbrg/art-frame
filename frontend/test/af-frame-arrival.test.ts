@@ -226,7 +226,6 @@ describe("every view hands its in-flight delivery to af-frame", () => {
     ["views/frames/frame-detail.ts"],
     ["views/frames/activity-view.ts"],
     ["views/onboarding/ob-journey.ts"],
-    ["views/library/lib-send.ts"],
     ["views/library/library-view.ts"],
     ["views/schedules/settings-view.ts"],
     ["views/onboarding/onboarding-view.ts"],

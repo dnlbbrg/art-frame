@@ -668,7 +668,7 @@ export function keepOn(aspect: number, orientation: Orientation): number {
 }
 
 /** A share of this or more counts as fitting: the frame shows the picture (almost) whole. */
-export const FITS_FROM = 0.8;
+const FITS_FROM = 0.8;
 
 export interface FitShare {
   orientation: Orientation;
@@ -813,6 +813,13 @@ export function planSend(imageIds: readonly string[], targets: readonly string[]
   if (imageIds.length > targets.length) return { ok: false, pairs: [], reason: "too-many-images" };
   if (imageIds.length === 1) return { ok: true, pairs: targets.map((deviceId) => ({ imageId: imageIds[0]!, deviceId })), reason: "none" };
   return { ok: true, pairs: imageIds.map((imageId, i) => ({ imageId, deviceId: targets[i]! })), reason: "none" };
+}
+
+/** The primary button of the send dialog: the bare word with no frame chosen, the frame's name for one, the count for several. */
+export function sendLabel(names: readonly string[], busy: boolean): string {
+  if (names.length === 0) return t(busy ? "send.busyShort" : "send.short");
+  if (names.length > 1) return t(busy ? "send.busyMany" : "send.many", { n: names.length });
+  return `${t(busy ? "send.busy.before" : "send.one.before")}${names[0]}${t(busy ? "send.busy.after" : "send.one.after")}`;
 }
 
 /** Frames that can take an upload: the only ones a picture can be sent to. */

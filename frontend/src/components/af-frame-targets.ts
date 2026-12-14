@@ -290,7 +290,7 @@ export class AfFrameTargets extends AfElement {
     const ticked = this.frames.filter((f) => this.selected.includes(f.info.device_id));
     if (ticked.length === 0) return t(this.context === "library" ? "targets.noteNoneLibrary" : "targets.noteNone");
     const other = ticked.find((f) => orientationOf(f) !== this.stage);
-    if (other) return t("targets.noteMixed", { name: plainName(other) });
+    if (other) return t(orientationOf(other) === "portrait" ? "targets.noteMixedPortrait" : "targets.noteMixedLandscape", { name: plainName(other) });
     const offline = ticked.find((f) => f.status?.online === false);
     return offline ? t("targets.noteOffline", { name: plainName(offline) }) : "";
   }

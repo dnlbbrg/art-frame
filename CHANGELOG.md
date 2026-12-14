@@ -2,6 +2,17 @@
 
 All notable changes to Art Frame Studio. The format follows Keep a Changelog; versions follow SemVer.
 
+## [0.1.6] · 2026-12-14
+
+### Changed
+
+- Send: one dialog instead of a list floating over it. It shows the picture as it lands on the chosen frame, lists every frame with a small preview of the picture on that frame, and ends in one button such as "Send to 2 frames".
+- Send: Fill and Fit each say in one sentence what they do, and "Only for a while" says that the frame goes back to its previous picture.
+
+### Fixed
+
+- Send: a frame that hangs in portrait is no longer described as hanging in landscape.
+
 ## [0.1.5] · 2026-12-14
 
 ### Added
