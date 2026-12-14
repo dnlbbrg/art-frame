@@ -11,7 +11,7 @@
 <img alt="Home Assistant 2026.12 or newer" src="https://img.shields.io/badge/Home%20Assistant-2026.12%2B-41BDF5?style=flat-square">
 <a href="LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square"></a>
 <img alt="Languages: German and English" src="https://img.shields.io/badge/languages-DE%20%C2%B7%20EN-555?style=flat-square">
-<a href="#videos"><img alt="Video coming soon, German" src="https://img.shields.io/badge/video-coming%20soon-FF0000?style=flat-square&logo=youtube&logoColor=white"></a>
+<a href="https://www.youtube.com/watch?v=YG9j3th_D0k"><img alt="Video on YouTube, German, 26:42" src="https://img.shields.io/badge/video-German%20%C2%B7%2026%3A42-FF0000?style=flat-square&logo=youtube&logoColor=white"></a>
 <a href="https://ko-fi.com/allesautomatisch"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/Ko--fi-support-FF5E5B?style=flat-square&logo=kofi&logoColor=white"></a>
 <a href="https://www.youtube.com/@alles-automatisch/join"><img alt="Join the YouTube channel" src="https://img.shields.io/badge/YouTube-join-FF0000?style=flat-square&logo=youtube&logoColor=white"></a>
 </p>
@@ -67,7 +67,9 @@ All screenshots show the English interface. They are rendered from the panel's l
 
 ## Videos
 
-The German video about Art Frame Studio on the Alles Automatisch YouTube channel is coming; this section gets its link then. The channel tested the SwitchBot AI Art Frame itself before, in the video below. Until then, the German guide covers every step with the same sections as this README: [alles-automatisch.de/lernen/art-frame-studio](https://alles-automatisch.de/lernen/art-frame-studio).
+The Alles Automatisch YouTube channel shows Art Frame Studio from installation to automations, and tested the SwitchBot AI Art Frame itself before. The videos are in German. Every step of Art Frame Studio is also written up in the German guide, [alles-automatisch.de/lernen/art-frame-studio](https://alles-automatisch.de/lernen/art-frame-studio), with the same sections as this README.
+
+<p align="center"><a href="https://www.youtube.com/watch?v=YG9j3th_D0k"><img width="760" alt="Video on YouTube, 26:42, German: E-Ink Bilderrahmen automatisch: SwitchBot Art Frame in Home Assistant" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/video-art-frame-studio.webp"></a><br><sub><b>Art Frame Studio in Home Assistant</b>: your own pictures on both frame generations, automatically · <a href="https://www.youtube.com/watch?v=YG9j3th_D0k">watch on YouTube</a> · <a href="https://alles-automatisch.de/videos/switchbot-art-frame-studio">written guide</a></sub></p>
 
 <p align="center"><a href="https://www.youtube.com/watch?v=rNkDUXucO5I"><img width="480" alt="Video on YouTube, 13:43, German: SwitchBot KI Art Frame im Test: E-Ink Bilderrahmen mit Home Assistant" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/video-art-frame-test.webp"></a><br><sub><b>The SwitchBot AI Art Frame in a hands-on test</b>: the e-ink frame and its AI pictures · <a href="https://www.youtube.com/watch?v=rNkDUXucO5I">watch on YouTube</a> · <a href="https://alles-automatisch.de/videos/switchbot-ki-art-frame-test">written guide</a></sub></p>
 
