@@ -113,7 +113,7 @@ export class AfIconButton extends AfElement {
       :host([tone="on-image"]) button {
         background-color: var(--af-on-image-scrim);
         color: var(--af-on-image);
-        border-radius: var(--af-radius-sm);
+        border-radius: var(--af-icon-button-radius, var(--af-radius-sm));
       }
       :host([tone="on-image"]) button:active:not([aria-disabled="true"]) {
         background-color: var(--af-on-image-scrim-hover);

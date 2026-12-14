@@ -157,7 +157,6 @@ describe("reduced motion", () => {
   it.each([
     ["af-bottom-nav", AfBottomNav, [":host", ".ring", ".label", "af-icon"]],
     ["af-switch", AfSwitch, [".thumb"]],
-    ["af-tool-item", AfToolItem, [".lbl::after"]],
     ["af-button", AfButton, [".trail"]],
     ["af-send-button", AfSendButton, [".door af-icon"]],
     ["af-icon-button", AfIconButton, ["af-icon"]],
@@ -167,6 +166,9 @@ describe("reduced motion", () => {
     const block = reduced(cssOf(cls));
     expect(block).toContain("transition: none");
     for (const s of selectors) expect(block).toContain(s);
+  });
+  it("af-tool-item moves nothing: the open tool shows by weight and colour, no underline sliding in", () => {
+    expect(cssOf(AfToolItem)).not.toMatch(/transform|transition:[^;]*(width|left|scale)/);
   });
 });
 

@@ -201,9 +201,10 @@ describe("tool row on a phone", () => {
 });
 
 describe("panel head grammar", () => {
-  it("keeps the name on the left in Frei on a phone and names the fields width × height", () => {
-    expect(css).not.toMatch(/\.lv3\.frei > \.c-hl/);
-    expect(rule('#app[data-size="narrow"] .lv3.frei > .c-act')).toMatch(/grid-column: 2 \/ -1/);
+  it("gives Frei's two pixel fields the whole head line on a phone, as width × height", () => {
+    /* beside the name the second field ran off the edge at 390 px; the open tool above names them */
+    expect(css).toMatch(/#app\[data-size="narrow"\] \.lv3\.frei > \.c-vl, #app\[data-size="narrow"\] \.lv3\.frei > \.c-hl \{ display: none; \}/);
+    expect(rule('#app[data-size="narrow"] .lv3.frei > .c-act')).toMatch(/grid-column: 1 \/ -1/);
     expect(rule('#app[data-size="narrow"] .c-act .opts.fields.px .fx')).toMatch(/display: inline/);
   });
 });
@@ -316,14 +317,17 @@ describe("studio.css on the shared scales", () => {
     expect(rule(".toasts")).toMatch(/z-index: var\(--af-z-toast\)/);
   });
 
-  it("puts no wash behind the open tool or the checked target, only the ink mark under the word", () => {
+  it("puts no wash behind the open tool or the checked target and no line under the open tool", () => {
     expect(css).not.toMatch(/\.citem\[aria-selected="true"\] \{[^}]*background/);
     expect(css).not.toMatch(/\.tp-row\[selected\] \{[^}]*background/);
     expect(css).not.toMatch(/--af-warning-wash|--af-danger-wash/);
-    // the ink mark is a transition on the label's own edge, no keyframe and no text decoration
+    // the open tool is ink and bold, its icon filled: no underline, no rule, no text decoration (owner 2026-12-14)
     const tool = (AfToolItem.styles as unknown[]).flat(Infinity).map((x) => (x as { cssText?: string }).cssText ?? "").join(" ");
-    expect(tool).toMatch(/:host\(\[selected\]\) \.lbl::after \{\s*transform: scaleX\(var\(--af-tool-mark-scale, 1\)\)/);
-    expect(tool).toMatch(/\.lbl::after \{[^}]*background: var\(--af-selected-rule\)/);
+    const own = ((AfToolItem.styles as unknown[]).at(-1) as { cssText: string }).cssText;
+    expect(own).not.toMatch(/::after|::before|text-decoration|border-bottom|--af-selected-rule|--af-tool-mark-scale/);
+    expect(tool).toMatch(/:host\(\[selected\]\) \{[^}]*color: var\(--af-text\)/);
+    expect(tool).toMatch(/:host\(\[selected\]\) \.lbl \{[^}]*font-weight: var\(--af-weight-strong\)/);
+    expect(css).not.toMatch(/--af-tool-mark-scale/);
     expect(tool).not.toMatch(/background(-color)?: var\(--af-(hover|pressed|selected-wash)/);
     expect(css).not.toMatch(/\.citem/);
   });

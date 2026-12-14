@@ -12,6 +12,7 @@ import { createMockTransport } from "../src/data/mock";
 import { Store, storeContext } from "../src/data/store";
 import { setLanguage, t } from "../src/i18n";
 import { AfFramesTray, framesShowing, trayLine, trayRatio, type TraySend } from "../src/views/frames/frames-tray";
+import { previewItem } from "../src/views/frames/tray-logic";
 import type { AfViewFrames } from "../src/views/frames/frames-view";
 import "../src/views/frames/frames-view";
 
@@ -315,5 +316,169 @@ describe("tray: keyboard and pointer", () => {
     const tile = tiles(el)[0]!;
     tile.dispatchEvent(new PointerEvent("pointerdown", { button: 0, pointerId: 8, pointerType: "mouse", clientX: 10, clientY: 10, bubbles: true }));
     expect(el.drag).toBeUndefined();
+  });
+});
+
+describe("the large preview of a tray picture", () => {
+  const enlarge = (el: AfFramesTray, n = 0): HTMLElement => root(el).querySelectorAll<HTMLElement>(".cell .enlarge")[n]!;
+  const preview = (el: AfFramesTray): HTMLElement | null => root(el).querySelector<HTMLElement>("af-tray-preview");
+  const inner = (p: HTMLElement, sel: string): HTMLElement => p.shadowRoot!.querySelector<HTMLElement>(sel)!;
+  const press = (p: HTMLElement, key: string): void => {
+    inner(p, ".layer").dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true }));
+  };
+  const settle = async (el: AfFramesTray): Promise<void> => {
+    for (let i = 0; i < 4; i += 1) {
+      await el.updateComplete;
+      await new Promise((ok) => setTimeout(ok, 0));
+    }
+  };
+  const open = async (): Promise<{ el: AfFramesTray; p: HTMLElement }> => {
+    const { el } = await tray("default");
+    enlarge(el, 1).click();
+    await settle(el);
+    return { el, p: preview(el)! };
+  };
+
+  it("every tile has an enlarge control beside its picture, named with the picture, never inside it", async () => {
+    setLanguage("de");
+    const { el } = await tray("default");
+    const cells = [...root(el).querySelectorAll<HTMLElement>(".cell[data-id]")];
+    expect(cells.length).toBeGreaterThan(1);
+    for (const cell of cells) {
+      const btn = cell.querySelector<HTMLElement>(":scope > .enlarge")!;
+      expect(btn).toBeTruthy();
+      expect(btn.parentElement).toBe(cell);
+      expect(cell.querySelector("af-thumb .enlarge")).toBeNull();
+      expect(btn.getAttribute("label")).toMatch(/ groß ansehen$/);
+    }
+  });
+
+  it("it shows on hover and focus for a mouse and always for a touch screen", () => {
+    const rules = css();
+    expect(rules).toMatch(/\.enlarge\s*\{[^}]*opacity:\s*0/);
+    expect(rules).toMatch(/\.cell:focus-within \.enlarge/);
+    expect(rules).toMatch(/@media \(hover: none\)\s*\{\s*\.enlarge\s*\{\s*opacity:\s*1/);
+  });
+
+  it("the enlarge control is a round scrim: the on-image icon button honours the radius the tray sets", async () => {
+    const { AfIconButton } = await import("../src/components/af-icon-button");
+    const own = (AfIconButton.styles as unknown as { cssText?: string }[]).map((x) => x.cssText ?? "").join("");
+    expect(own).toMatch(/\[tone="on-image"\]\) button \{[^}]*border-radius:\s*var\(--af-icon-button-radius/);
+    expect(css()).toMatch(/\.enlarge\s*\{[^}]*--af-icon-button-radius:\s*var\(--af-radius-round\)/);
+  });
+
+  it("the picture, its caption and the pick button are one group inside the scrim", async () => {
+    const { p } = await open();
+    const fig = p.shadowRoot!.querySelector(".stage > .figure")!;
+    expect(fig.querySelector(":scope > img")).toBeTruthy();
+    expect(fig.querySelector(":scope > .bar .caption")).toBeTruthy();
+    expect(fig.querySelector(":scope > .bar .pick")).toBeTruthy();
+  });
+
+  it("a click opens the preview without arming the picture or starting a drag", async () => {
+    const { el } = await tray("default");
+    const armed: unknown[] = [];
+    el.addEventListener("tray-arm", (e) => armed.push((e as CustomEvent).detail));
+    enlarge(el, 1).dispatchEvent(new PointerEvent("pointerdown", { button: 0, pointerId: 3, pointerType: "mouse", clientX: 5, clientY: 5, bubbles: true, composed: true }));
+    expect(el.drag).toBeUndefined();
+    enlarge(el, 1).click();
+    await settle(el);
+    expect(preview(el)).toBeTruthy();
+    expect(armed).toEqual([]);
+  });
+
+  it("it opens on the clicked picture with its title, a large image and the position in the list", async () => {
+    const { el, store } = await tray("default");
+    const list = store.library({ view: "all", album: null, query: "" })!.images;
+    enlarge(el, 1).click();
+    await settle(el);
+    const p = preview(el)!;
+    expect(inner(p, "img").getAttribute("src")).toBe(list[1]!.image_url);
+    expect(inner(p, ".count").textContent).toBe(`2 von ${list.length}`);
+    expect(inner(p, ".title").textContent?.trim()).toBeTruthy();
+  });
+
+  it("focus starts on the 'Auf Rahmen zeigen' button inside it", async () => {
+    const { el, p } = await open();
+    await settle(el);
+    const pick = inner(p, ".pick");
+    expect(pick.shadowRoot!.activeElement).toBe(pick.shadowRoot!.querySelector("button"));
+  });
+
+  it("arrow keys step through the list and stop at its ends", async () => {
+    const { el, p } = await open();
+    const src = (): string => inner(p, "img").getAttribute("src")!;
+    const second = src();
+    press(p, "ArrowLeft");
+    await settle(el);
+    expect(src()).not.toBe(second);
+    expect(inner(p, ".count").textContent).toMatch(/^1 von/);
+    press(p, "ArrowLeft");
+    await settle(el);
+    expect(inner(p, ".count").textContent).toMatch(/^1 von/);
+    press(p, "ArrowRight");
+    await settle(el);
+    expect(src()).toBe(second);
+  });
+
+  it("Escape closes it and focus returns to the enlarge button that opened it", async () => {
+    const { el, p } = await open();
+    press(p, "Escape");
+    await settle(el);
+    expect(preview(el)).toBeNull();
+    expect(enlarge(el, 1).shadowRoot!.activeElement).toBe(enlarge(el, 1).shadowRoot!.querySelector("button"));
+  });
+
+  it("a click on the scrim beside the picture closes it, a click on the picture does not", async () => {
+    const { el, p } = await open();
+    inner(p, "img").click();
+    await settle(el);
+    expect(preview(el)).toBeTruthy();
+    inner(p, ".stage").click();
+    await settle(el);
+    expect(preview(el)).toBeNull();
+  });
+
+  it("'Auf Rahmen zeigen' closes it and arms that picture, as a click on the tile does", async () => {
+    const { el, p } = await open();
+    const armed: Array<ImageEntry | null> = [];
+    el.addEventListener("tray-arm", (e) => armed.push((e as CustomEvent).detail));
+    inner(p, ".pick").click();
+    await settle(el);
+    expect(preview(el)).toBeNull();
+    expect(armed).toHaveLength(1);
+    expect(armed[0]!.id).toBe(root(el).querySelectorAll<HTMLElement>(".cell[data-id]")[1]!.dataset.id);
+  });
+
+  it("Tab cycles inside it: past the last control it returns to the first", async () => {
+    const { el, p } = await open();
+    const btn = (sel: string): HTMLElement => inner(p, sel).shadowRoot!.querySelector("button")!;
+    btn(".pick").focus();
+    const e = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, composed: true, cancelable: true });
+    btn(".pick").dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    expect(inner(p, ".close").shadowRoot!.activeElement).toBe(btn(".close"));
+    await settle(el);
+  });
+
+  it("a swipe steps to the next picture on a touch screen", async () => {
+    const { el, p } = await open();
+    const stage = inner(p, ".stage");
+    stage.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch", clientX: 300, bubbles: true }));
+    stage.dispatchEvent(new PointerEvent("pointerup", { pointerType: "touch", clientX: 200, bubbles: true }));
+    await settle(el);
+    expect(inner(p, ".count").textContent).toMatch(/^3 von/);
+  });
+});
+
+describe("previewItem: the caption of the large preview", () => {
+  const image = (over: Partial<ImageEntry>): ImageEntry => ({ id: "i1", title: "", albums: [], created_at: new Date(2026, 11, 12, 9).toISOString(), ...over }) as ImageEntry;
+  const now = new Date(2026, 11, 12, 18).getTime();
+  it("names the frame a picture came from, and the day for a titled picture without origin", () => {
+    setLanguage("de");
+    const named = (id: string): string | null => (id === "d1" ? "AI Art Frame" : null);
+    expect(previewItem(image({ title: "Dünen", origins: [{ device_id: "d1" }] } as never), [], named, now)).toMatchObject({ title: "Dünen", source: "Von AI Art Frame" });
+    expect(previewItem(image({ origins: [{ device_id: "d1" }] } as never), [], named, now)).toMatchObject({ title: "Von AI Art Frame", source: "" });
+    expect(previewItem(image({ title: "Dünen" }), [], () => null, now).source).toBe("Heute hinzugefügt");
   });
 });

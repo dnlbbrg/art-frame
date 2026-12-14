@@ -215,7 +215,7 @@ describe("wall view", () => {
     await picker.updateComplete;
     const root = picker.shadowRoot!;
     expect(root.querySelector(".for-line .meta")).toBeNull();
-    expect(root.querySelector(".for-line .name")?.textContent).toBe("Choose a frame on the wall, then an image");
+    expect(root.querySelector(".for-line .name")?.textContent).toBe("Choose a frame on the wall, or just an image");
     expect(root.querySelector(".why")?.textContent ?? "").not.toMatch(/choose a frame/i);
   });
 

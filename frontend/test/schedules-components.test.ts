@@ -852,21 +852,32 @@ async function activity(size: PanelSize) {
 }
 
 describe("activity filters", () => {
-  it("on a wide screen shows each filter group as a labelled field, no rule between them, never a pill", async () => {
+  it("on a wide screen shows the search and two labelled selects on one toolbar, no register, no rule, never a pill", async () => {
     const { view, host } = await activity("wide");
-    const fields = qa<HTMLElement>(view, ".filters .field");
-    expect(fields.map((f) => f.querySelector(":scope > span")!.textContent)).toEqual(["Ergebnis", "Rahmen"]);
-    for (const f of fields) {
-      const reg = f.querySelector<HTMLElement & { hideLegend: boolean; label: string; updateComplete: Promise<unknown> }>("af-filter-register")!;
-      expect(reg.hideLegend).toBe(true);
-      await reg.updateComplete;
-      expect(reg.shadowRoot!.querySelector(".legend"), "the label is not repeated in the line").toBeNull();
-      expect(reg.shadowRoot!.querySelector("[role='radiogroup']")!.getAttribute("aria-label")).toBe(reg.label);
-    }
+    const toolbar = q<HTMLElement>(view, ".toolbar")!;
+    expect([...toolbar.children].map((c) => c.localName)).toEqual(["af-field", "af-filter-select", "af-filter-select"]);
+    expect([...toolbar.querySelectorAll("af-filter-select")].map((s) => s.getAttribute("label"))).toEqual(["Ergebnis", "Rahmen"]);
+    expect(qa(view, "af-filter-register"), "the registers belong in the sheet of the narrow layout").toHaveLength(0);
     const css = cssOf(view);
     expect(css).not.toMatch(/\.field \+ \.field/);
     expect(css).not.toMatch(/border-radius: 999|--af-radius-pill/);
     expect(q(view, ".tools")).toBeNull();
+    host.remove();
+  });
+
+  it("shows the reset link only while a filter is active and clears every filter", async () => {
+    const { view, host } = await activity("wide");
+    expect(q(view, ".toolbar af-button"), "nothing to reset yet").toBeNull();
+    const result = qa<HTMLElement>(view, "af-filter-select")[0]!;
+    result.dispatchEvent(new CustomEvent("af-change", { detail: "failed", bubbles: true, composed: true }));
+    await settle(view);
+    const reset = q<HTMLElement>(view, ".toolbar af-button")!;
+    expect(reset.getAttribute("variant")).toBe("link");
+    expect(reset.textContent).toContain("Filter zurücksetzen");
+    reset.click();
+    await settle(view);
+    expect(q(view, ".toolbar af-button")).toBeNull();
+    expect((qa<HTMLElement & { value: string }>(view, "af-filter-select")[0]!).value).toBe("all");
     host.remove();
   });
 

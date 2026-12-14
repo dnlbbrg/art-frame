@@ -1,20 +1,20 @@
 {
   "_doc": "Budgets read by frontend/scripts/check-bundle.mjs and frontend/scripts/check-size.mjs. Bundle budgets are the measured value plus ratchet_percent. Raise a budget only with a measured reason in the commit body; lower it when a measurement drops.",
-  "measured_on": "2026-12-12",
+  "measured_on": "2026-12-14",
   "ratchet_percent": 5,
   "bundle": {
     "_doc": "gzip is zlib level 9 per .js file; entry is the chunk artframe-studio.js imports, chunk is every other .js file, total_raw is all .js files together in bytes",
     "entry_gzip": {
-      "measured": 120076,
-      "budget": 126080
+      "measured": 52997,
+      "budget": 55647
     },
     "chunk_gzip": {
-      "measured": 58918,
-      "budget": 61864
+      "measured": 61925,
+      "budget": 65022
     },
     "total_raw": {
-      "measured": 1545162,
-      "budget": 1622421
+      "measured": 1633732,
+      "budget": 1715419
     }
   },
   "runtime_packages_frontend": {

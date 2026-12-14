@@ -21,6 +21,7 @@ import "../../components/af-empty";
 import "../../components/af-fields";
 import "../../components/af-help";
 import "../../components/af-filter-register";
+import "../../components/af-filter-select";
 import "../../components/af-frame";
 import "../../components/af-icon-button";
 import "../../components/af-page-header";
@@ -71,39 +72,32 @@ export class AfViewActivity extends AfElement {
       .wrap.empty > af-empty {
         flex: 1;
       }
-      /* the groups and the search are direct items of one wrapping line: whatever does not fit wraps whole, and the
-         search takes the rest of its line, so the layout never depends on how long the frame names are. The wide
-         column gap sets the groups and the search apart, so a register's last word never reads as cut off */
-      .filters {
+      /* wide: one calm line under the header. The search grows to a capped width, the two selects take their own
+         width (the frame name ellipsizes), the reset link follows only while a filter is active. Whatever does not fit
+         wraps whole, so the line never depends on how long the frame names are */
+      .toolbar {
         display: flex;
         flex-wrap: wrap;
-        align-items: flex-end;
-        gap: var(--af-space-3) var(--af-space-8);
+        align-items: center;
+        gap: var(--af-space-3) var(--af-space-4);
         margin-bottom: var(--af-space-6);
-        border-bottom: var(--af-border);
       }
-      /* each filter group is a labelled field: its name above, the register below, no rule between groups */
-      .field {
-        display: flex;
-        flex-direction: column;
-        min-width: 0;
-        max-width: 100%;
-      }
-      .field > span {
-        font: var(--af-type-meta);
-        color: var(--af-text-2);
-      }
-      .search {
+      .toolbar af-field.search {
+        /* the basis is the floor, so the line wraps only when even the floor does not fit, then grows to the cap */
         flex: 1 1 calc(var(--af-toolbar-field-w) * 0.75);
         min-width: calc(var(--af-toolbar-field-w) * 0.75); /* never narrower than its placeholder: wraps instead of clipping */
+        max-width: calc(var(--af-toolbar-field-w) * 1.5);
+      }
+      /* resetting is housekeeping, not the page's action: the link reads in the secondary text colour, never the accent */
+      .toolbar af-button.reset {
+        --af-link-color: var(--af-text-2);
+      }
+      .toolbar af-filter-select {
+        flex: 0 1 auto;
+        max-width: min(100%, calc(var(--af-toolbar-field-w) * 1.5)); /* the value takes its own width, a long frame name ellipsizes */
       }
       af-field.search {
         display: block;
-      }
-      /* the field's underline lies on the row's rule (margin-bottom of minus one line width), never a second line
-         above it, while its text keeps the registers' baseline */
-      .filters af-field.search {
-        margin-bottom: calc(-1 * var(--af-line-w));
       }
       /* one rule under the whole row: the field's own underline lies on it (pulled down by the line width), so the
          line runs on under the filter button instead of stopping short of it */
@@ -289,30 +283,47 @@ export class AfViewActivity extends AfElement {
     window.setTimeout(() => (this.copied = this.copied === id ? "" : this.copied), COPIED_MS);
   }
 
-  private registers(counts: Record<ResultFilter, number>): TemplateResult {
+  private resultOptions(counts: Record<ResultFilter, number>): RegisterOption[] {
+    return RESULT_FILTERS.map((id) => ({ id, label: id === "all" ? t("activity.filter.all") : id === "active" ? t("activity.filter.active") : t(`phase.${id}.label`), count: counts[id] }));
+  }
+
+  private frameOptions(): RegisterOption[] {
     const store = this.store.value;
-    const frames = store.house().flat;
-    const results: RegisterOption[] = RESULT_FILTERS.map((id) => ({
-      id,
-      label: id === "all" ? t("activity.filter.all") : t(`phase.${id}.label`),
-      count: counts[id],
-    }));
-    const frameOptions: RegisterOption[] = [{ id: "all", label: t("activity.filter.all") }, ...frames.map((f) => ({ id: f.info.device_id, label: store.frameName(f.info.device_id) }))];
-    const list = this.size.value === "narrow";
-    // the list variant has no legend of its own: the sheet names each register above it
-    // wide: a labelled field per group; the register keeps the label as its accessible name
-    const group = (label: string, register: TemplateResult): TemplateResult =>
-      list ? html`<div class="sheet-group"><h3 aria-hidden="true">${label}</h3>${register}</div>` : html`<div class="field"><span aria-hidden="true">${label}</span>${register}</div>`;
+    return [{ id: "all", label: t("activity.filter.all") }, ...store.house().flat.map((f) => ({ id: f.info.device_id, label: store.frameName(f.info.device_id) }))];
+  }
+
+  /** Narrow: the registers as lists, each named by the sheet heading above it. */
+  private registers(counts: Record<ResultFilter, number>): TemplateResult {
+    const group = (label: string, register: TemplateResult): TemplateResult => html`<div class="sheet-group"><h3 aria-hidden="true">${label}</h3>${register}</div>`;
     return html`${group(
       t("activity.filter.result"),
-      html`<af-filter-register variant=${list ? "list" : "inline"} hide-legend label=${t("activity.filter.result")} .options=${results} value=${this.result} @af-change=${(e: CustomEvent<string>) => (this.result = e.detail as ResultFilter)}></af-filter-register>`,
+      html`<af-filter-register variant="list" hide-legend label=${t("activity.filter.result")} .options=${this.resultOptions(counts)} value=${this.result} @af-change=${(e: CustomEvent<string>) => (this.result = e.detail as ResultFilter)}></af-filter-register>`,
     )}
-      ${frames.length > 1
+      ${this.store.value.house().flat.length > 1
         ? group(
             t("activity.filter.frame"),
-            html`<af-filter-register variant=${list ? "list" : "inline"} hide-legend label=${t("activity.filter.frame")} .options=${frameOptions} value=${this.frame} @af-change=${(e: CustomEvent<string>) => (this.frame = e.detail)}></af-filter-register>`,
+            html`<af-filter-register variant="list" hide-legend label=${t("activity.filter.frame")} .options=${this.frameOptions()} value=${this.frame} @af-change=${(e: CustomEvent<string>) => (this.frame = e.detail)}></af-filter-register>`,
           )
         : nothing}`;
+  }
+
+  /** Wide: the labelled selects and, while any filter or search is active, the quiet reset link. */
+  private toolbar(search: TemplateResult, counts: Record<ResultFilter, number>): TemplateResult {
+    const dirty = this.result !== "all" || this.frame !== "all" || this.search.trim() !== "";
+    return html`<div class="toolbar">
+      ${search}
+      <af-filter-select label=${t("activity.filter.result")} .options=${this.resultOptions(counts)} .value=${this.result} @af-change=${(e: CustomEvent<string>) => (this.result = e.detail as ResultFilter)}></af-filter-select>
+      ${this.store.value.house().flat.length > 1
+        ? html`<af-filter-select class="frame" label=${t("activity.filter.frame")} .options=${this.frameOptions()} .value=${this.frame} @af-change=${(e: CustomEvent<string>) => (this.frame = e.detail)}></af-filter-select>`
+        : nothing}
+      ${dirty ? html`<af-button class="reset" variant="link" @click=${() => this.resetFromToolbar()}>${t("activity.reset")}</af-button>` : nothing}
+    </div>`;
+  }
+
+  /** The reset link disappears with the filters it clears, so the focus moves on to the search instead of the body. */
+  private resetFromToolbar(): void {
+    this.reset();
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>("af-field.search")?.focus());
   }
 
   private reset(): void {
@@ -468,7 +479,7 @@ export class AfViewActivity extends AfElement {
           : html`${filters}
               ${narrow
                 ? nothing
-                : html`<div class="filters">${this.registers(counts)}${search}</div>`}
+                : this.toolbar(search, counts)}
               ${groups.length === 0
                 ? this.noMatch(forFrame, counts, now)
                 : groups.map(

@@ -62,7 +62,7 @@ describe("frames wall", () => {
     expect(headline([], NOW)).toMatchObject({ title: "", fact: "" });
     const online = frames.map((f) => ({ ...f, status: f.status && { ...f.status, online: true, battery: 80 } }));
     // the title counts the cards' state words: the frame on a temporary show is "vorübergehend", not "angezeigt"
-    expect(headline(online, NOW)).toMatchObject({ title: "4 Rahmen: 2 gemeldet, 1 vorübergehend und 1 ohne Meldung.", tone: "" });
+    expect(headline(online, NOW)).toMatchObject({ title: "4 Rahmen: 2 zeigen ein Bild, 1 vorübergehend und 1 ohne Meldung.", tone: "" });
     // Büro links changes in 95 minutes, Sofa in 150
     expect(headline(online, NOW).fact).toMatch(/^Als Nächstes wechselt Büro links um \d{1,2}:\d{2}\.$/);
     const quiet = online.map((f) => ({ ...f, next_change: null }));
@@ -73,7 +73,7 @@ describe("frames wall", () => {
     expect(headline(steady, NOW)).toMatchObject({ title: "", fact: "Alle 4\u00a0Rahmen online. Keine Diashow läuft, jedes Bild bleibt, bis du es wechselst.", noSchedule: true });
     // one Gen 1 frame among Gen 2 frames is enough to leave the claim out
     expect(headline(steady.map((f, i) => (i === 0 ? { ...f, reported_may_lag: true } : f)), NOW).fact).toBe("Keine Diashow läuft.");
-    expect(headline([online[0]!], NOW).title).toBe("1 Rahmen, gemeldet.");
+    expect(headline([online[0]!], NOW).title).toBe("1 Rahmen, zeigt ein Bild.");
     const low = online.map((f, i) => (i === 1 ? { ...f, status: f.status && { ...f.status, battery: 12 } } : f));
     expect(headline(low, NOW)).toMatchObject({ fact: "Flur hat noch 12\u00a0% Akku. Bald aufladen.", tone: "warning" });
     // the fixture has one offline frame (Bett)
@@ -261,11 +261,11 @@ describe("state vocabulary: one word per state on cards, wall and summary", () =
   });
 
   it.each([
-    [[shown], "1 Rahmen, angezeigt.", "1 frame, showing."],
-    [[shown, shown], "2 Rahmen, alle angezeigt.", "2 frames, all showing."],
-    [[reported, reported, reported], "3 Rahmen, alle gemeldet.", "3 frames, all reported."],
-    [[shown, shown, reported, reported], "4 Rahmen: 2 angezeigt und 2 gemeldet.", "4 frames: 2 showing and 2 reported."],
-    [[none, reported, stale, shown], "4 Rahmen: 1 angezeigt, 1 gemeldet, 1 ohne Meldung und 1 noch ohne Bild.", "4 frames: 1 showing, 1 reported, 1 not reported and 1 with no picture yet."],
+    [[shown], "1 Rahmen, zeigt ein Bild.", "1 frame, showing a picture."],
+    [[shown, shown], "2 Rahmen, alle zeigen ein Bild.", "2 frames, all showing a picture."],
+    [[reported, reported, reported], "3 Rahmen, alle zeigen ein Bild.", "3 frames, all showing a picture."],
+    [[shown, shown, reported, reported], "4 Rahmen, alle zeigen ein Bild.", "4 frames, all showing a picture."],
+    [[none, reported, stale, shown], "4 Rahmen: 2 zeigen ein Bild, 1 ohne Meldung und 1 noch ohne Bild.", "4 frames: 2 showing a picture, 1 not reported and 1 with no picture yet."],
     [[stale], "1 Rahmen, ohne Meldung.", "1 frame, not reported."],
     [[none, none], "2 Rahmen, alle noch ohne Bild.", "2 frames, all with no picture yet."],
   ] as const)("summarises %#: %s", (list, de, en) => {
@@ -321,10 +321,10 @@ describe("state vocabulary: one word per state on cards, wall and summary", () =
   };
 
   it.each([
-    ["de", [plain(shown), running, stuck, temporary], "4 Rahmen: 1 angezeigt, 1 im Wechsel, 1 dauert zu lang und 1 vorübergehend."],
-    ["en", [plain(shown), running, stuck, temporary], "4 frames: 1 showing, 1 changing, 1 taking too long and 1 on a temporary picture."],
+    ["de", [plain(shown), running, stuck, temporary], "4 Rahmen: 1 zeigt ein Bild, 1 im Wechsel, 1 dauert zu lang und 1 vorübergehend."],
+    ["en", [plain(shown), running, stuck, temporary], "4 frames: 1 showing a picture, 1 changing, 1 taking too long and 1 on a temporary picture."],
     ["de", [stuck, stuck], "2 Rahmen, alle dauern zu lang."],
-    ["de", [running, running, plain(reported)], "3 Rahmen: 1 gemeldet und 2 im Wechsel."],
+    ["de", [running, running, plain(reported)], "3 Rahmen: 1 zeigt ein Bild und 2 im Wechsel."],
     ["de", [external, loading], "2 Rahmen: 1 von anderer Stelle geändert und 1 lädt."],
     ["en", [external, loading, loading], "3 frames: 1 changed elsewhere and 2 loading."],
     ["de", [loading, loading], "2 Rahmen, alle laden."],
@@ -337,11 +337,12 @@ describe("state vocabulary: one word per state on cards, wall and summary", () =
     }
   });
 
-  it.each(["de", "en"] as const)("%s: every word the summary uses for a settled state is on the card (but a plain report)", (lang) => {
+  it.each(["de", "en"] as const)("%s: every word the summary uses for a settled state is on the card (but a frame that simply shows its picture)", (lang) => {
     setLanguage(lang, "24");
     try {
-      // a cloud report on a Gen 1 frame has no word on the item (nothing is going on), the detail says when it was seen
-      for (const c of [plain(shown), plain(stale), plain(none), stuck, external, loading, plain(offline)] as Case[]) {
+      // a confirmed picture and a cloud report have no word on the item (nothing is going on): the summary gives both one phrase
+      expect(summaryOf([plain(shown)])).toBe(summaryOf([plain(reported)]));
+      for (const c of [plain(stale), plain(none), stuck, external, loading, plain(offline)] as Case[]) {
         const card = frameState({ ...c, nowMs: NOW });
         const word = summaryOf([c]).replace(/^1 [^,]+, (.*)\.$/, "$1");
         expect(card.text.toLowerCase(), `${card.kind}: "${word}"`).toContain(word.replace(/^with /, "").toLowerCase());

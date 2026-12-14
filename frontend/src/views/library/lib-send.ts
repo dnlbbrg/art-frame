@@ -191,6 +191,15 @@ export class LibSend extends AfElement {
     if (changed.has("open") && !this.open) this.pickerOpen = false;
   }
 
+  /** Opened with no frame chosen and more than one to choose from: the "Senden an" list opens at once, so the first step is picking the frames. */
+  protected override updated(changed: PropertyValues<this>): void {
+    if (!changed.has("open") || !this.open || this.picked.length || this.sendable().length < 2) return;
+    // a frame later: the list anchors to the footer's send control, which this render just placed
+    requestAnimationFrame(() => {
+      if (this.open && !this.picked.length) this.pickerOpen = true;
+    });
+  }
+
   /** Frames that can take an upload; frames without that capability are not offered. */
   private sendable(): FrameEntry[] {
     return sendableFrames(this.store.value.state.frames);

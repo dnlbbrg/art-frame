@@ -61,3 +61,16 @@ export function tileWidths(visible: number, widths: readonly number[], gap: numb
   const grow = Math.max(0, (visible - start - widths[k]! / 2) / (k + 0.5));
   return widths.map((w) => w + grow);
 }
+
+/**
+ * Where the tool row scrolls so the open tile keeps `clear` px from both edges. The row snaps each tile's start
+ * (less its scroll padding), so a plain target was pulled to the nearest snap point and could leave the tile under
+ * the 32 px fade; this picks the snap point itself: the nearest one in the scroll direction that still keeps the
+ * clear, or the row's end. Null when the row need not move.
+ */
+export function revealScroll(tile: { left: number; right: number }, scroll: number, view: number, max: number, snaps: readonly number[], clear: number): number | null {
+  const points = [...new Set([0, ...snaps.map((p) => Math.min(max, Math.max(0, p))), max])].sort((a, b) => a - b);
+  if (tile.left - clear < scroll) return points.filter((p) => p <= tile.left - clear).pop() ?? 0;
+  if (tile.right + clear > scroll + view) return points.find((p) => p >= tile.right + clear - view) ?? max;
+  return null;
+}

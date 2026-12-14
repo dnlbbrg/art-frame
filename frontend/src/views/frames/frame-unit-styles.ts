@@ -35,7 +35,16 @@ export const unitFactStyles = css`
   /* the runtime line: the percent, then how long it lasts; a cautious end under a week warns with the square */
   .line.runtime {
     flex-wrap: nowrap;
-    gap: var(--af-space-1);
+  }
+  /* every icon line (next change, battery, runtime): one 16 px icon column and one gap, so the text of all lines
+     starts at the same x */
+  .line.fact,
+  .line.runtime {
+    column-gap: var(--af-space-2);
+  }
+  .line.fact > af-icon,
+  .line.runtime > af-icon {
+    flex: none;
   }
   .line.runtime.warn {
     color: var(--af-warning-text);
@@ -58,8 +67,7 @@ export const unitFactStyles = css`
     align-items: flex-start;
   }
   .fact.next af-icon {
-    flex: none;
-    margin-top: var(--af-space-0);
+    margin-top: calc((1lh - var(--af-icon-sm)) / 2);
   }
   /* the next change wraps beside the clock, never under it; the schedule's name follows it */
   .fact.next > span {

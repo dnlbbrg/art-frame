@@ -66,23 +66,42 @@ export function nameTaken(name: string, places: readonly { id: string; name: str
 }
 
 /**
- * Which tiles of a horizontal strip to draw: the ones in view plus `buffer` on each side, with the
- * width of everything left out before and after. Tiles all have the same size, so no measuring.
+ * The virtual window of a strip whose tiles differ in width: the tiles in view plus a buffer, with `before` and
+ * `after` as the summed widths plus gaps of the tiles left out on each side.
  */
-export function visibleTiles(
+export function visibleRuns(
   scrollLeft: number,
   viewport: number,
-  tile: number,
+  widths: readonly number[],
   gap: number,
-  count: number,
   buffer = 2,
 ): { start: number; end: number; before: number; after: number } {
-  const step = tile + gap;
-  const first = Math.max(0, Math.floor(scrollLeft / step) - buffer);
-  const last = Math.min(count, Math.ceil((scrollLeft + viewport) / step) + buffer);
-  const start = Math.min(first, count);
-  const end = Math.max(start, last);
-  return { start, end, before: start * step, after: Math.max(0, (count - end) * step) };
+  const count = widths.length;
+  let x = 0;
+  let first = count;
+  let last = count;
+  for (let i = 0; i < count; i++) {
+    const right = x + widths[i]!;
+    if (first === count && right >= scrollLeft) first = i;
+    if (x >= scrollLeft + viewport) {
+      last = i;
+      break;
+    }
+    x = right + gap;
+  }
+  const start = Math.max(0, first - buffer);
+  const end = Math.max(start, Math.min(count, last + buffer));
+  const span = (from: number, to: number): number => widths.slice(from, to).reduce((sum, w) => sum + w + gap, 0);
+  return { start, end, before: span(0, start), after: span(end, count) };
+}
+
+/**
+ * A picture's own shape for a strip without a chosen frame: its width over its height, clamped to 2 : 3 and 16 : 9 so
+ * a panorama or a phone screenshot keeps a usable tile. Unknown size: the portrait crop of a frame.
+ */
+export function naturalRatio(image: { width?: number | null; height?: number | null }): number {
+  const ratio = image.width && image.height ? image.width / image.height : 3 / 4;
+  return Math.min(16 / 9, Math.max(2 / 3, ratio));
 }
 
 /**

@@ -290,6 +290,7 @@
   --af-on-image-line-edge: rgb(0 0 0 / 0.18);
   --af-on-image-scrim: rgb(0 0 0 / 0.6);
   --af-on-image-scrim-hover: rgb(0 0 0 / 0.76);
+  --af-viewer-ground: var(--_ink-black); /* the large picture preview: opaque black in both themes, nothing behind shows */
   --af-image-hairline: rgb(0 0 0 / 0.08); /* inset ring where an image edge is near-white */
   --af-scrim: rgb(0 0 0 / 0.4);
   --af-mask: #000; /* mask-image alpha only, never painted */

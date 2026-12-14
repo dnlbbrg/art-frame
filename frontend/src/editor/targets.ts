@@ -69,11 +69,13 @@ const orientOf = (f: FrameEntry): "portrait" | "landscape" => f.info.orientation
 /**
  * Targets of one editing session: every frame plus the two generic orientations. Frames
  * named in `forIds` are ticked for sending; the first of them is active. Without a frame context the generic
- * target of the orientation most frames hang in is active (tie: portrait).
+ * target of the picture's own shape is active, so a portrait picture never opens cut to landscape; a square or
+ * unmeasured picture takes the orientation most frames hang in (tie: portrait).
  */
 export function studioTargets(
   frames: readonly FrameEntry[],
   forIds: readonly string[],
+  picture?: { width?: number | null; height?: number | null },
 ): { targets: StudioTarget[]; active: string } {
   const generic = (orient: "portrait" | "landscape"): StudioTarget => ({
     id: orient,
@@ -100,6 +102,9 @@ export function studioTargets(
   const targets = [generic("portrait"), generic("landscape"), ...frameTargets];
   const named = forIds.find((id) => targets.some((x) => x.id === id));
   if (named) return { targets, active: named };
+  const w = picture?.width ?? 0;
+  const h = picture?.height ?? 0;
+  if (w > 0 && h > 0 && w !== h) return { targets, active: w > h ? "landscape" : "portrait" };
   const landscape = frameTargets.filter((x) => x.orient === "landscape").length;
   return { targets, active: landscape > frameTargets.length - landscape ? "landscape" : "portrait" };
 }

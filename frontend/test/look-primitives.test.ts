@@ -289,6 +289,9 @@ describe("controls system variants", () => {
     const css = cssOf(AfDisclosure.styles);
     expect(css).toMatch(/:host\(\[variant="row"\]\) button \{[^}]*border-bottom: var\(--af-border\)/);
     expect(css).toMatch(/:host\(\[variant="inline"\]\) button \{[^}]*width: auto/);
+    // owner 2026-12-14: a header row takes the row's hover layer, never an underline
+    expect(css).not.toMatch(/text-decoration/);
+    expect(css).toMatch(/:host\(:not\(\[variant="inline"\]\)\) button:hover \{[^}]*background-color: var\(--af-layer-hover\)/);
     const el = document.createElement("af-disclosure") as InstanceType<typeof AfDisclosure>;
     el.variant = "row";
     el.heading = "Kopf";

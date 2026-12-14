@@ -24,11 +24,16 @@ describe("editor targets", () => {
     expect(studioTargets([frame("a", 90), frame("b", 270), frame("c", 0)], []).active).toBe("landscape");
     expect(studioTargets([frame("a", 90), frame("c", 0)], []).active).toBe("portrait");
   });
-  it("ignores the picture's own shape: the majority of frames decides, a tie is portrait", () => {
-    expect(studioTargets([frame("a", 90), frame("b", 270), frame("c", 0)], []).active).toBe("landscape");
-    expect(studioTargets([frame("a", 90), frame("c", 0)], []).active).toBe("portrait");
-    expect(studioTargets.length).toBe(2);
-    expect(studioTargets([frame("a", 90), frame("b", 270), frame("c", 0)], ["c"]).active).toBe("c");
+  it("opens on the picture's own shape without a frame context: a portrait picture is never cut to landscape", () => {
+    const mostlyLandscape = [frame("a", 90), frame("b", 270), frame("c", 270), frame("d", 0)];
+    expect(studioTargets(mostlyLandscape, [], { width: 1200, height: 1600 }).active).toBe("portrait");
+    expect(studioTargets([frame("a", 0), frame("b", 0)], [], { width: 1600, height: 1200 }).active).toBe("landscape");
+    // square or unmeasured: the majority of frames decides, a tie is portrait
+    expect(studioTargets(mostlyLandscape, [], { width: 1000, height: 1000 }).active).toBe("landscape");
+    expect(studioTargets(mostlyLandscape, [], { width: null, height: null }).active).toBe("landscape");
+    expect(studioTargets([frame("a", 90), frame("c", 0)], [], {}).active).toBe("portrait");
+    // a named frame still wins over the picture's shape
+    expect(studioTargets(mostlyLandscape, ["a"], { width: 1200, height: 1600 }).active).toBe("a");
   });
   it("ticks and activates the frames it was opened for", () => {
     const { targets, active } = studioTargets([frame("a", 0), frame("b", 90)], ["b"]);
@@ -71,7 +76,7 @@ describe("editor copy", () => {
     for (const k of ["tool.crop", "tool.light", "tool.finish", "view.photo", "view.proof", "view.split", "viewSaid.photo", "viewSaid.proof", "viewSaid.split", "guide.thirds", "guide.golden", "guide.diag", "guide.off"]) used.add(k);
     for (const k of ["exposure", "contrast", "highlights", "shadows", "saturation", "warmth", "sharpness"]) used.add(`tone.${k}`).add(`toneTip.${k}`);
     for (const k of ["white", "black", "red", "yellow", "blue", "green"]) used.add(`mat.${k}`);
-    for (const k of ["groupPortrait", "groupLandscape", "punchNote", "balanceNote", "helperNote", "hangs", "hangsGeneric", "minusN", "plusN", "n", "viewProofTip", "viewTip"]) used.add(k);
+    for (const k of ["groupPortrait", "groupLandscape", "punchNote", "balanceNote", "helperNote", "hangs", "mountNote", "minusN", "plusN", "n", "viewProofTip", "viewTip"]) used.add(k);
     const missing = [...used].filter((k) => !(`studio.${k}` in dictionaries.de) || !(`studio.${k}` in dictionaries.en));
     expect(missing).toEqual([]);
   });

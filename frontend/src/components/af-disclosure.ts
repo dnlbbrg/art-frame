@@ -29,18 +29,28 @@ export class AfDisclosure extends AfElement {
         cursor: pointer;
         transition: var(--af-state-transition);
       }
-      /* a text row: the label underlines on hover, never the accent ink (one cue) */
-      button {
-        text-decoration: underline var(--af-line-w) transparent;
-        text-underline-offset: var(--af-underline-offset);
+      /* a header row takes the rows' cue, the hover layer, from a padding that the margin gives back, so its words
+         stay on the page edge; never an underline (owner 2026-12-14) */
+      :host(:not([variant="inline"])) button {
+        width: calc(100% + 2 * var(--af-row-inset));
+        margin-inline: calc(-1 * var(--af-row-inset));
+        padding-inline: var(--af-row-inset);
+        border-radius: var(--af-radius-sm);
       }
       @media (hover: hover) {
-        button:hover {
-          text-decoration-color: currentColor;
+        :host(:not([variant="inline"])) button:hover {
+          background-color: var(--af-layer-hover);
+        }
+        :host(:not([variant="inline"])) button:hover af-icon,
+        :host([variant="inline"]) button:hover {
+          color: var(--af-text);
         }
       }
-      button:active {
+      :host(:not([variant="inline"])) button:active {
         background-color: var(--af-layer-pressed);
+      }
+      :host([variant="inline"]) button:active {
+        opacity: var(--af-press-opacity);
       }
       af-icon {
         margin-left: auto;
@@ -66,6 +76,7 @@ export class AfDisclosure extends AfElement {
       /* row: a full width header row with a meta line before the chevron */
       :host([variant="row"]) button {
         border-bottom: var(--af-border);
+        border-radius: 0;
       }
       .meta {
         margin-left: auto;

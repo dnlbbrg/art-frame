@@ -47,9 +47,9 @@ async function mount(fixture: string) {
   return { view, store, navigated };
 }
 
-/** Choose an option of a filter register the way a click on it reports. */
+/** Choose an option of a filter select the way a click on it reports. */
 async function choose(view: LitElement, label: string, option: string): Promise<void> {
-  const register = qa(view, "af-filter-register").find((r) => r.getAttribute("label") === label)!;
+  const register = qa(view, "af-filter-select").find((r) => r.getAttribute("label") === label)!;
   register.dispatchEvent(new CustomEvent("af-change", { detail: option, bubbles: true, composed: true }));
   await settle(view);
 }
@@ -156,6 +156,19 @@ describe("empty-states-activity", () => {
     }
   });
 
+  it("the toolbar's reset link clears every filter and hands the focus to the search", async () => {
+    const { view } = await mount("activityQuietFrame");
+    await choose(view, "Rahmen", "AA0000000002");
+    const link = q(view, ".toolbar af-button.reset")!;
+    expect(link.textContent?.trim()).toBe("Filter zurücksetzen");
+    link.click();
+    await settle(view);
+    expect(q(view, ".toolbar af-button.reset")).toBeNull();
+    expect(qa<HTMLElement & { value: string }>(view, "af-filter-select").every((r) => r.value === "all")).toBe(true);
+    const search = q(view, "af-field.search")!;
+    expect(view.shadowRoot!.activeElement).toBe(search);
+  });
+
   it("G3: a frame filter without a hit names the frame, shows its last image and resets", async () => {
     const { view, store } = await mount("activityQuietFrame");
     const id = "AA0000000002";
@@ -173,11 +186,7 @@ describe("empty-states-activity", () => {
     await settle(view);
     expect(q(view, "af-empty")).toBeNull();
     expect(qa(view, "af-activity-row").length).toBeGreaterThan(0);
-    expect(
-      qa(view, "af-filter-register")
-        .find((r) => r.getAttribute("label") === "Rahmen")!
-        .getAttribute("value"),
-    ).toBe("all");
+    expect(qa<HTMLElement & { value: string }>(view, "af-filter-select").find((r) => r.getAttribute("label") === "Rahmen")!.value).toBe("all");
     setLanguage("en", "24");
     view.requestUpdate();
     await settle(view);

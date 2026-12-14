@@ -14,6 +14,8 @@ export const SIZE = {
   selbarH: 56,
   /** `--af-space-2`: gap between tiles of a strip. */
   stripGap: 8,
+  /** `--af-thumb-lg`: large thumbnail edge; a strip tile is three quarters of it tall. */
+  thumbLg: 96,
   /** `--af-row-target`: target row height of the justified rows, wide. */
   rowTarget: 216,
   /** `--af-row-target-medium`: the same at 600 to 999 px. */

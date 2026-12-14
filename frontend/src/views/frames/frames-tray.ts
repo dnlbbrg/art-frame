@@ -17,10 +17,14 @@ import { uploadable, uploadAll } from "./frame-picker";
 import { navClick, scrollHost } from "./ui";
 import "./strings";
 import { trayStyles } from "./frames-tray-styles";
+import "../../components/af-tray-preview";
 import { trayFailed, trayRegister, trayLoading, traySendDialog, trayTile, trayUpload } from "./tray-parts";
 
+/** The inner control of an `af-icon-button` host, which is what takes focus. */
+const control = (host: Element | null): HTMLElement | null => host?.shadowRoot?.querySelector("button") ?? null;
+
 export { RECENT, trayRatio, addedLine, trayLine, framesShowing, type TraySend } from "./tray-logic";
-import { RECENT, trayRatio, type TraySend } from "./tray-logic";
+import { previewItem, RECENT, trayRatio, type PreviewItem, type TraySend } from "./tray-logic";
 
 /**
  * The library beside the frame list: a panel on the page ground, the same card
@@ -59,6 +63,8 @@ export class AfFramesTray extends AfElement {
   /** The picture whose "Senden an" dialog is open (Enter with several frames). */
   @state() private sendFor: ImageEntry | null = null;
   @state() private sendLoaded = false;
+  /** The open large preview: the pictures it steps through, where it opened and the enlarge button that opened it. */
+  @state() private preview: { items: PreviewItem[]; start: number; opener: string } | null = null;
   @query(".sentinel") private sentinel?: HTMLElement;
   @query("af-field") private field?: HTMLElement;
   @query(".search-toggle") private searchToggle?: HTMLElement;
@@ -191,6 +197,22 @@ export class AfFramesTray extends AfElement {
     this.sendFor = image;
     if (!this.sendLoaded) void import("../library/lib-send").then(() => (this.sendLoaded = true));
   };
+
+  /** Opens the large preview on a picture, stepping through the list the tray shows now (tab and search). */
+  private openPreview(image: ImageEntry): void {
+    const store = this.store.value;
+    const now = Date.now();
+    const items = (store.library(this.libraryQuery)?.images ?? []).map((im) => previewItem(im, store.state.albums, (id) => (store.frame(id) ? store.frameName(id) : null), now));
+    const start = items.findIndex((i) => i.image.id === image.id);
+    if (start >= 0) this.preview = { items, start, opener: image.id };
+  }
+
+  private closePreview(refocus = true): void {
+    const opener = this.preview?.opener;
+    this.preview = null;
+    if (!refocus || !opener) return;
+    void this.updateComplete.then(() => control(this.renderRoot.querySelector(`.cell[data-id="${CSS.escape(opener)}"] .enlarge`))?.focus());
+  }
 
   /* ---------------------------------------------------------------- drag */
 
@@ -336,6 +358,7 @@ export class AfFramesTray extends AfElement {
               onDown: (e) => this.onTileDown(e, im, ratio.value),
               onKey: (e) => this.onTileKey(e, im),
               onArm: () => emit(this, "tray-arm", this.armedId === im.id ? null : im),
+              onEnlarge: () => this.openPreview(im),
             }),
         )}
         ${cache.done ? nothing : html`<div class="sentinel" aria-hidden="true"></div>`}
@@ -354,6 +377,20 @@ export class AfFramesTray extends AfElement {
         emit(this, "af-navigate", `${this.basePath}/schedules`);
       },
     );
+  }
+
+  private renderPreview(): TemplateResult | typeof nothing {
+    const p = this.preview;
+    if (!p) return nothing;
+    return html`<af-tray-preview
+      .items=${p.items}
+      .start=${p.start}
+      @tray-preview-close=${() => this.closePreview()}
+      @tray-preview-pick=${(e: CustomEvent<{ image: ImageEntry }>) => {
+        this.closePreview(false);
+        emit(this, "tray-arm", e.detail.image);
+      }}
+    ></af-tray-preview>`;
   }
 
   override render(): TemplateResult {
@@ -386,7 +423,7 @@ export class AfFramesTray extends AfElement {
         ${libraryEmpty && !budget ? nothing : html`<p class="hint ${budget ? "warning" : ""}">${hint}</p>`}
         ${libraryEmpty ? nothing : html`<div class="tools">${this.renderTools(cache?.total ?? null)}</div>`}
       </header>
-      ${this.renderBody(images, ratio, budget)} ${this.renderSend()}
+      ${this.renderBody(images, ratio, budget)} ${this.renderSend()} ${this.renderPreview()}
     </section>`;
   }
 }

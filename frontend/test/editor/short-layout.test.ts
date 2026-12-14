@@ -22,11 +22,30 @@ describe("short layout rule", () => {
     expect(isShort(390, 0)).toBe(false);
   });
 
-  it("shrinks levels 1 to 3 to 44, 52, 40 and 48 and drops the foot", () => {
+  it("shrinks levels 1 to 3 to 44, 52, 44 and 48 and drops the foot", () => {
     expect(short("\\.foot")).toContain("display: none");
     expect(short("\\.lv1")).toContain("height: var(--af-control-h-lg)");
     expect(short("\\.lv2")).toContain("calc(var(--af-space-12) + var(--af-space-1))");
-    expect(short("\\.lv3")).toContain("grid-template-rows: var(--af-space-10) var(--af-space-12)");
+    /* the head holds a row of 44 px swatches, so it is never lower than they are */
+    expect(short("\\.lv3")).toContain("grid-template-rows: var(--af-control-h-lg) var(--af-space-12)");
+  });
+
+  it("starts the head with the value on a tiny phone, the tool row above names the tool", () => {
+    /* only the name and its help step back: Perspektive keeps its axis choice in that place */
+    expect(css).toMatch(/\[data-tiny\] \.lv3 > \.c-hl > \.k, #app\[data-size="narrow"\]\[data-short\]\[data-tiny\] \.lv3 > \.c-hl > af-help \{ display: none; \}/);
+    expect(css).toMatch(/\[data-tiny\] \.lv3:has\(> \.c-hl > \.k\) > \.c-vl \{ grid-column: 1 \/ 3; \}/);
+    expect(css).not.toMatch(/\[data-tiny\] \.lv3 > \.c-hl \{ display: none/);
+  });
+
+  it("fits the tool tiles into the 52 px tool row", () => {
+    expect(short("\\.lv2")).toContain("padding-top: 0");
+    expect(short("\\.c-items")).toContain("--af-tool-h: calc(var(--af-space-12) + var(--af-space-1))");
+    expect(readFileSync("src/components/af-tool-item.ts", "utf8")).toContain("height: var(--af-tool-h, var(--af-row-h))");
+  });
+
+  it("flattens the picture tiles so preview and name fit the 48 px control row", () => {
+    expect(short("\\.tiles")).toContain("--c-tile-ratio: 3");
+    expect(short("\\.tiles \\.tile")).toContain("flex-basis: calc(var(--af-space-16) + var(--af-space-2))");
   });
 });
 

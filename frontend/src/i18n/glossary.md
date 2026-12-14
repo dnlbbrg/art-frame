@@ -16,8 +16,8 @@ anywhere in `src/`.
 | The device | Rahmen | Frame | `nav.frames` | Bilderrahmen (inside the panel), Gerät (in titles) |
 | A wall photo with frames hung on it (`place` in the code and the API) | Wand, Wände ("+ Wand", "Neue Wand", "Wand löschen") | Wall, walls | `wall.*`, `sched.ed.places` | Ort, Orte, place (on screen) |
 | Picture in the library | Bild | Image | | Foto (unless it is the wall photo) |
-| Frame confirmed it shows the picture | Angezeigt seit 6:17 (summary: angezeigt) | Showing since 6:17 (summary: showing) | `frame.showingSince`, `frames.state.shown` | online (for a picture state), bestätigt |
-| Cloud reported a picture the frame's own slideshow may have replaced | Gemeldet 6:17 (summary: gemeldet) | Reported 6:17 (summary: reported) | `frame.cloudReportedAt`, `frames.state.reported` | Zuletzt um 6:17 von der Cloud gemeldet (on cards and the wall), Gemeldet um |
+| Frame confirmed it shows the picture | Angezeigt seit 6:17 (summary: zeigt ein Bild) | Showing since 6:17 (summary: showing a picture) | `frame.showingSince`, `frames.state.settled` | online (for a picture state), bestätigt |
+| Cloud reported a picture the frame's own slideshow may have replaced | Gemeldet 6:17 (summary: zeigt ein Bild, the same group as a confirmed picture: the rows show no word for either) | Reported 6:17 (summary: showing a picture) | `frame.cloudReportedAt`, `frames.state.settled` | Zuletzt um 6:17 von der Cloud gemeldet (on cards and the wall), Gemeldet um |
 | Status older than three polls | Ohne Meldung seit 16 Min. (summary: ohne Meldung) | Not reported for 16 min (summary: not reported) | `frame.stale`, `frames.state.stale` | Keine Meldung seit, Stand vor 4 Min., Status vor 4 Min. abgefragt, ohne aktuelle Meldung |
 | Frame never reported a picture | Noch ohne Bild (summary: noch ohne Bild) | No picture yet (summary: with no picture yet) | `frame.noImage`, `frames.state.none` | Noch kein Bild, ohne Bild |
 | A job on its way to the frame | its step on the card ("Hochladen", "Rahmen holt ab"), summary: im Wechsel | the step, summary: changing | `phase.*.label`, `frames.state.changing` | angezeigt or gemeldet for a frame mid job |
@@ -56,10 +56,10 @@ anywhere in `src/`.
 
 Frame states: one word per state and a clock time (only a stale status says how long it has been silent), the short form on cards, wall labels and the
 first run, the long explanation of a report ("Die Cloud hat dieses Bild um 6:17 gemeldet. Die eigene
-Diashow kann es gewechselt haben.") only in the frame detail. The page summary counts each frame under the state its card shows, running jobs included
-("4 Rahmen: 2 angezeigt und 2 gemeldet.", "4 Rahmen: 1 gemeldet, 2 im Wechsel und 1 dauert zu lang."), also next to an
-offline frame ("Die anderen 3 Rahmen: 1 angezeigt und 2 gemeldet."): the summary never calls a frame "online"
-and never counts a frame mid job as "angezeigt". Where an unknown picture came from ("Bild aus der
+Diashow kann es gewechselt haben.") only in the frame detail. The page summary counts each frame under the state its row shows, running jobs included.
+A confirmed and a reported picture are one group there, "zeigt ein Bild", because the rows show no word for either
+("4 Rahmen, alle zeigen ein Bild.", "4 Rahmen: 1 zeigt ein Bild, 2 im Wechsel und 1 dauert zu lang."): the summary never calls a frame "online"
+and never counts a frame mid job as showing its picture. Where an unknown picture came from ("Bild aus der
 SwitchBot-App") is said in the detail only. The overview ("Übersicht") is no Ort of a frame:
 the detail never says "an der Wand Übersicht".
 

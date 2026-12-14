@@ -48,12 +48,14 @@ describe("wall model", () => {
   });
 });
 
-import { visibleTiles } from "../src/views/wall/model";
+import { naturalRatio, visibleRuns } from "../src/views/wall/model";
+
+const same = (n: number, w: number): number[] => Array.from({ length: n }, () => w);
 
 describe("strip windowing", () => {
   it("draws the tiles in view plus a buffer and the width of the rest", () => {
     // tiles 60 wide with a 4 gap: step 64
-    const w = visibleTiles(640, 320, 60, 4, 100, 1);
+    const w = visibleRuns(640, 320, same(100, 60), 4, 1);
     expect(w.start).toBe(9);
     expect(w.end).toBe(16);
     expect(w.before).toBe(9 * 64);
@@ -61,9 +63,24 @@ describe("strip windowing", () => {
   });
 
   it("starts at zero, ends at the count and copes with few or no tiles", () => {
-    expect(visibleTiles(0, 300, 60, 4, 100, 2)).toMatchObject({ start: 0, before: 0 });
-    expect(visibleTiles(99999, 300, 60, 4, 10, 2)).toMatchObject({ end: 10, after: 0 });
-    expect(visibleTiles(0, 300, 60, 4, 0)).toEqual({ start: 0, end: 0, before: 0, after: 0 });
+    expect(visibleRuns(0, 300, same(100, 60), 4, 2)).toMatchObject({ start: 0, before: 0 });
+    expect(visibleRuns(99999, 300, same(10, 60), 4, 2)).toMatchObject({ end: 10, after: 0 });
+    expect(visibleRuns(0, 300, [], 4)).toEqual({ start: 0, end: 0, before: 0, after: 0 });
+  });
+
+  it("windows tiles of different widths: a landscape tile counts its own width", () => {
+    // 54 wide portrait and 96 wide landscape tiles, 8 gap: lefts 0, 62, 166, 228, 332, 394; the view 170 to 270
+    // holds tiles 2 and 3 only (tile 1 ends at 158)
+    const w = visibleRuns(170, 100, [54, 96, 54, 96, 54, 96], 8, 0);
+    expect(w).toEqual({ start: 2, end: 4, before: 54 + 8 + 96 + 8, after: 54 + 8 + 96 + 8 });
+  });
+
+  it("gives a picture without a chosen frame its own shape, clamped to 2 : 3 and 16 : 9", () => {
+    expect(naturalRatio({ width: 4000, height: 3000 })).toBeCloseTo(4 / 3);
+    expect(naturalRatio({ width: 3000, height: 4000 })).toBeCloseTo(3 / 4);
+    expect(naturalRatio({ width: 9000, height: 1000 })).toBeCloseTo(16 / 9);
+    expect(naturalRatio({ width: 1000, height: 3000 })).toBeCloseTo(2 / 3);
+    expect(naturalRatio({ width: null, height: null })).toBeCloseTo(3 / 4);
   });
 
   it("counts the time until the budget starts over at local midnight, rounded up to the minute", () => {

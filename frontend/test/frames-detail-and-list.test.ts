@@ -342,7 +342,7 @@ describe("frames list: page header and empty wall", () => {
     r.store.state = { ...r.store.state, deliveries: [] };
     v.requestUpdate();
     await v.updateComplete;
-    expect(header(v)?.fact).toMatch(/^4 Rahmen: 2 gemeldet, 1 vorübergehend und 1 ohne Meldung\. /);
+    expect(header(v)?.fact).toMatch(/^4 Rahmen: 2 zeigen ein Bild, 1 vorübergehend und 1 ohne Meldung\. /);
     expect(header(v)?.fact).not.toMatch(/online/);
     expect(header(v)?.problem).toBe(false);
   });

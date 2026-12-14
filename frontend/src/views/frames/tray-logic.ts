@@ -59,3 +59,28 @@ export interface TraySend {
   image: ImageEntry;
   deviceId: string;
 }
+
+/** What the large preview says under a picture: its title or tray line, and where it comes from. */
+export interface PreviewItem {
+  image: ImageEntry;
+  title: string;
+  source: string;
+}
+
+/**
+ * The preview's caption: the tray line as the title; the source is the frame the picture was copied from, else (for
+ * a titled picture) the day it arrived. An untitled picture's line already names its album, frame or day.
+ */
+export function previewItem(image: ImageEntry, albums: readonly Album[], frameName: (deviceId: string) => string | null, nowMs: number): PreviewItem {
+  const line = trayLine(image, albums, frameName, nowMs);
+  let source = "";
+  for (const origin of image.origins ?? []) {
+    const name = frameName(origin.device_id);
+    if (name) {
+      source = t("frames.tray.fromFrame", { frame: name });
+      break;
+    }
+  }
+  if (!source && line.titled) source = addedLine(image.created_at, nowMs);
+  return { image, title: line.text, source: source === line.text ? "" : source };
+}

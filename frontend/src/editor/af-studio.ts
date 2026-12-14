@@ -121,7 +121,7 @@ export class AfStudio extends LitElement {
     const holder = document.createElement("template");
     holder.innerHTML = studioMarkup();
     root.append(holder.content);
-    const { targets, active } = studioTargets(store.state.frames, this.forIds);
+    const { targets, active } = studioTargets(store.state.frames, this.forIds, image);
     this.api = mountStudio({
       root,
       id: image.id,

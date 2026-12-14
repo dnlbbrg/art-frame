@@ -56,7 +56,7 @@ import type { AfSegmentedNav } from "../components/af-segmented-nav";
 import { EASE as EASE_CSS } from "../styles/motion";
 import { coarse, Dial, DUR, EASE, esc, focusIn, MINUS, UNIT_GAP, parseNum, Popups, setPressed, modeSegmented, type DialOptions, type Env, type MenuEntry, type SegEl, type Tween } from "./controls";
 import { icon } from "./icons";
-import { matGridHtml, rulerHtml, tileWidths } from "./stage-mat";
+import { matGridHtml, revealScroll, rulerHtml, tileWidths } from "./stage-mat";
 export { MAT_FADE, matGridHtml, matLineAlpha, rulerHtml, tileWidths } from "./stage-mat";
 import { comboHtml, keyOs, type KeyId, type KeyOs } from "../components/keycaps";
 import { clearDraft, historyTail, pruneDrafts, readDraft, writeDraft, type Draft } from "./drafts";
@@ -313,7 +313,6 @@ export function studioMarkup(): string {
         <af-button variant="quiet" toggle class="c-orig" id="btnOriginal" data-tip="${esc(L("originalTip"))}"><span class="bl">${icon("eye")}<span>${esc(L("original"))}</span><span class="vh">${esc(L("originalHoldHint"))}</span></span></af-button>
         <span class="vsep" aria-hidden="true"></span>
         <div class="vseg" id="viewSeg"></div>
-        <af-help topic="help.editor.preview"></af-help>
       </div>
     </div>
   </div>
@@ -339,7 +338,6 @@ export function studioMarkup(): string {
           <af-button variant="quiet" id="btnSave" icon="save" loading-label="${esc(L("saving"))}" data-tip="${esc(L("saveTip"))}">${esc(L("save"))}</af-button>
           <af-button variant="quiet" id="btnPick" trailing-icon="chevron-down" expanded="false" data-tip="${esc(L("pickTip"))}">${esc(L("pickFrames"))}</af-button>
           <span class="save-state" id="saveState" role="status" data-state="clean"><i class="dot" aria-hidden="true"></i><span class="txt"></span></span>
-          <af-help topic="help.editor.save"></af-help>
         </span>
         <af-send-button class="c-send" id="btnSend" data-tip="${esc(L("sendTip"))}"></af-send-button>
         <af-button variant="primary" class="c-send" id="btnSaveMain" loading-label="${esc(L("saving"))}" data-tip="${esc(L("saveTip"))}">${esc(L("save"))}</af-button>
@@ -1742,7 +1740,7 @@ export function mountStudio(H: StudioHost): StudioApi {
       { id: "bg", label: L("bg"), icon: () => "paint-bucket", value: () => (S.rec.fit === "contain" && S.rec.bg !== "blur" ? bgName(S.rec.bg) : "") },
       { id: "mat", label: L("matWidth"), head: L("matWidthHead"), icon: () => "frame", value: () => (S.rec.mat ? `${S.rec.mat.pct}${UNIT_GAP}%` : "") },
       { id: "matcolor", label: L("matColor"), head: L("matColorHead"), icon: () => "palette", value: () => (S.rec.mat && S.rec.mat.color !== "white" ? matName(S.rec.mat.color) : "") },
-      { id: "mount", label: L("mount"), head: L("mountHead"), icon: () => (activeTarget().orient === "portrait" ? "rectangle-vertical" : "rectangle-horizontal"), value: () => "" },
+      { id: "mount", label: L("mount"), icon: () => (activeTarget().orient === "portrait" ? "rectangle-vertical" : "rectangle-horizontal"), value: () => "" },
     ],
   };
   const isTone = (id: string): id is ToneKey => (TONE_KEYS as readonly string[]).includes(id);
@@ -1876,19 +1874,16 @@ export function mountStudio(H: StudioHost): StudioApi {
     row.classList.toggle("more-l", max > 1 && row.scrollLeft > 1);
     row.classList.toggle("more-r", max > 1 && row.scrollLeft < max - 1);
   }
-  /** The open tool keeps 56 px clear of an edge, so it is never under the fade. */
+  /** The open tool keeps 56 px clear of an edge, so it is never under the fade; the target is a snap point of the row. */
   function showSelected(smooth: boolean): void {
     const row = $("#cItems");
     const b = row.querySelector<HTMLElement>("[selected]");
     if (!b || row.scrollWidth <= row.clientWidth + 1) return;
-    const clear = 56;
-    const l = b.offsetLeft - row.offsetLeft;
-    const r = l + b.offsetWidth;
-    let to = row.scrollLeft;
-    if (l - clear < row.scrollLeft) to = l - clear;
-    else if (r + clear > row.scrollLeft + row.clientWidth) to = r + clear - row.clientWidth;
-    to = clamp(to, 0, row.scrollWidth - row.clientWidth);
-    if (Math.abs(to - row.scrollLeft) > 1) row.scrollTo({ left: to, behavior: smooth && !reduced() ? "smooth" : "auto" });
+    const pad = parseFloat(getComputedStyle(row).scrollPaddingInlineStart) || 0;
+    const at = (el: HTMLElement): number => el.offsetLeft - row.offsetLeft;
+    const snaps = $$<HTMLElement>("af-tool-item", row).map((t) => at(t) - pad);
+    const to = revealScroll({ left: at(b), right: at(b) + b.offsetWidth }, row.scrollLeft, row.clientWidth, row.scrollWidth - row.clientWidth, snaps, 56);
+    if (to !== null && Math.abs(to - row.scrollLeft) > 1) row.scrollTo({ left: to, behavior: smooth && !reduced() ? "smooth" : "auto" });
   }
   function syncItemSel(): void {
     $$<AfToolItem>("#cItems af-tool-item").forEach((b) => {
@@ -1930,6 +1925,83 @@ export function mountStudio(H: StudioHost): StudioApi {
   /** One colour of a swatch row: a radio tile of the shared af-thumb, the colour drawn by the slotted chip. */
   const swatch = (attr: "data-c" | "data-bg", c: MatColor): string =>
     `<af-thumb radio class="swatch" ratio="1" ${attr}="${c}" label="${esc(matName(c))}" data-tip="${esc(matName(c))}" style="--sw:${matCss(c)}"><span slot="media" class="sw"></span></af-thumb>`;
+  /* ---- level 3 choices as picture tiles: each choice shows the photo the way that choice leaves it */
+  let minis: { el: HTMLImageElement; urls: Map<string, string> } | null = null;
+  /** The photo, small, turned q quarters clockwise, then mirrored on screen: a data URL for the choice tiles. */
+  function miniUrl(q: number, fh = false, fv = false): string {
+    if (!S.img) return "";
+    if (minis?.el !== S.img.el) minis = { el: S.img.el, urls: new Map() };
+    const key = `${q}${+fh}${+fv}`;
+    const hit = minis.urls.get(key);
+    if (hit !== undefined) return hit;
+    const { el, w, h } = S.img;
+    const k = Math.min(1, 192 / Math.max(w, h));
+    const sw = Math.max(1, Math.round(w * k));
+    const sh = Math.max(1, Math.round(h * k));
+    const c = document.createElement("canvas");
+    c.width = q % 2 ? sh : sw;
+    c.height = q % 2 ? sw : sh;
+    const ctx = c.getContext("2d");
+    let url = "";
+    if (ctx) {
+      ctx.translate(c.width / 2, c.height / 2);
+      ctx.scale(fh ? -1 : 1, fv ? -1 : 1);
+      ctx.rotate((q * Math.PI) / 2);
+      ctx.drawImage(el, -sw / 2, -sh / 2, sw, sh);
+      url = c.toDataURL("image/jpeg", 0.82);
+    }
+    minis.urls.set(key, url);
+    return url;
+  }
+  const frameRatio = (a: Aspect = asp()): number => (a === "3:4" ? 3 / 4 : 4 / 3);
+  const GUIDE_LINES: Record<Guide, string> = {
+    thirds: "M33.3 0V100M66.7 0V100M0 33.3H100M0 66.7H100",
+    golden: "M38.2 0V100M61.8 0V100M0 38.2H100M0 61.8H100",
+    diag: "M0 0L100 100M100 0L0 100",
+    off: "",
+  };
+  type Preview = { box?: number; fit?: Fit; q?: number; fh?: boolean; fv?: boolean; filter?: string; bg?: Background; guide?: Guide; dashed?: boolean };
+  /** A tile's picture: the photo in a box of the frame's (or its own) shape, under the choice the tile stands for. */
+  function preview(o: Preview): string {
+    const q = o.q ?? S.rec.q;
+    const src = miniUrl(q, o.fh, o.fv);
+    const [w, h] = S.img ? (q % 2 ? [S.img.h, S.img.w] : [S.img.w, S.img.h]) : [4, 3];
+    const ratio = (o.box ?? w / h).toFixed(4);
+    const ground = o.bg && o.bg !== "blur" ? `background:${matCss(o.bg)};` : "";
+    const back = o.bg === "blur" ? `<img class="bgb" src="${src}" alt="">` : "";
+    const lines = o.guide && GUIDE_LINES[o.guide] ? `<svg class="gl" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${GUIDE_LINES[o.guide]}"/></svg>` : "";
+    return `<span slot="media" class="pv"><span class="pf${o.dashed ? " dashed" : ""}" style="aspect-ratio:${ratio};${ground}">${back}<img src="${src}" alt="" style="object-fit:${o.fit ?? "cover"};${o.filter ? `filter:${o.filter}` : ""}">${lines}</span></span>`;
+  }
+  type TileOpt = { v: string; label: string; media: string; tip?: string; disabled?: boolean };
+  /* 2:1 tiles; the short phone layout makes them flatter through --c-tile-ratio so preview and name fit its 48 px row */
+  const tileRatio = (): string => "var(--c-tile-ratio, 2)";
+  const tileHtml = (o: TileOpt, kind: "radio" | "pressed"): string =>
+    `<af-thumb ${kind} class="tile" ratio="${tileRatio()}" data-v="${esc(o.v)}" label="${esc(o.label)}" ${o.tip ? `data-tip="${esc(o.tip)}"` : ""} ${o.disabled ? "disabled" : ""}>${o.media}<span slot="caption" class="cap">${esc(o.label)}</span></af-thumb>`;
+  /** One choice of several as a row of picture tiles (a radiogroup of the shared af-thumb); `sync` and `focusOption` as on a segmented. */
+  function tileChoice(el: SegEl, opts: TileOpt[], get: () => string, set: (v: string) => void, label: string): SegEl {
+    el.classList.add("tiles");
+    el.setAttribute("role", "radiogroup");
+    el.setAttribute("aria-label", label);
+    el.innerHTML = opts.map((o) => tileHtml(o, "radio")).join("");
+    const all = $$<HTMLElement & { selected: boolean }>("af-thumb", el);
+    el.sync = () => {
+      const v = get();
+      for (const t of all) t.selected = t.dataset.v === v;
+    };
+    el.focusOption = (v) => el.querySelector<HTMLElement>(`af-thumb[data-v="${v}"]`)?.focus({ preventScroll: true });
+    for (const t of all)
+      t.addEventListener("af-activate", () => {
+        if (t.dataset.v !== get()) set(t.dataset.v!);
+        el.sync?.();
+      });
+    el.sync();
+    return el;
+  }
+  /** A short explanation in the value's place (tools whose control is a row of tiles have no figure). */
+  function headNote(vl: HTMLElement, id: string, text: string): void {
+    vl.querySelector("#cVal")?.remove();
+    vl.insertAdjacentHTML("afterbegin", `<p class="c-note" id="${id}">${esc(text)}</p>`);
+  }
   function headBtn(label: string, iconName: string | null, o: { pressed?: boolean; cls?: string; tip?: string; iconOnlyNarrow?: boolean; iconOnly?: boolean; ovBtn?: boolean } = {}): HTMLElement {
     const b = document.createElement("af-button");
     b.setAttribute("variant", "secondary");
@@ -2123,14 +2195,32 @@ export function mountStudio(H: StudioHost): StudioApi {
         );
       }
       if (id === "rotate") {
-        reset(() => {
-          while (S.rec.q) rotate90(1);
-          refreshPanel();
-        }, !!S.rec.q);
-        ctl.innerHTML = `<div class="opts two"><af-button variant="secondary" data-a="l" data-tip="${esc(L("rotLeftTip"))}"><span class="bl">${icon("rotate-ccw")}<span>${esc(L("rotLeft"))}</span></span></af-button><af-button variant="secondary" data-a="r" data-tip="${esc(L("rotRightTip"))}"><span class="bl">${icon("rotate-cw")}<span>${esc(L("rotRight"))}</span></span></af-button></div>`;
+        /* four tiles, the photo turned as each leaves it; "Original" is the way back, so no reset */
+        ctl.innerHTML = '<div id="rotSeg"></div>';
+        const tip = ["", L("rotRightTip"), "", L("rotLeftTip")];
+        tileChoice(
+          $("#rotSeg"),
+          [0, 1, 2, 3].map((q) => ({ v: String(q), label: L(`rot.${q}`), media: preview({ q, fh: false, fv: false }), ...(tip[q] ? { tip: tip[q] } : {}) })),
+          () => String(S.rec.q),
+          (v) => {
+            const d = (Number(v) - S.rec.q + 4) % 4;
+            if (d === 3) rotate90(-1);
+            else for (let i = 0; i < d; i++) rotate90(1);
+            refreshPanel();
+          },
+          L("rotate"),
+        );
       }
       if (id === "flip") {
-        ctl.innerHTML = `<div class="opts two"><af-button variant="secondary" toggle data-a="h" data-tip="${esc(L("flipHTip"))}"><span class="bl">${icon("mirror-lr")}<span>${esc(L("horizontal"))}</span></span></af-button><af-button variant="secondary" toggle data-a="v" data-tip="${esc(L("flipVTip"))}"><span class="bl">${icon("mirror-tb")}<span>${esc(L("vertical"))}</span></span></af-button></div>`;
+        /* two toggles, each tile shows the photo mirrored that way */
+        ctl.innerHTML = `<div class="tiles" id="flipSeg" role="group" aria-label="${esc(L("flip"))}">${tileHtml({ v: "h", label: L("horizontal"), tip: L("flipHTip"), media: preview({ fh: true }) }, "pressed")}${tileHtml({ v: "v", label: L("vertical"), tip: L("flipVTip"), media: preview({ fv: true }) }, "pressed")}</div>`;
+        $$<HTMLElement>("#flipSeg af-thumb").forEach((t) => {
+          t.dataset.a = t.dataset.v;
+          t.addEventListener("af-activate", () => {
+            flip(t.dataset.v === "v");
+            refreshPanel();
+          });
+        });
       }
       if ((id === "zoom" || id === "pos") && S.rec.fit === "contain") {
         why(L("containNote"), L("fitCover"), () => setFit("cover"));
@@ -2216,10 +2306,10 @@ export function mountStudio(H: StudioHost): StudioApi {
             "safeSw",
           ),
         );
-        ctl.innerHTML = '<div class="c-seg guides" id="guideSeg"></div>';
-        modeSegmented(
+        ctl.innerHTML = '<div id="guideSeg"></div>';
+        tileChoice(
           $("#guideSeg"),
-          GUIDES.map((g) => ({ v: g, label: L(`guide.${g}`), tip: L("guidesTip") })),
+          GUIDES.map((g) => ({ v: g, label: L(`guide.${g}`), tip: L("guidesTip"), media: preview({ box: frameRatio(), guide: g }) })),
           () => S.guide,
           (v) => {
             S.guide = v as Guide;
@@ -2229,27 +2319,18 @@ export function mountStudio(H: StudioHost): StudioApi {
           L("guides"),
         );
       }
-      $$("[data-a]", ctl).forEach(
-        (b) =>
-          (b.onclick = () => {
-            const a = b.dataset.a;
-            if (a === "l") rotate90(-1);
-            if (a === "r") rotate90(1);
-            if (a === "h") flip(false);
-            if (a === "v") flip(true);
-            refreshPanel();
-          }),
-      );
     }
     if (S.tool === "light") {
       if (id === "helper") {
-        ctl.innerHTML = '<div class="opts col"><div class="c-seg helpers" id="helperSeg"></div><p class="c-note sm" id="helperNote"></p></div>';
-        modeSegmented(
+        typed = true;
+        headNote(vl, "helperNote", "");
+        ctl.innerHTML = '<div id="helperSeg"></div>';
+        tileChoice(
           $("#helperSeg"),
           [
-            { v: "off", label: L("off") },
-            { v: "balance", label: L("balanceShort") },
-            { v: "punch", label: L("punch") },
+            { v: "off", label: L("off"), media: preview({}) },
+            { v: "balance", label: L("balanceShort"), media: preview({ filter: "contrast(1.1) brightness(1.04)" }) },
+            { v: "punch", label: L("punchShort"), tip: L("punch"), media: preview({ filter: "contrast(1.35) saturate(1.4)" }) },
           ],
           () => S.rec.helper || "off",
           (v) => {
@@ -2344,12 +2425,14 @@ export function mountStudio(H: StudioHost): StudioApi {
     if (S.tool === "finish") {
       const tg = activeTarget();
       if (id === "fit") {
-        ctl.innerHTML = '<div class="opts col"><div class="c-seg" id="fitSeg"></div><p class="c-note sm" id="fitNote"></p></div>';
-        modeSegmented(
+        typed = true;
+        headNote(vl, "fitNote", "");
+        ctl.innerHTML = '<div id="fitSeg"></div>';
+        tileChoice(
           $("#fitSeg"),
           [
-            { v: "cover", label: L("fitCover") },
-            { v: "contain", label: L("fitContain") },
+            { v: "cover", label: L("fitCover"), media: preview({ box: frameRatio(), fit: "cover" }) },
+            { v: "contain", label: L("fitContain"), media: preview({ box: frameRatio(), fit: "contain", bg: S.rec.bg }) },
           ],
           () => S.rec.fit,
           (v) => setFit(v as Fit),
@@ -2357,22 +2440,33 @@ export function mountStudio(H: StudioHost): StudioApi {
         );
       }
       if (id === "aspect") {
-        if (S.rec.fit !== "contain") {
-          why(L("aspectLocked"), L("fitContain"), () => setFit("contain"));
-          act.lastElementChild!.id = "toContain";
-        } else {
-          const free = shapeOf() === "free";
-          ctl.innerHTML = '<div class="c-seg" id="shapeSeg"></div>';
+        {
+          /* with Füllen the tiles still choose: a choice switches to Einpassen, the note says so */
+          if (S.rec.fit !== "contain") {
+            typed = true;
+            headNote(vl, "aspectNote", L("aspectLocked"));
+          }
+          const free = S.rec.fit === "contain" && shapeOf() === "free";
+          ctl.innerHTML = '<div id="shapeSeg"></div>';
           /* Frei: the two pixel fields sit in the action slot (on a phone they take the whole head line) */
           if (free) {
             $("#lv3").classList.add("frei");
             act.innerHTML = `<div class="opts fields px">${numField("arW", L("width"), L("widthPx"), "px", "number")}<span class="fx" aria-hidden="true">×</span>${numField("arH", L("height"), L("heightPx"), "px", "number")}</div>`;
           }
-          modeSegmented(
+          const shapeMedia: Record<CropShape, string> = {
+            frame: preview({ box: frameRatio(), fit: "contain", bg: S.rec.bg }),
+            original: preview({ fit: "contain" }),
+            free: preview({ fit: "contain", dashed: true }),
+          };
+          tileChoice(
             $("#shapeSeg"),
-            (["frame", "original", "free"] as CropShape[]).map((v) => ({ v, label: L(`shape.${v}`) })),
-            () => shapeOf(),
-            (v) => setShape(v as CropShape),
+            (["frame", "original", "free"] as CropShape[]).map((v) => ({ v, label: L(`shape.${v}`), media: shapeMedia[v] })),
+            () => (S.rec.fit === "contain" ? shapeOf() : ""),
+            (v) => {
+              if (S.rec.fit !== "contain") setFit("contain");
+              setShape(v as CropShape);
+              buildBlock();
+            },
             L("aspectHead"),
           );
           const sizeIn = (el: AfField, axis: 0 | 1): void => {
@@ -2389,29 +2483,35 @@ export function mountStudio(H: StudioHost): StudioApi {
         }
       }
       if (id === "bg") {
-        if (S.rec.fit !== "contain") {
-          why(L("bgOnlyContain"), L("fitContain"), () => setFit("contain"));
-          act.lastElementChild!.id = "toContain";
-        } else {
+        {
+          const cover = S.rec.fit !== "contain";
+          if (cover) {
+            typed = true;
+            headNote(vl, "bgNote", L("bgOnlyContain"));
+          }
           const inks: MatColor[] = MAT_COLORS.filter((c) => c !== "white" && c !== "black");
-          const kind = (): string => (S.rec.bg === "blur" || S.rec.bg === "black" || S.rec.bg === "white" ? S.rec.bg : "color");
-          ctl.innerHTML = '<div class="c-seg" id="bgSeg"></div>';
+          /* under Füllen nothing is chosen: the background does not show until a tile switches to Einpassen */
+          const kind = (): string => (S.rec.fit !== "contain" ? "" : S.rec.bg === "blur" || S.rec.bg === "black" || S.rec.bg === "white" ? S.rec.bg : "color");
+          ctl.innerHTML = '<div id="bgSeg"></div>';
           /* Farbe: the inks sit in the action slot, on the head line's right edge */
           if (kind() === "color")
             act.innerHTML = `<div class="swatches" id="bgInks" role="radiogroup" aria-label="${esc(L("bgColor"))}">${inks.map((c) => `${swatch("data-bg", c)}`).join("")}</div>`;
-          modeSegmented(
+          const ink: MatColor = S.rec.bg !== "blur" && inks.includes(S.rec.bg) ? S.rec.bg : inks.includes(lastInk) ? lastInk : inks[0]!;
+          const onBg = (bg: Background): string => preview({ box: frameRatio(), fit: "contain", bg });
+          tileChoice(
             $("#bgSeg"),
             [
-              { v: "blur", label: L("bgBlur") },
-              { v: "black", label: L("mat.black") },
-              { v: "white", label: L("mat.white") },
-              { v: "color", label: L("bgColor") },
+              { v: "blur", label: L("bgBlur"), media: onBg("blur") },
+              { v: "black", label: L("mat.black"), media: onBg("black") },
+              { v: "white", label: L("mat.white"), media: onBg("white") },
+              { v: "color", label: L("bgColor"), media: onBg(ink) },
             ],
             kind,
             (v) => {
               const was = kind();
+              if (cover) setFit("contain");
               setBackground(v === "color" ? (inks.includes(lastInk) ? lastInk : inks[0]!) : (v as Background));
-              if ((was === "color") !== (v === "color")) {
+              if (cover || (was === "color") !== (v === "color")) {
                 buildBlock();
                 (root.querySelector("#bgSeg") as SegEl).focusOption?.(v);
               }
@@ -2483,10 +2583,28 @@ export function mountStudio(H: StudioHost): StudioApi {
         );
       }
       if (id === "mount") {
-        /* read only: the line says how the frame hangs, the way to change it is the frame's settings */
+        /* which crop the stage edits: portrait and landscape each keep their own; a named frame says how it hangs
+           and offers the way to its settings */
         typed = true;
-        val.remove();
-        vl.insertAdjacentHTML("afterbegin", `<p class="c-note ink">${esc(L(tg.frame ? "hangs" : "hangsGeneric", { name: tg.name, orient: orientWord(tg) }))}</p>`);
+        headNote(vl, "mountNote", L(tg.frame ? "hangs" : "mountNote", { name: tg.name, orient: orientWord(tg) }));
+        ctl.innerHTML = '<div id="mountSeg"></div>';
+        tileChoice(
+          $("#mountSeg"),
+          (["3:4", "4:3"] as Aspect[]).map((a) => ({
+            v: a,
+            label: L(a === "3:4" ? "mount.portrait" : "mount.landscape"),
+            tip: L(a === "3:4" ? "groupPortrait" : "groupLandscape", { r: ratioWord(a) }),
+            media: preview({ box: frameRatio(a) }),
+            disabled: !TARGETS.some((x) => aspectOf(x) === a),
+          })),
+          () => asp(),
+          () => {
+            flipAspect();
+            buildPanel();
+            (root.querySelector("#mountSeg") as SegEl | null)?.focusOption?.(asp());
+          },
+          L("mount"),
+        );
         if (tg.frame) {
           const ml = headBtn(L("change"), null, { cls: "way" });
           ml.id = "mountLink";
@@ -2662,7 +2780,8 @@ export function mountStudio(H: StudioHost): StudioApi {
     if (btn.localName === "af-send-button") (btn as AfSendButton).expanded = on;
     else btn.setAttribute("expanded", String(on));
   }
-  /** The list "Senden an": one row per frame with its crop, ticking sends; the generic formats only choose what the stage shows. */
+  /** The list "Rahmen wählen": one group per format, a ticked frame gets the picture; the group whose crop the stage
+      edits says so, the other offers to edit its crop. No generic rows, no selection rule: ticking is the one choice. */
   function targetPicker(btn: HTMLElement): void {
     const old = root.querySelector(".tpick");
     if (old) {
@@ -2674,21 +2793,23 @@ export function mountStudio(H: StudioHost): StudioApi {
     const p = document.createElement("div");
     p.className = "popover tpick";
     p.setAttribute("role", "dialog");
-    p.setAttribute("aria-label", L("editFor"));
-    let h = `<div class="tp-h"><h2>${esc(L("editFor"))} <af-help topic="help.editor.target"></af-help></h2></div><div class="tp-all">`;
+    p.setAttribute("aria-label", L("pickFrames"));
+    let h = `<div class="tp-h"><h2>${esc(L("pickFrames"))}</h2><p class="meta">${esc(L("pickIntro"))}</p></div><div class="tp-all">`;
     for (const key of ["3:4", "4:3"] as Aspect[]) {
       const ts = TARGETS.filter((x) => aspectOf(x) === key);
       if (!ts.length) continue;
-      h += `<div class="tp-g"><div class="tp-gl">${esc(L(key === "3:4" ? "groupPortrait" : "groupLandscape", { r: ratioWord(key) }))}${ts.length > 1 ? esc(L("sharedCrop")) : ""}</div>`;
-      for (const x of ts) {
+      const frames = ts.filter((x) => x.frame);
+      h += `<div class="tp-g" data-key="${key}"><div class="tp-gl"><span class="tp-gn">${esc(L(key === "3:4" ? "groupPortrait" : "groupLandscape", { r: ratioWord(key) }))}</span><span class="tp-ge meta"></span><af-button variant="quiet" size="sm" class="tp-edit">${esc(L("editCrop"))}</af-button></div>`;
+      for (const x of frames) {
         const w = x.orient === "portrait" ? 21 : 28;
         const hh = x.orient === "portrait" ? 28 : 21;
         const mini = `<span slot="leading" class="mini" style="${bezelStyle(x.bezel, hasBoard(x))}"><canvas width="${w * 2}" height="${hh * 2}" style="width:${w}px;height:${hh}px" data-sheet="${esc(x.id)}" ${aspectOf(x) === asp() ? `data-mini="${esc(x.id)}"` : ""}></canvas></span>`;
-        h += `<af-list-item class="tp-row" density="compact" data-id="${esc(x.id)}" ${x.frame ? "checkable" : ""} ${x.send ? "checked" : ""}>${mini}${esc(x.name)}<span slot="meta" class="note"></span></af-list-item>`;
+        h += `<af-list-item class="tp-row" density="compact" data-id="${esc(x.id)}" checkable ${x.send ? "checked" : ""}>${mini}${esc(x.name)}</af-list-item>`;
       }
+      if (!frames.length) h += `<p class="meta tp-none">${esc(L("noFrameIn", { orient: L(key === "3:4" ? "portrait" : "landscape") }))}</p>`;
       h += "</div>";
     }
-    h += `</div><p class="meta tp-foot" id="tpFoot"></p><p class="meta tp-help"><af-help text topic="help.editor.variant"></af-help></p>`;
+    h += `</div><p class="meta tp-foot" id="tpFoot"></p>`;
     p.innerHTML = h;
     app.appendChild(p);
     let scrim: HTMLElement | null = null;
@@ -2709,14 +2830,15 @@ export function mountStudio(H: StudioHost): StudioApi {
       const k = Math.max(c.width / w, c.height / ih);
       ctx.drawImage(el, (w - c.width / k) / 2, (ih - c.height / k) / 2, c.width / k, c.height / k, 0, 0, c.width, c.height);
     }
-    /* the rows say whose crop the stage shows and, with nothing ticked, what Speichern then does */
+    /* the group whose crop the stage edits says so, the other offers its crop; the foot says what Speichern does */
     const notes = (): void => {
-      for (const row of $$<HTMLElement & { selected: boolean }>(".tp-row", p)) {
-        const x = TARGETS.find((y) => y.id === row.dataset.id)!;
-        row.selected = x.id === S.target;
-        $(".note", row).textContent = aspectOf(x) === asp() ? L("yourCrop") : L("autoCrop");
+      for (const g of $$<HTMLElement>(".tp-g", p)) {
+        const on = g.dataset.key === asp();
+        $(".tp-ge", g).textContent = on ? L("editingCrop") : "";
+        $(".tp-edit", g).hidden = on;
       }
-      $("#tpFoot", p).textContent = sendTargets().length ? "" : L("pickReason");
+      const n = sendTargets().length;
+      $("#tpFoot", p).textContent = n ? L(n === 1 ? "pickOne" : "pickMany", { n }) : L("pickReason");
     };
     notes();
     const close = outsideCloses(p, btn, () => {
@@ -2734,12 +2856,16 @@ export function mountStudio(H: StudioHost): StudioApi {
         updateChrome();
         notes();
       });
-      if (!x.frame) {
-        row.addEventListener("af-activate", () => {
-          setTarget(id);
-          notes();
-        });
-      }
+    }
+    for (const g of $$<HTMLElement>(".tp-g", p)) {
+      $(".tp-edit", g).addEventListener("click", () => {
+        const key = g.dataset.key as Aspect;
+        const ts = TARGETS.filter((x) => aspectOf(x) === key);
+        const tg = ts.find((x) => x.frame && x.send) ?? ts.find((x) => !x.frame) ?? ts[0];
+        if (tg) setTarget(tg.id);
+        notes();
+        updateChrome();
+      });
     }
     p.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
@@ -2835,8 +2961,9 @@ export function mountStudio(H: StudioHost): StudioApi {
     if (hn) hn.textContent = L(S.rec.helper === "punch" ? "punchNote" : S.rec.helper === "balance" ? "balanceNote" : "helperNote");
     $$(".swatch[data-c]").forEach((s) => s.toggleAttribute("selected", !!S.rec.mat && S.rec.mat.color === s.dataset.c));
     setPressed(root.querySelector("#btnAuto"), S.auto.on);
-    $$('#cCtl [data-a="h"]').forEach((b) => setPressed(b, !!(S.rec.q % 2 ? S.rec.fv : S.rec.fh)));
-    $$('#cCtl [data-a="v"]').forEach((b) => setPressed(b, !!(S.rec.q % 2 ? S.rec.fh : S.rec.fv)));
+    $$('#cCtl [data-a="h"]').forEach((b) => b.toggleAttribute("selected", !!(S.rec.q % 2 ? S.rec.fv : S.rec.fh)));
+    $$('#cCtl [data-a="v"]').forEach((b) => b.toggleAttribute("selected", !!(S.rec.q % 2 ? S.rec.fh : S.rec.fv)));
+    (root.querySelector("#rotSeg") as SegEl | null)?.sync?.();
     $$("[data-ov-btn]").forEach((b) => setPressed(b, S.overview));
     (root.querySelector("#guideSeg") as SegEl | null)?.sync?.();
     for (const id of ["#fitSeg", "#shapeSeg", "#bgSeg"]) (root.querySelector(id) as SegEl | null)?.sync?.();

@@ -7,6 +7,16 @@ import { AfElement, baseStyles } from "../styles/base";
 import "./af-icon";
 import "./af-tooltip";
 
+/** Whether a text node's trailing space follows a word: its own, or the bound text before a bare space of a template. */
+function endsAWord(node: ChildNode): boolean {
+  const text = node.textContent ?? "";
+  if (/\S\s+$/.test(text)) return true;
+  if (!/^[^\S\n]+$/.test(text)) return false; // a line break marks markup indentation
+  let prev = node.previousSibling;
+  while (prev?.nodeType === Node.COMMENT_NODE) prev = prev.previousSibling;
+  return prev?.nodeType === Node.TEXT_NODE && /\S$/.test(prev.textContent ?? "");
+}
+
 /**
  * Help link: opens the guide of one topic in a new tab, German on alles-automatisch.de, every
  * other language in the English README. Without text it is the quiet question mark icon with a tooltip; with text in
@@ -111,8 +121,11 @@ export class AfHelp extends AfElement {
     super.connectedCallback();
     // the icon is glued to the last word: the space before it becomes a no-break space, so it never wraps onto a line of its own.
     // shortcut: only a text node right before the icon is changed, a space that a later binding rewrites breaks again, upgrade to a wrapper around the last word
+    // markup indentation between two elements is no word: in a flex or grid box a no-break space there became an item of
+    // its own (in the Bildstudio's phone title it added an empty 24 px row), so only a space after a word gets the glue,
+    // in the same text node or in a template's own space right after a bound text (lit's comment markers skipped)
     const before = this.previousSibling;
-    if (!this.text && before?.nodeType === Node.TEXT_NODE && /\s$/.test(before.textContent ?? "")) before.textContent = (before.textContent ?? "").replace(/\s+$/, "\u00a0");
+    if (!this.text && before?.nodeType === Node.TEXT_NODE && endsAWord(before)) before.textContent = (before.textContent ?? "").replace(/\s+$/, "\u00a0");
     this.observer.observe(this, { childList: true, characterData: true, subtree: true });
   }
 

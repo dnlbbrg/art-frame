@@ -105,6 +105,24 @@ export const trayStyles = css`
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
+  /* the enlarge control: a small round scrim on the picture's top right, a 44 px hit area (af-icon-button) */
+  .enlarge {
+    position: absolute;
+    top: var(--af-space-1);
+    right: var(--af-space-1);
+    --af-icon-button-radius: var(--af-radius-round);
+    opacity: 0;
+    transition: opacity var(--af-dur-state) var(--af-ease-state);
+  }
+  .cell:hover .enlarge,
+  .cell:focus-within .enlarge {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .enlarge {
+      opacity: 1;
+    }
+  }
   .tile[disabled] {
     cursor: not-allowed;
   }

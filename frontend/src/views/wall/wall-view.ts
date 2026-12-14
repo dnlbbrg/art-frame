@@ -1498,6 +1498,7 @@ export class AfViewWall extends AfElement {
           ?no-wall=${!this.place}
           .dropAt=${this.dropHit}
           @wall-drag=${this.onDrag}
+          @wall-schedule=${() => this.navigate(`${this.basePath}/schedules`)}
         ></af-wall-picker>
       </div>
     </div>`;
@@ -1567,6 +1568,7 @@ export class AfViewWall extends AfElement {
             .dragHost=${this.renderRoot}
             @wall-drag=${this.onDrag}
             @wall-close=${() => (this.pickerOpen = false)}
+            @wall-schedule=${() => this.navigate(`${this.basePath}/schedules`)}
             @wall-sent=${() => {
               this.pickerOpen = false;
               this.selectedId = "";

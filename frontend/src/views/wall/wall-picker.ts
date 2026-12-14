@@ -23,12 +23,13 @@ import "../../components/af-sheet";
 import "../../components/af-thumb";
 import { beginDrag, pictureOf, rectOf, type DragSession, type DropHit } from "../../components/af-drag-ghost";
 import "./strings";
-import { untilMidnight, visibleTiles } from "./model";
+import { naturalRatio, untilMidnight, visibleRuns } from "./model";
 
 const ALL = "__all";
 /** Strip tiles: 72 px tall, 8 px apart. Widths per orientation, for the virtual window. */
 const TILE_GAP = SIZE.stripGap;
-const TILE_W = { portrait: 54, landscape: 96 } as const;
+/** The strip's tile height (as `.tile` in CSS); a tile is as wide as its ratio makes it. */
+const TILE_H = (SIZE.thumbLg * 3) / 4;
 
 export interface WallDrag {
   imageId: string;
@@ -263,10 +264,22 @@ export class AfWallPicker extends AfElement {
   @property({ reflect: true }) orientation: "portrait" | "landscape" = "portrait";
 
   @state() private album = ALL;
+
+  /**
+   * A tile's shape: the chosen frame's crop, so the tile shows what the frame will show; without a chosen frame the
+   * picture's own shape in the strip (a landscape picture never reads as portrait) and a square in the sheet's grid.
+   */
+  private tileRatio(image: ImageEntry): number {
+    if (this.frameId) return this.orientation === "landscape" ? 4 / 3 : 3 / 4;
+    return this.layout === "grid" ? 1 : naturalRatio(image);
+  }
   @state() private query = "";
   @state() private searchOpen = false;
   @state() private picked = "";
   @state() private sending = false;
+  /** No frame chosen: the picture the "Senden an" dialog of the library sends; that dialog loads on first use. */
+  @state() private sendImage: ImageEntry | null = null;
+  @state() private sendLoaded = false;
   @state() private edge = { start: true, end: false };
   @state() private viewport = { left: 0, width: 800 };
   @query(".strip") private stripEl?: HTMLElement;
@@ -338,8 +351,8 @@ export class AfWallPicker extends AfElement {
     const store = this.store.value;
     if (!store.state.connected) return { text: t("wall.sendDisabledLost"), alert: true };
     if (store.budgetExhausted()) return { text: t("wall.sendDisabledBudget", { time: untilMidnight(this.tick.now) }), alert: true };
-    if (!this.frameId) return { text: t("wall.sendDisabledFrame"), alert: false };
-    if (!this.picked) return { text: t("wall.sendDisabledImage"), alert: false };
+    // without a chosen frame a picked picture still sends: the button asks for the frames in the library's dialog
+    if (!this.picked) return { text: t(this.frameId ? "wall.sendDisabledImage" : "wall.sendDisabledFrame"), alert: false };
     return null;
   }
 
@@ -391,8 +404,42 @@ export class AfWallPicker extends AfElement {
   }
 
   private sendPicked = (): void => {
-    if (this.picked && this.frameId && !this.disabledReason()) void this.send(this.picked, this.frameId);
+    if (!this.picked || this.disabledReason()) return;
+    if (this.frameId) void this.send(this.picked, this.frameId);
+    else this.openSendDialog();
   };
+
+  /** No frame chosen: the picked picture goes to the frames ticked in the library's "Senden an" dialog. */
+  private openSendDialog(): void {
+    const image = this.images().find((i) => i.id === this.picked);
+    if (!image) return;
+    this.sendImage = image;
+    if (!this.sendLoaded) void import("../library/lib-send").then(() => (this.sendLoaded = true));
+  }
+
+  private renderSendDialog(): TemplateResult | typeof nothing {
+    if (!this.sendLoaded) return nothing;
+    const close = (): void => {
+      this.sendImage = null;
+    };
+    // no toast on sent: the dock's ticket carries the delivery; the sheet closes as after a send to a chosen frame
+    return html`<lib-send
+      ?open=${!!this.sendImage}
+      .images=${this.sendImage ? [this.sendImage] : []}
+      .preselect=${[]}
+      @lib-close=${close}
+      @lib-sent=${() => {
+        close();
+        this.picked = "";
+        this.closeSearch();
+        if (this.layout === "grid") emit(this, "wall-close");
+      }}
+      @lib-schedule=${() => {
+        close();
+        emit(this, "wall-schedule");
+      }}
+    ></lib-send>`;
+  }
 
   private pick(id: string): void {
     this.picked = this.picked === id ? "" : id;
@@ -455,7 +502,7 @@ export class AfWallPicker extends AfElement {
     this.drag = beginDrag({
       host: this.dragHost ?? this.renderRoot,
       down: e,
-      picture: pictureOf(image, this.orientation === "landscape" ? 4 / 3 : 3 / 4),
+      picture: pictureOf(image, this.tileRatio(image)),
       source: () => home ?? (tile.isConnected ? rectOf(tile) : null),
       // the strip: a pull upwards carries the image to a frame, a sideways pull scrolls the strip; the sheet's grid
       // scrolls with the wheel, so any pull carries (a finger holds to lift in both)
@@ -638,13 +685,14 @@ export class AfWallPicker extends AfElement {
         ${this.uploadInput()}
       </af-empty>`;
     }
-    const tileW = TILE_W[this.orientation];
-    const win = grid ? { start: 0, end: images.length, before: 0, after: 0 } : visibleTiles(this.viewport.left, this.viewport.width, tileW, TILE_GAP, images.length, 3);
+    const ratios = images.map((img) => this.tileRatio(img));
+    const win = grid ? { start: 0, end: images.length, before: 0, after: 0 } : visibleRuns(this.viewport.left, this.viewport.width, ratios.map((r) => TILE_H * r), TILE_GAP, 3);
     return html`${win.before ? html`<span style=${`flex:none;width:${win.before - TILE_GAP}px`} aria-hidden="true"></span>` : nothing}${images.slice(win.start, win.end).map(
-        (img) => html`<af-thumb
+        (img, i) => html`<af-thumb
           class="tile"
           pressed
-          ratio=${this.orientation === "landscape" ? "4/3" : "3/4"}
+          style=${`aspect-ratio:${ratios[win.start + i]!}`}
+          ratio=${String(ratios[win.start + i]!)}
           .image=${img}
           ?selected=${this.picked === img.id}
           label=${img.title ?? t("common.untitled")}
@@ -688,7 +736,17 @@ export class AfWallPicker extends AfElement {
           @af-send=${this.sendPicked}
           @af-pick=${() => this.store.value.toast(t(this.noWall ? "wall.chooseFrameRow" : "wall.chooseFrame"))}
         ></af-send-button>`
-      : html`<af-button slot=${grid ? "footer" : nothing} variant="primary" icon="send" disabled disabled-reason=${reason} aria-describedby="why">${t("action.send")}</af-button>`;
+      : html`<af-button
+          slot=${grid ? "footer" : nothing}
+          variant="primary"
+          icon="send"
+          aria-haspopup="dialog"
+          ?disabled=${!!reason}
+          disabled-reason=${reason}
+          aria-describedby="why"
+          @click=${this.sendPicked}
+          >${t("action.send")}</af-button
+        >`;
     // the sheet footer, as every sheet on a phone: the reason above, Abbrechen on the left, the action on the right
     if (grid) return html`${line}<af-button slot="footer" variant="quiet" @click=${() => emit(this, "wall-close")}>${t("action.cancel")}</af-button>${button}`;
     return html`<div class="send">${button}${line}</div>`;
@@ -730,7 +788,7 @@ export class AfWallPicker extends AfElement {
               <div class="grid" role="group" aria-label=${t("wall.imagesFor", { frame: entry?.info.name ?? "" })}>${this.renderTiles(true)}</div>
               ${this.renderSend()}`
           : nothing}
-      </af-sheet>`;
+      </af-sheet>${this.renderSendDialog()}`;
     }
     const e = this.edge;
     return html`<div class="tray">
@@ -749,7 +807,7 @@ export class AfWallPicker extends AfElement {
         <af-icon-button class="chev fwd ${e.end ? "" : "on"}" icon="next" size="sm" tone="on-image" label=${t("wall.scrollForward")} @click=${() => this.page(1)}></af-icon-button>
       </div>
       ${this.renderSend()}
-    </div>`;
+    </div>${this.renderSendDialog()}`;
   }
 }
 

@@ -2,6 +2,26 @@
 
 All notable changes to Art Frame Studio. The format follows Keep a Changelog; versions follow SemVer.
 
+## [0.1.5] · 2026-12-14
+
+### Added
+
+- Frames page: a tap on a picture in the library tray opens it large, on a dark ground.
+- Activity: "In progress" as a result filter, so the result options add up to all entries.
+
+### Changed
+
+- Image studio: rotate, flip, guides, helpers, fit, aspect ratio, background and orientation are picture tiles that show what each choice does.
+- Image studio: "Choose frames" lists the frames by orientation with a tick box each, says which crop you are editing and what Send will do.
+- Image studio: without a chosen frame it opens on the picture's own shape instead of cutting a portrait picture to landscape.
+- Activity: the search, the result and frame filters and the reset sit on one calm line, and the reset hands the focus back to the search.
+- Wall and frames page: a picked picture can be sent without choosing a frame first, and the tray shows pictures in their own shape until a frame is chosen.
+- Image studio tools are marked without an underline, and sections open with a calm hover.
+
+### Fixed
+
+- Image studio: on short phones the tiles, the swatches and their names are no longer cut off.
+
 ## [0.1.4] · 2026-12-13
 
 > [!IMPORTANT]

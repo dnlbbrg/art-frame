@@ -24,7 +24,11 @@ describe("activity", () => {
     expect(resultOf(delivery({ phase: "shown" }))).toBe("shown");
     const counts = countByResult(deliveries);
     expect(counts.all).toBe(deliveries.length);
-    expect(counts.shown + counts.replaced + counts.unconfirmed + counts.failed + counts.cancelled).toBeLessThanOrEqual(deliveries.length);
+    // every entry has exactly one option besides "all": the options add up to "all", so the menu never hides entries
+    expect(counts.active + counts.shown + counts.replaced + counts.unconfirmed + counts.failed + counts.cancelled).toBe(deliveries.length);
+    expect(counts.active).toBeGreaterThan(0);
+    const running = filterDeliveries(deliveries, { result: "active", frame: "all", query: "" });
+    expect(running).toHaveLength(counts.active);
   });
 
   it("filters by result, frame and title", () => {

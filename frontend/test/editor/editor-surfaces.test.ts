@@ -52,10 +52,15 @@ describe("editor surfaces match the shared components", () => {
 
   it("the tooltip and page-ground meta text use the plain meta style, no medium override", () => {
     expect(rule(".tooltip")).not.toMatch(/font-weight/);
-    for (const sel of [".meta", ".popover .meta", ".tpick .tp-gl", ".nf .ax", ".c-vl .msg", ".c-title .fmt, .c-title .src-size"]) {
+    for (const sel of [".meta", ".popover .meta", ".nf .ax", ".c-vl .msg", ".c-title .fmt, .c-title .src-size"]) {
       expect(rule(sel), sel).toMatch(/font: var\(--af-type-meta\)/);
       expect(rule(sel), sel).not.toMatch(/weight-medium/);
     }
+  });
+
+  it("Rahmen wählen: a group is named like a row title and every text hangs by the row inset", () => {
+    expect(rule(".tpick .tp-gn")).toMatch(/font: var\(--af-type-ui-strong\)/);
+    for (const sel of [".tpick .tp-h", ".tpick .tp-gl", ".tpick .tp-foot"]) expect(rule(sel), sel).toMatch(/var\(--af-row-inset\)/);
   });
 
   it("a toast's action is a quiet inverse button and an outcome shows its state square", () => {

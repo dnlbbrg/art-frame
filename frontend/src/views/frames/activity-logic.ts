@@ -7,11 +7,12 @@ import { formatSpan, isSuperseded } from "../../data/delivery";
 import { currentLanguage, t } from "../../i18n";
 import "./strings";
 
-export type ResultFilter = "all" | "shown" | "replaced" | "unconfirmed" | "failed" | "cancelled";
-export const RESULT_FILTERS: readonly ResultFilter[] = ["all", "shown", "replaced", "unconfirmed", "failed", "cancelled"];
+/** "active": not finished yet (waiting, uploading, the frame fetching), so every entry has exactly one option besides "all". */
+export type ResultFilter = "all" | "active" | "shown" | "replaced" | "unconfirmed" | "failed" | "cancelled";
+export const RESULT_FILTERS: readonly ResultFilter[] = ["all", "active", "shown", "replaced", "unconfirmed", "failed", "cancelled"];
 
 /** Which result register a delivery belongs to (expired counts as failed, superseded as cancelled). */
-export function resultOf(d: DeliveryEntry): Exclude<ResultFilter, "all"> | "active" {
+export function resultOf(d: DeliveryEntry): Exclude<ResultFilter, "all"> {
   if (!FINAL_PHASES.has(d.phase)) return "active";
   if (d.phase === "expired") return "failed";
   if (d.phase === "cancelled" || isSuperseded(d)) return "cancelled";
@@ -36,10 +37,9 @@ export function filterDeliveries(list: readonly DeliveryEntry[], f: ActivityFilt
 }
 
 export function countByResult(list: readonly DeliveryEntry[]): Record<ResultFilter, number> {
-  const counts: Record<ResultFilter, number> = { all: list.length, shown: 0, replaced: 0, unconfirmed: 0, failed: 0, cancelled: 0 };
+  const counts: Record<ResultFilter, number> = { all: list.length, active: 0, shown: 0, replaced: 0, unconfirmed: 0, failed: 0, cancelled: 0 };
   for (const d of list) {
-    const r = resultOf(d);
-    if (r !== "active") counts[r] += 1;
+    counts[resultOf(d)] += 1;
   }
   return counts;
 }

@@ -6,6 +6,7 @@ import type { Store } from "../../data/store";
 import { t } from "../../i18n";
 import "../../components/af-button";
 import "../../components/af-filter-register";
+import "../../components/af-icon-button";
 import "../../components/af-frame";
 import "../../components/af-skeleton";
 import "../../components/af-thumb";
@@ -39,6 +40,7 @@ export interface TileInput {
   onDown: (e: PointerEvent) => void;
   onKey: (e: KeyboardEvent) => void;
   onArm: () => void;
+  onEnlarge: () => void;
 }
 
 export function trayTile(i: TileInput): TemplateResult {
@@ -65,6 +67,18 @@ export function trayTile(i: TileInput): TemplateResult {
     >
       <span slot="caption" class="line ${line.titled ? "titled" : ""}" data-title=${line.text}>${line.text}</span>
     </af-thumb>
+    <af-icon-button
+      class="enlarge"
+      tone="on-image"
+      size="sm"
+      icon="fullscreen"
+      label=${t("frames.tray.enlarge", { title: own })}
+      @click=${(e: Event) => {
+        e.stopPropagation();
+        i.onEnlarge();
+      }}
+      @pointerdown=${(e: Event) => e.stopPropagation()}
+    ></af-icon-button>
     ${
       showing.length ? html`<span class="on" aria-hidden="true"><span class="mark">${miniFrame(showing[0]!)}${names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0]}</span></span>` : nothing
     }

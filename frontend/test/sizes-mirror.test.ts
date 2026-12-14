@@ -36,6 +36,7 @@ const SIZE_TOKEN: Record<keyof typeof SIZE, string> = {
   gapNarrow: "--af-space-0",
   selbarH: "--af-toolbar-h",
   stripGap: "--af-space-2",
+  thumbLg: "--af-thumb-lg",
   rowTarget: "--af-row-target",
   rowTargetMedium: "--af-row-target-medium",
   rowTargetNarrow: "--af-row-target-narrow",

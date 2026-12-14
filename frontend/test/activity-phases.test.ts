@@ -282,6 +282,6 @@ describe("activity: the search rule runs under the filter button", () => {
   it("has no phone row on a wide screen", async () => {
     const view = await activity("wide");
     expect(q(view, ".tools")).toBeNull();
-    expect(q(view, ".filters af-field.search")).not.toBeNull();
+    expect(q(view, ".toolbar af-field.search")).not.toBeNull();
   });
 });

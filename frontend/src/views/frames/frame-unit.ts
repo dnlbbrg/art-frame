@@ -312,7 +312,7 @@ export class AfFrameUnit extends AfElement {
     const stepOff = this.busy || online === false;
     const factLine =
       fact.kind === "next"
-        ? html`<span class="line fact next"><af-icon name="clock" size="14"></af-icon><span><b>${fact.when}</b>${fact.schedule ? html` ${fact.schedule}` : nothing}</span></span>`
+        ? html`<span class="line fact next"><af-icon name="clock" size="16"></af-icon><span><b>${fact.when}</b>${fact.schedule ? html` ${fact.schedule}` : nothing}</span></span>`
         : fact.kind === "battery"
           ? html`<span class="line fact battery"><af-icon name=${batteryIcon(entry.status?.battery ?? 0)} size="16"></af-icon><span>${fact.text}</span></span>`
           : html`<span class="line fact ${fact.kind}"><span>${fact.text}</span></span>`;

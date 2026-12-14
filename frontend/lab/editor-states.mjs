@@ -57,7 +57,7 @@ function audit(ctx) {
   const hiddenUp = (el) => { for (let n = el; n; n = up(n)) if (n.hidden) return true; return false; };
   const vis = (el) => { if (hiddenUp(el)) return false; const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && +cs.opacity > 0.01; };
   const roots = [...R.querySelectorAll(".console, .popover, .menu, af-dialog, .stage-err, .restore, .draft-banner")].filter(vis);
-  const sel = "button, input:not([type=checkbox]), .nf, .seg, [role=slider]";
+  const sel = "button, input:not([type=checkbox]), .nf, .seg, [role=slider], af-tool-item"; // a tool tile is its own tab (role on the host), not a button
   let ctrls = roots.flatMap((r) => (r.matches(sel) ? [r] : []).concat([...r.querySelectorAll(sel)])).filter(vis);
   ctrls = [...new Set(ctrls)].filter((el) => !(el.matches("input") && el.closest(".nf")));
   const problems = [];
@@ -104,7 +104,8 @@ function audit(ctx) {
       if (t !== el && t.textContent.trim()) { const tr = t.getBoundingClientRect(); if (tr.right > r.right + 1 || tr.left < r.left - 1 || tr.bottom > r.bottom + 1 || tr.top < r.top - 1) problems.push({ kind: "text-outside", el: name(el), text: t.textContent.trim().slice(0, 30) }); }
     }
     if (el.scrollWidth > el.clientWidth + 1) problems.push({ kind: "clipped", el: name(el), scrollWidth: el.scrollWidth, clientWidth: el.clientWidth });
-    if (r.left < -0.5 || r.right > innerWidth + 0.5) problems.push({ kind: "off-screen", el: name(el), left: Math.round(r.left), right: Math.round(r.right) });
+    // the tool row bleeds to the screen edge and scrolls under its fade: a tile there is cut by the row, not lost
+    if ((r.left < -0.5 || r.right > innerWidth + 0.5) && !el.closest(".c-items")) problems.push({ kind: "off-screen", el: name(el), left: Math.round(r.left), right: Math.round(r.right) });
     const isSeg = el.classList.contains("seg");
     const isSlider = el.getAttribute("role") === "slider";
     if (!isSeg && !isSlider && (r.height < minTarget - 0.5 || r.width < minTarget - 0.5)) problems.push({ kind: "small-target", el: name(el), w: Math.round(r.width), h: Math.round(r.height), min: minTarget });
@@ -250,7 +251,8 @@ try {
       const file = n ? await shot(n) : null;
       const hits = await hitTest(page, a);
       const problems = [...a.problems, ...hits];
-      sr.states[state] = { file, controls: a.controls, scrolledAway: a.scrolledAway, problems };
+      // a state checked twice keeps the problems of both looks, so the total always matches what the states list
+      sr.states[state] = { file, controls: a.controls, scrolledAway: a.scrolledAway, problems: [...(sr.states[state]?.problems ?? []), ...problems] };
       report.totalProblems += problems.length;
     };
     /* console choices are af-segmented (buttons in its shadow root, no data-v); the view plate keeps its own buttons */
@@ -340,7 +342,7 @@ try {
     const marks = await ev((s, R) => {
       const tile = R.querySelector('af-tool-item[data-id="exposure"]'), ic = tile.querySelector("svg, af-icon").getBoundingClientRect(), lb = tile.shadowRoot.querySelector(".lbl").getBoundingClientRect(), dot = tile.shadowRoot.querySelector(".dot");
       const mode = R.querySelector("#cTabs").shadowRoot.querySelector('[data-id="light"] .dot');
-      return { changed: tile.classList.contains("changed"), dot: getComputedStyle(dot).display, abs: getComputedStyle(dot).position, off: Math.abs((ic.left + ic.right) / 2 - (lb.left + lb.right) / 2), mode: mode ? "block" : "none" };
+      return { changed: tile.hasAttribute("changed"), dot: getComputedStyle(dot).display, abs: getComputedStyle(dot).position, off: Math.abs((ic.left + ic.right) / 2 - (lb.left + lb.right) / 2), mode: mode ? "block" : "none" };
     });
     if (!marks.changed || marks.dot === "none" || marks.abs !== "absolute" || marks.off > 1 || marks.mode !== "none") fail("light:marks", "Ruhige Änderungsmarke ohne Breite", marks);
     await ev((s) => s.setTone("exposure", 0));
@@ -391,7 +393,7 @@ try {
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowRight");
     await page.waitForTimeout(1800); // the key step commits after 800 ms, then the reset shows
-    const pv = await ev((s, R) => ({ ph: s.S.rec.ph, pv: s.S.rec.pv, reset: !R.querySelector("#cAct [data-rst]").hidden, dot: R.querySelector('af-tool-item[data-id="persp"]').classList.contains("changed") }));
+    const pv = await ev((s, R) => ({ ph: s.S.rec.ph, pv: s.S.rec.pv, reset: !R.querySelector("#cAct [data-rst]").hidden, dot: R.querySelector('af-tool-item[data-id="persp"]').hasAttribute("changed") }));
     await check("crop:persp-h", "perspektive-horizontal");
     if (pv.ph !== 2 || pv.pv !== 0 || !pv.reset || !pv.dot) fail("crop:persp-h", "Horizontal ändert nur ph, zeigt Zurücksetzen und Punkt", pv);
     await click("#cAct [data-rst]");
@@ -400,25 +402,25 @@ try {
     await click('#axisSeg button[data-v="pv"]');
     if ((await ev((s) => s.S.perspAxis)) !== "pv") fail("crop:persp-v", "Achse Vertikal", null);
 
-    // rotate offers its reset once turned
+    // rotate: four picture tiles, "Original" is the way back
     await ev((s) => { s.setItem("rotate"); });
-    await click('#cCtl [data-a="r"]');
+    await click('#rotSeg [data-v="1"]');
     await page.waitForTimeout(200);
-    await check("crop:rotated", null);
-    if (await ev((s, R) => R.querySelector("#cAct [data-rst]")?.hidden !== false)) fail("crop:rotated", "Drehen zeigt Zurücksetzen", null);
-    await click("#cAct [data-rst]");
+    await check("crop:rotated", "gedreht");
+    if ((await ev((s) => s.S.rec.q)) !== 1) fail("crop:rotated", "Drehen 90° rechts", await ev((s) => s.S.rec.q));
+    await click('#rotSeg [data-v="0"]');
     await page.waitForTimeout(200);
-    if (await ev((s) => s.S.rec.q)) fail("crop:rotated", "Drehen zurücksetzen", await ev((s) => s.S.rec.q));
+    if (await ev((s) => s.S.rec.q)) fail("crop:rotated", "Drehen zurück auf Original", await ev((s) => s.S.rec.q));
 
     // Rahmung: every fit, shape and background, the mat switch
     await ev((s) => { s.setTool("finish"); s.setItem("bg"); });
-    const coverBg = await ev((s, R) => ({ note: !!R.querySelector("#cVl .c-note"), way: !!R.querySelector("#toContain") }));
-    if (!coverBg.note || !coverBg.way) fail("finish:bg-cover", "Hintergrund bei Füllen sagt warum", coverBg);
-    await click("#toContain");
+    const coverBg = await ev((s, R) => ({ note: !!R.querySelector("#cVl .c-note"), tiles: R.querySelectorAll("#bgSeg af-thumb").length }));
+    if (!coverBg.note || coverBg.tiles !== 4) fail("finish:bg-cover", "Hintergrund bei Füllen sagt warum und bleibt wählbar", coverBg);
+    await click('#bgSeg [data-v="blur"]');
     await page.waitForTimeout(400);
     if ((await ev((s) => s.S.rec.fit)) !== "contain") fail("finish:bg-cover", "Einpassen aus dem Hintergrund", null);
     for (const bg of ["blur", "black", "white", "color"]) {
-      await click(`#bgSeg button[data-v="${bg}"]`);
+      await click(`#bgSeg [data-v="${bg}"]`);
       await page.waitForTimeout(300);
       const st = await ev((s, R) => ({ bg: s.S.rec.bg, inks: !!R.querySelector("#bgInks") }));
       await check(`finish:bg-${bg}`, bg === "color" || bg === "blur" ? `hintergrund-${bg === "color" ? "farbe" : "unscharf"}` : null);
@@ -428,10 +430,16 @@ try {
     if ((await ev((s) => s.S.rec.bg)) !== "blue") fail("finish:bg-color", "Farbfeld wählt die Farbe", await ev((s) => s.S.rec.bg));
     await ev((s) => s.setItem("aspect"));
     for (const shape of ["frame", "original", "free"]) {
-      await click(`#shapeSeg button[data-v="${shape}"]`);
+      await click(`#shapeSeg [data-v="${shape}"]`);
       await page.waitForTimeout(350);
-      const st = await ev((s, R) => ({ fields: !!R.querySelector("#cAct #arW"), frei: R.querySelector("#lv3").classList.contains("frei"), name: getComputedStyle(R.querySelector("#cHl")).display !== "none" && !!R.querySelector("#cHl .k")?.textContent }));
-      if (!st.name) fail(`finish:aspect-${shape}`, "Name links auch bei Frei", st);
+      // the name leads the head, except where the open tool above has to say it: Frei on a phone (its two fields need the
+      // line) and a tiny phone (the head starts with the value); Frei's fields always end inside the screen
+      const st = await ev((s, R) => {
+        const app = R.querySelector("#app"), k = R.querySelector("#cHl .k"), act = R.querySelector("#cAct").getBoundingClientRect();
+        const frei = R.querySelector("#lv3").classList.contains("frei"), narrow = app.dataset.size === "narrow";
+        return { fields: !!R.querySelector("#cAct #arW"), frei, name: getComputedStyle(R.querySelector("#cHl")).display !== "none" && !!k && getComputedStyle(k).display !== "none", want: !((narrow && frei) || app.hasAttribute("data-tiny")), inside: act.right <= innerWidth + 0.5 };
+      });
+      if (st.name !== st.want || !st.inside) fail(`finish:aspect-${shape}`, "Name links, außer Frei am Handy und am winzigen Handy; Felder im Bild", st);
       await check(`finish:aspect-${shape}`, shape === "free" ? "seitenverhaeltnis-frei" : shape === "original" ? "seitenverhaeltnis-original" : null);
       if ((shape === "free") !== st.fields || st.fields !== st.frei) fail(`finish:aspect-${shape}`, "Frei zeigt Pixelfelder", st);
     }
@@ -477,7 +485,7 @@ try {
       if (head.v || !head.k) fail(`finish:${it}-head`, "Name links, kein doppelter Wert über der Auswahl", head);
     }
     await ev((s) => s.setItem("fit"));
-    await click('#fitSeg button[data-v="cover"]');
+    await click('#fitSeg [data-v="cover"]');
     await page.waitForTimeout(300);
     if ((await ev((s) => s.S.rec.fit)) !== "cover") fail("finish:fit", "Füllen", null);
     await ev((s) => { s.setTool("light"); s.setItem("sharpness"); s.setTone("sharpness", 40); s.setItem("sharpness"); });
@@ -485,14 +493,14 @@ try {
 
     // helpers and a tone change
     await ev((s) => { s.setTool("light"); s.setItem("helper"); });
-    await click('#helperSeg button[data-v="punch"]');
+    await click('#helperSeg [data-v="punch"]');
     await page.waitForTimeout(400);
     await check("light:helper-on", "hilfe-kraeftig");
     await ev((s) => s.setItem("amount"));
     await check("light:amount", "staerke");
     await ev((s) => { s.setTone("exposure", 12); s.setTone("warmth", -8); s.setItem("exposure"); });
     await check("light:changed", "licht-geaendert");
-    const dots = await ev((s, R) => ({ mode: R.querySelector("#cTabs").items.find((i) => i.id === "light").changed, exposure: R.querySelector('af-tool-item[data-id="exposure"]').classList.contains("changed"), contrast: R.querySelector('af-tool-item[data-id="contrast"]').classList.contains("changed") }));
+    const dots = await ev((s, R) => ({ mode: R.querySelector("#cTabs").items.find((i) => i.id === "light").changed, exposure: R.querySelector('af-tool-item[data-id="exposure"]').hasAttribute("changed"), contrast: R.querySelector('af-tool-item[data-id="contrast"]').hasAttribute("changed") }));
     if (!dots.mode || !dots.exposure || dots.contrast) fail("light:changed", "Punkt nur an geänderten Werkzeugen", dots);
 
     // straighten while dragging the dial with the mouse
@@ -518,7 +526,8 @@ try {
     const sd = await page.locator("af-studio #cDial").boundingBox();
     await page.mouse.move(sd.x + 14, sd.y + sd.height / 2);
     await page.mouse.down();
-    for (let i = 1; i <= 10; i++) { await page.mouse.move(sd.x + 14 + i * 12, sd.y + sd.height / 2); await page.waitForTimeout(16); }
+    // a fifth of the scale, whatever its width (it spans the console: 120 px are 9 of 100 on a desktop)
+    for (let i = 1; i <= 10; i++) { await page.mouse.move(sd.x + 14 + (i * sd.width) / 50, sd.y + sd.height / 2); await page.waitForTimeout(16); }
     await page.mouse.up();
     const sharp = await ev((s) => s.S.rec.tone.sharpness);
     if (!(sharp > 10)) fail("light:sharpness-drag", "Feste Skala folgt dem Finger", sharp);
@@ -569,8 +578,9 @@ try {
     await click("#btnMore");
     await page.waitForTimeout(300);
     await check("menu:more", "mehr-menue");
-    const m1 = await ev((s, R) => ({ rows: R.querySelectorAll(".menu af-list-item").length, caps: R.querySelectorAll(".menu .kbd kbd.kc").length, prose: !!R.querySelector(".menu .mhead"), quiet: ["#btnPick", "#btnSave"].filter((q) => !R.querySelector(q).hidden).length }));
-    if (m1.rows !== 5 + (short ? m1.quiet : 0) || m1.caps < 2 || m1.prose) fail("menu:more", "Nach einer Taste: Übersicht im Menü, Kürzel als Kappen", m1);
+    const m1 = await ev((s, R) => ({ rows: R.querySelectorAll(".menu af-list-item").length, caps: R.querySelectorAll(".menu .kbd kbd.kc").length, prose: !!R.querySelector(".menu .mhead"), quiet: ["#btnPick", "#btnSave"].filter((q) => !R.querySelector(q).hidden).length, history: R.querySelector("#app").hasAttribute("data-tiny") ? Number(s.S.hi > 0) + Number(s.S.hi < s.S.hist.length - 1) : 0 }));
+    // a tiny phone keeps undo and redo in this menu, one row each that has a step to take
+    if (m1.rows !== 5 + (short ? m1.quiet : 0) + m1.history || m1.caps < 2 || m1.prose) fail("menu:more", "Nach einer Taste: Übersicht im Menü, Kürzel als Kappen", m1);
     await page.keyboard.press("Escape");
 
     // the shortcut overview: groups in columns, slashed zero, off the top edge, ? closes it
@@ -677,10 +687,10 @@ try {
     const probe = await ev(async (s, R) => {
       const S = s.S, out = [];
       const ok = (name, cond) => out.push({ name, ok: !!cond });
-      const SB = async (id, v) => { const g = R.querySelector(`${id} af-segmented`); await g?.updateComplete; return g ? g.shadowRoot.querySelectorAll("button")[g.options.findIndex((o) => o.id === v)] : R.querySelector(`${id} button[data-v="${v}"]`); };
+      const SB = async (id, v) => { const g = R.querySelector(`${id} af-segmented`); await g?.updateComplete; return g ? g.shadowRoot.querySelectorAll("button")[g.options.findIndex((o) => o.id === v)] : R.querySelector(`${id} [data-v="${v}"]`); };
       s.setTool("crop"); s.setItem("flip"); R.querySelector('#cCtl [data-a="h"]').click(); ok("Horizontal spiegeln", S.rec.fh || S.rec.fv);
-      s.setItem("rotate"); const q0 = S.rec.q; R.querySelector('#cCtl [data-a="r"]').click(); ok("90° nach rechts", S.rec.q === (q0 + 1) % 4);
-      R.querySelector('#cCtl [data-a="l"]').click(); ok("90° nach links", S.rec.q === q0);
+      s.setItem("rotate"); const q0 = S.rec.q; R.querySelector(`#rotSeg [data-v="${(q0 + 1) % 4}"]`).click(); ok("90° nach rechts", S.rec.q === (q0 + 1) % 4);
+      R.querySelector(`#rotSeg [data-v="${q0}"]`).click(); ok("zurück", S.rec.q === q0);
       s.setItem("guides"); (await SB("#guideSeg", "golden")).click(); ok("Goldener Schnitt", S.guide === "golden");
       const h0 = S.hi; s.undo(); ok("Rückgängig", S.hi === h0 - 1);
       R.querySelector("#btnRedo").click(); ok("Wiederholen", S.hi === h0);
@@ -737,7 +747,7 @@ try {
     await page.waitForTimeout(700);
     const offer = await ev((s, R) => ({ shown: !R.querySelector("#draftBanner").hidden, text: R.querySelector("#draftText").textContent, rev: s.S.rev, dialog: !!R.querySelector("af-dialog") }));
     await check("draft:banner", "entwurf-banner");
-    if (!offer.shown || offer.dialog || !offer.text.startsWith("Ungesicherte Bearbeitung vom")) fail("draft:banner", "Entwurf als Banner über der Bühne", offer);
+    if (!offer.shown || offer.dialog || !offer.text.startsWith("Ungespeicherte Bearbeitung vom")) fail("draft:banner", "Entwurf als Banner über der Bühne", offer);
     // the banner pushes the picture down: the frame and every crop handle sit below it and stay reachable
     const reach = await ev((s, R) => {
       const b = R.querySelector("#draftBanner").getBoundingClientRect();
@@ -759,7 +769,7 @@ try {
     await page.waitForTimeout(1200);
     const conflict = await dialogText();
     if (conflict) await check("draft:conflict", "entwurf-konflikt");
-    if (!conflict?.includes("Meine sichern")) fail("draft:conflict", "Konfliktdialog nach wiederhergestelltem Entwurf", conflict);
+    if (!conflict?.includes("Meine speichern")) fail("draft:conflict", "Konfliktdialog nach wiederhergestelltem Entwurf", conflict);
     await page.keyboard.press("Escape");
     await page.waitForTimeout(300);
     if (!(await page.evaluate((root) => !!eval(root), ROOT))) await open(`/library/image/${IMAGE}/studio?for=${FRAME}`);

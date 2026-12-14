@@ -32,7 +32,7 @@ export function libraryCopyHref(base: string, entry: FrameEntry): string | null 
 export type Tone = "" | "warning" | "danger";
 
 export interface Headline {
-  /** The state sentence that heads the wall ("4 Rahmen, alle angezeigt."). */
+  /** The state sentence that heads the wall ("4 Rahmen, alle zeigen ein Bild."). */
   title: string;
   /** One fact line under it: the next change, or what a problem means. */
   fact: string;
@@ -129,20 +129,26 @@ export function stateGroup(entry: FrameEntry, nowMs: number, stateOf: StateOf = 
 }
 
 /**
- * The page summary in the cards' words: "4 Rahmen, alle angezeigt." or "4 Rahmen: 2 angezeigt und 2
- * gemeldet." It never says "online" while the cards say something else.
+ * The page summary in the rows' words: "4 Rahmen, alle zeigen ein Bild." or "4 Rahmen: 3 zeigen ein Bild und 1 im
+ * Wechsel." It never says "online" while the rows say something else.
  */
 export function stateSummary(frames: readonly FrameEntry[], nowMs: number, stateOf: StateOf = restingState(nowMs)): string {
   return summarise(frames, stateOf, t("count.frames", { n: frames.length }), "frames.head.single");
 }
 
+/** The summary's groups: a frame that simply shows its picture is one group, confirmed or only reported by the cloud,
+ * because the rows show no word for either (stateWord) and "2 angezeigt und 2 gemeldet" read as a riddle. */
+type SummaryGroup = Exclude<StateGroup, "shown" | "reported"> | "settled";
+const SUMMARY_ORDER: SummaryGroup[] = ["settled", ...GROUP_ORDER.filter((g): g is Exclude<StateGroup, "shown" | "reported"> => g !== "shown" && g !== "reported")];
+
 function summarise(frames: readonly FrameEntry[], stateOf: StateOf, count: string, singleKey: string): string {
-  const counts = new Map<StateGroup, number>();
+  const counts = new Map<SummaryGroup, number>();
   for (const f of frames) {
-    const g = groupOf(stateOf(f));
+    const raw = groupOf(stateOf(f));
+    const g: SummaryGroup = raw === "shown" || raw === "reported" ? "settled" : raw;
     counts.set(g, (counts.get(g) ?? 0) + 1);
   }
-  const groups = GROUP_ORDER.filter((g) => counts.has(g));
+  const groups = SUMMARY_ORDER.filter((g) => counts.has(g));
   if (groups.length === 1) {
     const state = t(`frames.state.${groups[0]}`, { n: frames.length });
     return frames.length === 1 ? t(singleKey, { count, state }) : t("frames.head.all", { count, state });
