@@ -41,7 +41,10 @@ describe("mock and contract", () => {
       for (const f of data.bootstrap.frames) expect(sorted(f), name).toEqual([...FRAME_ENTRY_KEYS].sort());
       // `credit` is optional: the fixtures predate it (their hashes are pinned) and hold no starter pictures
       for (const i of data.images) expect(sorted(i), name).toEqual(IMAGE_ENTRY_KEYS.filter((k) => k !== "credit" || i.credit !== undefined).sort());
-      for (const d of data.bootstrap.deliveries) expect(sorted(d), name).toEqual([...DELIVERY_KEYS].sort());
+      // `wait_until` and `work_started_at` are optional: the fixtures predate them (their hashes are pinned)
+      for (const d of data.bootstrap.deliveries) {
+        expect(sorted(d), name).toEqual(DELIVERY_KEYS.filter((k) => (k !== "wait_until" && k !== "work_started_at") || d[k] !== undefined).sort());
+      }
     }
 
     // Answers carry the same shape as the fixtures.

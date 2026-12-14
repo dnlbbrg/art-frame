@@ -29,7 +29,6 @@ describe("polish r2: frame detail", () => {
   it("the album count and size copy use sentence case and a comma", () => {
     expect(t("frames.album.full")).toBe("voll");
     expect(t("frames.album.almostFull")).toBe("fast voll");
-    expect(t("frames.sizeAssumed")).toBe("Größe geschätzt, SwitchBot meldet sie nicht");
   });
 
   it("the switcher mark sits inside its box, one inset from the edge", () => {

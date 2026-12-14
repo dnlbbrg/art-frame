@@ -295,11 +295,6 @@ export class LibViewer extends AfElement {
           text-decoration: underline;
         }
       }
-      /* the quiet button's icon lines up with the album names (sm padding plus the 1 px border) */
-      .albums + af-button,
-      .crops + af-button {
-        margin-inline-start: calc(-1 * (var(--af-button-pad-x) + var(--af-line-w)));
-      }
       /* the previews line up at the top, captions of any length hang below */
       .crops {
         display: flex;

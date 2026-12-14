@@ -116,7 +116,11 @@ async def _load_everything(hass: HomeAssistant, tmp_path: Any) -> None:
 
     frame = frame_info(device_id="F1")
     coordinator: Any = SimpleNamespace(
-        frame=frame, data=None, last_update_success=True, last_exception=None
+        frame=frame,
+        data=None,
+        last_update_success=True,
+        last_exception=None,
+        async_add_listener=lambda _cb: lambda: None,
     )
     pacer = SyncPacer(hass)
     sync = FrameSync(hass, coordinator, library, None, pacer)

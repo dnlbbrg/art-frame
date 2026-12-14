@@ -35,15 +35,21 @@ describe("qaframes fixture", () => {
   });
 });
 
-describe("physical summary of a swapped frame", () => {
-  it("names no outer size for a swapped frame, whose own size is unknown", async () => {
-    const { physicalSummary } = await import("../src/views/frames/frame-physical");
+describe("the line under the frame's name", () => {
+  it("is only model and size; the outer size and the scale note live in Größe und Rahmen", async () => {
+    const { physicalSummary, outerSize } = await import("../src/views/frames/frame-physical");
     const { setLanguage } = await import("../src/i18n");
     setLanguage("de", "24");
     const [factory, , other] = buildFixture("qaframes", NOW).bootstrap.frames;
-    expect(physicalSummary(other!.info)).toBe("AI Art Frame, 31,5 Zoll");
-    expect(physicalSummary(factory!.info)).toBe("AI Art Frame, 7,3 Zoll, 20 × 25 cm");
+    const { sizeLabel } = await import("../src/views/frames/frame-physical");
+    expect(physicalSummary(other!.info)).toBe(`AI Art Frame, ${sizeLabel("31.5")}`);
+    expect(physicalSummary(factory!.info)).toBe(`AI Art Frame, ${sizeLabel("7.3")}`);
+    expect(physicalSummary(factory!.info)).not.toContain("cm");
+    // a swapped frame's own outer size is unknown: none is claimed
+    expect(outerSize(other!.info)).toBeNull();
+    expect(outerSize(factory!.info)).toBe("Außenmaß 20\u00a0×\u00a025\u00a0cm");
   });
+
 });
 
 describe("the readable minimum keeps the order of the real sizes (O1)", () => {

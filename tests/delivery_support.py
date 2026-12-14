@@ -77,6 +77,17 @@ class Env:
             await self.hass.async_add_executor_job(time.sleep, 0.01)
         raise AssertionError(f"still {self.phase(delivery)}, wanted {phase}")
 
+    def poll_during_prepare(self, freezer: FrozenDateTimeFactory) -> None:
+        """Make the coordinator poll once while the variant is prepared (a fresh report)."""
+        variant = self.library.variant
+
+        async def prepared(*args: Any, **kwargs: Any) -> tuple[str, bytes]:
+            freezer.tick(timedelta(seconds=1))
+            await self.coordinator.async_refresh()
+            return await variant(*args, **kwargs)
+
+        self.library.variant = prepared  # type: ignore[method-assign]
+
     def frame_order(self) -> list[Delivery]:
         """Shown deliveries in the order the frame received them."""
         shown = [d for d in self.queue.history() if d.phase is DeliveryPhase.SHOWN]

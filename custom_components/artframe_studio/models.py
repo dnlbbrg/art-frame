@@ -238,6 +238,10 @@ class Delivery(Serializable):
     temporary_seconds: int | None = None
     error: str | None = None
     timings: dict[str, float] = field(default_factory=dict)
+    # When work started (the delivery left the queue), None while queued and on old records.
+    work_started_at: datetime | None = None
+    # When a parked wait for a sleeping frame gives up, frozen at park start; None otherwise.
+    wait_until: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)

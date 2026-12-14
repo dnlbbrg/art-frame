@@ -20,7 +20,6 @@
   "src/views/frames/battery-chart.ts exports AfBatteryWhatIf",
   "src/views/frames/battery.ts exports AXIS_MAX",
   "src/views/frames/battery.ts exports SOON_DAYS",
-  "src/views/frames/frame-physical.ts exports AfFramePhysical",
   "src/views/frames/logic.ts exports BATTERY_FACT_AT",
   "src/views/frames/logic.ts exports groupOf",
   "src/views/frames/logic.ts types Tone",

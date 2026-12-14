@@ -74,10 +74,6 @@ function urgency(d: DeliveryEntry): number {
 const HISTORY_ROWS = 8;
 /** The longest a switch holds the new frame's facts back for its battery forecast (ms). */
 const HOLD_MAX = DUR.sweep;
-/** The note that the size is a guess, empty when the owner set it. */
-/** The assumed size and, when the readable minimum lifts this frame over the home's one scale, that it is drawn larger. */
-const sizeNote = (info: FrameEntry["info"], longest: number): string =>
-  [info.size_class_set ? "" : t("frames.sizeAssumed"), scaleRaised(frameLook(info), longest) ? t("frames.scaleRaisedOne") : ""].filter(Boolean).join(". ");
 
 /** Container widths: two columns from WIDE, phone layout below NARROW. */
 const WIDE = 900;
@@ -1037,9 +1033,7 @@ export class AfFrameDetail extends AfElement {
 
   /** One column: what does not fit above the picture, the assumed size note and the places, under it. */
   private renderHangs(info: FrameEntry["info"]): TemplateResult {
-    // the note is plain text before the places: two inline boxes that share a wrapped line read as an overlap to the lab
-    const note = sizeNote(info, homeLongest(this.store.value.state.frames));
-    return html`<p class="below">${note ? `${note}. ` : nothing}<span class="hangs">${this.hangsOf(info)}</span></p>`;
+    return html`<p class="below"><span class="hangs">${this.hangsOf(info)}</span></p>`;
   }
 
   private renderDev(entry: FrameEntry): TemplateResult {
@@ -1047,12 +1041,11 @@ export class AfFrameDetail extends AfElement {
     const info = entry.info;
     // one column: two lines of meta above the picture (the status line, the one line summary), the rest under it
     const compact = this.width < WIDE;
-    const note = sizeNote(info, homeLongest(store.state.frames));
     // a phone's toolbar names the frame already: the heading stays for screen readers only
     return html`<header class="dev">
       <h1 class=${this.size.value === "narrow" ? "sr-only" : ""}>${store.frameName(info.device_id)}</h1>
       ${this.renderWhere(info)}
-      ${compact ? nothing : html`<p class="phys">${physicalSummary(info)}${note ? `. ${note}` : ""}</p>`}
+      ${compact ? nothing : html`<p class="phys">${physicalSummary(info)}</p>`}
       ${statusFacts(entry, info, this.tick.now)}
       ${compact
         ? html`<p class="about">${physicalSummary(info)} <af-help topic="help.frame.detail"></af-help></p>`
@@ -1313,6 +1306,7 @@ export class AfFrameDetail extends AfElement {
               ?gen1=${info.capabilities.upload_joins_rotation === "unsupported"}
               ?admin=${isAdmin}
               settings-href=${this.basePath}/settings
+              base-path=${this.basePath}
               @af-retry=${() => this.retryAlbum()}
             ></af-frame-album>
             ${albumSlots}
@@ -1332,6 +1326,7 @@ export class AfFrameDetail extends AfElement {
         <af-frame-physical
           .info=${info}
           ?readonly=${!isAdmin}
+          ?scale-raised=${scaleRaised(look, homeLongest(store.state.frames))}
           @af-patch=${(e: CustomEvent<Parameters<Store["actions"]["updateFrame"]>[1]>) => void this.savePhysical(e.detail)}
         ></af-frame-physical>
       </section>

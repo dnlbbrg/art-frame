@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 import logging
 import time
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Literal
 
 import aiohttp
 from homeassistant.core import HomeAssistant
@@ -24,7 +24,7 @@ from .api.errors import (
 )
 from .api.openapi import vendor_url
 from .const import DOMAIN, MAX_UPLOAD_BYTES
-from .imaging import InvalidImageError, same_image, upright
+from .imaging import InvalidImageError, cached_upright, matching_turn, same_image
 from .models import AlbumEntry, Capability, FrameInfo, FrameStatus, log_id
 from .repairs import async_clear_clock_skew, async_raise_clock_skew
 
@@ -216,7 +216,21 @@ class FrameCoordinator(DataUpdateCoordinator[FrameStatus]):
         if expected is None or self.cached is None or self.cached_key != key:
             return False
         try:
-            return await self.hass.async_add_executor_job(same_image, self.cached, expected)
+            # The cloud stores the picture turned by the mounting: compare it upright.
+            turned = await self.async_upright(self.frame.mounting)
+            if turned is None:
+                return False
+            if await self.hass.async_add_executor_job(same_image, turned, expected):
+                return True
+            # The frame's app mounting may differ from the panel setting: the delivery then
+            # counts the picture as shown (delivery._same), so the shown time must agree.
+            cached = self.cached
+            return (
+                await self.hass.async_add_executor_job(
+                    matching_turn, expected, cached, self.frame.mounting
+                )
+                is not None
+            )
         except InvalidImageError:
             return False
 
@@ -265,20 +279,3 @@ class FrameCoordinator(DataUpdateCoordinator[FrameStatus]):
         finally:
             self._poll_kind = "status"
         return self.data if self.last_update_success else None
-
-
-async def cached_upright(hass: HomeAssistant, holder: Any, mounting: int) -> bytes | None:
-    """Turn ``holder.cached`` upright for ``mounting`` and keep the result on the holder.
-
-    The result is reused while the same bytes object is cached and the mounting is the same,
-    so a panel that asks often decodes and encodes the picture once.
-    """
-    source: bytes | None = holder.cached
-    if source is None:
-        return None
-    hit: tuple[bytes, int, bytes] | None = getattr(holder, "upright_cache", None)
-    if hit is not None and hit[0] is source and hit[1] == mounting:
-        return hit[2]
-    body: bytes = await hass.async_add_executor_job(upright, source, mounting)
-    holder.upright_cache = (source, mounting, body)
-    return body

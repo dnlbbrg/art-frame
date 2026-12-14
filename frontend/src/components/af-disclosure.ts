@@ -41,7 +41,7 @@ export class AfDisclosure extends AfElement {
         :host(:not([variant="inline"])) button:hover {
           background-color: var(--af-layer-hover);
         }
-        :host(:not([variant="inline"])) button:hover af-icon,
+        /* a row has its layer: the chevron keeps its ink (one hover cue); the inline variant has no layer, its ink is the cue */
         :host([variant="inline"]) button:hover {
           color: var(--af-text);
         }

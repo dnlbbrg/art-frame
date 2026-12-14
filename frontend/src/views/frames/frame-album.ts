@@ -10,12 +10,14 @@ import { frameTokens } from "./frames-styles";
 import "../../components/af-button";
 import "../../components/af-empty";
 import "../../components/af-help";
+import "../../components/af-icon";
 import "../../components/af-image";
 import "../../components/af-notice";
 import "../../components/af-progress-line";
 import "../../components/af-skeleton";
 import "../../components/af-tooltip";
 import { REAUTH_HREF } from "../../nav";
+import { imageHref } from "../library/logic";
 import { albumFill } from "./logic";
 import { navClick } from "./ui";
 import "./strings";
@@ -71,6 +73,27 @@ export class AfFrameAlbum extends AfElement {
         min-width: 0;
         outline-offset: var(--af-focus-offset);
       }
+      /* a picture with a copy in the library opens it: a link with the pointer */
+      a.cell {
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      /* the copy is in the trash, the picture is still on the frame: dimmed, with the trash mark */
+      .cell.trashed af-image {
+        opacity: var(--af-trashed-opacity);
+      }
+      .mark {
+        position: absolute;
+        top: var(--af-space-1);
+        right: var(--af-space-1);
+        display: grid;
+        place-items: center;
+        padding: var(--af-space-0);
+        border-radius: var(--af-radius-xs);
+        background: var(--af-surface-raised);
+        color: var(--af-text-2);
+      }
       .thumb {
         position: relative;
         aspect-ratio: 3 / 4;
@@ -80,9 +103,20 @@ export class AfFrameAlbum extends AfElement {
         box-shadow: var(--af-shadow-thumb);
         transition: transform var(--af-dur-fast) var(--af-ease-std);
       }
+      /* the picture mask of every picture in the panel (af-thumb): one state layer over the thumb, the hover cue of a picture */
+      a.cell::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: var(--af-radius-xs);
+        background: var(--af-layer-hover);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity var(--af-dur-state) var(--af-ease-state);
+      }
       @media (hover: hover) {
-        .cell:hover .thumb {
-          transform: translateY(calc(-1 * var(--af-space-0)));
+        a.cell:hover::after {
+          opacity: 1;
         }
       }
       .cell:active .thumb {
@@ -123,9 +157,6 @@ export class AfFrameAlbum extends AfElement {
         .cell.on .thumb::after {
           animation: none;
         }
-        .cell:hover .thumb {
-          transform: none;
-        }
       }
       /* the section rhythm: the blocks after the strip follow at the flow gap */
       af-notice,
@@ -149,6 +180,8 @@ export class AfFrameAlbum extends AfElement {
   @property({ reflect: true }) orientation: "portrait" | "landscape" = "portrait";
   @property({ type: Boolean }) admin = false;
   @property({ attribute: "settings-href" }) settingsHref = "";
+  /** The panel's base path: a picture with a library copy links to it there. */
+  @property({ attribute: "base-path" }) basePath = "";
   private readonly store = new StoreController(this);
 
   /**
@@ -176,6 +209,18 @@ export class AfFrameAlbum extends AfElement {
       <h2 class="section-heading">${t("frames.album.title")} <af-help topic="help.frame.album" about=${t("frames.album.title")}></af-help></h2>
       <span class="count ${fill ?? ""}">${count}${note}</span>
     </div>`;
+  }
+
+  /** Pictures whose copy is in the trash are still on the frame: say it once under the strip. */
+  private trashNotice(entries: FrameAlbum["entries"]): TemplateResult | typeof nothing {
+    const n = entries.filter((e) => e.in_trash).length;
+    if (!n) return nothing;
+    return html`<af-notice
+      class="trash-note"
+      tone="neutral"
+      text=${n === 1 ? t("frames.album.trashed.single") : t("frames.album.trashed.several", { n: formatNumber(n) })}
+      detail=${t("frames.album.trashed.text")}
+    ></af-notice>`;
   }
 
   override render(): TemplateResult | typeof nothing {
@@ -211,14 +256,22 @@ export class AfFrameAlbum extends AfElement {
       <div class="strip" role="list">
         ${entries.map((e, i) => {
           const label = e.title ?? t("frames.album.slot", { n: i + 1 });
-          const tip = e.on_frame ? `${label}, ${t("frames.album.showing")}` : label;
-          return html`<af-tooltip text=${tip}>
-            <div class="cell ${e.on_frame ? "on" : ""}" role="listitem" tabindex="0" aria-label=${tip}>
-              <div class="thumb"><af-image src=${e.proxied_thumb_url} alt="" eager></af-image></div>
-            </div>
-          </af-tooltip>`;
+          const said = [label, e.on_frame ? t("frames.album.showing") : "", e.in_trash ? t("frames.album.inTrash") : ""].filter(Boolean).join(", ");
+          const tip = e.image_id ? `${said}. ${t("frames.album.open")}` : said;
+          const cls = `cell ${e.on_frame ? "on" : ""} ${e.in_trash ? "trashed" : ""}`;
+          const thumb = html`<div class="thumb">
+            <af-image src=${e.proxied_thumb_url} alt="" eager></af-image>
+            ${e.in_trash ? html`<span class="mark" aria-hidden="true"><af-icon name="trash" size="16"></af-icon></span>` : nothing}
+          </div>`;
+          // the tooltip is the list item: a list owns its items directly
+          if (!e.image_id) return html`<af-tooltip role="listitem" text=${tip}><div class=${cls} tabindex="0" aria-label=${tip}>${thumb}</div></af-tooltip>`;
+          const href = imageHref(this.basePath, e.image_id);
+          return html`<af-tooltip role="listitem" text=${tip}
+            ><a class=${cls} href=${href} aria-label=${tip} @click=${(ev: MouseEvent) => navClick(ev, this, href)}>${thumb}</a></af-tooltip
+          >`;
         })}
       </div>
+      ${this.trashNotice(entries)}
       ${fill === "full" && this.noApp()
         ? html`<af-notice tone="warning" text=${t("frames.album.full.title")} detail=${t("frames.album.full.text")}
             >${this.action(t("frames.album.full.action"), this.settingsHref)}</af-notice

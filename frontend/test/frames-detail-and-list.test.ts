@@ -416,10 +416,58 @@ describe("album strip: no cut captions, the title in the tooltip", () => {
         expect(root.querySelector(".caption")).toBeNull();
         const tips = [...root.querySelectorAll("af-tooltip")].map((t) => t.getAttribute("text"));
         expect(tips).toEqual(lang === "de" ? ["Morgenlicht über dem Fjord", "Bild 2, wird angezeigt"] : ["Morgenlicht über dem Fjord", "Image 2, showing now"]);
-        expect([...root.querySelectorAll(".cell[role=listitem]")].map((c) => c.getAttribute("aria-label"))).toEqual(tips);
+        // the list owns its items directly: the tooltip is the item, the cell inside carries the name
+        expect([...root.querySelectorAll(".strip > af-tooltip[role=listitem] > .cell")].map((c) => c.getAttribute("aria-label"))).toEqual(tips);
       });
     }
   }
+});
+
+describe("album strip: a picture opens its library copy, a trashed copy is said", () => {
+  const entries = [
+    { image_index: 1, on_frame: true, title: "Reiter", proxied_thumb_url: "/a", image_id: "img-a", in_trash: false },
+    { image_index: 2, on_frame: false, title: "Reiter", proxied_thumb_url: "/b", image_id: "img-b", in_trash: true },
+    { image_index: 3, on_frame: false, title: null, proxied_thumb_url: "/c", image_id: null, in_trash: false },
+  ];
+
+  it("links each copied picture to the library viewer with the pointer, the uncopied one stays a plain tile", async () => {
+    setLanguage("de");
+    const r = await rig();
+    const album = await mount<AfFrameAlbum>(r, "af-frame-album", { load: { status: "ready", entries, capacity: 10 }, basePath: "/artframe-studio" });
+    const root = album.shadowRoot!;
+    const links = [...root.querySelectorAll<HTMLAnchorElement>("a.cell")];
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/artframe-studio/library/image/img-a", "/artframe-studio/library/image/img-b"]);
+    expect(links.map((a) => a.getAttribute("aria-label"))).toEqual([
+      "Reiter, wird angezeigt. In der Bibliothek öffnen",
+      "Reiter, Kopie im Papierkorb. In der Bibliothek öffnen",
+    ]);
+    expect(root.querySelectorAll("div.cell").length).toBe(1);
+    const { AfFrameAlbum: Album } = await import("../src/views/frames/frame-album");
+    expect(cssOf(Album)).toMatch(/a\.cell\s*\{[^}]*cursor:\s*pointer/);
+    // the hover cue is the picture mask of every picture in the panel, on the link itself
+    expect(cssOf(Album)).toMatch(/a\.cell::after\s*\{[^}]*background:\s*var\(--af-layer-hover\)[^}]*opacity:\s*0;/);
+    expect(cssOf(Album)).toMatch(/@media \(hover: hover\)\s*\{\s*a\.cell:hover::after\s*\{\s*opacity:\s*1;/);
+  });
+
+  it("marks the trashed copy and says once that it is still on the frame", async () => {
+    setLanguage("de");
+    const r = await rig();
+    const album = await mount<AfFrameAlbum>(r, "af-frame-album", { load: { status: "ready", entries, capacity: 10 }, basePath: "" });
+    const root = album.shadowRoot!;
+    expect([...root.querySelectorAll(".cell")].map((c) => c.classList.contains("trashed"))).toEqual([false, true, false]);
+    expect(root.querySelectorAll(".cell .mark").length).toBe(1);
+    const note = root.querySelector("af-notice.trash-note")!;
+    expect(note.getAttribute("text")).toBe("Ein Bild liegt im Papierkorb, ist aber noch auf dem Rahmen.");
+    expect(note.getAttribute("detail")).toContain("SwitchBot-App");
+  });
+
+  it("says nothing when no copy is in the trash", async () => {
+    setLanguage("de");
+    const r = await rig();
+    const clean = entries.map((e) => ({ ...e, in_trash: false }));
+    const album = await mount<AfFrameAlbum>(r, "af-frame-album", { load: { status: "ready", entries: clean, capacity: 10 } });
+    expect(album.shadowRoot!.querySelector("af-notice.trash-note")).toBeNull();
+  });
 });
 
 /* ------------------------------------------------------------------ FRAMES-8 heading */

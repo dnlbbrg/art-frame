@@ -300,12 +300,6 @@ export const onboardingViewStylesPart2 = css`
   .foot .grow {
     flex: 1;
   }
-  .foot > af-button[variant="quiet"]:first-child {
-    margin-inline-start: calc(-1 * (var(--af-button-pad-x) + var(--af-line-w)));
-  }
-  :host(:not([narrow])) .foot > af-button.next[variant="quiet"] {
-    margin-inline-end: calc(-1 * (var(--af-button-pad-x) + var(--af-line-w)));
-  }
   .foot .skip-note {
     color: var(--af-text-2);
     font: var(--af-type-meta);

@@ -53,6 +53,7 @@ from .library import EditConflictError, LibraryError
 from .media_source import async_import_media
 from .models import (
     MOUNTINGS,
+    AlbumEntry,
     Capability,
     Delivery,
     FrameInfo,
@@ -945,11 +946,18 @@ async def ws_frame_album(hass: HomeAssistant, connection: Connection, msg: dict[
         entries = await async_album_entries(hass, rt, device_id, fresh=msg["fresh"])
         coordinator.set_album(entries)
     sign = _sign(hass, connection)
+    sync = rt.syncs.get(device_id)
+
+    def copy_of(entry: AlbumEntry) -> dict[str, Any]:
+        copy = sync.library_copy(entry.album_id) if sync is not None else None
+        return {"image_id": copy[0] if copy else None, "in_trash": bool(copy and copy[1])}
+
     # An explicit list: the vendor's presigned links (thumb_url, main_url) carry the account
     # id and a signature and never leave Home Assistant; the thumbnail goes through the proxy.
     result = [
         {
             **{field: getattr(entry, field) for field in ALBUM_WIRE_FIELDS},
+            **copy_of(entry),
             "proxied_thumb_url": sign(
                 f"{wire.BASE}/frame/{device_id}/album/{entry.image_index}/thumb"
             ),

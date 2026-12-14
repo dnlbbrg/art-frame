@@ -36,6 +36,8 @@ class Side:
     ) -> None:
         self.hass = hass
         self.frame = FakeFrame(mock, device_id)
+        # The cloud turns uploads by the angle set for the frame, as the real one does.
+        self.frame.cloud_mounting = mounting
         self.openapi = FakeOpenApi(self.frame)
         self.info = frame_info(device_id=device_id, mounting=mounting)
         self.app = FakeApp(self.frame) if app else None

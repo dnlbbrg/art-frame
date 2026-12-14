@@ -77,12 +77,15 @@ describe("frame detail meta in one column", () => {
     expect(root.querySelector(".below")).toBeNull();
   });
 
-  it("says once, in both layouts, that the size is assumed", async () => {
-    const note = "Größe geschätzt";
+  it("keeps the line under the name to model and size: outer size and notes live in Größe und Rahmen (owner 2026-12-14)", async () => {
     const narrow = await open(390);
-    expect(narrow.querySelector(".dev")!.textContent).not.toContain(note);
-    expect(narrow.querySelector(".below")!.textContent).toContain(note);
-    expect((await open(1200)).querySelector(".dev .phys")!.textContent).toContain(note);
+    for (const el of [narrow.querySelector(".dev")!, narrow.querySelector(".below")!]) {
+      expect(el.textContent).not.toContain("cm");
+      expect(el.textContent).not.toContain("Größe geschätzt");
+      expect(el.textContent).not.toContain("Maßstab");
+    }
+    const phys = (await open(1200)).querySelector(".dev .phys")!.textContent!.trim();
+    expect(phys).toMatch(/^AI Art Frame( 2)?, [\d,]+\u00a0Zoll$/);
   });
 
   it("keeps the narrow source rules and judges a wrapped header", () => {

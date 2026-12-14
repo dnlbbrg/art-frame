@@ -22,13 +22,17 @@ export function colorLabel(gen: FrameGen, color: FrameColor): string {
 /** Millimetres as centimetres with at most one decimal ("26,6"). */
 const cm = (mm: number): string => formatNumber(mm / 10, { maximumFractionDigits: 1 });
 
-/** "AI Art Frame, 13,3 Zoll, 41 × 31 cm": model, size and outer size as the frame hangs. */
+/** "AI Art Frame, 13,3 Zoll": the short line under the frame's name; the outer size lives in "Größe und Rahmen". */
 export function physicalSummary(info: FrameInfo): string {
+  return t("frames.physical.summary", { model: info.model, size: sizeLabel(frameLook(info).size) });
+}
+
+/** "Außenmaß 41 × 31 cm" as the frame hangs; null for a swapped frame, whose own outer size is unknown. */
+export function outerSize(info: FrameInfo): string | null {
   const look = frameLook(info);
-  // a swapped frame's own outer size is unknown: the factory size would name a frame that is not there
-  if (look.color === "other") return t("frames.physical.summaryOther", { model: info.model, size: sizeLabel(look.size) });
+  if (look.color === "other") return null;
   const g = frameGeometry(look.gen, look.size, look.orientation);
-  return t("frames.physical.summary", { model: info.model, size: sizeLabel(look.size), w: cm(g.w), h: cm(g.h) });
+  return t("frames.size.outer", { w: cm(g.w), h: cm(g.h) });
 }
 
 /**
@@ -65,6 +69,8 @@ export class AfFramePhysical extends AfElement {
 
   @property({ attribute: false }) info?: FrameInfo;
   @property({ type: Boolean, reflect: true }) readonly = false;
+  /** The readable minimum draws this frame larger than the home's one scale: said under the size. */
+  @property({ type: Boolean, attribute: "scale-raised" }) scaleRaised = false;
 
   private patch(patch: { size_class?: SizeClass; frame_color?: FrameColor }): void {
     emit(this, "af-patch", patch);
@@ -80,11 +86,15 @@ export class AfFramePhysical extends AfElement {
     const opening = { w: cm(g.windowW), h: cm(g.windowH) };
     const mat = look.gen === 2 ? t("frames.mat.gen2") : g.board ? t("frames.mat.gen1", opening) : t("frames.mat.other", opening);
     // the digital border is drawn inside the window like the panel shows it: say it is not the physical mat
+    // the outer size and the note that the drawing is larger: facts of the size, not of the heading
+    const outer = outerSize(info);
+    const sizeFacts = html`${outer ? html`<span class="helper">${outer}</span>` : nothing}${this.scaleRaised ? html`<span class="helper">${t("frames.scaleRaisedOne")}</span>` : nothing}`;
     const digital = info.mat_percent > 0 ? html`<span class="helper">${t("frames.mat.digital", { percent: formatNumber(info.mat_percent) })}</span>` : nothing;
     if (this.readonly) {
       return html`<div class="sub-group">
           <span class="sub-heading">${t("frames.size")}</span>
           <span class="value">${sizeLabel(look.size)}${look.sizeAssumed ? `, ${t("frames.sizeAssumedShort")}` : ""}</span>
+          ${sizeFacts}
         </div>
         <div class="sub-group">
           <span class="sub-heading">${t("frames.frame")}</span>
@@ -104,6 +114,7 @@ export class AfFramePhysical extends AfElement {
           value=${look.size}
           @af-change=${(e: CustomEvent<SizeClass>) => this.patch({ size_class: e.detail })}
         ></af-segmented>
+        ${sizeFacts}
         <span class="helper">${t("frames.size.helper")}</span>
         ${takesUpload(look.size) ? nothing : html`<span class="helper">${t("frames.size.unverified")}</span>`}
       </div>

@@ -2,6 +2,27 @@
 
 All notable changes to Art Frame Studio. The format follows Keep a Changelog; versions follow SemVer.
 
+## [0.1.7] · 2026-12-14
+
+### Added
+
+- Frames page: a tap on a picture in a frame's album opens its library copy, and pictures in the library trash are dimmed there.
+
+### Changed
+
+- Frames page: under a frame's name only its model and size are shown; the outer size and the drawing scale moved to "Size and frame".
+- Buttons and rows show one calm hover each, and quiet buttons line up with the content edge.
+- Sending to a sleeping frame shows a fixed end time for the wait, which also survives a restart of Home Assistant.
+
+### Fixed
+
+- Sending: a frame hung on its side, such as a first-generation frame at 90°, now confirms the picture instead of staying at "Taking unusually long".
+- Sending: a picture is recognised even when the orientation set in the SwitchBot app differs from the one in Art Frame Studio; the log then says which to check.
+- Sending: a second-generation frame that comes back online after the wait now marks the picture as shown.
+- Sending: one other picture between two checks no longer ends a delivery as replaced, and an old report no longer skips the upload.
+- Wide pictures fitted with bars are no longer mistaken for one another.
+- The frame's picture entity shows the picture upright for every orientation.
+
 ## [0.1.6] · 2026-12-14
 
 ### Changed

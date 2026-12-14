@@ -85,10 +85,6 @@ export const libraryViewStyles = css`
     background: var(--af-surface-ground);
     min-height: var(--af-space-12);
   }
-  /* the leading quiet album menu lines up its text with the content column (af-button's padding plus its border) */
-  .bar > af-menu.scope:first-child {
-    margin-inline-start: calc(-1 * (var(--af-button-pad-x) + var(--af-line-w)));
-  }
   /* the shared search field: no box, a bottom rule (4.6) */
   .search {
     flex: 1;
@@ -108,8 +104,8 @@ export const libraryViewStyles = css`
     align-items: center;
     gap: var(--af-space-1);
     min-height: var(--af-target-min);
-    /* the album menu's label stands on the page edge like the note under it (the quiet button's padding and border) */
-    padding: 0 var(--af-space-1) 0 calc(var(--af-gutter) - var(--af-button-pad-x) - var(--af-line-w));
+    /* the album menu's box stands on the page edge, never in the gutter (a quiet button never hangs) */
+    padding: 0 var(--af-space-1) 0 var(--af-gutter);
   }
   /* the filter icon button ends the row: its icon stands on the gutter (44 px target, 4 px inset). Without it the
      count ends the row and keeps the full gutter itself */

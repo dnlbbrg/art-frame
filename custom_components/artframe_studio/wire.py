@@ -24,7 +24,7 @@ from .capabilities import reported_may_lag
 from .const import DOMAIN, WAKE_WAIT_CAP_SECONDS
 from .library import LibraryError
 from .library_hints import FALLBACK_COLOR
-from .models import Delivery, FrameInfo, LibraryImage
+from .models import Delivery, DeliveryPhase, FrameInfo, LibraryImage
 from .runtime import battery_generation
 
 if TYPE_CHECKING:
@@ -106,7 +106,16 @@ def _confirm_stats(
     while unknown), so the panel waits for the next wake instead of calling a sleeping frame
     late. A frame without enough history but with a wake gets the panel's default timings.
     """
-    samples = sorted(d.timings["confirm"] for d in history if "confirm" in d.timings)
+    # Only a real comparison teaches the range: not a replaced or unconfirmed wait, not the skip
+    # path, not a picture that was found showing late (marker "late", set by the queue).
+    samples = sorted(
+        d.timings["confirm"]
+        for d in history
+        if d.phase is DeliveryPhase.SHOWN
+        and "confirm" in d.timings
+        and "skipped" not in d.timings
+        and "late" not in d.timings
+    )
     if len(samples) < MIN_CONFIRM_SAMPLES:
         return {**DEFAULT_CONFIRM_STATS, "wake": wake} if wake is not None else None
     p90 = samples[min(len(samples) - 1, round(0.9 * (len(samples) - 1)))]

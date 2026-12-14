@@ -326,6 +326,8 @@ class Rig:
         self.limiter = limiter
         self.frame = MatrixFrame(mock, device_id)
         self.frame.library = library
+        # The cloud turns every upload by the frame's mounting, like the real one.
+        self.frame.cloud_mounting = mounting
         self.openapi = MatrixOpenApi(self.frame, limiter)
         self.app: MatrixApp | None = MatrixApp(self.frame, limiter) if app else None
         self.info = matrix_frame_info(

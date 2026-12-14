@@ -31,7 +31,7 @@ from custom_components.artframe_studio.frame_sync import SyncPacer
 from custom_components.artframe_studio.library import Library
 from custom_components.artframe_studio.models import DeliveryPhase, LibraryImage
 
-from .fakes import HOST, FakeOpenApi, pattern
+from .fakes import HOST, FakeOpenApi, cloud_copy, pattern
 from .frame_sync_support import (  # noqa: F401
     PKG,
     Side,
@@ -147,6 +147,44 @@ async def test_current_picture_of_own_delivery_links_existing_image(
 
 
 @pytest.mark.usefixtures("fast_delivery")
+@pytest.mark.parametrize("mounting", [90, 180, 270])
+async def test_turned_frame_copy_of_a_delivery_links_without_a_library_twin(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, library: Library, mounting: int
+) -> None:
+    """The link is found by the delivery (compared upright), not by a look-alike in the library."""
+    side = Side(hass, aioclient_mock, library, mounting=mounting, app=False)
+    _queue, mine = await _delivered(side, 4)
+    with patch(f"{PKG}.frame_sync.library_twin", return_value=None):
+        await side.coordinator.async_refresh()
+        await side.sync.import_current()
+    assert await imports(library) == []
+    assert [(o.device_id, o.mounting) for o in (await library.get(mine.id)).origins] == [
+        (side.info.device_id, mounting)
+    ]
+
+
+@pytest.mark.usefixtures("fast_delivery")
+async def test_turned_frame_copy_of_another_picture_is_not_linked_to_a_delivery(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, library: Library
+) -> None:
+    side = Side(hass, aioclient_mock, library, mounting=90, app=False)
+    _queue, mine = await _delivered(side, 4)
+    side.frame.show(cloud_copy(pattern(9, (800, 600)), 90))
+    await side.coordinator.async_refresh()
+    with patch(f"{PKG}.frame_sync.library_twin", return_value=None):
+        await side.sync.import_current()
+    (copy,) = await imports(library)
+    assert copy.id != mine.id
+    assert (await library.get(mine.id)).origins == []
+
+
+def test_side_uploads_come_back_turned_by_its_mounting(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, library: Library
+) -> None:
+    assert Side(hass, aioclient_mock, library, mounting=270).frame.cloud_mounting == 270
+
+
+@pytest.mark.usefixtures("fast_delivery")
 async def test_delivered_picture_stays_out_of_the_frame_imports(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, library: Library
 ) -> None:
@@ -219,6 +257,31 @@ async def test_album_sync_imports_every_entry_once(
     assert all(i.protected for i in rows)
     assert sorted(i.title or "" for i in rows) == ["t10", "t11", "t12"]
     assert side.sync.status().state == "done"
+
+
+@pytest.mark.usefixtures("pauses")
+async def test_library_copy_names_the_copy_and_its_trash(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, library: Library, downloads: list[str]
+) -> None:
+    """Trashing the copy leaves the picture on the frame: the album entry says so."""
+    side = Side(hass, aioclient_mock, library)
+    _fill(side, [20, 21])
+    await side.coordinator.async_refresh()
+    album = side.coordinator.album
+    assert album is not None
+    await side.sync.import_current()
+    await side.sync.album_pass(album)
+    first, second = album
+    copy = side.sync.library_copy(first.album_id)
+    assert copy is not None
+    image_id, in_trash = copy
+    assert not in_trash
+    assert (await library.get(image_id)).title == first.title
+    await library.trash(image_id, force=True)
+    assert side.sync.library_copy(first.album_id) == (image_id, True)
+    second_copy = side.sync.library_copy(second.album_id)
+    assert second_copy is not None and second_copy[1] is False
+    assert side.sync.library_copy(999999) is None
 
 
 @pytest.mark.usefixtures("pauses")

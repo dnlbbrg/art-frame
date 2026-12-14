@@ -146,6 +146,7 @@
   --af-pulse-opacity: 0.7; /* the low point of a skeleton pulse */
   --af-ghost-opacity: 0.85; /* drag ghost */
   --af-ruler-opacity: 0.7; /* editor ruler figures and ticks */
+  --af-trashed-opacity: 0.45; /* a frame's picture whose library copy lies in the trash */
   --af-mat-edge: color-mix(in srgb, var(--af-surface-present) 14%, transparent); /* inner edge line of a mat */
   --af-press-opacity: 0.8; /* a text link while pressed */
   --af-press-shift: 1px; /* text buttons settle down by one pixel */

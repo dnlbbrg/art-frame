@@ -466,7 +466,6 @@ af-icon.i.s22, svg.i.s22 { width: var(--c-item-icon); height: var(--c-item-icon)
   display: flex; align-items: center; gap: var(--af-space-1); height: var(--af-row-h); border-top: var(--af-border);
   margin-inline: calc(-1 * var(--c-pad)); padding-inline: var(--c-pad);
 }
-#app[data-size="narrow"] .foot .save-slot { margin-inline-start: calc(-1 * (var(--af-button-pad-x) + var(--af-line-w))); } /* its words meet the page edge */
 /* the action group takes the foot: the save slot at its natural width, the main action the rest */
 #app[data-size="narrow"] .foot .c-actions { flex: 1; }
 #app[data-size="narrow"] .foot .c-send { flex: 1; }

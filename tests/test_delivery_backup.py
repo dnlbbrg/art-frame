@@ -78,6 +78,7 @@ async def _full_env(
     if info:
         env.info = frame_info(**info)
         env.coordinator = FrameCoordinator(hass, None, env.info, env.openapi, FakeLimiter())  # type: ignore[arg-type]
+        env.frame.cloud_mounting = env.info.mounting
     await env.library.load()
     await _full_album(env)
     env.build_queue(app=True)

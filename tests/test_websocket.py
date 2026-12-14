@@ -697,6 +697,9 @@ async def test_frame_album_signs_thumbs(
         "/api/artframe_studio/frame/F1/album/7/thumb?authSig="
     )
     assert rt.coordinators["F1"].album is not None
+    # no frame sync here: no library copy to link
+    assert entry["image_id"] is None
+    assert entry["in_trash"] is False
 
 
 async def test_frame_album_resign_reuses_the_held_album(

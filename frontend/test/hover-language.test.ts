@@ -70,3 +70,21 @@ describe("hover language: one cue, a tint or indicator, an underline only on a t
     expect(css).toMatch(/\.inline-link \{[^}]*text-decoration: underline;[^}]*text-decoration-color: var\(--af-line-strong\);[^}]*text-underline-offset: var\(--af-underline-offset\);/);
   });
 });
+
+describe("a quiet button's box never hangs outside the text edge", () => {
+  // Owner, 2026-12-14: the grey hover layer of "Alle Bilder" started 12 px left of the text above it. A quiet button
+  // sits with its box on the column edge, its label inset by its own padding; no negative margin pulls it out.
+  const sources = import.meta.glob(["../src/**/*.ts", "../src/**/*.css"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+
+  it("no style pulls a button out by its own padding", () => {
+    const outdents = Object.entries(sources).filter(([, src]) => /calc\(\s*-1 \* \(var\(--af-button-pad-x\)/.test(src)).map(([p]) => p);
+    expect(outdents).toEqual([]);
+  });
+
+  it("the wall tray's album and search row starts on the text edge", () => {
+    const tray = sources["../src/views/wall/wall-picker.ts"]!;
+    const tools = /\n\s*\.tools \{([^}]*)\}/.exec(tray)?.[1] ?? "";
+    expect(tools).toContain("display: flex");
+    expect(tools).not.toMatch(/margin/);
+  });
+});

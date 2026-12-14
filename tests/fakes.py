@@ -40,6 +40,20 @@ def pattern(seed: int, size: tuple[int, int] = (600, 800)) -> bytes:
     return out.getvalue()
 
 
+def cloud_copy(data: bytes, mounting: int) -> bytes:
+    """Return what the cloud stores of an upload to a frame hung at ``mounting``.
+
+    The cloud turns every upload counter-clockwise by the angle set for the frame in the
+    SwitchBot app (measured on a Gen 1 frame at 90 and Gen 2 frames at 270, 2026-12-12).
+    """
+    if mounting % 360 == 0:
+        return data
+    img = Image.open(io.BytesIO(data)).convert("RGB").rotate(mounting, expand=True)
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=90)
+    return out.getvalue()
+
+
 def frame_info(**overrides: Any) -> FrameInfo:
     """Return a Gen 2 frame with every capability supported."""
     values: dict[str, Any] = {
@@ -97,6 +111,8 @@ class FakeFrame:
         self.upload_error: Exception | None = None
         self.before_delete: Any = None
         self.uploaded: list[bytes] = []
+        # The angle set for the frame in the SwitchBot app: the cloud turns uploads by it.
+        self.cloud_mounting = 0
 
     def _new_object(self, data: bytes) -> str:
         key = f"obj{self.next_id}.jpg"
@@ -147,7 +163,7 @@ class FakeOpenApi:
         if len(f.album) >= 10:
             raise FrameFullError("album full")
         f.uploaded.append(jpeg)
-        data = pattern(999) if f.show_other_on_upload else jpeg
+        data = pattern(999) if f.show_other_on_upload else cloud_copy(jpeg, f.cloud_mounting)
         key = f.add(data)
         if f.display_on_upload:
             f.pending.append([f.upload_delay_polls, key])

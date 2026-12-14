@@ -13,10 +13,11 @@ describe("first run: one look with the rest of the panel", () => {
     expect(css()).toMatch(/\.wrap\s*{[^}]*min-height:\s*var\(--_fill[^}]*margin-bottom:\s*calc\(-1 \* var\(--_end\)\)/);
   });
 
-  it("hangs the quiet edge buttons and the register's first mark on the gutter by their own padding", () => {
+  it("keeps the quiet edge buttons' box on the gutter (never hanging out), only the register's first mark hangs", () => {
     const c = css();
-    expect(c).toMatch(/\.foot > af-button\[variant="quiet"\]:first-child\s*{\s*margin-inline-start:\s*calc\(-1 \* \(var\(--af-button-pad-x\) \+ var\(--af-line-w\)\)\)/);
-    expect(c).toMatch(/\.head > af-button\[variant="quiet"\]\s*{\s*margin-inline-end:\s*calc\(-1 \* \(var\(--af-button-pad-x\) \+ var\(--af-line-w\)\)\)/);
+    // owner 2026-12-14: a quiet button's hover surface never sticks out past the text column
+    expect(c).not.toMatch(/af-button[^{]*\[variant="quiet"\][^{]*{[^}]*margin-inline-(start|end):\s*calc\(-1/);
+    expect(c).toMatch(/\.head \.register\s*{\s*margin-inline-start:\s*calc\(-1 \* var\(--af-space-2\)\)/);
   });
 
   it("draws the four part rule only on narrow, where the step line replaces the register", () => {

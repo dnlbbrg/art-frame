@@ -7,12 +7,14 @@ from io import BytesIO
 import json
 import math
 import re
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
-from PIL import Image, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps
 
 from . import imaging_recipe
 from .const import (
+    BAR_INSET,
+    BAR_TOLERANCE,
     DHASH_MAX_DISTANCE,
     MAX_UPLOAD_BYTES,
     MAX_UPLOAD_PIXELS,
@@ -22,6 +24,9 @@ from .const import (
     VARIANT_PORTRAIT,
 )
 from .imaging_proof import render_proof
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
 
 ALLOWED_FORMATS = ("JPEG", "PNG", "WEBP", "GIF", "BMP", "MPO")
 _QUALITY_START = 92
@@ -339,9 +344,28 @@ def variant_key(  # noqa: PLR0917
     return sha256(canonical.encode()).hexdigest()
 
 
+def _content(image: Image.Image) -> Image.Image:
+    """Crop the flat bars of a contain fit or a mat, so they do not dominate the hash.
+
+    The bar colour is the top-left pixel. A picture without bars, or one that is flat all over,
+    stays whole.
+    """
+    rgb = image.convert("RGB")
+    difference = ImageChops.difference(rgb, Image.new("RGB", rgb.size, rgb.getpixel((0, 0))))
+    box = difference.convert("L").point(lambda v: 255 if v > BAR_TOLERANCE else 0).getbbox()
+    if box is None:
+        return rgb
+    # Step in a few pixels: JPEG ringing blurs the edge of the content, so the box edge moves
+    # by a pixel between two encodings of the same picture.
+    left, top, right, bottom = box
+    inset_x = min(BAR_INSET, (right - left - 1) // 2)
+    inset_y = min(BAR_INSET, (bottom - top - 1) // 2)
+    return rgb.crop((left + inset_x, top + inset_y, right - inset_x, bottom - inset_y))
+
+
 def _dhash_of(image: Image.Image) -> int:
-    """64-bit difference hash over a 9x8 grayscale thumbnail."""
-    small = image.convert("L").resize((9, 8), Image.Resampling.LANCZOS)
+    """64-bit difference hash over a 9x8 grayscale thumbnail of the content."""
+    small = _content(image).convert("L").resize((9, 8), Image.Resampling.LANCZOS)
     pixels: Any = list(small.getdata())
     bits = 0
     for row in range(8):
@@ -356,11 +380,12 @@ def dhash(data: bytes) -> int:
 
 
 def _cloud_frame(data: bytes) -> Image.Image:
-    """Return the picture the way the cloud stores it: portrait, 1200 x 1600.
+    """Return an upright picture in one shape for comparing: portrait, 1200 x 1600.
 
-    The cloud re-encodes every upload to 1200 x 1600 and turns a landscape upload 90 degrees
-    clockwise without cropping, so a variant and the copy the frame reports look alike only
-    after both went through the same steps.
+    The cloud re-encodes every upload to 1200 x 1600 and turns it by the mounting set for the
+    frame (see ``upright``), so a variant and a frame's copy look alike only once both are
+    upright (a frame's buffer goes through ``upright`` first) and in the same shape: a
+    landscape picture is turned a quarter clockwise here, on both sides alike.
     """
     image = ImageOps.exif_transpose(_open(data)).convert("RGB")
     if image.width > image.height:
@@ -374,8 +399,35 @@ def cloud_hash(data: bytes) -> int:
 
 
 def same_image(a: bytes, b: bytes) -> bool:
-    """Return True when both show the same picture once the cloud's re-encoding is applied."""
+    """Return True when two upright pictures are the same once the cloud's re-encoding is applied.
+
+    Compare a frame's buffer only after ``upright``: ``shows_sent`` does that.
+    """
     return (cloud_hash(a) ^ cloud_hash(b)).bit_count() <= DHASH_MAX_DISTANCE
+
+
+def shows_sent(sent: bytes, frame_copy: bytes, mounting: int) -> bool:
+    """Return True when a frame's buffer (what the cloud stores) is the picture we sent.
+
+    The cloud turns an upload counter-clockwise by the frame's mounting (``upright``): at 90
+    a landscape variant is stored turned a quarter counter-clockwise, at 270 clockwise. Turned
+    upright again, the buffer compares with the upright variant at every mounting.
+    """
+    return same_image(sent, upright(frame_copy, mounting))
+
+
+def matching_turn(sent: bytes, frame_copy: bytes, mounting: int) -> int | None:
+    """Return the mounting at which a frame's buffer shows the picture we sent, or None.
+
+    The configured ``mounting`` is tried first, then the other quarter turns, so a frame whose
+    app mounting differs from the panel setting is still recognised. The caller decides what a
+    match at another turn means (``shows_sent`` stays the strict check).
+    """
+    configured = mounting % 360
+    for turn in (configured, *((configured + step) % 360 for step in (180, 90, 270))):
+        if shows_sent(sent, frame_copy, turn):
+            return turn
+    return None
 
 
 def proof_preview(variant: bytes) -> bytes:
@@ -407,3 +459,20 @@ def thumbnail(data: bytes, edge: int = 480) -> bytes:
     out = BytesIO()
     image.save(out, "WEBP", quality=80)
     return out.getvalue()
+
+
+async def cached_upright(hass: HomeAssistant, holder: Any, mounting: int) -> bytes | None:
+    """Turn ``holder.cached`` upright for ``mounting`` and keep the result on the holder.
+
+    The result is reused while the same bytes object is cached and the mounting is the same,
+    so a panel that asks often decodes and encodes the picture once.
+    """
+    source: bytes | None = holder.cached
+    if source is None:
+        return None
+    hit: tuple[bytes, int, bytes] | None = getattr(holder, "upright_cache", None)
+    if hit is not None and hit[0] is source and hit[1] == mounting:
+        return hit[2]
+    body: bytes = await hass.async_add_executor_job(upright, source, mounting)
+    holder.upright_cache = (source, mounting, body)
+    return body

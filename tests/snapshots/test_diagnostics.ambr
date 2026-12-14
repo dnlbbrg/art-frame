@@ -69,6 +69,8 @@
             }),
             'updated_at': '2026-12-10T12:00:00+00:00',
             'variant_key': 'k',
+            'wait_until': None,
+            'work_started_at': None,
           }),
         ]),
         'label_ids': '**REDACTED**',

@@ -15,6 +15,7 @@ from .entity import (
     FrameRuntime,
     async_setup_frame_entities,
 )
+from .imaging import cached_upright
 
 
 async def async_setup_entry(
@@ -64,8 +65,8 @@ class CurrentImage(ArtFrameEntity, ImageEntity):
         }
 
     async def async_image(self) -> bytes | None:
-        """Return the cached bytes, never the expiring vendor URL."""
-        return self.coordinator.cached
+        """Return the cached picture turned upright, never the expiring vendor URL."""
+        return await cached_upright(self.hass, self.coordinator, self.frame_rt.frame.mounting)
 
     @callback
     def _handle_update(self) -> None:

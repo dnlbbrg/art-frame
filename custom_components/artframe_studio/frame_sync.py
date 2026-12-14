@@ -332,7 +332,7 @@ class FrameSync:
     ) -> str:
         mounting = origin.mounting
         if link:
-            twin = await self.queue.delivered_image_for(raw) if self.queue else None
+            twin = await self.queue.delivered_image_for(stored) if self.queue else None
             twin = twin or await library_twin(self._hass, self._library, stored)
             if twin is not None:
                 await self._library.add_origin(twin, origin)
@@ -366,6 +366,21 @@ class FrameSync:
         """
         image_id = (self._entries.get(album_id) or {}).get("image_id")
         return self._exists(image_id, protected=protected)
+
+    def library_copy(self, album_id: int) -> tuple[str, bool] | None:
+        """Return the library copy of an album entry and whether it lies in the trash.
+
+        The trash only takes the copy out of the library: the picture stays on the frame
+        until it is deleted there, so the album still lists it.
+        """
+        image_id = (self._entries.get(album_id) or {}).get("image_id")
+        if image_id is None:
+            return None
+        try:
+            image = self._library.image(image_id)
+        except LibraryError:
+            return None
+        return image.id, image.trashed_at is not None
 
     async def album_pass(self, album: list[AlbumEntry]) -> None:
         """Note entries that left the album, then copy the new ones (paced, in background)."""

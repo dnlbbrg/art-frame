@@ -86,7 +86,9 @@ const IN_PAGE = {
       return acc;
     };
     const send = all(document.querySelector("artframe-studio-panel").shadowRoot).find((e) => e.localName === "lib-send");
-    const hit = all(send.shadowRoot).find((e) => (e.localName === "button" || e.getAttribute("role") === "radio" || e.getAttribute("role") === "switch") && (e.textContent ?? "").trim().startsWith(text) && e.checkVisibility());
+    const hit = all(send.shadowRoot).find(
+      (e) => (e.localName === "button" || e.getAttribute("role") === "radio" || e.getAttribute("role") === "switch") && (e.textContent ?? "").trim().startsWith(text) && e.checkVisibility(),
+    );
     if (!hit) return null;
     hit.scrollIntoView({ block: "nearest" });
     const r = hit.getBoundingClientRect();
@@ -108,7 +110,9 @@ const IN_PAGE = {
     const p = panel.getBoundingClientRect();
     // the dialog's own layer and scrim are its shell; its content is what lib-send and the components in it draw
     const shell = new Set(all(dialog.shadowRoot));
-    const inside = all(send.shadowRoot).filter((e) => !shell.has(e)).filter((e) => e.checkVisibility() && !["style", "slot", "img"].includes(e.localName));
+    const inside = all(send.shadowRoot)
+      .filter((e) => !shell.has(e))
+      .filter((e) => e.checkVisibility() && !["style", "slot", "img"].includes(e.localName));
     const scrolls = body.scrollHeight > body.clientHeight + 1;
     const out = [];
     for (const e of inside) {
@@ -136,7 +140,10 @@ const failures = [];
 const results = [];
 
 async function runConfig(browser, { width, height, dark, lang }) {
-  const text = lang === "de" ? { fit: "Einpassen", send: "Senden", one: (n) => `An ${n} senden`, many: (n) => `An ${n} Rahmen senden` } : { fit: "Fit", send: "Send", one: (n) => `Send to ${n}`, many: (n) => `Send to ${n} frames` };
+  const text =
+    lang === "de"
+      ? { fit: "Einpassen", send: "Senden", one: (n) => `An ${n} senden`, many: (n) => `An ${n} Rahmen senden` }
+      : { fit: "Fit", send: "Send", one: (n) => `Send to ${n}`, many: (n) => `Send to ${n} frames` };
   const states = [
     { name: "nothing", pictures: 1, steps: [], expect: () => text.send },
     { name: "one-portrait-fill", pictures: 1, steps: [{ pick: "portrait", n: 1 }], expect: (names) => text.one(names[0]) },
@@ -214,8 +221,15 @@ const server = await startServer(port);
 let browser;
 try {
   browser = await chromium.launch();
-  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-    for (const mode of [{ dark: false, lang: "de" }, { dark: true, lang: "en" }]) await runConfig(browser, { ...size, ...mode });
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    for (const mode of [
+      { dark: false, lang: "de" },
+      { dark: true, lang: "en" },
+    ])
+      await runConfig(browser, { ...size, ...mode });
   }
 } finally {
   await browser?.close();

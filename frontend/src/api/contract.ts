@@ -191,6 +191,13 @@ export interface DeliveryEntry extends Delivery {
   /** Signed 400 px thumbnail of the picture being sent. */
   image_thumb_url: string | null;
   image_avg_color: string | null;
+  /**
+   * The backend's frozen end of waiting for a sleeping frame, set when the delivery parks. The panel uses it
+   * instead of recomputing the end from the live rhythm; absent or null on older backends and unparked jobs.
+   */
+  wait_until?: Iso | null;
+  /** When the delivery left the queued phase; the stuck check and the ticket timer count from here. Absent on older backends (created_at then). */
+  work_started_at?: Iso | null;
 }
 
 interface LibraryImage {
@@ -519,7 +526,11 @@ interface LibraryPage {
 }
 
 export interface FrameAlbum {
-  entries: (AlbumEntry & { proxied_thumb_url: string })[];
+  /**
+   * `image_id` is the picture's copy in the library (null while it is not copied yet); `in_trash` says that
+   * copy lies in the trash: the trash takes it out of the library only, the picture stays on the frame.
+   */
+  entries: (AlbumEntry & { proxied_thumb_url: string; image_id?: string | null; in_trash?: boolean })[];
   capacity: number;
 }
 
@@ -774,6 +785,8 @@ export const DELIVERY_KEYS = [
   "temporary_seconds",
   "error",
   "timings",
+  "wait_until",
+  "work_started_at",
 ] as const satisfies readonly (keyof DeliveryEntry)[];
 export const BOOTSTRAP_KEYS = [
   "configured",

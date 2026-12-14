@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from io import BytesIO
 import os
+import random
 
 from PIL import Image, ImageDraw
 import pytest
@@ -13,9 +14,11 @@ from custom_components.artframe_studio.imaging import (
     InvalidImageError,
     dhash,
     fit_intake,
+    matching_turn,
     prepare_variant,
     proof_preview,
     same_image,
+    shows_sent,
     thumbnail,
     variant_key,
 )
@@ -258,3 +261,98 @@ def test_variant_carries_no_exif_of_the_original() -> None:
     assert b"Jane Example" not in out
     assert b"TestCam" not in out
     assert b"Exif\x00\x00" not in out
+
+
+@pytest.mark.parametrize("mounting", [0, 90, 180, 270])
+def test_shows_sent_turns_the_frame_copy_upright(mounting: int) -> None:
+    """The cloud stores an upload turned counter-clockwise by the mounting (90: a quarter left)."""
+    sent = _scene((1600, 1200)) if mounting in (90, 270) else _scene((600, 800))
+    stored = sent.rotate(mounting, expand=True)
+    assert shows_sent(_encode(sent), _encode(stored), mounting)
+
+
+def test_shows_sent_rejects_other_picture_at_90() -> None:
+    sent, other = _scene((1600, 1200)), _scene((1600, 1200)).rotate(180)
+    assert not shows_sent(_encode(sent), _encode(other.rotate(90, expand=True)), 90)
+
+
+def test_matching_turn_prefers_the_configured_mounting() -> None:
+    sent = _scene((600, 800))
+    assert matching_turn(_encode(sent), _encode(sent), 0) == 0
+
+
+@pytest.mark.parametrize(("configured", "measured"), [(0, 180), (180, 0), (90, 270), (270, 90)])
+def test_matching_turn_finds_a_half_turn_mismatch(configured: int, measured: int) -> None:
+    sent = _scene((1600, 1200)) if configured in (90, 270) else _scene((600, 800))
+    stored = sent.rotate(measured, expand=True)
+    assert not shows_sent(_encode(sent), _encode(stored), configured)
+    assert matching_turn(_encode(sent), _encode(stored), configured) == measured
+
+
+@pytest.mark.parametrize("shape", [(1200, 1600), (1600, 1200)])
+@pytest.mark.parametrize("configured", [0, 90, 180, 270])
+@pytest.mark.parametrize("measured", [0, 90, 180, 270])
+def test_matching_turn_recognises_every_quarter_turn_mismatch(
+    shape: tuple[int, int], configured: int, measured: int
+) -> None:
+    """Whatever the app's mounting, our own picture is recognised.
+
+    Turning into the cloud's portrait shape (_cloud_frame) makes neighbouring quarter turns
+    compare alike, so the turn returned can differ from ``measured`` by a quarter; only the
+    warning's angle depends on it, never whether the delivery counts as shown.
+    """
+    sent = Image.new("RGB", shape, (20, 20, 20))
+    draw = ImageDraw.Draw(sent)
+    draw.rectangle((0, 0, 1000, 250), fill=(240, 240, 240))
+    draw.rectangle((100, 500, 400, 1150), fill=(220, 40, 40))
+    draw.ellipse((800, 700, 1150, 1150), fill=(40, 200, 90))
+    stored = _encode(sent.rotate(measured, expand=True))
+    turn = matching_turn(_encode(sent), stored, configured)
+    assert turn is not None
+    assert shows_sent(_encode(sent), stored, turn)
+
+
+def test_matching_turn_rejects_other_picture() -> None:
+    other = Image.new("RGB", (1600, 1200), (0, 0, 0))
+    ImageDraw.Draw(other).rectangle((0, 0, 800, 200), fill=(255, 255, 255))
+    ImageDraw.Draw(other).rectangle((200, 600, 1400, 680), fill=(255, 255, 255))
+    assert matching_turn(_encode(_scene((1600, 1200))), _cloud_copy(other), 90) is None
+
+
+def _panorama(seed: int) -> bytes:
+    """A 4000 x 500 strip of random coloured blocks."""
+    rng = random.Random(seed)
+    image = Image.new("RGB", (4000, 500))
+    draw = ImageDraw.Draw(image)
+    for x in range(0, 4000, 250):
+        for y in range(0, 500, 125):
+            color = tuple(rng.randrange(256) for _ in range(3))
+            draw.rectangle((x, y, x + 249, y + 124), fill=color)
+    return _encode(image, "JPEG", quality=92)
+
+
+def _contain_variant(panorama: bytes, background: str, mounting: int = 0) -> bytes:
+    return prepare_variant(
+        panorama, (1200, 1600), mounting, (0.5, 0.5), "contain", background, 0.0, {}
+    )
+
+
+@pytest.mark.parametrize("background", ["black", "white"])
+def test_contain_panoramas_on_flat_background_never_match(background: str) -> None:
+    """The bars of a contain fit must not make two different strips look alike."""
+    variants = [_contain_variant(_panorama(seed), background) for seed in range(30)]
+    clashes = [
+        (i, j)
+        for i, a in enumerate(variants)
+        for j, b in enumerate(variants)
+        if i < j and same_image(a, b)
+    ]
+    assert clashes == []
+
+
+@pytest.mark.parametrize("mounting", [0, 90, 180, 270])
+@pytest.mark.parametrize("background", ["black", "white"])
+def test_contain_panorama_matches_its_own_cloud_copy(background: str, mounting: int) -> None:
+    variant = _contain_variant(_panorama(3), background, mounting)
+    copy = _encode(Image.open(BytesIO(variant)).convert("RGB"), "JPEG", quality=70)
+    assert same_image(variant, copy)

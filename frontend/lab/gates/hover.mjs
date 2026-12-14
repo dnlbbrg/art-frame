@@ -294,7 +294,9 @@ export function checkSource(ctx) {
   const hov = (path, re) => rules(path).filter((r) => /:hover/.test(r.selector) && re.test(r.selector)).map((r) => r.body).join(";");
   if (!/background-color: var\(--af-layer-hover\)/.test(hov("components/af-menu.ts", /\.item/))) fails.push("af-menu: an item does not take the hover layer");
   if (!/text-decoration-color: currentColor/.test(hov("components/af-button.ts", /variant="link"/))) fails.push("af-button: a text link is not underlined on hover");
-  if (!/color: var\(--af-text\)/.test(hov("components/af-icon-button.ts", /button:hover/))) fails.push("af-icon-button: an icon button does not turn to ink on hover");
+  // an icon button takes the hover layer and keeps its ink: fill plus ink were two cues (owner 2026-12-14, the wall tray's magnifier)
+  const icon = hov("components/af-icon-button.ts", /button:hover/);
+  if (!/background-color: var\(--af-layer-hover\)/.test(icon) || /(^|[^-])color:/.test(icon)) fails.push("af-icon-button: an icon button does not take the hover layer alone");
   // the brand takes the quiet button's layer, never an underline
   const brand = hov("components/af-toolbar.ts", /\.brand/);
   if (!/background-color: var\(--af-layer-hover\)/.test(brand) || /text-decoration/.test(brand)) fails.push("af-toolbar: the brand does not take the hover layer, or underlines on hover");

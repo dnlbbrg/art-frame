@@ -116,7 +116,8 @@ async def test_without_a_rhythm_a_stuck_delivery_ends_unconfirmed_after_the_cap(
     assert env.phase(delivery) is DeliveryPhase.UNCONFIRMED
     assert len(waits) == 1
     assert WAKE_WAIT_CAP_SECONDS - 600 < waits[0] <= WAKE_WAIT_CAP_SECONDS
-    assert env.frame.status_calls == 1 + ACTIVE_POLLS
+    # the active polls and the last look at the end of the wait
+    assert env.frame.status_calls == 1 + ACTIVE_POLLS + 1
 
 
 async def test_a_wake_rhythm_ends_the_wait_after_the_next_wake_and_one_rhythm(
@@ -161,3 +162,64 @@ async def test_a_key_that_lags_is_unconfirmed_landed_never_replaced(
         await env.settle()
     done = env.get(delivery)
     assert (done.phase, done.error) == (DeliveryPhase.UNCONFIRMED, "landed")
+
+
+# ---- a Gen 1 frame hung at 90 degrees (the cloud turns every upload by it)
+
+
+def _gen1_at_90(env: Env, *, app: bool = False) -> None:
+    env.info = replace(
+        frame_info(
+            generation=1,
+            model="AI Art Frame",
+            capabilities=capabilities_for("AI Art Frame", "V0.7-1.4", set(), app),
+        ),
+        mounting=90,
+    )
+    env.coordinator.frame = env.info
+    env.frame.cloud_mounting = 90
+    env.build_queue(app=app)
+
+
+async def test_gen1_at_mounting_90_parks_and_confirms_on_a_refresh(env: Env) -> None:
+    _gen1_at_90(env)
+    env.frame.upload_delay_polls = ACTIVE_POLLS + 1
+    delivery = await env.send(1)
+    await _parked(env)
+    assert env.phase(delivery) is DeliveryPhase.CONFIRMING
+    await env.coordinator.async_refresh()
+    await env.settle()
+    assert env.phase(delivery) is DeliveryPhase.SHOWN
+
+
+async def test_gen1_at_mounting_90_that_only_landed_is_unconfirmed_landed(
+    env: Env, freezer: FrozenDateTimeFactory
+) -> None:
+    _gen1_at_90(env, app=True)
+    env.frame.display_on_upload = False
+    waits: list[float] = []
+    with patch(f"{DELIVERY}._wait_refresh", _ticking_wait(freezer, waits)):
+        delivery = await env.send(1)
+        await env.settle()
+    done = env.get(delivery)
+    assert (done.phase, done.error) == (DeliveryPhase.UNCONFIRMED, "landed")
+    assert env.frame.cloud_mounting == 90
+
+
+async def test_gen1_at_mounting_90_resumes_a_parked_delivery_after_a_restart(
+    env: Env,
+) -> None:
+    _gen1_at_90(env, app=True)
+    # the picture shows later than both active windows, so the resume parks again
+    env.frame.upload_delay_polls = 3 * ACTIVE_POLLS
+    delivery = await env.send(1)
+    await _parked(env)
+    await env.queue.async_unload()
+    env.build_queue(app=True)
+    await env.queue.resume_after_restart()
+    await _parked(env)
+    env.frame.pending[0][0] = 1  # the frame wakes and fetches it
+    await env.coordinator.async_refresh()
+    await env.settle()
+    assert env.phase(delivery) is DeliveryPhase.SHOWN
+    assert env.frame.upload_calls == 1

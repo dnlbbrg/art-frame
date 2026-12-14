@@ -86,7 +86,11 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
   const setPhase = (id: string, phase: DeliveryPhase, patch: Partial<DeliveryEntry> = {}): void => {
     const current = deliveries.find((d) => d.id === id);
     if (!current || current.phase === "cancelled") return;
-    const next: DeliveryEntry = { ...current, ...patch, phase, updated_at: iso() };
+    // work starts when the job leaves the queue; a sleeping frame's wait gets its frozen end when the job parks
+    const started = current.work_started_at ?? (phase === "queued" ? null : iso());
+    const wake = frames.find((f) => f.info.device_id === current.device_id)?.confirm_stats?.wake;
+    const parked = phase === "confirming" && wake ? { wait_until: new Date(now() + wake.cap_s * 1000).toISOString() } : {};
+    const next: DeliveryEntry = { ...current, work_started_at: started, ...parked, ...patch, phase, updated_at: iso() };
     deliveries = deliveries.map((d) => (d.id === id ? next : d));
     emit({ type: "delivery", delivery: next });
   };
@@ -335,6 +339,9 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
           description: null,
           created_by_api: i % 2 === 0,
           proxied_thumb_url: art.url,
+          // each picture has its library copy; the third one's copy lies in the trash, the picture stays on the frame
+          image_id: images[i]?.id ?? null,
+          in_trash: i === 2,
         };
       });
       return { entries, capacity: 10 };

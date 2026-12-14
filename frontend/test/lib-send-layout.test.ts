@@ -18,7 +18,21 @@ afterEach(() => document.body.replaceChildren());
 
 const frame = (id: string, name: string): FrameEntry =>
   ({
-    info: { device_id: id, name, model: "m", generation: 1, firmware: null, capabilities: { upload: "supported" }, mounting: 0, mat_percent: 6, contain_background: "blur", size_class: "13.3", size_class_set: true, frame_color: "black", frame_color_set: false },
+    info: {
+      device_id: id,
+      name,
+      model: "m",
+      generation: 1,
+      firmware: null,
+      capabilities: { upload: "supported" },
+      mounting: 0,
+      mat_percent: 6,
+      contain_background: "blur",
+      size_class: "13.3",
+      size_class_set: true,
+      frame_color: "black",
+      frame_color_set: false,
+    },
     status: { online: true, observed_at: "2026-12-10T09:00:00.000Z", reported: null } as unknown as FrameEntry["status"],
     current_url: null,
     avg_color: null,
@@ -87,7 +101,9 @@ describe("send dialog layout", () => {
     const send = await mount();
     const note = (): string => root(send).querySelector(".fit-note")!.textContent!.trim();
     expect(note()).toBe("Das Bild füllt den ganzen Rahmen. Was übersteht, wird abgeschnitten.");
-    root(send).querySelector("af-segmented")!.dispatchEvent(new CustomEvent("af-change", { detail: "contain" }));
+    root(send)
+      .querySelector("af-segmented")!
+      .dispatchEvent(new CustomEvent("af-change", { detail: "contain" }));
     await send.updateComplete;
     expect(note()).toBe("Das ganze Bild bleibt zu sehen. Die freie Fläche bekommt den Hintergrund aus den Einstellungen.");
   });

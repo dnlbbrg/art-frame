@@ -82,6 +82,7 @@
   "phase.unconfirmed.label": "Nicht bestätigt",
   "phase.unconfirmed.text": "Gesendet, aber nicht bestätigt. Vermutlich ist das Bild angekommen. Die Cloud hat es nur noch nicht gemeldet.",
   "phase.unconfirmed.landed": "Dein Bild liegt im Album von {frame}, wird aber noch nicht angezeigt. Wähle es in der SwitchBot-App aus, damit es erscheint.",
+  "phase.unconfirmed.sent": "Dein Bild wurde an {frame} gesendet, die Anzeige ist aber noch nicht bestätigt. Es erscheint, sobald {frame} es meldet.",
   "phase.failed.label": "Fehlgeschlagen",
   "phase.failed.text": "Die SwitchBot-Cloud hat das Bild nicht angenommen: {reason}. {frame} zeigt weiter das vorige Bild.",
   "phase.failed.variant_too_large": "Das Bild ließ sich nicht klein genug für den Rahmen speichern. Es wurde nichts gesendet.",

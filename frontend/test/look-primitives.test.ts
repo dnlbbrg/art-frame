@@ -147,17 +147,18 @@ describe("button disabled and loading per variant (LOOK-DISABLED-PRIMARY)", () =
   });
 });
 
-describe("icon button without fills", () => {
+describe("icon button state layer", () => {
   const css = cssOf(AfIconButton.styles);
 
-  it("rests in --af-icon-rest, turns ink on hover and press and paints no fill in either, except the toggle and the on-image square", () => {
+  it("rests in --af-icon-rest with no fill; hover and press lay the state layer like a quiet button, the ink stays (one cue)", () => {
     expect(rule(css, "button")).toContain("color: var(--af-icon-rest)");
-    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      const sel = m[1]!.trim();
-      if (!/:hover|:active/.test(sel) || /aria-pressed|on-image|af-icon$/.test(sel)) continue;
-      expect(m[2], sel).not.toMatch(/background/);
-    }
-    expect(css).toMatch(/button:hover:not\(\[aria-disabled="true"\], \[aria-pressed="true"\]\) \{ color: var\(--af-text\); \}/);
+    expect(rule(css, "button")).toContain("background-color: transparent");
+    const hover = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => /button:hover:not\(\[aria-disabled="true"\], \[aria-pressed="true"\]\):not\(:active\)/.test(m[1]!));
+    expect(hover?.[2]).toContain("background-color: var(--af-layer-hover)");
+    expect(hover?.[2]).not.toMatch(/(^|[^-])color:/);
+    const press = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => /button:active:not\(\[aria-disabled="true"\], \[aria-pressed="true"\]\)\s*$/.test(m[1]!));
+    expect(press?.[2]).toContain("background-color: var(--af-layer-pressed)");
+    expect(press?.[2]).not.toMatch(/(^|[^-])color:/);
     expect(css).toMatch(/button:active:not\(\[aria-disabled="true"\]\) af-icon \{ transform: scale\(var\(--af-press-scale\)\); \}/);
   });
 

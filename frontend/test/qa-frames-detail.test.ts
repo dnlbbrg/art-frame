@@ -340,15 +340,23 @@ describe("frame detail buttons send their command", () => {
 });
 
 describe("the frame detail says when a small frame is drawn larger than the one scale (O1)", () => {
-  const NOTE = "Größer gezeichnet als im Maßstab der anderen Rahmen";
+  // the note lives in Größe und Rahmen, not under the name (owner 2026-12-14)
+  const NOTE = "In den Zeichnungen größer als im Maßstab der anderen Rahmen";
+  const sizeText = (el: Element): string => el.shadowRoot!.querySelector("af-frame-physical")?.shadowRoot?.textContent ?? "";
   it("the detail of a 7.3 in next to a 31.5 in says it, the 31.5 in does not", async () => {
     const r = await rig({ fixture: "qaframes" });
     const small = r.store.state.frames.find((f) => f.info.generation === 1 && f.info.size_class === "7.3")!;
     const big = r.store.state.frames.find((f) => f.info.generation === 1 && f.info.size_class === "31.5" && f.info.frame_color !== "other")!;
-    expect((await detail(r, small.info.device_id)).shadowRoot!.textContent).toContain(NOTE);
+    const smallDetail = await detail(r, small.info.device_id);
+    await (smallDetail.shadowRoot!.querySelector("af-frame-physical") as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    expect(sizeText(smallDetail)).toContain(NOTE);
+    expect(smallDetail.shadowRoot!.textContent).not.toContain(NOTE);
     document.body.innerHTML = "";
     const r2 = await rig({ fixture: "qaframes" });
-    expect((await detail(r2, big.info.device_id)).shadowRoot!.textContent).not.toContain(NOTE);
+    const bigDetail = await detail(r2, big.info.device_id);
+    await (bigDetail.shadowRoot!.querySelector("af-frame-physical") as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    expect(sizeText(bigDetail)).toContain("Außenmaß");
+    expect(sizeText(bigDetail)).not.toContain(NOTE);
   });
 
   it("the list carries no scale note for a home of mixed sizes or of 13.3 in frames", async () => {

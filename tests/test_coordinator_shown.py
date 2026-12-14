@@ -14,7 +14,7 @@ from custom_components.artframe_studio.const import DOMAIN
 from custom_components.artframe_studio.coordinator import FrameCoordinator
 from custom_components.artframe_studio.shown import ShownSinceStore
 
-from .fakes import DEVICE, FakeFrame, FakeLimiter, FakeOpenApi, frame_info, pattern
+from .fakes import DEVICE, FakeFrame, FakeLimiter, FakeOpenApi, cloud_copy, frame_info, pattern
 
 # ---------------------------------------------------------------- shown_since across restarts
 
@@ -207,3 +207,55 @@ async def test_frames_keep_their_own_start(
     # The same object key on another frame is not that frame's start.
     assert shown.shown_since(other, "obj1.jpg") is None
     assert shown.shown_since(DEVICE, "obj1.jpg") == dt_util.parse_datetime(since)
+
+
+@pytest.mark.parametrize("mounting", [90, 180])
+async def test_shown_since_dates_the_turned_buffer_of_the_expected_picture(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mounting: int
+) -> None:
+    """The buffer is compared upright: at 90 and 180 raw bytes do not look like the variant."""
+    frame = FakeFrame(aioclient_mock)
+    coordinator = FrameCoordinator(
+        hass,
+        None,
+        frame_info(mounting=mounting),
+        FakeOpenApi(frame),  # type: ignore[arg-type]
+        FakeLimiter(),  # type: ignore[arg-type]
+    )
+    frame.show(pattern(1, (800, 600)))
+    await coordinator.async_refresh()
+    sent = pattern(7, (800, 600))
+    coordinator.expect(sent)
+    frame.show(cloud_copy(sent, mounting))
+    await coordinator.async_refresh()
+    assert coordinator.data.reported.shown_since is not None
+
+    frame.show(cloud_copy(pattern(8, (800, 600)), mounting))
+    await coordinator.async_refresh()
+    assert coordinator.data.reported.shown_since is None
+
+
+@pytest.mark.parametrize(("configured", "measured"), [(0, 90), (0, 180), (90, 270), (270, 0)])
+async def test_shown_since_dates_a_picture_turned_against_the_configured_mounting(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, configured: int, measured: int
+) -> None:
+    """The app's mounting differs from the panel's: the delivery counts it shown, so does this."""
+    frame = FakeFrame(aioclient_mock)
+    coordinator = FrameCoordinator(
+        hass,
+        None,
+        frame_info(mounting=configured),
+        FakeOpenApi(frame),  # type: ignore[arg-type]
+        FakeLimiter(),  # type: ignore[arg-type]
+    )
+    frame.show(pattern(1, (800, 600)))
+    await coordinator.async_refresh()
+    sent = pattern(7, (800, 600))
+    coordinator.expect(sent)
+    frame.show(cloud_copy(sent, measured))
+    await coordinator.async_refresh()
+    assert coordinator.data.reported.shown_since is not None
+
+    frame.show(cloud_copy(pattern(8, (800, 600)), measured))
+    await coordinator.async_refresh()
+    assert coordinator.data.reported.shown_since is None

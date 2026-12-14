@@ -144,9 +144,14 @@ export function overallProgress(d: DeliveryEntry, stats: ConfirmStats | null, no
   return sum / segs.length;
 }
 
+/** When work began: the backend's `work_started_at`, else the creation time (older backends). Time in the queue is no work. */
+function workStartMs(d: DeliveryEntry): number {
+  return Date.parse(d.work_started_at ?? d.created_at);
+}
+
 /** Elapsed whole seconds shown on the ticket timer: running while in flight, total once final. */
 export function elapsedSeconds(d: DeliveryEntry, nowMs: number): number {
-  const start = Date.parse(d.created_at);
+  const start = workStartMs(d);
   const end = FINAL_PHASES.has(d.phase) ? Date.parse(d.updated_at) : nowMs;
   return Math.max(0, Math.floor((end - start) / 1000));
 }
@@ -201,6 +206,8 @@ export function nextWakeMs(stats: ConfirmStats | null, fromMs: number): number |
  * job's start plus one rhythm, never later than the cap after the start. Without a rhythm it is the cap.
  */
 export function waitEndMs(d: DeliveryEntry, stats: ConfirmStats | null): number {
+  // the backend froze the end when it parked the job; the live rhythm only fills in when it sent none
+  if (d.wait_until) return Date.parse(d.wait_until);
   const wake = wakeOf(stats);
   const start = Date.parse(d.updated_at);
   const cap = start + (wake?.cap_s ?? 0) * 1000;
@@ -210,7 +217,7 @@ export function waitEndMs(d: DeliveryEntry, stats: ConfirmStats | null): number 
 
 /** True while a job waits for a sleeping frame that may still wake (so no "stuck", no filling bar, a sentence with the wake time). */
 export function waitsForWake(d: DeliveryEntry, stats: ConfirmStats | null, nowMs: number): boolean {
-  if (d.phase !== "confirming" || !wakeOf(stats)) return false;
+  if (d.phase !== "confirming" || !(d.wait_until || wakeOf(stats))) return false;
   // within the range an awake frame needs the job is just fetching; the wait for a wake starts after it
   if ((nowMs - Date.parse(d.updated_at)) / 1000 <= (stats ?? DEFAULT_STATS).p90_s) return false;
   // past the end the backend has given up (or is about to): a real stuck job is flagged, with or without a rhythm
@@ -282,7 +289,10 @@ export function phaseText(d: DeliveryEntry, c: PhaseContext): string {
   // the scheduler takes back a waiting job when its frame falls asleep (scheduler `_cancel_queued`)
   if (d.phase === "cancelled" && d.error === "asleep") return t("phase.cancelled.asleep", { frame });
   // a Gen 1 upload joined the frame's album but was never put on display (delivery.py `_landed`)
-  if (d.phase === "unconfirmed" && d.error === "landed") return t("phase.unconfirmed.landed", { frame });
+  if (d.phase === "unconfirmed" && d.error === "landed") {
+    // the "pick it in the app" advice fits only a frame that fetches on wake (Gen 1); a known frame without wake figures is Gen 2
+    return t(c.stats && !c.stats.wake ? "phase.unconfirmed.sent" : "phase.unconfirmed.landed", { frame });
+  }
   switch (d.phase) {
     case "queued":
       return c.frameOnline === false ? t("phase.queuedOffline.text", { frame }) : t("phase.queued.text", { frame });

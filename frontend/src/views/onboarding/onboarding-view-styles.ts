@@ -34,12 +34,9 @@ export const onboardingViewStyles = css`
     gap: var(--af-space-6);
     padding-bottom: var(--af-space-2);
   }
-  /* the first step's mark and the quiet edge buttons hang by their own padding, so their ink meets the gutter */
+  /* the first step's mark hangs by its own padding, so its ink meets the gutter; a quiet button's box sits on the edge */
   .head .register {
     margin-inline-start: calc(-1 * var(--af-space-2));
-  }
-  .head > af-button[variant="quiet"] {
-    margin-inline-end: calc(-1 * (var(--af-button-pad-x) + var(--af-line-w)));
   }
   .rule {
     position: relative;

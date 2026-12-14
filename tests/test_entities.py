@@ -34,6 +34,7 @@ from custom_components.artframe_studio.battery_runtime import Estimate
 from custom_components.artframe_studio.capabilities import capabilities_for, generation_for
 from custom_components.artframe_studio.const import DOMAIN
 from custom_components.artframe_studio.entity import PLATFORMS
+from custom_components.artframe_studio.imaging import upright
 from custom_components.artframe_studio.models import (
     Album,
     AlbumEntry,
@@ -45,6 +46,7 @@ from custom_components.artframe_studio.models import (
     Rotation,
 )
 from custom_components.artframe_studio.runtime import SIGNAL_CHANGED
+from tests.fakes import pattern
 from tests.sleep_support import make_sleep
 
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
@@ -351,6 +353,21 @@ async def test_image_serves_cached_bytes(hass: HomeAssistant) -> None:
     assert state is not None and state.state == NOW.isoformat()
     image = await async_get_image(hass, entity.entity_id)
     assert image.content == b"\xff\xd8jpeg"
+
+
+@pytest.mark.parametrize("mounting", [90, 180, 270])
+async def test_image_serves_the_picture_upright(hass: HomeAssistant, mounting: int) -> None:
+    """The cloud buffer is turned by the mounting: the entity serves it as people see it."""
+    frame = replace(GEN2, mounting=mounting)
+    _, runtime = await setup_entry(hass, [frame])
+    buffer = pattern(5, (600, 800))
+    runtime.frames[frame.device_id].coordinator.cached = buffer
+    entity = next(
+        e for e in er.async_get(hass).entities.values() if e.unique_id.endswith("_current")
+    )
+    image = await async_get_image(hass, entity.entity_id)
+    assert image.content == upright(buffer, mounting)
+    assert image.content != buffer
 
 
 async def test_delivery_sensor_and_event(hass: HomeAssistant) -> None:

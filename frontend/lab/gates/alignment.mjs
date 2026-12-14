@@ -37,17 +37,21 @@ export function checkSource(ctx) {
   if (!/padding-inline-start: calc\(var\(--af-lead-w\) \+ var\(--af-lead-gap\)\)/.test(body(".row.sub .name"))) fails.push("lib-rail: a frame row under Von Rahmen does not start at the label column");
   const lib = cssRules(srcFile(ctx, "views/library/library-view-styles.ts")).find((r) => r.selector === "lib-rail")?.body ?? "";
   if (!/margin-inline-start: calc\(-1 \* var\(--af-row-inset\)\)/.test(lib)) fails.push("library: the rail does not hang by the row inset, its icons miss the page title's edge");
-  // a quiet button that lines its text up with a column hangs by exactly its padding and border
+  // a quiet button's box stands on the content edge, never hangs out of it: its hover surface would stick out past
+  // the text above and below (owner 2026-12-14, "Fläche ragt links raus")
   for (const [path, selector] of [
     ["views/library/library-view-styles.ts", ".bar > af-menu.scope:first-child"],
     ["views/library/lib-viewer.ts", ".albums + af-button"],
     ["views/frames/frame-unit.ts", ".actions af-button"],
+    ["views/wall/wall-picker.ts", ".tools"],
   ]) {
-    const hang = rules(path).find((r) => r.selector.split(",").map((part) => part.trim()).includes(selector))?.body ?? "";
-    if (!hang.includes("calc(-1 * (var(--af-button-pad-x) + var(--af-line-w)))")) fails.push(`${path}: ${selector} does not hang by the button padding and border`);
+    for (const { selector: sel, body } of rules(path)) {
+      if (!sel.split(",").map((part) => part.trim()).some((part) => part === selector || part.startsWith(`${selector} `))) continue;
+      if (/margin(?:-inline-start|-left|-inline)?: (?:calc\(-1|calc\(var\([^)]*\) \* -1)/.test(body)) fails.push(`${path}: ${sel} hangs out of the content edge, a quiet button's box stands on it`);
+    }
   }
   const top = cssRules(srcFile(ctx, "views/library/library-view-styles.ts")).find((r) => r.selector === ".top .row")?.body ?? "";
-  if (!top.includes("calc(var(--af-gutter) - var(--af-button-pad-x) - var(--af-line-w))")) fails.push("library: on a phone the album menu's label misses the page edge of the note under it");
+  if (!/padding: [^;]* var\(--af-gutter\);?$|padding: 0 var\(--af-space-1\) 0 var\(--af-gutter\)/.test(top)) fails.push("library: on a phone the album menu's box does not stand on the page edge");
   // a menu that opens as a bottom sheet: the sheet title, the body and the item labels share one left edge
   const sheet = rules("components/af-sheet-styles.ts");
   const bodyPad = /padding: ([^;]+)/.exec(sheet.find((r) => r.selector === ".mode-bottom .body")?.body ?? "")?.[1];

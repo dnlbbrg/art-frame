@@ -55,6 +55,12 @@ describe("hover gate", () => {
     expect(hover.checkSource(broken("components/af-menu.ts", (s) => s.replace("background-color: var(--af-layer-hover);", "color: var(--af-text);")))).toContain("af-menu: an item does not take the hover layer");
   });
 
+  it("fails an icon button that turns to ink on hover besides its layer, or loses the layer", () => {
+    const fail = "af-icon-button: an icon button does not take the hover layer alone";
+    expect(hover.checkSource(broken("components/af-icon-button.ts", (s) => s.replace("background-color: var(--af-layer-hover);", "background-color: var(--af-layer-hover); color: var(--af-text);")))).toContain(fail);
+    expect(hover.checkSource(broken("components/af-icon-button.ts", (s) => s.replace("background-color: var(--af-layer-hover);", "color: var(--af-text);")))).toContain(fail);
+  });
+
   it("fails a brand that underlines on hover instead of taking the layer", () => {
     const brandFail = "af-toolbar: the brand does not take the hover layer, or underlines on hover";
     expect(hover.checkSource(broken("components/af-toolbar.ts", (s) => s.replace("background-color: var(--af-layer-hover);", "text-decoration-color: currentColor;")))).toContain(brandFail);

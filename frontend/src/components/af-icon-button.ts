@@ -57,8 +57,9 @@ export class AfIconButton extends AfElement {
         }
       }
       @media (hover: hover) {
-        :host(:not([tone="on-image"])) button:hover:not([aria-disabled="true"], [aria-pressed="true"]) {
-          color: var(--af-text);
+        /* the same state layer as a quiet button: the square answers the pointer, the ink stays (one hover cue) */
+        :host(:not([tone="on-image"])) button:hover:not([aria-disabled="true"], [aria-pressed="true"]):not(:active) {
+          background-color: var(--af-layer-hover);
         }
         button[aria-pressed="true"]:hover:not([aria-disabled="true"]) {
           background-color: var(--af-selected-hover);
@@ -68,7 +69,7 @@ export class AfIconButton extends AfElement {
         }
       }
       :host(:not([tone="on-image"])) button:active:not([aria-disabled="true"], [aria-pressed="true"]) {
-        color: var(--af-text);
+        background-color: var(--af-layer-pressed);
       }
       /* the icon settles, the square stays put (no layout shift) */
       button:active:not([aria-disabled="true"]) af-icon {

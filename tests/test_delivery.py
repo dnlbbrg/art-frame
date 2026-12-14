@@ -69,11 +69,11 @@ async def test_happy_path_phases_and_event(env: Env) -> None:
     assert env.queue.current() is None
 
 
-async def test_skip_identical_image(env: Env) -> None:
+async def test_skip_identical_image(env: Env, freezer: FrozenDateTimeFactory) -> None:
     image = await env.image(1)
     _, variant = await env.library.variant(image, env.info, "cover")
     env.frame.show(variant)
-    await env.coordinator.async_refresh()
+    env.poll_during_prepare(freezer)
     delivery = await env.queue.submit(image.id, priority=PRIORITY_MANUAL, source="test")
     await env.settle()
     done = env.get(delivery)

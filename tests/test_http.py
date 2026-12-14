@@ -223,7 +223,7 @@ async def test_frame_current_turns_each_picture_once(
     rt.frames["F1"] = replace(rt.frames["F1"], mounting=90)
     client = await hass_client()
     with patch(
-        "custom_components.artframe_studio.coordinator.upright", side_effect=lambda b, m: b
+        "custom_components.artframe_studio.imaging.upright", side_effect=lambda b, m: b
     ) as turn:
         for _ in range(3):
             assert (await client.get(f"{BASE}/frame/F1/current")).status == 200

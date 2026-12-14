@@ -173,6 +173,15 @@ const AUDIT = `
     }
   };
   walk(document, null);
+  // a sticky or fixed bar floats over every row in turn while the page scrolls; it is no neighbour in the layout
+  const floats = (el) => {
+    for (let n = el; n; n = n.parentElement ?? n.getRootNode().host) {
+      const p = getComputedStyle(n).position;
+      if (p === "sticky" || p === "fixed") return true;
+    }
+    return false;
+  };
+  for (let i = all.length - 1; i >= 0; i -= 1) if (!all[i].owner && floats(all[i].n)) all.splice(i, 1);
   const helps = all.filter((x) => x.owner && x.owner.hasAttribute("text"));
   const overlaps = [];
   for (const h of helps) {

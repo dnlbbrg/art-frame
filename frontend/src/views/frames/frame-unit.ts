@@ -132,10 +132,6 @@ export class AfFrameUnit extends AfElement {
         gap: var(--af-space-2) var(--af-space-3);
         margin-top: var(--af-space-2);
       }
-      /* the quiet button's label lines up with the text above it (its padding plus its border) */
-      .actions af-button {
-        margin-left: calc(-1 * (var(--af-button-pad-x) + var(--af-line-w)));
-      }
       :host([target]) .actions {
         display: none;
       }

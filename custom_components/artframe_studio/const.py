@@ -59,6 +59,10 @@ CONFIRM_POLL_TIMEOUT_SECONDS: Final = 45
 # One library read, variant render or album listing while confirming never waits longer than this.
 CONFIRM_STEP_TIMEOUT_SECONDS: Final = 60
 DHASH_MAX_DISTANCE: Final = 6
+# A pixel this close to the bar colour (0 to 255 per channel) counts as bar when comparing pictures.
+BAR_TOLERANCE: Final = 24
+# Pixels the content box of a picture is stepped in, away from the ringing at its edge.
+BAR_INSET: Final = 8
 # A delivery that waits this long behind another one for the same frame expires. A frame being
 # offline or asleep never holds or expires one: the cloud takes the upload and the frame shows it
 # at its next wake.

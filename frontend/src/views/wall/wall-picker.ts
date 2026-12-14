@@ -110,13 +110,11 @@ export class AfWallPicker extends AfElement {
         align-items: center;
         gap: var(--af-space-1);
         min-width: 0;
-        /* the quiet album button's label lines up with "Für" */
-        margin-left: calc(var(--af-space-3) * -1);
       }
+      /* the album button's box (its hover layer) starts on the text edge above, never outside it */
       .tools af-field {
         flex: 1;
         min-width: 0;
-        margin-left: var(--af-space-3);
       }
       .strip-wrap {
         position: relative;

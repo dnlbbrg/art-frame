@@ -21,7 +21,6 @@ from homeassistant.util.hass_dict import HassKey
 
 from .api.openapi import vendor_url
 from .const import ALBUM_FRESHNESS_SECONDS, BACKGROUND_NAME_MAX, DOMAIN, MAX_UPLOAD_BYTES
-from .coordinator import cached_upright
 from .decode_gate import pixel_count, run_gated
 from .http_support import (
     BASE,
@@ -32,7 +31,7 @@ from .http_support import (
     sniff_mime,
 )
 from .http_zip import AlbumZipView
-from .imaging import InvalidImageError, fit_intake, proof_preview, upright
+from .imaging import InvalidImageError, cached_upright, fit_intake, proof_preview, upright
 from .library import DiskFullError, LibraryError
 from .models import AlbumEntry, FrameInfo, ImageCredit, LibraryImage
 from .runtime import ArtFrameRuntime, async_notify_changed, async_notify_library
