@@ -168,7 +168,7 @@ class FakeSync:
     ) -> None:
         self.coordinator = coordinator
         self.started = False
-        self.after_turn: Any = None
+        self.merge_copies: Any = None
         self.spy.syncs_started += 1
 
     async def async_start(self) -> Any:

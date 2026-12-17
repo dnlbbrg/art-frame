@@ -97,8 +97,8 @@ class FrameSync(StatusMixin):
         self._pass_lock = asyncio.Lock()
         # One mounting pass at a time; the library lock keeps it apart from imports landing.
         self._follow_lock = asyncio.Lock()
-        # Set once the start sequence finished: runs the copy merge after a pass that turned copies.
-        self.after_turn: Callable[[], Coroutine[Any, Any, None]] | None = None
+        # Set once the start sequence finished: folds frame copies into the pictures they show.
+        self.merge_copies: Callable[[], Coroutine[Any, Any, None]] | None = None
         self._seen_key: str | None = None
         self._seen_album: list[AlbumEntry] | None = None
         self._retry_unsub: CALLBACK_TYPE | None = None
@@ -178,7 +178,7 @@ class FrameSync(StatusMixin):
         already upright for it are left alone, so calling it again does nothing. The first pass
         at a quarter turn mounting also records the mounting of copies kept before it was noted.
         A copy that turns into the bytes of another image moves into it. After a pass that
-        turned copies ``after_turn`` runs in the background (the merge of look-alike copies).
+        turned copies ``merge_copies`` runs in the background (the merge of look-alike copies).
         Returns False when a pass failed.
         """
         async with self._follow_lock:
@@ -204,12 +204,14 @@ class FrameSync(StatusMixin):
                 async_notify_library(self._hass, "trashed", list(folded))
                 if folded:  # the kept picture took over the albums of the folded copy
                     async_notify_changed(self._hass, "albums")
-                if turned and self.after_turn is not None:
-                    self._tasks.spawn(
-                        self.after_turn(), f"{DOMAIN} frame sync merge {self.device_id}"
-                    )
+                if turned:
+                    self._merge_soon()
                 if self._coordinator.frame.mounting == mounting:
                     return True
+
+    def _merge_soon(self) -> None:
+        if self.merge_copies is not None:
+            self._tasks.spawn(self.merge_copies(), f"{DOMAIN} frame sync merge {self.device_id}")
 
     # ------------------------------------------------------------------ path 1
 
@@ -243,13 +245,7 @@ class FrameSync(StatusMixin):
         link: bool,
         strict: bool = False,
     ) -> str:
-        """Link a library picture or the one frame copy it shows, else store an upright copy.
-
-        A delivery comes first; a frame copy must be protected when ``strict``.
-
-        Returns the library image id. Raises FrameSyncError when the stored bytes do not
-        match the checksum the library recorded.
-        """
+        """Turn the buffer upright and land it in the library (see ``land_picture``)."""
         mounting = self._coordinator.frame.mounting
         origin = replace(origin, mounting=mounting)
         stored = await self._hass.async_add_executor_job(upright, raw, mounting)
@@ -299,7 +295,8 @@ class FrameSync(StatusMixin):
 
         ``strict`` is the backup right before something is deleted: it raises
         FrameSyncError on the first failure, is never paced or capped and accepts only
-        protected copies (a linked delivery gets its own copy then). Background
+        protected copies (a linked delivery gets its own copy then, which folds into the
+        library picture right after: a backup is no second picture). Background
         passes (not strict) record failures, wait between downloads and stop at the cap.
         """
         todo = [e for e in entries if not self.has_entry(e.album_id, protected=strict)]
@@ -325,6 +322,8 @@ class FrameSync(StatusMixin):
                 self._map.synced_at = dt_util.utcnow()
                 await self._map.save()
         finally:
+            if strict and todo:
+                self._merge_soon()
             if not strict:
                 self._running = False
                 self._notify(force=True)

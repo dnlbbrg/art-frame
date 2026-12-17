@@ -45,16 +45,17 @@ async def land_picture(
 
     ``raw`` is the buffer as the frame holds it, ``stored`` the same turned upright. A
     delivery of ours comes first (``queue``); a frame copy must be protected when ``strict``.
+    Without ``link`` a library picture counts only when it has a protected backup already, so a
+    picture sent again and again is backed up once.
     Returns the library image id. Raises FrameSyncError when the stored bytes do not match
     the checksum the library recorded.
     """
     mounting = origin.mounting
-    if link:
-        twin = await queue.delivered_image_for(stored) if queue else None
-        twin = twin or await library_twin(hass, library, stored)
-        if twin is not None:
-            await library.add_origin(twin, origin)
-            return twin
+    twin = await queue.delivered_image_for(stored) if link and queue else None
+    twin = twin or await library_twin(hass, library, stored)
+    if twin is not None and (link or library.backup_of(twin) is not None):
+        await library.add_origin(twin, origin)
+        return twin
     twin = await frame_copy_twin(hass, library, stored, protected=strict)
     if twin is not None:
         await library.add_origin(twin, origin)

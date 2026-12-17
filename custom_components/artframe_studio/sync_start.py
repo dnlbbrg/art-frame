@@ -34,9 +34,10 @@ async def _repair_then_merge(
     """Turn the wrong frame copies first, then merge, so a wrong copy meets its right twin.
 
     The merge marker is only set when every frame's repair pass finished; a pass that turns
-    copies later (a mounting change) merges again through ``after_turn``.
+    copies later (a mounting change) and every backup of a full frame merge again through
+    ``merge_copies``.
     """
-    # One merge at a time: a turn pass can finish while the start merge is still running.
+    # One merge at a time: a turn pass or a backup can finish while the start merge still runs.
     gate = asyncio.Lock()
 
     async def merge_now() -> None:
@@ -48,4 +49,4 @@ async def _repair_then_merge(
         async with gate:
             await merge(hass, runtime)
     for sync in runtime.syncs.values():
-        sync.after_turn = merge_now
+        sync.merge_copies = merge_now

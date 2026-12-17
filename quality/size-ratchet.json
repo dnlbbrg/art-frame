@@ -5,7 +5,7 @@
     "custom_components/artframe_studio/__init__.py": 451,
     "custom_components/artframe_studio/config_flow.py": 427,
     "custom_components/artframe_studio/delivery.py": 532,
-    "custom_components/artframe_studio/frame_sync.py": 417,
+    "custom_components/artframe_studio/frame_sync.py": 416,
     "custom_components/artframe_studio/http.py": 404,
     "custom_components/artframe_studio/places.py": 568,
     "custom_components/artframe_studio/services.py": 428,

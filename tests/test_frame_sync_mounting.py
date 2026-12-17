@@ -522,7 +522,7 @@ async def _start(hass: HomeAssistant, side: Side, library: Library) -> None:
 
 async def _marker(hass: HomeAssistant) -> bool:
     data = await VersionedStore(hass, "frame_dedupe", atomic_writes=True).async_load()
-    return bool((data or {}).get("merged_v2"))
+    return bool((data or {}).get("merged_v3"))
 
 
 @pytest.mark.parametrize("encoding", ["same bytes", "re-encoded"])
@@ -578,7 +578,7 @@ async def test_a_pass_that_turned_copies_runs_the_merge_afterwards(
     async def merge() -> None:
         ran.set()
 
-    side.sync.after_turn = merge
+    side.sync.merge_copies = merge
     await side.sync.follow_mounting()  # nothing to turn
     await settle(hass)
     assert not ran.is_set()

@@ -10,11 +10,11 @@ more (ambiguous), keep a protected copy as before.
 Two frame copies of the same picture are one picture too: a frame that reports a picture no
 original matches links to the one live frame copy that looks like it (``frame_copy_twin``).
 
-``merge_frame_copies`` runs once per marker version: every live frame-only copy that matches
-exactly one original moves to the trash (restorable, never deleted here) and its frame links
-move to the original; then every pair of frame copies that look like only each other merge into
-one. A copy a delivery held or a file that could not be read leaves the run open for the next
-start.
+``merge_frame_copies`` runs once per marker version and after every backup of a full frame: every
+live frame-only copy that matches exactly one original moves to the trash (restorable, never
+deleted here) and its frame links move to the original; then every pair of frame copies that look
+like only each other merge into one. A copy a delivery held or a file that could not be read
+leaves the run open for the next start.
 """
 
 from __future__ import annotations
@@ -62,8 +62,9 @@ def _variant_looks(folder: Path) -> list[Look]:
 # (image id, sha256) -> Look of a frame copy's stored picture; the checksum drops the entry of a
 # changed file. shortcut: in memory, so the first match after a start looks at each copy once.
 _COPY_LOOKS: dict[tuple[str, str], Look] = {}
-# Marker of the current merge run; the first run stored "merged" (originals only).
-_MERGED_MARKER = "merged_v2"
+# Marker of the current merge run. Every version up to 0.2.0 ran it once and then left a copy of
+# each picture a full frame was backed up with, so "merged_v3" makes those fold in as well.
+_MERGED_MARKER = "merged_v3"
 
 
 def _twins(seen: Look, folders: dict[str, Path]) -> list[str]:
@@ -84,6 +85,10 @@ async def library_twin(hass: HomeAssistant, library: Library, stored: bytes) -> 
         seen = await hass.async_add_executor_job(look, stored)
     except InvalidImageError:
         return None
+    return await _original_of(hass, library, seen)
+
+
+async def _original_of(hass: HomeAssistant, library: Library, seen: Look) -> str | None:
     folders = {
         i.id: library.variants_dir(i.id)
         for i in await library.live_images()
@@ -211,7 +216,7 @@ async def merge_frame_copies(
 ) -> int:
     """Merge every frame-only copy that matches one original or copy; return how many.
 
-    Runs once, or now with ``force`` (after copies were turned).
+    Runs once, or now with ``force`` (after copies were turned or a full frame was backed up).
 
     Runs after the syncs started, so their maps are loaded. The run counts as done only when no
     copy was skipped for a passing reason (a delivery held it, its file could not be read); else
@@ -226,14 +231,16 @@ async def merge_frame_copies(
     for copy in await library.live_images():
         if copy.source != FRAME_IMPORT_SOURCE:
             continue
+        # Cached by checksum, so a run after every backup only compares.
+        seen = (await _copy_looks(hass, library, [copy])).get(copy.id)
+        if seen is None:
+            continue  # unreadable: counted below, the next start tries again
         try:
-            original = await library_twin(hass, library, await library.original_bytes(copy.id))
+            original = await _original_of(hass, library, seen)
             if original is not None:
                 done, held = await _fold(hass, rt, original, copy.id)
                 merged += done
                 retry = retry or held
-        except InvalidImageError as err:
-            _LOGGER.debug("Kept frame copy %s apart: %s", copy.id, err)
         except (LibraryError, OSError) as err:
             _LOGGER.debug("Kept frame copy %s apart until the next start: %s", copy.id, err)
             retry = True

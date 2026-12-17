@@ -2,6 +2,13 @@
 
 All notable changes to Art Frame Studio. The format follows Keep a Changelog; versions follow SemVer.
 
+## [0.2.1] · 2026-12-17
+
+### Fixed
+
+- Library: a slideshow on a full frame no longer adds a second copy of a picture with every change.
+- Library: copies that earlier versions left behind fold into your own picture after the update. Albums stay as they are, and the copies wait in the trash.
+
 ## [0.2.0] · 2026-12-17
 
 ### Added
