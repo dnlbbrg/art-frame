@@ -25,6 +25,7 @@ const STRINGS: Record<string, [de: string, en: string]> = {
     "Das sind Kopien von Bildern auf {frames}, die die Bibliothek aufbewahrt. Im Papierkorb bleiben sie erhalten und lassen sich wiederherstellen.",
     "These are the library's copies of pictures on {frames}. In the trash they are kept and can be restored.",
   ],
+  "lib.confirm.copyAlso": ["Auch von {frames} löschen", "Delete from {frames} too"],
   "lib.confirm.copyLabel": ["In den Papierkorb", "Move to trash"],
   "lib.confirm.purgeCopyText.one": [
     "Das ist die Kopie eines Bildes vom Rahmen. Danach gibt es sie nicht mehr in der Bibliothek, auch nicht im Papierkorb. Das lässt sich nicht rückgängig machen.",

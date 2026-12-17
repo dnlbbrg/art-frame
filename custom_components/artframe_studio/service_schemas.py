@@ -89,5 +89,12 @@ START_ROTATION_SCHEMA = probatio.Schema(
 )
 SLEEP_SCHEMA = probatio.Schema({**TARGET, probatio.Optional("until"): cv.datetime})
 DELETE_SCHEMA = probatio.Schema(
-    {**TARGET, probatio.Required("which"): probatio.In(["oldest", "newest", "random"])}
+    probatio.All(
+        {
+            **TARGET,
+            probatio.Optional("which"): probatio.In(["oldest", "newest", "random"]),
+            probatio.Optional("image_id"): cv.string,
+        },
+        probatio.ExactlyOne("which", "image_id"),
+    )
 )

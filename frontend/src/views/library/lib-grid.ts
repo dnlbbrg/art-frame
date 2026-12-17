@@ -35,6 +35,7 @@ import {
   type RowLayout,
   type Window,
 } from "./logic";
+import { noHover } from "../../data/hover";
 import { trashable, type TileChip } from "./copies";
 import { reached } from "./selection-reach";
 import { fitSendButtons } from "./send-fit";
@@ -67,7 +68,6 @@ const MOVE_SLOP = 8;
  * Layout is plain arithmetic (logic.ts), so the window of rendered rows is exact.
  */
 /** A touch screen: no hover, so the tile's menu stays visible. */
-const noHover = (): boolean => typeof matchMedia === "function" && matchMedia("(hover: none)").matches;
 
 /** Long side of the mini frame in an on-frame chip, px. */
 const BADGE_PX = 16;

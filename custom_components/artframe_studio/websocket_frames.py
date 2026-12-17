@@ -12,6 +12,7 @@ import probatio
 from . import house, wire
 from .api.errors import ApiError
 from .const import DOMAIN, FRAME_ALBUM_LIMIT
+from .frame_delete_chosen import Pick, async_delete_chosen, async_read_storage
 from .frame_specs import ALL_SIZE_CLASSES, FRAME_COLORS
 from .http_album import async_album_entries
 from .models import MOUNTINGS, AlbumEntry, Capability
@@ -180,8 +181,14 @@ async def ws_frame_album(hass: HomeAssistant, connection: Connection, msg: dict[
                 translation_placeholders={"error": str(err)},
             ) from err
         coordinator.set_album(entries)
+        await async_read_storage(rt, device_id)
     sign = _sign(hass, connection)
     sync = rt.syncs.get(device_id)
+    marks = (
+        sync.map.marks(entries)
+        if sync is not None
+        else [{"pending": False, "deletable": "yes"}] * len(entries)
+    )
 
     def copy_of(entry: AlbumEntry) -> dict[str, Any]:
         copy = sync.library_copy(entry.album_id) if sync is not None else None
@@ -193,49 +200,55 @@ async def ws_frame_album(hass: HomeAssistant, connection: Connection, msg: dict[
         {
             **{field: getattr(entry, field) for field in ALBUM_WIRE_FIELDS},
             **copy_of(entry),
+            **mark,
             "proxied_thumb_url": sign(
                 f"{wire.BASE}/frame/{device_id}/album/{entry.image_index}/thumb"
             ),
         }
-        for entry in entries
+        for entry, mark in zip(entries, marks, strict=True)
     ]
-    connection.send_result(msg["id"], {"entries": result, "capacity": FRAME_ALBUM_LIMIT})
+    connection.send_result(
+        msg["id"],
+        {
+            "entries": result,
+            "capacity": FRAME_ALBUM_LIMIT,
+            "unknown_stored": len(sync.map.unknown) if sync is not None else 0,
+        },
+    )
 
 
 @websocket_api.websocket_command(
-    {
-        probatio.Required("type"): f"{DOMAIN}/frame/delete",
-        probatio.Required("device_id"): str,
-        probatio.Optional("which", default="oldest"): probatio.In(["oldest", "newest", "random"]),
-    }
+    probatio.All(
+        probatio.Schema(
+            {
+                probatio.Required("type"): f"{DOMAIN}/frame/delete",
+                probatio.Required("device_id"): str,
+                probatio.Optional("album_id"): int,
+                probatio.Optional("image_id"): str,
+                probatio.Optional("which"): probatio.In(["oldest", "newest", "random"]),
+            }
+        ),
+        probatio.ExactlyOne("album_id", "image_id", "which"),
+    )
 )
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_frame_delete(hass: HomeAssistant, connection: Connection, msg: dict[str, Any]) -> None:
-    """Delete one image on the frame after its whole album is backed up to the library."""
-    # PLC0415: services loads at setup; importing it here at module level cycles via panel.
-    from .services import async_delete_backed_up  # noqa: PLC0415
-
+    """Delete one chosen picture on the frame once its library copy is verified."""
     rt = _rt(hass)
-    frame = _require_frame(rt, msg["device_id"])
-    if rt.app is None:
-        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="delete_needs_app")
-    if not frame.supports(Capability.DELETE):
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="unsupported_for_frame",
-            translation_placeholders={"frame": frame.name},
-        )
+    device_id = msg["device_id"]
+    _require_frame(rt, device_id)
+    pick = Pick(msg.get("album_id"), msg.get("image_id"), msg.get("which"))
     try:
-        index, remaining = await async_delete_backed_up(hass, rt, msg["device_id"], msg["which"])
+        removed = await async_delete_chosen(rt, device_id, pick)
     except ApiError as err:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="api_error",
             translation_placeholders={"error": str(err)},
         ) from err
-    async_notify_changed(hass, "frames", {"device_id": msg["device_id"]})
-    connection.send_result(msg["id"], {"deleted_index": index, "remaining": remaining})
+    async_notify_changed(hass, "frames", {"device_id": device_id})
+    connection.send_result(msg["id"], removed.wire())
 
 
 @websocket_api.websocket_command(

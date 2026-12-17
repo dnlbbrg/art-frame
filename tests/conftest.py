@@ -39,6 +39,13 @@ def no_starter_pictures(request: pytest.FixtureRequest) -> Iterator[None]:
         yield
 
 
+@pytest.fixture(autouse=True)
+def no_frame_waits() -> Iterator[None]:
+    """Never wait in real time for a frame to let go of a picture."""
+    with patch("custom_components.artframe_studio.frame_delete._pause", AsyncMock()):
+        yield
+
+
 _LOOKS: dict[bytes, imaging_compare.Look] = {}
 
 

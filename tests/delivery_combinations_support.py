@@ -39,14 +39,14 @@ from custom_components.artframe_studio.delivery import DeliveryQueue
 from custom_components.artframe_studio.imaging_compare import same_image
 from custom_components.artframe_studio.library import Library
 from custom_components.artframe_studio.models import (
-    AlbumEntry,
     Delivery,
     DeliveryPhase,
     FrameInfo,
     FrameStatus,
 )
 
-from .fakes import HOST, FakeApp, FakeFrame, FakeOpenApi, pattern
+from .delivery_combinations_app import MatrixApp
+from .fakes import HOST, FakeFrame, FakeOpenApi, pattern
 
 # Model name and generation per generation label. "unknown" is a model the
 # capability table does not know (read-only features plus upload).
@@ -134,6 +134,7 @@ class MatrixFrame(FakeFrame):
         """Create an empty frame."""
         super().__init__(mock, device_id)
         self.blobs: dict[str, bytes] = {}
+        self.numbers: dict[int, str] = {}
         self.fail_downloads = False
         self.log: list[tuple[str, datetime]] = []
         self.outcomes: list[str] = []
@@ -189,8 +190,18 @@ class MatrixFrame(FakeFrame):
         midnight = dt_util.start_of_local_day()
         return sum(1 for k, t in self.log if k in COUNTED and t >= midnight)
 
-    async def check_delete(self) -> None:
-        """V1 and the listing age rule, checked at the moment a delete reaches the cloud."""
+    def add(self, data: bytes, title: str | None = None) -> str:
+        """Put an image in the album and remember which number it got."""
+        key = super().add(data, title)
+        self.numbers[self.album[0]["index"]] = key
+        return key
+
+    async def check_delete(self, index: int | None = None) -> None:
+        """V1 and the listing age rule, checked at the moment a delete reaches the cloud.
+
+        ``index`` is the chosen picture. When the album lost it already, the frame holds its last
+        copy outside the library, so that very picture needs the verified one.
+        """
         now = dt_util.utcnow()
         lists = [t for k, t in self.log if k == "list"]
         if not lists or (now - lists[-1]).total_seconds() > ALBUM_FRESHNESS_SECONDS:
@@ -199,6 +210,10 @@ class MatrixFrame(FakeFrame):
             return
         images, _ = await self.library.list(None, limit=100_000, view="imports")
         verified = {i.sha256 for i in images if i.protected and i.source == FRAME_IMPORT_SOURCE}
+        if index is not None and self.entry(index) is None:
+            if sha(self.blobs[self.numbers[index]]) not in verified:
+                self.violations.append(f"release without a verified copy of {self.numbers[index]}")
+            return
         shown = self.blobs.get(self.displayed) if self.displayed else None
         for entry in self.album:
             if entry["key"] == self.displayed:
@@ -286,23 +301,6 @@ class MatrixOpenApi(FakeOpenApi):
         return result
 
 
-class MatrixApp(FakeApp):
-    """FakeApp that books app calls (never counted against the share) and logs listings."""
-
-    f: MatrixFrame
-
-    def __init__(self, frame: MatrixFrame, limiter: RequestLimiter) -> None:
-        """Bind to the frame and the limiter."""
-        super().__init__(frame)
-        self.limiter = limiter
-
-    async def list_album(self, device_id: str) -> list[AlbumEntry]:
-        """List the album and log when."""
-        await self.limiter.acquire("app")
-        self.f.log.append(("list", dt_util.utcnow()))
-        return await super().list_album(device_id)
-
-
 class Rig:
     """One frame: fake cloud, real coordinator, real queue, shared library and limiter."""
 
@@ -328,6 +326,7 @@ class Rig:
         self.frame.library = library
         # The cloud turns every upload by the frame's mounting, like the real one.
         self.frame.cloud_mounting = mounting
+        self.frame.generation = GENERATIONS[generation][1] or 2
         self.openapi = MatrixOpenApi(self.frame, limiter)
         self.app: MatrixApp | None = MatrixApp(self.frame, limiter) if app else None
         self.info = matrix_frame_info(

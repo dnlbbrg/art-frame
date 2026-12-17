@@ -826,8 +826,8 @@ export class Store {
       this.set({ frameSync: { ...this.state.frameSync, ...res.frame_sync } });
       return res.frame_sync;
     },
-    /** Delete one image on the frame; the backend backs the frame's album up to the library first. */
-    deleteOnFrame: (deviceId: string, which: CommandMap["artframe_studio/frame/delete"]["req"]["which"] = "oldest") => this.api.call("artframe_studio/frame/delete", { device_id: deviceId, which }),
+    /** Delete one picture on the frame, named by its `album_id`, its library `image_id` or `which`; the backend verifies the backup first. */
+    deleteOnFrame: (deviceId: string, target: { album_id: number } | { image_id: string } | { which: "oldest" }) => this.api.call("artframe_studio/frame/delete", { device_id: deviceId, ...target }),
     updateImage: async (imageId: string, patch: Omit<CommandMap["artframe_studio/library/update"]["req"], "image_id">) => {
       const image = await this.api.call("artframe_studio/library/update", { image_id: imageId, ...patch });
       // the user's own rename shows in a kept search at once; live bursts wait for the debounce

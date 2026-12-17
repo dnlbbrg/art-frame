@@ -105,7 +105,10 @@ def delivery_fast_sleep(freezer: FrozenDateTimeFactory):
     async def sleep(seconds: float) -> None:
         freezer.tick(timedelta(seconds=seconds))
 
-    with patch("custom_components.artframe_studio.delivery_confirm._sleep", sleep):
+    with (
+        patch("custom_components.artframe_studio.delivery_confirm._sleep", sleep),
+        patch("custom_components.artframe_studio.frame_delete._pause", sleep),
+    ):
         yield
 
 

@@ -301,6 +301,11 @@ export function deleteGate(info: FrameInfo, isAdmin: boolean, appAuthFailed: boo
   return { available: isAdmin && !appAuthFailed && info.capabilities.delete === "supported" && info.capabilities.album_list === "supported" };
 }
 
+/** The oldest picture of an album: the lowest `album_id` (an `image_index` is a random number and says nothing about age). */
+export function oldestEntry<E extends { album_id: number }>(entries: readonly E[]): E | undefined {
+  return entries.reduce<E | undefined>((a, e) => (!a || e.album_id < a.album_id ? e : a), undefined);
+}
+
 /** Portrait frames are 1200 x 1600, landscape ones 1600 x 1200 (see const.py). */
 export function resolutionFor(mounting: number): string {
   const [w, h] = mounting % 180 === 0 ? [1200, 1600] : [1600, 1200];

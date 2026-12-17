@@ -17,6 +17,22 @@ const menuItem = (text) => async (page) => {
   await page.waitForTimeout(400);
   await mouse(page, page.locator("af-frame-detail af-menu .item").filter({ hasText: text }));
 };
+// The album strip sits below the fold: bring a part of it into view, then use the real mouse (the menu shows on hover).
+const album = (selector) => async (page) => {
+  const target = page.locator(selector).first();
+  await target.scrollIntoViewIfNeeded({ timeout: 5000 });
+  await page.waitForTimeout(300);
+};
+const albumMenu = (n) => async (page) => {
+  await album("af-frame-album .strip")(page);
+  await mouse(page, page.locator(`af-frame-album .item:nth-child(${n}) af-menu af-icon-button`));
+  await page.waitForTimeout(400);
+};
+const albumDelete = (n) => async (page) => {
+  await albumMenu(n)(page);
+  await mouse(page, page.locator("af-frame-album af-menu .item:visible").filter({ hasText: "Vom Rahmen löschen" }).first());
+  await page.waitForTimeout(500);
+};
 const detail = (id, extra = {}) => ({ route: `frames/${id}`, fixture: "default", ...extra });
 
 export default [
@@ -53,6 +69,50 @@ export default [
         await page.waitForTimeout(900);
       },
     }),
+  },
+  // the album strip: its menu, the picture on display, a picture that waits for the frame, the trashed ones, the unknown ones
+  { name: "album", ...detail("AA0000000003", { act: album("af-frame-album .strip") }) },
+  { name: "album-menu", ...detail("AA0000000003", { act: albumMenu(2) }) },
+  { name: "album-menu-on-display", ...detail("AA0000000003", { act: albumMenu(1) }) },
+  { name: "album-confirm", ...detail("AA0000000003", { act: albumDelete(2) }) },
+  { name: "album-pending", ...detail("AA0000000001", { act: albumMenu(5) }) },
+  { name: "album-trash-notice", ...detail("AA0000000003", { act: album("af-frame-album af-notice.trash-note") }) },
+  {
+    name: "album-trash-confirm",
+    ...detail("AA0000000001", {
+      act: async (page) => {
+        await album("af-frame-album af-notice.trash-note")(page);
+        await press(page.locator("af-frame-album af-notice.trash-note af-button"));
+        await page.waitForTimeout(500);
+      },
+    }),
+  },
+  {
+    name: "album-trash-progress",
+    ...detail("AA0000000001", {
+      act: async (page) => {
+        await album("af-frame-album af-notice.trash-note")(page);
+        await press(page.locator("af-frame-album af-notice.trash-note af-button"));
+        await page.waitForTimeout(500);
+        await press(page.locator("af-frame-album af-confirm af-button[variant=destructive]"));
+        await page.waitForTimeout(700);
+      },
+    }),
+  },
+  { name: "album-unknown", ...detail("AA0000000001", { fixture: "unknown", act: album("af-frame-album af-notice.unknown-note") }) },
+  { name: "album-nonadmin", ...detail("AA0000000003", { fixture: "nonadmin", act: album("af-frame-album .strip") }) },
+  { name: "album-en", ...detail("AA0000000001", { lang: "en", act: albumMenu(5) }) },
+  {
+    // the dialog that trashes the library's copy of a frame picture offers to delete it from the frame too
+    name: "trash-copy-dialog",
+    route: "library/image/img-0007",
+    fixture: "default",
+    act: async (page) => {
+      await mouse(page, page.locator("lib-viewer af-menu [slot=trigger]:visible").first());
+      await page.waitForTimeout(400);
+      await mouse(page, page.locator("lib-viewer af-menu .item:visible").filter({ hasText: "In den Papierkorb" }).first());
+      await page.waitForTimeout(500);
+    },
   },
   { name: "activity", fixture: "default", route: "activity" },
   { name: "activity-phases", fixture: "phases", route: "activity" },

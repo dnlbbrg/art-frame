@@ -233,7 +233,7 @@ A job that waited more than 30 minutes behind another job for the same frame exp
 
 ### Frame full or error 402 and 7301
 
-A frame holds ten pictures. To make room, Art Frame Studio deletes the oldest one, but only with a connected app account and only after saving a copy. Without that, the job fails and a repair asks you to connect the app account or delete a picture in the SwitchBot app.
+A frame holds ten pictures. To make room, Art Frame Studio deletes the oldest one that is not on display, but only with a connected app account and only after saving a copy. On a first generation frame, pictures still waiting for a place can go too. Without that, the job fails and a repair asks you to connect the app account or delete a picture in the SwitchBot app.
 
 ### Picture too large for the frame
 
@@ -390,7 +390,9 @@ Show only for a while, pause or resume the slideshow, download the current image
 
 ### On the frame: the album
 
-With an app account the panel lists the pictures stored on the frame, at most ten. A tap on one opens its library copy ("Open in the library") and the way back leads to the frame. A picture that is in the library trash but still on the frame is dimmed.
+With an app account the panel lists the pictures stored on the frame, at most ten. A tap on one opens its library copy ("Open in the library") and the way back leads to the frame. A picture that is in the library trash but still on the frame is dimmed and marked.
+
+Administrators get a "…" menu on every picture (on a touch screen a tap on the picture opens it): "Open in the library" and "Delete from frame". Before a picture leaves the frame, Art Frame Studio checks its copy in the library, and the copy stays there. The picture on display is never deleted ("On display right now. Send another picture first."). A frame that is asleep lets go at its next wake: the picture is dimmed with a moon until then, and the panel says so instead of claiming it is gone. When pictures lie in the trash but are still on the frame, the notice under the strip offers "Delete from the frame too", which deletes them one after the other and says how many are left if one fails. Pictures that take a place on the frame but are in no album are only counted in a notice and are never deleted. Trashing the library's copy of a frame picture offers the same, unchecked: "Delete from <frames> too".
 
 ### History
 
@@ -568,7 +570,7 @@ A frame holds ten pictures. With an app account the oldest one is saved and dele
 
 ### Delete the oldest image from the frame
 
-The More menu deletes the oldest picture on the frame by hand; its copy stays in the library.
+The More menu deletes the oldest picture on the frame by hand, the one added first (its position in the frame's album, not a number on the frame). The dialog shows it first, its copy in the library is checked before it goes and stays there.
 
 ### The frame's slideshow
 
@@ -898,7 +900,8 @@ Every action takes a target: pick frames or devices as the action's target, or g
 | | `quiet_hours_start`, `quiet_hours_end` | no | Deprecated: use sleep times. Both or none. |
 | `stop_rotation` | `place_id` | no | Pauses the slideshow, its settings are kept. |
 | `delete_from_frame` | `place_id` | no | As above. |
-| | `which` | yes | `oldest`, `newest` or `random`. Needs the app account and a saved copy of every other picture. |
+| | `which` | no | `oldest`, `newest` or `random`. Give either this or `image_id`. |
+| | `image_id` | no | The library picture to delete from the frame. Needs the app account. Its copy is verified first, and the picture on display is refused. |
 | `sleep` | `place_id` | no | Without any target the whole home sleeps. |
 | | `until` | no | When the frames wake, at most a year ahead. Empty: until woken. |
 | `wake` | `place_id` | no | Ends every sleep hold that reaches these frames. Weekly sleep times and the pause while nobody is home stay. |

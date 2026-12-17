@@ -16,13 +16,12 @@ import probatio
 import pytest
 from pytest_homeassistant.common import MockUser
 
-from custom_components.artframe_studio import frame_sync as real_frame_sync
 from custom_components.artframe_studio.api.errors import ApiBudgetError
 from custom_components.artframe_studio.const import (
     PRIORITY_AUTOMATION,
     PRIORITY_MANUAL,
 )
-from custom_components.artframe_studio.models import AlbumEntry, Capability, Support
+from custom_components.artframe_studio.models import Capability, Support
 from custom_components.artframe_studio.runtime import SIGNAL_CHANGED
 from tests.module_fakes import Spy
 from tests.services_support import (
@@ -396,175 +395,6 @@ async def test_rotation_services_are_admin_only(
             await _call(hass, name, data, context=Context(user_id=hass_read_only_user.id))
 
 
-async def test_delete_from_frame_requires_app_backup(hass: HomeAssistant, entry, spy: Spy) -> None:
-    with pytest.raises(ServiceValidationError) as err:
-        await _call(
-            hass, "delete_from_frame", {"device_id": _device(hass, GEN2), "which": "oldest"}
-        )
-    assert err.value.translation_key == "delete_needs_app"
-
-
-@pytest.fixture
-def real_sync(hass: HomeAssistant, entry) -> real_frame_sync.FrameSync:
-    """Give the frame the real library sync, which the delete service backs up through."""
-    runtime = entry.runtime_data
-    sync = real_frame_sync.FrameSync(
-        hass, runtime.coordinators[GEN2], runtime.library, None, real_frame_sync.SyncPacer(hass)
-    )
-    runtime.syncs[GEN2] = sync
-    return sync
-
-
-async def test_delete_from_frame_backs_up_album_before_deleting(
-    hass: HomeAssistant, entry, spy: Spy, real_sync: real_frame_sync.FrameSync
-) -> None:
-    runtime = entry.runtime_data
-    album = [
-        AlbumEntry(
-            i,
-            i,
-            0,
-            i == 1,
-            "t",
-            f"https://img-example.s3.amazonaws.com/{i}",
-            f"Bild {i}",
-            None,
-            False,
-        )
-        for i in (1, 2)
-    ]
-    runtime.app = AsyncMock()
-    runtime.app.list_album.return_value = album
-    order: list[str] = []
-
-    async def fetch(hass: HomeAssistant, url: str) -> bytes:
-        order.append("fetch")
-        return png((int(url[-1]) * 40, 10, 10))
-
-    async def delete(device_id: str, which: str) -> tuple[int, int]:
-        order.append("delete")
-        return (3, 9)
-
-    with (
-        patch.object(real_frame_sync, "fetch_bytes", fetch),
-        patch.object(runtime.openapi, "delete", delete),
-    ):
-        result = await _call(
-            hass, "delete_from_frame", {"device_id": _device(hass, GEN2), "which": "random"}
-        )
-    assert order == ["fetch", "fetch", "delete"]
-    assert len((await runtime.library.list(None))[0]) == 2
-    assert result == {"deleted": [{"device_id": GEN2, "deleted_index": 3, "remaining": 9}]}
-
-
-async def test_delete_from_frame_backs_up_images_added_during_backup(
-    hass: HomeAssistant, entry, spy: Spy, real_sync: real_frame_sync.FrameSync
-) -> None:
-    runtime = entry.runtime_data
-
-    def item(i: int) -> AlbumEntry:
-        return AlbumEntry(
-            i, i, 0, False, "t", f"https://img-example.s3.amazonaws.com/{i}", None, None, False
-        )
-
-    runtime.app = AsyncMock()
-    # Listing 1 and the re-list differ: image 2 arrived while image 1 was copied.
-    runtime.app.list_album.side_effect = [[item(1)], [item(1), item(2)], [item(1), item(2)]] * 2
-    fetched: list[str] = []
-
-    async def fetch(hass: HomeAssistant, url: str) -> bytes:
-        fetched.append(url)
-        return png((int(url[-1]) * 40, 10, 10))
-
-    delete = AsyncMock(return_value=(1, 1))
-    with (
-        patch.object(real_frame_sync, "fetch_bytes", fetch),
-        patch.object(runtime.openapi, "delete", delete),
-    ):
-        await _call(
-            hass, "delete_from_frame", {"device_id": _device(hass, GEN2), "which": "oldest"}
-        )
-    assert fetched == [
-        "https://img-example.s3.amazonaws.com/1",
-        "https://img-example.s3.amazonaws.com/2",
-    ]
-    delete.assert_awaited_once()
-
-
-async def test_delete_from_frame_keeps_images_when_backup_fails(
-    hass: HomeAssistant, entry, spy: Spy, real_sync: real_frame_sync.FrameSync
-) -> None:
-    runtime = entry.runtime_data
-    runtime.app = AsyncMock()
-    runtime.app.list_album.return_value = [
-        AlbumEntry(1, 1, 0, False, "t", "https://img-example.s3.amazonaws.com/1", None, None, False)
-    ]
-    delete = AsyncMock()
-    with (
-        patch.object(real_frame_sync, "fetch_bytes", AsyncMock(return_value=b"not an image")),
-        patch.object(runtime.openapi, "delete", delete),
-        pytest.raises(ServiceValidationError) as err,
-    ):
-        await _call(
-            hass, "delete_from_frame", {"device_id": _device(hass, GEN2), "which": "oldest"}
-        )
-    assert err.value.translation_key == "backup_failed"
-    delete.assert_not_awaited()
-
-
-async def test_delete_backed_up_reuses_persistent_map(
-    hass: HomeAssistant, entry, spy: Spy, real_sync: real_frame_sync.FrameSync
-) -> None:
-    """The delete service backs up through the frame sync: saved map, origin, daily tally."""
-    runtime = entry.runtime_data
-    album = [
-        AlbumEntry(7, 1, 0, False, "t", "https://img-example.s3.amazonaws.com/7", None, None, False)
-    ]
-    runtime.app = AsyncMock()
-    runtime.app.list_album.return_value = album
-    fetched: list[str] = []
-
-    async def fetch(hass: HomeAssistant, url: str) -> bytes:
-        fetched.append(url)
-        return png((90, 10, 10))
-
-    with (
-        patch.object(real_frame_sync, "fetch_bytes", fetch),
-        patch.object(runtime.openapi, "delete", AsyncMock(return_value=(1, 1))),
-    ):
-        for _ in range(2):
-            await _call(
-                hass, "delete_from_frame", {"device_id": _device(hass, GEN2), "which": "oldest"}
-            )
-    # The second call finds the entry in the map and downloads nothing.
-    assert fetched == ["https://img-example.s3.amazonaws.com/7"]
-    images = (await runtime.library.list(None))[0]
-    assert [(o.device_id, o.album_id) for o in images[0].origins] == [(GEN2, 7)]
-    # The map is saved: a fresh sync of the same frame knows the entry after a restart.
-    reloaded = real_frame_sync.FrameSync(
-        hass, runtime.coordinators[GEN2], runtime.library, None, real_frame_sync.SyncPacer(hass)
-    )
-    await reloaded.async_load()
-    assert reloaded.has_entry(7)
-    # The download is booked in the day's tally.
-    assert real_sync._pacer._count == 1
-
-
-async def test_delete_from_frame_refused_for_unknown_model(
-    hass: HomeAssistant, entry, spy: Spy
-) -> None:
-    runtime = entry.runtime_data
-    runtime.app = object()
-    frame = runtime.frames[GEN2]
-    caps = {**frame.capabilities, Capability.DELETE: Support.UNSUPPORTED}
-    runtime.frames[GEN2] = replace(frame, capabilities=caps)
-    with pytest.raises(ServiceValidationError) as err:
-        await _call(
-            hass, "delete_from_frame", {"device_id": _device(hass, GEN2), "which": "oldest"}
-        )
-    assert err.value.translation_key == "unsupported_for_frame"
-
-
 async def test_services_refuse_when_no_entry_is_loaded(hass: HomeAssistant, entry) -> None:
     await hass.config_entries.async_unload(entry.entry_id)
     with pytest.raises(ServiceValidationError) as err:
@@ -607,25 +437,3 @@ async def test_import_media_over_pixel_limit(hass: HomeAssistant, entry) -> None
     with patch(fetch, new=AsyncMock(return_value=_jpeg())), patch(limit, 400 * 300 - 1):
         result = await _call(hass, "import_media", {"url": "https://example.com/a.jpg"})
     assert (result["width"], result["height"]) == (200, 150)
-
-
-async def test_delete_from_frame_disk_full_deletes_nothing(
-    hass: HomeAssistant, entry, spy: Spy, real_sync: real_frame_sync.FrameSync
-) -> None:
-    runtime = entry.runtime_data
-    runtime.app = AsyncMock()
-    runtime.app.list_album.return_value = [
-        AlbumEntry(1, 1, 0, False, "t", "https://img-example.s3.amazonaws.com/1", None, None, False)
-    ]
-    delete = AsyncMock()
-    with (
-        patch.object(real_frame_sync, "fetch_bytes", AsyncMock(return_value=png())),
-        patch.object(runtime.library, "free_bytes", return_value=0),
-        patch.object(runtime.openapi, "delete", delete),
-        pytest.raises(ServiceValidationError) as err,
-    ):
-        await _call(
-            hass, "delete_from_frame", {"device_id": _device(hass, GEN2), "which": "oldest"}
-        )
-    assert err.value.translation_key == "disk_full"
-    delete.assert_not_awaited()

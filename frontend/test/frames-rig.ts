@@ -17,7 +17,7 @@ export interface Rig {
 }
 
 /** A store on the mock transport; `frame/delete` is answered (or refused) here because the mock has no handler for it. */
-export async function rig(options: { deleteError?: string } = {}): Promise<Rig> {
+export async function rig(options: { deleteError?: string; onDelete?: (payload: unknown) => unknown } = {}): Promise<Rig> {
   const mock = createMockTransport({ delayScale: 0 });
   const calls: Rig["calls"] = [];
   const transport: Transport = {
@@ -25,7 +25,7 @@ export async function rig(options: { deleteError?: string } = {}): Promise<Rig> 
       calls.push({ type, payload });
       if (type === DELETE) {
         if (options.deleteError) throw new Error(options.deleteError);
-        return {};
+        return options.onDelete ? options.onDelete(payload) : {};
       }
       return mock.call(type as never, payload as never);
     }) as Transport["call"],

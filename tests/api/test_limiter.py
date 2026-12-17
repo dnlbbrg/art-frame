@@ -315,3 +315,17 @@ async def test_stored_yesterday_goes_to_history(
     snap = limiter.usage_snapshot()
     assert snap["used"] == 1
     assert snap["history"] == [{"day": "2026-12-09", "used": 77, "share": 100}]
+
+
+async def test_app_calls_run_ahead_of_an_even_day(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    await set_utc(hass, freezer, "2026-12-10 01:00:00+00:00")
+    limiter = RequestLimiter(hass, daily_share=100, reserve=0)
+    for _ in range(40):
+        await limiter.acquire("app")
+    assert not limiter.app_calls_ahead()
+    await limiter.acquire("app")
+    assert limiter.app_calls_ahead()
+    freezer.tick(timedelta(hours=1))
+    assert not limiter.app_calls_ahead()

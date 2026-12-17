@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.util import dt as dt_util
 from PIL import Image
 
+from custom_components.artframe_studio.api.app_frame import FrameStorage
 from custom_components.artframe_studio.api.errors import (
     ApiUnavailableError,
     FrameFullError,
@@ -82,6 +83,10 @@ class FakeLimiter:
         """Return the configured interval."""
         return self.interval
 
+    def app_calls_ahead(self) -> bool:
+        """Never in a hurry."""
+        return False
+
     def record_success(self, account: str | None = None, sent_at: datetime | None = None) -> None:
         """Ignore."""
 
@@ -103,7 +108,22 @@ class FakeFrame:
         # Gen 1: an upload joins the album but is not put on display.
         self.display_on_upload = True
         self.upload_calls = 0
+        # Pictures that left the album, by the public delete or by the app calls.
         self.delete_calls = 0
+        self.public_deletes = 0
+        # Gen 1: the frame's own memory. ``stranded`` are indexes of it that are in no album.
+        self.generation = 2
+        self.stranded: set[int] = set()
+        self.asleep = False  # it takes no release
+        self.selected: int | None = None  # overrides the index of the displayed picture
+        self.released: list[int] = []
+        self.wakes = 0
+        self.forgotten: list[int] = []
+        self.storage_calls = 0
+        self.calls: list[str] = []  # what the app client was asked, in order
+        self.storage_error: Exception | None = None
+        self.release_error: Exception | None = None
+        self.lose_release_reply = False
         self.status_calls = 0
         self.status_kinds: list[str] = []
         self.list_calls = 0
@@ -120,10 +140,32 @@ class FakeFrame:
         self._mock.get(f"{HOST}/{key}", content=data)
         return key
 
+    def _index(self) -> int:
+        """Return a random looking free index, as the cloud gives them out."""
+        taken = {e["index"] for e in self.album} | self.stranded
+        return next(i for n in range(255) if (i := (self.next_id * 83 + n) % 255 + 1) not in taken)
+
+    def entry(self, index: int) -> dict[str, Any] | None:
+        """Return the album entry with this index."""
+        return next((e for e in self.album if e["index"] == index), None)
+
+    def stored(self) -> set[int]:
+        """Return the indexes a Gen 1 frame holds."""
+        held = {e["index"] for e in self.album if not e.get("waiting") and not e.get("dropped")}
+        return held | self.stranded
+
+    def selected_index(self) -> int:
+        """Return the index of the selected picture, 0 when nothing is."""
+        if self.selected is not None:
+            return self.selected
+        return next((e["index"] for e in self.album if e["key"] == self.displayed), 0)
+
     def add(self, data: bytes, title: str | None = None) -> str:
         """Put an image in the album (not displayed). Return its object key."""
         key = self._new_object(data)
-        self.album.insert(0, {"id": self.next_id, "key": key, "title": title})
+        self.album.insert(
+            0, {"id": self.next_id, "key": key, "title": title, "index": self._index()}
+        )
         self.next_id += 1
         return key
 
@@ -165,19 +207,25 @@ class FakeOpenApi:
             raise FrameFullError("album full")
         f.uploaded.append(jpeg)
         data = pattern(999) if f.show_other_on_upload else cloud_copy(jpeg, f.cloud_mounting)
+        # A Gen 1 frame takes it only while it is online and has a free slot.
+        waits = f.generation == 1 and (f.online is False or len(f.stored()) >= 10)
         key = f.add(data)
+        f.album[0]["waiting"] = waits
         if f.display_on_upload:
             f.pending.append([f.upload_delay_polls, key])
         if f.lose_upload_reply:
             raise ApiUnavailableError("reply lost")
 
     async def delete(self, device_id: str, which: str) -> tuple[int, int]:
-        """Delete the oldest album entry."""
+        """Delete the oldest album entry; a Gen 1 frame keeps its own copy."""
         f = self.f
         f.delete_calls += 1
+        f.public_deletes += 1
         if f.before_delete is not None:
             await f.before_delete()
         removed = f.album.pop()
+        if f.generation == 1 and not (removed.get("waiting") or removed.get("dropped")):
+            f.stranded.add(removed["index"])
         if f.displayed == removed["key"]:
             f.displayed = None
         if f.lose_delete_reply:
@@ -188,6 +236,8 @@ class FakeOpenApi:
 class FakeApp:
     """AppClient stand-in."""
 
+    calls_to_spare = True
+
     def __init__(self, frame: FakeFrame) -> None:
         """Bind to the frame."""
         self.f = frame
@@ -195,17 +245,69 @@ class FakeApp:
     async def list_album(self, device_id: str) -> list[AlbumEntry]:
         """Return the album newest first."""
         self.f.list_calls += 1
+        self.f.calls.append("list")
         return [
             AlbumEntry(
                 album_id=e["id"],
-                image_index=i,
+                image_index=e["index"],
                 angle=0,
-                on_frame=True,
+                on_frame=not e.get("waiting"),
                 thumb_url=f"{HOST}/{e['key']}",
                 main_url=f"{HOST}/{e['key']}",
                 title=e["title"],
                 description=None,
                 created_by_api=True,
             )
-            for i, e in enumerate(self.f.album)
+            for e in self.f.album
         ]
+
+    async def frame_storage(self, device_id: str) -> FrameStorage:
+        """Return the selected index and, on Gen 1, the taken slots."""
+        f = self.f
+        f.storage_calls += 1
+        f.calls.append("storage")
+        if f.storage_error is not None:
+            raise f.storage_error
+        stored = frozenset(f.stored()) if f.generation == 1 else None
+        return FrameStorage(f.selected_index(), stored)
+
+    async def wake_frame(self, device_id: str) -> None:
+        """Wake a Gen 1 frame."""
+        assert self.f.generation == 1
+        self.f.calls.append("wake")
+        self.f.wakes += 1
+
+    async def release_image(self, device_id: str, generation: int | None, index: int) -> None:
+        """Let the frame drop one picture, unless it sleeps."""
+        f = self.f
+        f.calls.append("release")
+        assert generation == f.generation
+        assert index > 0
+        assert index != f.selected_index(), "the picture on display must never be released"
+        if f.before_delete is not None:
+            await f.before_delete()
+        if f.release_error is not None:
+            raise f.release_error
+        f.released.append(index)
+        if not f.asleep:
+            f.stranded.discard(index)
+            if (entry := f.entry(index)) is not None and not entry.get("waiting"):
+                entry["dropped"] = True
+        if f.lose_release_reply:
+            raise ApiUnavailableError("reply lost")
+
+    async def forget_image(self, device_id: str, index: int) -> None:
+        """Drop one picture from the album."""
+        f = self.f
+        f.calls.append("forget")
+        assert index > 0
+        entry = f.entry(index)
+        assert entry is not None
+        assert entry["key"] != f.displayed, "the picture on display must never be deleted"
+        if f.generation == 1 and index in f.stored():
+            f.stranded.add(index)
+        f.album.remove(entry)
+        f.forgotten.append(index)
+        f.delete_calls += 1
+        if f.lose_delete_reply:
+            raise ApiUnavailableError("reply lost")

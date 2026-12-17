@@ -1,6 +1,6 @@
 """Copy every frame's pictures into the library as protected copies.
 
-Two paths, both automatic and both read only towards the frame:
+Two paths, both automatic, and neither changes anything on the frame:
 
 1. The picture each frame reports right now. Its bytes are already in memory
    (``FrameCoordinator.cached``), so this costs no request and no download.
@@ -8,8 +8,8 @@ Two paths, both automatic and both read only towards the frame:
    one the coordinator already makes; each new entry is downloaded once from its presigned
    ``main_url``, paced and capped per day.
 
-Nothing here sends a frame command, an upload or a delete: the class holds no OpenAPI
-client at all.
+Copying sends no frame command, upload or delete. After a new album listing the sweep
+(``frame_sweep``) removes what should be off the frame already, with the app client only.
 """
 
 from __future__ import annotations
@@ -33,6 +33,8 @@ from .const import (
     FRAME_SYNC_RETRY_SECONDS,
 )
 from .coordinator import fetch_bytes
+from .frame_sweep import async_sweep
+from .frame_sync_copies import CopiesMixin
 from .frame_sync_copy import DiskFullSyncError, FrameSyncError, land_picture
 from .frame_sync_map import SyncMap
 from .frame_sync_pacer import SyncPacer
@@ -56,7 +58,7 @@ async def _pause(seconds: float) -> None:
     await asyncio.sleep(seconds)
 
 
-class FrameSync(StatusMixin):
+class FrameSync(StatusMixin, CopiesMixin):
     """Keeps a protected library copy of every picture on one frame."""
 
     def __init__(
@@ -71,8 +73,8 @@ class FrameSync(StatusMixin):
     ) -> None:
         """Create the sync; ``async_load`` reads the map, ``async_start`` begins work.
 
-        ``app`` is only used to know whether whole albums can be read at all; the sync
-        never calls it, it reuses the listing the coordinator makes.
+        ``app`` tells whether whole albums can be read at all. Copying never calls it, it
+        reuses the listing the coordinator makes; only the sweep does.
         """
         self._hass = hass
         self._coordinator = coordinator
@@ -95,6 +97,8 @@ class FrameSync(StatusMixin):
         self._done = 0
         self._total = 0
         self._pass_lock = asyncio.Lock()
+        # Held while something is removed from the frame or sent to it, so the two never mix.
+        self.frame_lock = asyncio.Lock()
         # One mounting pass at a time; the library lock keeps it apart from imports landing.
         self._follow_lock = asyncio.Lock()
         # Set once the start sequence finished: folds frame copies into the pictures they show.
@@ -163,8 +167,16 @@ class FrameSync(StatusMixin):
         album = coordinator.album
         if album is not None and album is not self._seen_album:
             self._seen_album = album
-            self._tasks.spawn(self.album_pass(album), f"{DOMAIN} frame sync album {self.device_id}")
+            self._tasks.spawn(
+                self._follow_album(album), f"{DOMAIN} frame sync album {self.device_id}"
+            )
         self._notify()
+
+    async def _follow_album(self, album: list[AlbumEntry]) -> None:
+        """Keep copies of a new album listing, then finish what is left to remove."""
+        await self.album_pass(album)
+        if self._app is not None:
+            await async_sweep(self._app, self, self._coordinator.frame, album)
 
     def schedule_follow_mounting(self) -> None:
         """Run ``follow_mounting`` in the background, so a slow or failing pass blocks nothing."""
@@ -271,14 +283,6 @@ class FrameSync(StatusMixin):
 
     # ------------------------------------------------------------------ path 2
 
-    def has_entry(self, album_id: int, *, protected: bool = False) -> bool:
-        """Return True when the album entry has a copy in the library (see ``SyncMap``)."""
-        return self._map.has_entry(album_id, protected=protected)
-
-    def library_copy(self, album_id: int) -> tuple[str, bool] | None:
-        """Return the library copy of an album entry and whether it lies in the trash."""
-        return self._map.library_copy(album_id)
-
     async def album_pass(self, album: list[AlbumEntry]) -> None:
         """Note entries that left the album, then copy the new ones (paced, in background)."""
         async with self._pass_lock:
@@ -342,7 +346,7 @@ class FrameSync(StatusMixin):
             )
             origin = replace(origin, mounting=next((m for m in kept if m is not None), None))
             await self._library.add_origin(linked, origin)
-            await self._record(entry.album_id, linked, key)
+            await self._record(entry, linked, key)
             return
         data = await self._download(entry, strict=strict)
         try:
@@ -354,7 +358,7 @@ class FrameSync(StatusMixin):
             raise DiskFullSyncError(f"no room for album image {entry.album_id}") from err
         except (LibraryError, InvalidImageError, OSError) as err:
             raise FrameSyncError(f"could not store album image {entry.album_id}") from err
-        await self._record(entry.album_id, image_id, key)
+        await self._record(entry, image_id, key)
 
     async def _download(self, entry: AlbumEntry, *, strict: bool) -> bytes:
         try:
@@ -371,12 +375,10 @@ class FrameSync(StatusMixin):
         except ApiUnavailableError as err:
             raise FrameSyncError(f"could not download album image {entry.album_id}") from err
 
-    async def repoint(self, old: str, new: str) -> None:
-        """Point the album entries and reported pictures kept as ``old`` at ``new``."""
-        await self._map.repoint(old, new)
-
-    async def _record(self, album_id: int, image_id: str, key: str) -> None:
-        await self._map.record(album_id, image_id, key)
+    async def _record(self, entry: AlbumEntry, image_id: str, key: str) -> None:
+        await self._map.record(
+            entry.album_id, image_id, key, entry.image_index, on_frame=entry.on_frame
+        )
         async_notify_library(self._hass, "upsert", [image_id])
 
     # ------------------------------------------------------------------ failure
@@ -410,7 +412,3 @@ class FrameSync(StatusMixin):
         if album is not None:
             await self.album_pass(album)
         self._notify(force=True)
-
-    def image_for_key(self, key: str | None) -> str | None:
-        """Return the library copy of a reported picture, if there is one."""
-        return self._map.image_for_key(key)

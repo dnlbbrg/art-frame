@@ -425,10 +425,16 @@
       "message": "Ein Rahmen wurde nicht erreicht: {error}. Nichts wurde abgeschlossen. Nicht abgeschlossen: {failed}."
     },
     "delete_needs_app": {
-      "message": "Löschen auf einem Rahmen braucht das App-Konto, damit vorher jedes andere Bild gesichert werden kann."
+      "message": "Löschen auf einem Rahmen braucht das App-Konto, damit das Bild vorher gesichert werden kann."
     },
     "backup_failed": {
-      "message": "Nicht alle Bilder des Rahmens konnten vorher gesichert werden, deshalb wurde nichts gelöscht."
+      "message": "Die Kopie in der Bibliothek konnte nicht geprüft werden, deshalb wurde das Bild nicht gelöscht."
+    },
+    "picture_on_display": {
+      "message": "Das Bild wird gerade angezeigt. Schick zuerst ein anderes Bild."
+    },
+    "delete_not_found": {
+      "message": "Dieses Bild ist nicht auf dem Rahmen."
     },
     "unknown_frame": {
       "message": "Dieser Rahmen ist unbekannt."
@@ -1011,7 +1017,7 @@
     },
     "delete_from_frame": {
       "name": "Auf dem Rahmen löschen",
-      "description": "Löscht ein Bild auf dem Rahmen. Funktioniert nur mit dem App-Konto und erst, wenn jedes andere Bild gesichert ist.",
+      "description": "Löscht ein Bild auf dem Rahmen: entweder nach Alter oder über sein Bild in der Bibliothek. Funktioniert nur mit dem App-Konto und erst nach geprüfter Kopie in der Bibliothek. Das angezeigte Bild bleibt.",
       "fields": {
         "place_id": {
           "name": "Ort",
@@ -1019,7 +1025,11 @@
         },
         "which": {
           "name": "Welches",
-          "description": "Welches Bild gelöscht wird."
+          "description": "Welches Bild nach Alter gelöscht wird. Weglassen, wenn ein Bild angegeben ist."
+        },
+        "image_id": {
+          "name": "Bibliotheksbild",
+          "description": "ID des Bildes, das vom Rahmen gelöscht wird. In der Bibliothek bleibt es erhalten."
         }
       }
     },

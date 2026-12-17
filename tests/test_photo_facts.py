@@ -21,9 +21,11 @@ def test_date_original_wins_over_digitized_and_datetime() -> None:
         jpeg(exif=exif_of(digitized="2025:01:01 00:00:01", changed="2024:02:02 00:00:02"))
     )
     assert facts.taken_at == "2025-01-01T00:00:01"
-    assert photo_facts.read(jpeg(exif=exif_of(changed="2024:02:02 00:00:02"))).taken_at == (
-        "2024-02-02T00:00:02"
-    )
+
+
+def test_the_time_of_the_last_edit_is_no_capture_time() -> None:
+    # An export of an old photo without its capture date carries only the minute of the export.
+    assert photo_facts.read(jpeg(exif=exif_of(changed="2026:12:16 16:43:30"))).taken_at is None
 
 
 @pytest.mark.parametrize(

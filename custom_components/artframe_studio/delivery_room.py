@@ -1,4 +1,4 @@
-"""Making room in a full album: back every image up into the library, then delete the oldest."""
+"""Making room on a full frame: back every image up into the library, then remove the oldest."""
 
 from __future__ import annotations
 
@@ -9,14 +9,19 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.util import dt as dt_util
 
 from .api.errors import ApiError, ApiUnavailableError, FrameFullError
+from .api.openapi import object_key
 from .const import ALBUM_FRESHNESS_SECONDS, FRAME_ALBUM_LIMIT
+from .delivery_evict import Eviction
+from .frame_delete import RemovalError
 from .frame_sync_copy import DiskFullSyncError, FrameSyncError
 from .models import AlbumEntry, Delivery, DeliveryPhase, FrameInfo, log_id
 
 if TYPE_CHECKING:
     from .api.app import AppClient
     from .api.openapi import OpenApiClient
+    from .coordinator import FrameCoordinator
     from .frame_sync import FrameSync
+    from .models import LibraryImage
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,6 +40,7 @@ class RoomMixin:
     _ctx: dict[str, dict[str, Any]]
     _app: AppClient | None
     _openapi: OpenApiClient
+    _coordinator: FrameCoordinator
     _album_listed_at: datetime | None
     sync: FrameSync
     frame: FrameInfo
@@ -47,10 +53,41 @@ class RoomMixin:
 
         def _checkpoint(self, delivery: Delivery) -> None: ...
 
+        def _can_evict(self) -> bool: ...
+
+        async def _remake_for_turn(
+            self, delivery: Delivery, image: LibraryImage, variant: bytes
+        ) -> tuple[Delivery, bytes]: ...
+
+        async def _upload(self, delivery: Delivery, variant: bytes) -> Delivery: ...
+
+    async def _make_room_and_upload(
+        self, delivery: Delivery, image: LibraryImage, variant: bytes
+    ) -> tuple[Delivery, bytes]:
+        """Send the picture, freeing a slot first when the frame is full."""
+        if self._can_evict():
+            delivery = await self._make_room_if_full(delivery, force=False)
+        self._checkpoint(delivery)
+        delivery, variant = await self._remake_for_turn(delivery, image, variant)
+        self._checkpoint(delivery)
+        try:
+            delivery = await self._upload(delivery, variant)
+        except FrameFullError:
+            if not self._can_evict() or self._ctx[delivery.id].get("evicted"):
+                raise
+            # 402 although the last listing looked free: the listing was stale, make room.
+            delivery = await self._make_room_if_full(delivery, force=True)
+            self._checkpoint(delivery)
+            delivery, variant = await self._remake_for_turn(delivery, image, variant)
+            self._checkpoint(delivery)
+            delivery = await self._upload(delivery, variant)
+        return delivery, variant
+
     async def _list_album(self) -> list[AlbumEntry]:
         assert self._app is not None
         entries = await self._app.list_album(self.frame.device_id)
         self._album_listed_at = dt_util.utcnow()
+        self.sync.map.see_album(entries)
         return entries
 
     async def _make_room_if_full(self, delivery: Delivery, *, force: bool) -> Delivery:
@@ -71,37 +108,158 @@ class RoomMixin:
             ctx["evicted"] = True
             return delivery
         if self._has_room(entries, force=force):
-            return delivery
+            return await self._free_slot(delivery, entries)
+        return await self._evict_one(delivery, entries, force=force)
+
+    async def _evict_one(
+        self, delivery: Delivery, entries: list[AlbumEntry], *, force: bool
+    ) -> Delivery:
+        """Back the whole album up, then remove one picture from it."""
         t0 = dt_util.utcnow()
         delivery = await self._set(delivery, phase=DeliveryPhase.BACKING_UP)
-        for _ in range(2):
-            await self._back_up(entries)
-            self._checkpoint(delivery)
-            fresh = dt_util.utcnow() - (self._album_listed_at or dt_util.utcnow())
-            if fresh <= timedelta(seconds=ALBUM_FRESHNESS_SECONDS):
-                break
-            entries = await self._list_album()
-            if self._has_room(entries, force=force):
-                return delivery
-        else:
-            raise BackupError("the album listing stayed stale")
-        before = len(entries)
+        covered = await self._cover(delivery, entries, force=force)
+        if covered is None:
+            return delivery
         delivery = await self._set(
             delivery,
             phase=DeliveryPhase.EVICTING,
             timings=self._timing(delivery, "backup", t0),
-            ctx={"album_before": before},
+            ctx={"album_before": len(covered)},
         )
         t1 = dt_util.utcnow()
-        try:
-            await self._openapi.delete(self.frame.device_id, "oldest")
-        except ApiUnavailableError:
-            _LOGGER.debug("Delete reply lost for %s, relisting", delivery.id)
-        after = await self._list_album()
-        if len(after) >= before:
+        after = await self._evict(delivery, covered, force=force)
+        if len(after) >= len(covered):
             raise BackupError("the frame did not delete an image")
         self._ctx[delivery.id]["evicted"] = True
         return await self._set(delivery, timings=self._timing(delivery, "evict", t1))
+
+    async def _free_slot(self, delivery: Delivery, entries: list[AlbumEntry]) -> Delivery:
+        """Free a slot of a Gen 1 frame that is full although its album has room.
+
+        The upload works without it, the picture then only waits longer. So nothing that goes
+        wrong here stops it.
+        """
+        if self.frame.generation != 1 or self._ctx[delivery.id].get("evicted"):
+            return delivery
+        eviction = self._eviction()
+        if not self._targeted(eviction):
+            return delivery
+        try:
+            if not (await eviction.storage()).full:
+                return delivery
+            delivery = await self._set(delivery, phase=DeliveryPhase.BACKING_UP)
+            await self._back_up(entries)
+            self._checkpoint(delivery)
+            # The backup may have taken a while.
+            entries = await self._list_album()
+            delivery = await self._set(
+                delivery, phase=DeliveryPhase.EVICTING, ctx={"album_before": len(entries)}
+            )
+            if len(await eviction.make_room(entries)) < len(entries):
+                self._ctx[delivery.id]["evicted"] = True
+        except ApiError as err:
+            _LOGGER.debug("No slot freed on %s: %s", log_id(self.frame.device_id), err)
+        return delivery
+
+    async def _cover(
+        self, delivery: Delivery, entries: list[AlbumEntry], *, force: bool
+    ) -> list[AlbumEntry] | None:
+        """Back the album up and return a listing that is still fresh; None when it got room."""
+        for _ in range(2):
+            await self._back_up(entries)
+            self._checkpoint(delivery)
+            if self._listing_fresh():
+                return entries
+            entries = await self._list_album()
+            if self._has_room(entries, force=force):
+                return None
+        raise BackupError("the album listing stayed stale")
+
+    def _listing_fresh(self) -> bool:
+        age = dt_util.utcnow() - (self._album_listed_at or dt_util.utcnow())
+        return age <= timedelta(seconds=ALBUM_FRESHNESS_SECONDS)
+
+    def _eviction(self) -> Eviction:
+        assert self._app is not None
+        return Eviction(self._app, self.sync, self.frame)
+
+    def _targeted(self, eviction: Eviction) -> bool:
+        """Return True when asking the frame itself is worth it: reachable, and calls left."""
+        assert self._app is not None
+        return self._app.calls_to_spare and self.sync.online and not eviction.quiet
+
+    async def _evict(
+        self, delivery: Delivery, entries: list[AlbumEntry], *, force: bool
+    ) -> list[AlbumEntry]:
+        """Remove the oldest picture that is not on display and return the album after it.
+
+        When the frame does not take the targeted way, the public delete of the oldest picture
+        makes room in the album, so the upload can go ahead; the sweep frees the slot later.
+        """
+        eviction = self._eviction()
+        if self._targeted(eviction):
+            try:
+                return await eviction.make_room(entries, self._reported(entries))
+            except ApiError as err:
+                _LOGGER.debug("Targeted eviction on %s: %s", log_id(self.frame.device_id), err)
+            # The try may have taken a while, and the frame alone decides which picture is its
+            # oldest: list again and prove every copy.
+            try:
+                after = await self._list_album()
+            except ApiError:
+                if eviction.unsure:
+                    raise
+                after = entries  # judged by its age below
+            if len(after) < len(entries):
+                return after
+            covered = await self._cover(delivery, after, force=force)
+            if covered is None:
+                return await self._list_album()
+            entries = covered
+        return await self._public_delete(delivery, entries, eviction)
+
+    async def _public_delete(
+        self, delivery: Delivery, covered: list[AlbumEntry], eviction: Eviction
+    ) -> list[AlbumEntry]:
+        """Let the public API delete the oldest picture.
+
+        It chooses itself, so when the oldest may be on display, or the copy of any picture is
+        damaged, a chosen one is dropped from the cloud instead.
+        """
+        shown = await eviction.may_show(covered, self._reported(covered))
+        oldest = min(covered, key=lambda e: e.album_id)
+        if oldest.image_index in shown or not await self._all_intact(covered, eviction):
+            return await eviction.drop_from_cloud(covered, shown)
+        confirmed = True
+        try:
+            _index, remaining = await self._openapi.delete(self.frame.device_id, "oldest")
+            if remaining == len(covered) - 1:
+                return [e for e in covered if e is not oldest]
+        except ApiUnavailableError:
+            _LOGGER.debug("Delete reply lost for %s, relisting", delivery.id)
+            confirmed = False
+        try:
+            return await self._list_album()
+        except ApiError:
+            if not confirmed:
+                raise
+            return [e for e in covered if e is not oldest]
+
+    @staticmethod
+    async def _all_intact(covered: list[AlbumEntry], eviction: Eviction) -> bool:
+        try:
+            for entry in covered:
+                await eviction.verify(entry.album_id)
+        except RemovalError:
+            return False
+        return True
+
+    def _reported(self, entries: list[AlbumEntry]) -> int | None:
+        """Return the index of the picture the frame reports, when the album has it."""
+        if not (self._coordinator.data and (reported := self._coordinator.data.reported)):
+            return None
+        keys = {object_key(e.main_url): e.image_index for e in entries}
+        return keys.get(reported.object_key)
 
     @staticmethod
     def _has_room(entries: list[AlbumEntry], *, force: bool) -> bool:

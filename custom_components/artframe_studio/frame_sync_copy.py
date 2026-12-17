@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 from typing import TYPE_CHECKING
 
 from .const import FRAME_IMPORT_SOURCE
 from .frame_dedupe import frame_copy_twin, library_twin
+from .library_errors import LibraryError
 from .library_titles import title_frame_copy
 
 if TYPE_CHECKING:
@@ -15,6 +17,9 @@ if TYPE_CHECKING:
     from .delivery import DeliveryQueue
     from .library import Library
     from .models import FrameOrigin
+
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class FrameSyncError(Exception):
@@ -27,6 +32,17 @@ class DiskFullSyncError(FrameSyncError):
 
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+async def copy_intact(hass: HomeAssistant, library: Library, image_id: str) -> bool:
+    """Return True when the original on disk still has the checksum the library recorded."""
+    try:
+        data = await library.original_bytes(image_id)
+        recorded = library.image(image_id).sha256
+    except (LibraryError, OSError) as err:
+        _LOGGER.warning("The library copy %s cannot be read: %s", image_id, err)
+        return False
+    return await hass.async_add_executor_job(_sha256, data) == recorded
 
 
 async def land_picture(

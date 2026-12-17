@@ -194,7 +194,7 @@ async def test_non_admin_cannot_trash_or_edit_places(
         {"type": "artframe_studio/background/update", "background_id": "x", "name": "n"},
         {"type": "artframe_studio/background/delete", "background_id": "x"},
         {"type": "artframe_studio/frame/update", "device_id": "F1", "name": "n"},
-        {"type": "artframe_studio/frame/delete", "device_id": "F1"},
+        {"type": "artframe_studio/frame/delete", "device_id": "F1", "album_id": 1},
         {"type": "artframe_studio/rotation/enable", "rotation_id": "r", "enabled": True},
     ):
         reply = await call(client, payload)
@@ -1166,16 +1166,8 @@ async def test_own_background_update_and_delete(
 
 # A value for each kind of field, tried in this order until the command's schema accepts it.
 _SAMPLE_VALUES: tuple[Any, ...] = (
-    "missing-id",
-    ["missing-id"],
-    True,
-    1000,
-    0.5,
-    {},
-    [],
-    "all",
-    "frame",
-    "2026-12",
+    *("missing-id", ["missing-id"], True, 1000, 0.5, {}, []),
+    *("all", "frame", "2026-12"),
 )
 
 
@@ -1185,7 +1177,10 @@ def _sample_message(handler: Any) -> dict[str, Any]:
 
     schema = handler._ws_schema
     message: dict[str, Any] = {"id": 1, "type": handler._ws_command}
-    for key, validator in schema.schema.items():
+    fields = schema
+    if hasattr(schema, "validators"):  # "exactly one of" commands: any one of them will do
+        fields, message["album_id"] = schema.validators[0], 1000
+    for key, validator in fields.schema.items():
         if not isinstance(key, vol_mod.Required) or str(key) in ("type", "id"):
             continue
         for value in _SAMPLE_VALUES:

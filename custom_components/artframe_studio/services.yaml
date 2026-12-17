@@ -163,7 +163,6 @@ delete_from_frame:
       selector:
         text:
     which:
-      required: true
       selector:
         select:
           translation_key: which
@@ -171,6 +170,9 @@ delete_from_frame:
             - oldest
             - newest
             - random
+    image_id:
+      selector:
+        text:
 
 sleep:
   target: *frame_target

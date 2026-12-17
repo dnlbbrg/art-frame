@@ -25,6 +25,7 @@ import { refigureSleep } from "./mock-sleep";
 import { newPlace, reorderPlaces, withoutPlaceTargets } from "./mock-walls";
 import { delay, mockTidy } from "./mock-tidy";
 import { mockUpload } from "./mock-upload";
+import { mockFrameAlbums } from "./mock-frame-album";
 import { searchHit } from "../views/library/search-text";
 import { makeArt } from "./art";
 import { measuredWidth, wallScale } from "../views/wall/geometry";
@@ -73,6 +74,7 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
   let deliveries: DeliveryEntry[] = structuredClone(data.bootstrap.deliveries);
   let backgrounds: BackgroundEntry[] = structuredClone(data.bootstrap.backgrounds);
   let frameSync = structuredClone(data.bootstrap.frame_sync);
+  const frameAlbums = mockFrameAlbums({ frames: () => frames, images: () => images, fixture: options.fixture, scale });
   // Home Assistant's per-user frontend data; one mock is one user, in memory like everything else
   const userData = new Map<string, unknown>();
   // Only the battery fixture has readings; every other fixture is a frame without history.
@@ -325,33 +327,8 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
       frames = frames.map((f) => (f.info.device_id === device_id ? next : f));
       return { ...next, turn_resend: current.current_image_id && current.info.mounting % 180 !== info.mounting % 180 ? info.orientation : null }; // delivery_turn
     },
-    "artframe_studio/frame/album": ({ device_id }) => {
-      const frame = frames.find((f) => f.info.device_id === device_id);
-      const gen1 = frame?.info.generation === 1;
-      // a picture chosen in the SwitchBot app is not matched to the list: the frame has no position
-      const matched = !!frame?.current_title;
-      const entries = Array.from({ length: gen1 ? 10 : 6 }, (_, i) => {
-        const art = makeArt(i + 3);
-        return {
-          album_id: 1000 + i,
-          image_index: 100 + i,
-          angle: 0,
-          on_frame: matched && i === 0,
-          thumb_url: art.url,
-          main_url: art.full,
-          title: gen1 ? null : (images[i]?.title ?? null),
-          description: null,
-          created_by_api: i % 2 === 0,
-          proxied_thumb_url: art.url,
-          // each picture has its library copy; the third one's copy lies in the trash, the picture stays on the frame
-          image_id: images[i]?.id ?? null,
-          in_trash: i === 2 || !!images[i]?.trashed_at,
-        };
-      });
-      return { entries, capacity: 10 };
-    },
-
-    "artframe_studio/frame/delete": () => ({ deleted_index: 100, remaining: 9 }),
+    "artframe_studio/frame/album": frameAlbums.album,
+    "artframe_studio/frame/delete": frameAlbums.remove,
     "artframe_studio/frame_sync/retry": ({ device_id }) => {
       // A retry finds nothing new in the mock: the frames it covers report done right away.
       for (const [id, status] of Object.entries(frameSync)) {

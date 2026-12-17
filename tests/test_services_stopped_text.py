@@ -13,8 +13,8 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 import pytest
 
 from custom_components.artframe_studio import services
-from custom_components.artframe_studio.const import SOME_DONE_REFUSALS
-from custom_components.artframe_studio.frame_sync_copy import DiskFullSyncError, FrameSyncError
+from custom_components.artframe_studio.const import DOMAIN, SOME_DONE_REFUSALS
+from custom_components.artframe_studio.frame_delete import Removed
 from custom_components.artframe_studio.models import log_id
 from tests.services_support import (
     GEN1,
@@ -42,17 +42,14 @@ def _rendered(language: str, err: HomeAssistantError) -> str:
     return text.format(**(err.translation_placeholders or {}))
 
 
-async def _delete_two(hass: HomeAssistant, entry, error: Exception) -> tuple[Any, str, str]:
+async def _delete_two(hass: HomeAssistant, entry, reason: str) -> tuple[Any, str, str]:
     runtime = entry.runtime_data
     runtime.app = AsyncMock()
-    runtime.app.list_album.return_value = []
     done, stopped = _in_call_order(hass)
+    refusal = ServiceValidationError(translation_domain=DOMAIN, translation_key=reason)
+    delete = AsyncMock(side_effect=[Removed(1, [], "done"), refusal])
     with (
-        patch.object(runtime.openapi, "delete", AsyncMock(return_value=(1, 4))),
-        patch.object(runtime.syncs[done], "import_entries", AsyncMock(), create=True),
-        patch.object(
-            runtime.syncs[stopped], "import_entries", AsyncMock(side_effect=error), create=True
-        ),
+        patch.object(services, "async_delete_chosen", delete),
         pytest.raises(ServiceValidationError) as err,
     ):
         await _call(
@@ -64,16 +61,16 @@ async def _delete_two(hass: HomeAssistant, entry, error: Exception) -> tuple[Any
 
 
 @pytest.mark.parametrize(
-    ("backup_error", "german", "english"),
+    ("reason", "german", "english"),
     [
         (
-            FrameSyncError("copy"),
+            "backup_failed",
             "Abgeschlossen: {done}. Nicht abgeschlossen: {failed}. Nicht alle Bilder konnten vorher"
             " gesichert werden.",
             "Finished: {done}. Not finished: {failed}. Not all images could be saved first.",
         ),
         (
-            DiskFullSyncError("full"),
+            "disk_full",
             "Abgeschlossen: {done}. Nicht abgeschlossen: {failed}. Auf dem Server ist zu wenig"
             " Platz frei.",
             "Finished: {done}. Not finished: {failed}. The server has too little free space.",
@@ -81,9 +78,9 @@ async def _delete_two(hass: HomeAssistant, entry, error: Exception) -> tuple[Any
     ],
 )
 async def test_a_refused_backup_after_a_deleted_frame_reads_correctly(
-    hass: HomeAssistant, entry, backup_error: Exception, german: str, english: str
+    hass: HomeAssistant, entry, reason: str, german: str, english: str
 ) -> None:
-    err, done, stopped = await _delete_two(hass, entry, backup_error)
+    err, done, stopped = await _delete_two(hass, entry, reason)
     names = {"done": done, "failed": stopped}
     assert _rendered("de", err) == german.format(**names)
     assert _rendered("en", err) == english.format(**names)

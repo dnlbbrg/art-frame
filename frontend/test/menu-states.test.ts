@@ -103,4 +103,26 @@ describe("af-menu states", () => {
     ]);
     expect([...plain.shadowRoot!.querySelectorAll(".item")].map((i) => i.firstElementChild?.localName)).toEqual(["span", "span"]);
   });
+
+  it("keeps the reason of a disabled item readable: only its icon and label dim, the hint keeps the second grey", async () => {
+    const menu = await open([
+      { id: "go", label: "Löschen", icon: "trash", disabled: true, hint: "Wird gerade angezeigt." },
+      { id: "plain", label: "Öffnen", icon: "library" },
+    ]);
+    const [hinted, plain] = [...menu.shadowRoot!.querySelectorAll<HTMLElement>("button.item")];
+    expect(hinted!.querySelector(".name")?.textContent).toBe("Löschen");
+    expect(hinted!.querySelector(".hint")?.textContent).toBe("Wird gerade angezeigt.");
+    expect(hinted!.classList.contains("hinted")).toBe(true);
+    expect(hinted!.hasAttribute("disabled")).toBe(true);
+    expect(plain!.querySelector(".hint")).toBeNull();
+    const r = rules(AfMenu.styles);
+    expect(r.find((x) => x.sel === ".item.hinted[disabled]")!.body).toBe("opacity: 1;");
+    expect(r.find((x) => x.sel === ".item.hinted[disabled] af-icon, .item.hinted[disabled] .name")!.body).toBe("opacity: var(--af-disabled-opacity);");
+    expect(r.find((x) => x.sel === ".hint")!.body).toContain("color: var(--af-text-2)");
+  });
+
+  it("says it is open on its host, so a trigger that hides at rest stays visible while the menu is up", async () => {
+    const menu = await open();
+    expect(menu.hasAttribute("open")).toBe(true);
+  });
 });

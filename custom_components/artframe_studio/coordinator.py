@@ -44,6 +44,8 @@ _LOGGER = logging.getLogger(__name__)
 DOWNLOAD_TIMEOUT = aiohttp.ClientTimeout(total=30)
 # The frame's own album (app API, not counted against the budget) is re-read this often.
 ALBUM_REFRESH_SECONDS = 15 * 60
+# On a day with many pictures sent the app calls go to the deliveries first.
+ALBUM_REFRESH_BUSY_SECONDS = 60 * 60
 
 
 async def fetch_bytes(hass: HomeAssistant, url: str) -> bytes:
@@ -253,7 +255,9 @@ class FrameCoordinator(DataUpdateCoordinator[FrameStatus]):
         """Read the frame's own album now and then; a failure keeps the last value."""
         if self._app is None or not self.frame.offers(Capability.ALBUM_LIST):
             return
-        if self.album is not None and time.monotonic() - self._album_at < ALBUM_REFRESH_SECONDS:
+        busy = self._limiter.app_calls_ahead()
+        every = ALBUM_REFRESH_BUSY_SECONDS if busy else ALBUM_REFRESH_SECONDS
+        if self.album is not None and time.monotonic() - self._album_at < every:
             return
         try:
             self.set_album(await self._app.list_album(self.frame.device_id))

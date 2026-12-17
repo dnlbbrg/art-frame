@@ -179,6 +179,7 @@ class JudgeMixin:
         try:
             async with asyncio.timeout(CONFIRM_STEP_TIMEOUT_SECONDS):
                 entries = await self._list_album()
+                self._coordinator.set_album(entries)  # it need not list the album again soon
                 newest = next((e for e in entries if e.created_by_api), None)
                 if newest is None:
                     return False

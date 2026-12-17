@@ -19,7 +19,6 @@ _EXIF_IFD = 0x8769
 _GPS_IFD = 0x8825
 _DATE_TIME_ORIGINAL = 0x9003
 _DATE_TIME_DIGITIZED = 0x9004
-_DATE_TIME = 0x0132  # IFD0: the last edit, trusted least
 _SUBSEC_ORIGINAL = 0x9291
 _FIRST_YEAR = 1990
 _LAST_YEAR = 2100
@@ -66,11 +65,8 @@ def _gps(gps: Any) -> tuple[float, float] | None:
 def _facts(image: Image.Image) -> PhotoFacts:
     exif = image.getexif()
     detail = exif.get_ifd(_EXIF_IFD)
-    stamps = (
-        detail.get(_DATE_TIME_ORIGINAL),
-        detail.get(_DATE_TIME_DIGITIZED),
-        exif.get(_DATE_TIME),
-    )
+    # Not IFD0's DateTime: that is the last edit, which named old photos after their export day.
+    stamps = (detail.get(_DATE_TIME_ORIGINAL), detail.get(_DATE_TIME_DIGITIZED))
     taken = next((d for stamp in stamps if (d := _date(stamp)) is not None), None)
     digits = "".join(c for c in str(detail.get(_SUBSEC_ORIGINAL, "")) if c.isdigit())
     return PhotoFacts(taken, digits or None, _gps(exif.get_ifd(_GPS_IFD)))

@@ -3,7 +3,7 @@ import { property, state } from "lit/decorators.js";
 import { customElement } from "../../define";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
-import { FINAL_PHASES, type AlbumEntry, type BatteryReply, type DeliveryEntry, type FrameColor, type FrameEntry, type SizeClass } from "../../api/contract";
+import { FINAL_PHASES, type BatteryReply, type DeliveryEntry, type FrameColor, type FrameEntry, type SizeClass } from "../../api/contract";
 import { ActivityController } from "../../data/activity";
 import { arrivalFor, orientationFor } from "../../data/delivery";
 import { SizeController } from "../../data/layout";
@@ -40,6 +40,9 @@ import { frameControlStyles } from "./frame-control-styles";
 import { frameDetailHeaderStyles } from "./frame-detail-header-styles";
 import { frameDetailLowStyles } from "./frame-detail-low-styles";
 import { frameDetailSectionStyles } from "./frame-detail-sections";
+import { doomedStyles, renderDoomed } from "./frame-doomed";
+import { oldestEntry } from "./logic";
+import { deleteEach, toastRun } from "../../data/frame-delete";
 import "./frame-album";
 import type { AlbumLoad } from "./frame-album";
 import "./frame-picker";
@@ -282,6 +285,7 @@ export class AfFrameDetail extends AfElement {
     `,
     frameDetailHeaderStyles,
     frameDetailSectionStyles,
+    doomedStyles,
     frameControlStyles,
     frameDetailLowStyles,
   ];
@@ -699,16 +703,17 @@ export class AfFrameDetail extends AfElement {
     const device = this.deviceId;
     try {
       const res = await store.actions.frameAlbum(device, fresh);
-      if (device === this.deviceId) this.album = { status: "ready", entries: res.entries, capacity: res.capacity };
+      if (device === this.deviceId) this.album = { status: "ready", entries: res.entries, capacity: res.capacity, unknown: res.unknown_stored ?? 0 };
     } catch (err) {
       if (device === this.deviceId && fresh) this.album = { status: "error", code: err instanceof ApiError ? err.code : "unknown" };
     }
   }
 
-  private retryAlbum(): void {
+  /** `quiet`: read the album again behind the strip that is shown (after a delete), no skeleton in between. */
+  private retryAlbum(quiet = false): void {
     const entry = this.store.value.frame(this.deviceId);
     if (!entry) return;
-    this.album = { status: "loading" };
+    if (!quiet) this.album = { status: "loading" };
     void this.loadAlbum(entry);
   }
 
@@ -769,25 +774,17 @@ export class AfFrameDetail extends AfElement {
     }
   }
 
-  /** The image the backend removes first: the lowest index in the frame's album (see ext.ts). */
-  private oldestOnFrame(): (AlbumEntry & { proxied_thumb_url: string }) | undefined {
-    if (this.album.status !== "ready") return undefined;
-    return this.album.entries.reduce<(AlbumEntry & { proxied_thumb_url: string }) | undefined>((a, e) => (!a || e.image_index < a.image_index ? e : a), undefined);
-  }
-
   private async confirmDelete(): Promise<void> {
     const store = this.store.value;
+    const oldest = this.album.status === "ready" ? oldestEntry(this.album.entries) : undefined;
     this.deleting = true;
-    try {
-      await store.actions.deleteOnFrame(this.deviceId, "oldest");
-      this.deleteOpen = false;
-      store.toast(t("frames.delete.done"), { tone: "green" });
-      this.retryAlbum();
-    } catch (err) {
-      store.toast(t("frames.delete.failed", { reason: errorMessage(err) }), { tone: "red" });
-    } finally {
-      this.deleting = false;
-    }
+    // the album is not loaded: the backend names the same picture by `which`
+    const run = await deleteEach(store, [{ device_id: this.deviceId, target: oldest ? { album_id: oldest.album_id } : { which: "oldest" } }]);
+    this.deleting = false;
+    // a failure keeps the question open with its reason
+    if (!run.error) this.deleteOpen = false;
+    toastRun(store, run);
+    this.retryAlbum(true);
   }
 
   /* ------------------------------------------------------------ pieces */
@@ -1170,8 +1167,10 @@ export class AfFrameDetail extends AfElement {
               ?admin=${isAdmin}
               settings-href=${this.basePath}/settings
               base-path=${this.basePath}
+              device-id=${info.device_id}
               from=${this.here}
               @af-retry=${() => this.retryAlbum()}
+              @af-album-changed=${() => this.retryAlbum(true)}
             ></af-frame-album>
             ${albumSlots}
           </section>`
@@ -1304,7 +1303,7 @@ export class AfFrameDetail extends AfElement {
     const gallery = this.album.status === "ready" ? this.album.entries.find((e) => e.on_frame)?.title : null;
     const picture = entry.current_title ?? (offers(info, "gallery_titles") ? gallery : null) ?? null;
     const gate = deleteGate(info, isAdmin, store.state.appAuthFailed);
-    const oldest = this.deleteOpen ? this.oldestOnFrame() : undefined;
+    const oldest = this.deleteOpen && this.album.status === "ready" ? oldestEntry(this.album.entries) : undefined;
 
     const items: MenuItem[] = [];
     if (offers(info, "upload")) items.push({ id: "temporary", label: t("frames.menu.temporary"), icon: "timer" });
@@ -1373,17 +1372,7 @@ export class AfFrameDetail extends AfElement {
         @af-confirm=${() => void this.confirmDelete()}
       >
         <af-help text topic="help.frame.deleteOldest"></af-help>
-        ${
-          oldest
-            ? html`<div class="doomed">
-                <af-image src=${oldest.proxied_thumb_url} alt="" eager></af-image>
-                <div class="doomed-text">
-                  <div class="doomed-title">${oldest.title ?? t("common.untitled")}</div>
-                  <div class="doomed-saved"><af-icon name="check" size="16"></af-icon>${t("frames.delete.saved")}</div>
-                </div>
-              </div>`
-            : nothing
-        }
+        ${oldest ? renderDoomed(oldest.proxied_thumb_url, oldest.title, true) : nothing}
       </af-confirm> `;
   }
 }

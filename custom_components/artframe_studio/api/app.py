@@ -1,8 +1,9 @@
-"""Read-only client for the parts of SwitchBot's private app API the album uses.
+"""Client for the parts of SwitchBot's private app API the album uses.
 
 This is the undocumented API the phone app uses, not the public OpenAPI. It can
-change without notice, so everything here is read only and optional: the
-integration works without it, only the album view needs it.
+change without notice, so everything here is optional: the integration works
+without it, only the album view and removing a chosen picture need it. This module
+only reads; the calls that remove one picture are in ``app_frame``.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
 from ..models import AlbumEntry
+from .app_frame import FRAME_PATHS, AppFrameMixin
 from .errors import (
     ApiAuthError,
     ApiBudgetError,
@@ -73,7 +75,7 @@ def _describe(err: BaseException) -> str:
     return str(err) or type(err).__name__
 
 
-class AppClient:
+class AppClient(AppFrameMixin):
     """Logged-in session for the app API, kept alive with a refresh token."""
 
     # PLR0917: built in one place (setup) from the stored login; the arguments are its fields.
@@ -111,14 +113,16 @@ class AppClient:
         form: dict[str, Any] | None = None,
         auth: bool = True,
         token: str | None = None,
+        extra: dict[str, str] | None = None,
     ) -> tuple[int, Any]:
         """One budgeted HTTP POST. Returns (status, parsed JSON).
 
         ``token`` is the access token the caller judged; without it the current one is sent.
+        ``extra`` are headers besides the token.
         """
         await self._limiter.acquire("app")
         token = token or self._tokens.get(ACCESS_TOKEN)
-        headers = {"authorization": token} if auth and token else {}
+        headers = {**(extra or {}), **({"authorization": token} if auth and token else {})}
         try:
             async with self._session.post(
                 method_url,
@@ -135,7 +139,8 @@ class AppClient:
                     # The token endpoint's answer to a revoked refresh token (RFC 6749, 5.2).
                     return status, None
                 if status >= 500 or status == 429:
-                    self._limiter.note_app_refusal(status)
+                    if status == 429 or not method_url.endswith(FRAME_PATHS):
+                        self._limiter.note_app_refusal(status)
                     raise ApiUnavailableError(f"HTTP {status}")
                 if status >= 400:
                     raise ApiError(f"HTTP {status}")
@@ -165,26 +170,30 @@ class AppClient:
             raise ApiError(f"{path}: {body.get('message')} (code {code})")
         return body["body"] if "body" in body else body.get("data")
 
-    async def _post(self, host: str, path: str, data: dict[str, Any]) -> Any:
+    async def _post(
+        self, host: str, path: str, data: dict[str, Any], headers: dict[str, str] | None = None
+    ) -> Any:
         """Call with the access token, refreshing once on 401, then ApiAuthError."""
         try:
-            return await self._call(host, path, data)
+            return await self._call(host, path, data, headers)
         except ApiAuthError:
             if self._on_auth_failed is not None:
                 self._on_auth_failed()
             raise
 
-    async def _call(self, host: str, path: str, data: dict[str, Any]) -> Any:
+    async def _call(
+        self, host: str, path: str, data: dict[str, Any], headers: dict[str, str] | None
+    ) -> Any:
         token = self._tokens.get(ACCESS_TOKEN)
         if not token or time.time() > self._tokens.get(EXPIRES_AT, 0) - REFRESH_MARGIN:
             await self._refresh(token)
         url = f"https://{host}.{API}/{path}"
         # The token this call sends: a refresh another call finished meanwhile is not stale.
         sent = self._tokens.get(ACCESS_TOKEN)
-        status, body = await self._request(url, json=data, token=sent)
+        status, body = await self._request(url, json=data, token=sent, extra=headers)
         if status in (401, 403):
             await self._refresh(sent)
-            status, body = await self._request(url, json=data)
+            status, body = await self._request(url, json=data, extra=headers)
             if status in (401, 403):
                 raise ApiAuthError(f"{path}: HTTP {status}")
         return self._payload(path, body)
@@ -289,18 +298,19 @@ class AppClient:
                 }
         return meta
 
-    async def list_album(self, device_id: str) -> list[AlbumEntry]:
-        """Return the frame's own album, newest first."""
+    async def _frame_ids(self, device_id: str) -> dict[str, str]:
+        """Return how the app API names a frame: its device and its group."""
         mac = device_id.replace(":", "").upper()
         if mac not in self._groups:
             await self._devices()
         if mac not in self._groups:
             raise ApiError("This frame is not in the SwitchBot account")
-        data = await self._post(
-            f"wonderlabs.{self.region}",
-            IMAGES_LIST_PATH,
-            {"deviceID": mac, "groupID": self._groups[mac]},
-        )
+        return {"deviceID": mac, "groupID": self._groups[mac]}
+
+    async def list_album(self, device_id: str) -> list[AlbumEntry]:
+        """Return the frame's own album, newest first."""
+        ids = await self._frame_ids(device_id)
+        data = await self._post(f"wonderlabs.{self.region}", IMAGES_LIST_PATH, ids)
         with _reading(IMAGES_LIST_PATH):
             images = sorted(
                 (data or {}).get("images") or [], key=lambda i: i.get("id", 0), reverse=True

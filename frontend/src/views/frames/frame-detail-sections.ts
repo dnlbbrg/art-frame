@@ -129,36 +129,6 @@ export const frameDetailSectionStyles = css`
   dd.id {
     font: var(--af-type-code);
   }
-  .doomed {
-    display: flex;
-    align-items: center;
-    gap: var(--af-space-3);
-    margin-top: var(--af-space-4);
-    padding: var(--af-space-3);
-    background: var(--af-surface-sunken);
-    border-radius: var(--af-radius-sm);
-  }
-  .doomed af-image {
-    flex: none;
-    width: var(--af-thumb-short);
-    height: var(--af-thumb-long);
-    border-radius: var(--af-radius-xs);
-  }
-  .doomed-text {
-    min-width: 0;
-  }
-  .doomed-title {
-    font: var(--af-type-picture);
-    overflow-wrap: anywhere;
-  }
-  .doomed-saved {
-    display: flex;
-    align-items: center;
-    gap: var(--af-space-1);
-    margin-top: var(--af-space-1);
-    color: var(--af-success-text);
-    font: var(--af-type-meta);
-  }
   @media (prefers-reduced-motion: reduce) {
     .back af-icon {
       transition: none;

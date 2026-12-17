@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from .api.errors import ApiBudgetError
 from .const import FRAME_SYNC_RETRY_SECONDS
@@ -31,7 +31,7 @@ class StatusMixin:
     _coordinator: FrameCoordinator
     _library: Library
     _map: SyncMap
-    _app: object | None
+    _app: Any | None
     _signed_out: bool
     device_id: str
     _failed: int

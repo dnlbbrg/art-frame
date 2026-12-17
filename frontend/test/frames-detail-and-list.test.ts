@@ -418,8 +418,8 @@ describe("album strip: no cut captions, the title in the tooltip", () => {
         expect(root.querySelector(".caption")).toBeNull();
         const tips = [...root.querySelectorAll("af-tooltip")].map((t) => t.getAttribute("text"));
         expect(tips).toEqual(lang === "de" ? ["Morgenlicht über dem Fjord", "Bild 2, wird angezeigt"] : ["Morgenlicht über dem Fjord", "Image 2, showing now"]);
-        // the list owns its items directly: the tooltip is the item, the cell inside carries the name
-        expect([...root.querySelectorAll(".strip > af-tooltip[role=listitem] > .cell")].map((c) => c.getAttribute("aria-label"))).toEqual(tips);
+        // the list owns its items directly: the item holds the tooltip, the cell inside it carries the name
+        expect([...root.querySelectorAll(".strip > [role=listitem] > af-tooltip > .cell")].map((c) => c.getAttribute("aria-label"))).toEqual(tips);
       });
     }
   }
@@ -457,7 +457,7 @@ describe("album strip: a picture opens its library copy, a trashed copy is said"
     expect(root.querySelectorAll(".cell .mark").length).toBe(1);
     const note = root.querySelector("af-notice.trash-note")!;
     expect(note.getAttribute("text")).toBe("Ein Bild liegt im Papierkorb, ist aber noch auf dem Rahmen.");
-    expect(note.getAttribute("detail")).toContain("SwitchBot-App");
+    expect(note.getAttribute("detail")).toBeNull();
   });
 
   it("says nothing when no copy is in the trash", async () => {

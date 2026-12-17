@@ -42,6 +42,7 @@ import "./lib-rail";
 import "./lib-viewer";
 import { isProtectedCopy, trashable, type TileChip } from "./copies";
 import { confirmCopyOf, type Confirm } from "./confirm-copy";
+import { alsoOnFrames, deleteBehind, frameJobs } from "./trash-copy-frames";
 import { guideAction } from "./guide-help";
 import { downloadAlbum, downloadImage } from "./downloads";
 import { keepEntries } from "./selection-entries";
@@ -917,17 +918,8 @@ export class AfViewLibrary extends AfElement {
       // only what the backend moved leaves the selection and the viewer; a refused picture stays and is named
       this.selected = new Set([...this.selected].filter((id) => !trashed.includes(id)));
       if (trashed.length) this.leaveViewer("leave");
-      reportTrashed(store, asked, trashed, skipped, (ids) => void this.undoTrash(ids));
-    } catch (err) {
-      store.toast(t("lib.trash.failed", { reason: errorMessage(err) }), { tone: "red" });
-    }
-  }
-
-  /** "Rückgängig" in the toast: the user may be on any page by now, so it moves nobody and needs no page of the library. */
-  private async undoTrash(ids: string[]): Promise<void> {
-    const store = this.store.value;
-    try {
-      await store.actions.restoreImages(ids);
+      // "Rückgängig" in the toast: the user may be on any page by now, so it moves nobody and needs no page of the library
+      reportTrashed(store, asked, trashed, skipped, (ids) => void store.actions.restoreImages(ids).catch((err) => store.toast(t("lib.trash.failed", { reason: errorMessage(err) }), { tone: "red" })));
     } catch (err) {
       store.toast(t("lib.trash.failed", { reason: errorMessage(err) }), { tone: "red" });
     }
@@ -953,7 +945,9 @@ export class AfViewLibrary extends AfElement {
     try {
       if (c.kind === "trashCopy") {
         this.confirm = null;
+        const jobs = c.alsoFrames ? frameJobs(store, this.imagesOf(c.ids)) : [];
         await this.trash(c.ids, true);
+        void deleteBehind(store, jobs);
         return;
       }
       if (c.kind === "purge") {
@@ -1743,7 +1737,8 @@ export class AfViewLibrary extends AfElement {
     const send = this.sendFor;
     const confirm = this.confirm;
     const pick = this.pickAlbum;
-    const confirmCopy = confirmCopyOf(this.store.value, confirm, (ids) => this.imagesOf(ids));
+    const imagesOf = (ids: readonly string[]): ImageEntry[] => this.imagesOf(ids);
+    const confirmCopy = confirmCopyOf(this.store.value, confirm, imagesOf);
     return html` <lib-send
         ?open=${!!send}
         .images=${send ? this.imagesOf(send.ids) : []}
@@ -1794,7 +1789,8 @@ export class AfViewLibrary extends AfElement {
         ?busy=${this.busy}
         @af-cancel=${() => (this.confirm = null)}
         @af-confirm=${() => void this.runConfirm()}
-      ></af-confirm>
+        >${alsoOnFrames(store, confirm, imagesOf, (next) => (this.confirm = next))}</af-confirm
+      >
       <af-sheet ?open=${this.addOpen} heading=${this.scope.album ? t("lib.addTo.sheet", { name: this.scopeName() }) : t("lib.add.title")} @af-close=${() => (this.addOpen = false)}>
         <af-list-item @af-activate=${() => this.fileInput?.click()}><af-icon slot="leading" name="upload"></af-icon>${t("lib.add.photos")}</af-list-item>
         <af-list-item @af-activate=${() => this.cameraInput?.click()}><af-icon slot="leading" name="camera"></af-icon>${t("lib.add.camera")}</af-list-item>

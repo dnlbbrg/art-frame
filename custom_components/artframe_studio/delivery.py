@@ -436,22 +436,10 @@ class DeliveryQueue(CancelMixin, ExpiryMixin, RoomMixin, ConfirmMixin, RestoreMi
             await self._finish(delivery, DeliveryPhase.SHOWN)
             return
         self._checkpoint(delivery)
-        if self._can_evict():
-            delivery = await self._make_room_if_full(delivery, force=False)
-        self._checkpoint(delivery)
-        delivery, variant = await self._remake_for_turn(delivery, image, variant)
-        self._checkpoint(delivery)
-        try:
-            delivery = await self._upload(delivery, variant)
-        except FrameFullError:
-            if not self._can_evict() or self._ctx[delivery.id].get("evicted"):
-                raise
-            # 402 although the last listing looked free: the listing was stale, make room.
-            delivery = await self._make_room_if_full(delivery, force=True)
+        # A chosen delete and the sweep wait meanwhile, and this waits for them.
+        async with self.sync.frame_lock:
             self._checkpoint(delivery)
-            delivery, variant = await self._remake_for_turn(delivery, image, variant)
-            self._checkpoint(delivery)
-            delivery = await self._upload(delivery, variant)
+            delivery, variant = await self._make_room_and_upload(delivery, image, variant)
         await self._confirm_and_finish(delivery, variant)
 
     def _can_evict(self) -> bool:

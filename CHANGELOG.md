@@ -2,6 +2,29 @@
 
 All notable changes to Art Frame Studio. The format follows Keep a Changelog; versions follow SemVer.
 
+## [Unreleased]
+
+## [0.3.0] · 2026-12-17
+
+### Added
+
+- Frames: every picture on a frame has a menu with "Delete from frame". Its copy in the library is checked first and stays there.
+- Frames: pictures whose copy is in the trash can be deleted from the frame in one go, one after the other.
+- Frames: a picture on a sleeping frame is dimmed and goes at the frame's next wake. The panel says so and never claims it is gone.
+- Frames: a notice counts pictures that take a place on the frame but are in no album. They are never deleted.
+- Action `delete_from_frame`: deletes one chosen picture by its `image_id`, or the oldest, newest or a random one.
+- Library: trashing the copy of a frame picture can delete the picture from the frame in the same step.
+
+### Changed
+
+- Frames: "Delete the oldest image" now means the picture added first, and the dialog shows exactly that one.
+- Frames: a full frame gives up its oldest picture that is not on display. The picture on display always stays.
+
+### Fixed
+
+- Frames: a first generation frame drops pictures its album has lost, once their copy is verified, so new ones no longer wait.
+- Library: a photo without a capture date keeps its file name instead of the day it was exported.
+
 ## [0.2.1] · 2026-12-17
 
 ### Fixed

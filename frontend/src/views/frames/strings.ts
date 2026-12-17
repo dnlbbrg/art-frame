@@ -5,6 +5,7 @@
  */
 import { dictionaries, term } from "../../i18n";
 import { ACTIVITY_DE, ACTIVITY_EN } from "./activity-strings";
+import { ALBUM_DE, ALBUM_EN } from "./album-strings";
 
 export const DE: Record<string, string> = {
   "frames.head.waiting": "Neue Bilder erscheinen, sobald sich der Rahmen meldet.",
@@ -130,9 +131,6 @@ export const DE: Record<string, string> = {
   "frames.album.showing": "wird angezeigt",
   "frames.album.inTrash": "Kopie im Papierkorb",
   "frames.album.open": "In der Bibliothek öffnen",
-  "frames.album.trashed.single": "Ein Bild liegt im Papierkorb, ist aber noch auf dem Rahmen.",
-  "frames.album.trashed.several": "{n} Bilder liegen im Papierkorb, sind aber noch auf dem Rahmen.",
-  "frames.album.trashed.text": "Der Papierkorb entfernt nur die Kopie in der Bibliothek. Einzelne Bilder löschst du vom Rahmen in der SwitchBot-App. Hier im Menü des Rahmens geht nur das älteste.",
   "frames.album.unavailable": "Album gerade nicht abrufbar",
   "frames.album.gen1": "Auf diesem Modell laufen neue Bilder nicht in der eigenen Diashow des Rahmens mit. Deine Diashows betrifft das nicht.",
   "frames.data.title": "Gerätedaten",
@@ -148,7 +146,7 @@ export const DE: Record<string, string> = {
   "frames.data.copied": "Geräte-ID kopiert",
   "frames.data.openHa": "In Home Assistant öffnen",
   "frames.delete.title": "Ältestes Bild auf {frame} löschen?",
-  "frames.delete.text": "Vorher sichern wir alle Bilder des Rahmens in der Bibliothek. Danach wird das älteste Bild vom Rahmen entfernt. In der Bibliothek bleibt es erhalten.",
+  "frames.delete.text": "Vorher prüfen wir die Kopie in der Bibliothek. Danach wird das älteste Bild vom Rahmen entfernt. In der Bibliothek bleibt es erhalten.",
   "frames.delete.confirm": "Vom Rahmen löschen",
   "frames.delete.saved": "Gesichert in der Bibliothek",
   "frames.delete.done": "Vom Rahmen gelöscht. Das Bild bleibt in der Bibliothek.",
@@ -205,6 +203,7 @@ export const DE: Record<string, string> = {
   "frames.settings.saved": term("de", "term.saved"),
   "frames.settings.failed": "Nicht gespeichert: {reason}",
   ...ACTIVITY_DE,
+  ...ALBUM_DE,
 
   "frames.bat.hEstimate": "Reicht etwa bis {when}, {span}.",
   "frames.bat.hShort": "Reicht noch {span}, etwa bis {day}.",
@@ -473,9 +472,6 @@ export const EN: Record<string, string> = {
   "frames.album.showing": "showing now",
   "frames.album.inTrash": "copy in the trash",
   "frames.album.open": "Open in the library",
-  "frames.album.trashed.single": "One picture is in the trash but still on the frame.",
-  "frames.album.trashed.several": "{n} pictures are in the trash but still on the frame.",
-  "frames.album.trashed.text": "The trash only removes the copy in the library. Delete single pictures from the frame in the SwitchBot app. The frame's menu here can only delete the oldest.",
   "frames.album.unavailable": "Album not available right now",
   "frames.album.gen1": "On this model new images do not join the frame's own slideshow. Your slideshows are not affected.",
   "frames.data.title": "Device data",
@@ -491,7 +487,7 @@ export const EN: Record<string, string> = {
   "frames.data.copied": "Device ID copied",
   "frames.data.openHa": "Open in Home Assistant",
   "frames.delete.title": "Delete the oldest image on {frame}?",
-  "frames.delete.text": "First we save every image on the frame to the library. Then the oldest image is removed from the frame. It stays in the library.",
+  "frames.delete.text": "First we check the copy in the library. Then the oldest image is removed from the frame. It stays in the library.",
   "frames.delete.confirm": "Delete from frame",
   "frames.delete.saved": "Saved in the library",
   "frames.delete.done": "Deleted from the frame. The image stays in the library.",
@@ -548,6 +544,7 @@ export const EN: Record<string, string> = {
   "frames.settings.saved": term("en", "term.saved"),
   "frames.settings.failed": "Not saved: {reason}",
   ...ACTIVITY_EN,
+  ...ALBUM_EN,
   "frames.bat.hEstimate": "Lasts until about {when}, {span}.",
   "frames.bat.hShort": "Lasts {span} more, until about {day}.",
   "frames.bat.hLower": "Lasts at least until {when}.",

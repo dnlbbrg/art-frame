@@ -1,7 +1,7 @@
 """The persisted map of one frame's sync: which library copy stands for which album entry.
 
-Holds nothing but the map and its storage. Downloading, scheduling and telling the panel are
-``FrameSync``'s.
+Holds nothing but the map, what the frame's memory means for it (``StoredMixin``) and its storage.
+Downloading, scheduling and telling the panel are ``FrameSync``'s.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.util import dt as dt_util
 
 from .coordinator import ALBUM_REFRESH_SECONDS
+from .frame_stored import MISSING_LISTINGS, StoredMixin
 from .library_errors import LibraryError
 from .models import AlbumEntry
 from .storage import VersionedStore
@@ -24,11 +25,8 @@ if TYPE_CHECKING:
 
     from .library import Library
 
-# An album entry counts as gone from the frame after this many listings without it.
-MISSING_LISTINGS = 2
 
-
-class SyncMap:
+class SyncMap(StoredMixin):
     """Album entry id and reported picture to library image id, kept in one store per frame."""
 
     def __init__(self, hass: HomeAssistant, library: Library, device_id: str) -> None:
@@ -39,8 +37,10 @@ class SyncMap:
         self._store: Store[dict[str, Any]] = VersionedStore(
             hass, f"frame_sync_{slug}", atomic_writes=True
         )
-        # album entry id -> {"image_id", "object_key", "missing", "missing_at"}
+        # album entry id -> {"image_id", "object_key", "missing", "missing_at", "image_index",
+        # "on_frame"} (older records have no index until the next listing)
         self.entries: dict[int, dict[str, Any]] = {}
+        self._init_stored()
         # object key of a reported picture -> library image id
         self.current: dict[str, str] = {}
         self.synced_at: datetime | None = None
@@ -55,6 +55,7 @@ class SyncMap:
         synced = data.get("synced_at")
         self.synced_at = datetime.fromisoformat(synced) if synced else None
         self.mounting_repaired = bool(data.get("mounting_repaired"))
+        self._load_stored(data)
 
     async def save(self) -> None:
         """Write the map."""
@@ -64,6 +65,7 @@ class SyncMap:
                 "current": self.current,
                 "synced_at": self.synced_at.isoformat() if self.synced_at else None,
                 "mounting_repaired": self.mounting_repaired,
+                **self._stored_data(),
             }
         )
 
@@ -106,6 +108,15 @@ class SyncMap:
         image_id = (self.entries.get(album_id) or {}).get("image_id")
         return self.exists(image_id, protected=protected)
 
+    def protected_copy(self, album_id: int) -> str | None:
+        """Return the protected library image that backs an album entry up, if there is one."""
+        if not self.has_entry(album_id, protected=True):
+            return None
+        image_id: str = self.entries[album_id]["image_id"]
+        if self._library.image(image_id).protected:
+            return image_id
+        return self._library.backup_of(image_id)
+
     def library_copy(self, album_id: int) -> tuple[str, bool] | None:
         """Return the library copy of an album entry and whether it lies in the trash.
 
@@ -143,18 +154,32 @@ class SyncMap:
         self.current = {k: new if v == old else v for k, v in self.current.items()}
         await self.save()
 
-    async def record(self, album_id: int, image_id: str, key: str) -> None:
+    async def record(
+        self,
+        album_id: int,
+        image_id: str,
+        key: str,
+        image_index: int | None = None,
+        *,
+        on_frame: bool = False,
+    ) -> None:
         """Remember the entry and save at once, so a restart only fetches what is missing."""
         self.entries[album_id] = {
             "image_id": image_id,
             "object_key": key,
             "missing": 0,
             "missing_at": None,
+            "image_index": image_index,
+            "on_frame": on_frame,
         }
         await self.save()
 
     async def mark_missing(self, album: list[AlbumEntry]) -> list[str]:
-        """Note entries that left the album or came back. Returns the images whose mark changed."""
+        """Note entries that left the album or came back, and the index each one has.
+
+        Returns the images whose mark changed.
+        """
+        self.see_album(album)
         listed = {e.album_id for e in album}
         now = dt_util.utcnow()
         changed: list[str] = []

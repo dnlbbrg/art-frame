@@ -41,6 +41,9 @@ SAVE_DELAY = 10
 IDLE_POLLS_PER_FRAME = 24 * 60 // int(INTERVAL_CALM.total_seconds() // 60)
 # The private app API has no published limit; stay far below anything that looks abusive.
 APP_DAILY_SOFT_CAP = 1000
+# Four idle frames listed every quarter of an hour stay below this pace, so a day stays far from
+# the cap; a busier one lists less often.
+APP_CALLS_PER_HOUR = 20
 # After the app API answers 429 or 5xx, leave it alone for this long.
 APP_BLOCK = timedelta(minutes=15)
 
@@ -68,7 +71,18 @@ def peak_day(rotation: Rotation, today: date, zone: ZoneInfo) -> date:
 
 
 class LoadEstimates:
-    """Daily call estimates of idle polls and rotations; no state, shared by the limiter."""
+    """Daily call estimates of idle polls and rotations, and the app calls left today."""
+
+    _app_calls: int
+
+    def app_calls_left(self) -> int:
+        """Return the app API calls left today, the last known count right after midnight."""
+        return max(0, APP_DAILY_SOFT_CAP - self._app_calls)
+
+    def app_calls_ahead(self) -> bool:
+        """Return True while today's app calls run ahead of an even pace over the day."""
+        now = dt_util.now()
+        return self._app_calls > APP_CALLS_PER_HOUR * (now.hour + now.minute / 60 + 1)
 
     @staticmethod
     def base_load(frames: int) -> int:

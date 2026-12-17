@@ -31,7 +31,13 @@ def matrix_fast_sleep(freezer: FrozenDateTimeFactory) -> Iterator[list[float]]:
         waits.append(seconds)
         freezer.tick(timedelta(seconds=seconds))
 
-    with patch(f"{PKG}.delivery_confirm._sleep", sleep):
+    async def let_go(seconds: float) -> None:
+        freezer.tick(timedelta(seconds=seconds))
+
+    with (
+        patch(f"{PKG}.delivery_confirm._sleep", sleep),
+        patch(f"{PKG}.frame_delete._pause", let_go),
+    ):
         yield waits
 
 

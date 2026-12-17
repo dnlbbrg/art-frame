@@ -151,8 +151,9 @@ Delete:
 2. Remove the integration (Settings, Devices and services). This deletes the app tokens but keeps the library; the
    repair `library_retained_after_removal` names the folder.
 3. Delete `/config/artframe_studio/` to remove the library and the walls.
-4. Copies in the SwitchBot cloud: remove pictures from a frame's album with the `artframe_studio.delete_from_frame`
-   action (admin) before removing the integration, or in the SwitchBot app.
+4. Copies in the SwitchBot cloud: remove pictures from a frame's album with "Delete from frame" in the menu of each
+   picture on the frame's page, the `artframe_studio.delete_from_frame` action (admin) or the SwitchBot app, before
+   removing the integration.
 
 ## 9. Debugging
 

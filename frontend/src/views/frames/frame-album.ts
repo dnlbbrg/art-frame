@@ -1,25 +1,34 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
 import { customElement } from "../../define";
 import type { FrameAlbum } from "../../api/contract";
 import { StoreController } from "../../data/store";
 import { formatNumber, t } from "../../i18n";
-import { AfElement, baseStyles, sectionStyles } from "../../styles/base";
+import { AfElement, baseStyles, emit, sectionStyles } from "../../styles/base";
+import type { MenuItem } from "../../components/af-menu";
+import { NavigateEvent } from "../../events";
 import { registerStrings } from "../mobile/m-common";
 import { frameTokens } from "./frames-styles";
+import { albumStyles } from "./frame-album-styles";
+import { doomedStyles } from "./frame-doomed";
 import "../../components/af-button";
 import "../../components/af-empty";
 import "../../components/af-help";
 import "../../components/af-icon";
+import "../../components/af-icon-button";
+import "../../components/af-menu";
 import "../../components/af-image";
 import "../../components/af-notice";
 import "../../components/af-progress-line";
 import "../../components/af-skeleton";
 import "../../components/af-tooltip";
+import { noHover } from "../../data/hover";
 import { REAUTH_HREF } from "../../nav";
 import { withFrom } from "../../return-path";
 import { imageHref } from "../library/logic";
-import { albumFill } from "./logic";
+import { AlbumDelete, goes } from "./album-delete";
+import { albumFill, deleteGate } from "./logic";
 import { navClick } from "./ui";
 import "./strings";
 
@@ -27,7 +36,7 @@ registerStrings({
   "load.album.title": ["Rahmen wird nach seinem Album gefragt", "Asking the frame for its album"],
 });
 
-export type AlbumLoad = { status: "loading" } | { status: "ready"; entries: FrameAlbum["entries"]; capacity: number } | { status: "error"; code: string };
+export type AlbumLoad = { status: "loading" } | { status: "ready"; entries: FrameAlbum["entries"]; capacity: number; unknown?: number } | { status: "error"; code: string };
 
 /**
  * "Auf dem Rahmen": the frame's own album from the SwitchBot app, as a strip of thumbnails (design
@@ -36,140 +45,7 @@ export type AlbumLoad = { status: "loading" } | { status: "ready"; entries: Fram
  */
 @customElement("af-frame-album")
 export class AfFrameAlbum extends AfElement {
-  static override styles = [
-    baseStyles,
-    sectionStyles,
-    frameTokens,
-    css`
-      :host {
-        display: block;
-      }
-      .count {
-        font: var(--af-type-meta);
-        color: var(--af-text-2);
-        font-variant-numeric: tabular-nums;
-      }
-      .count.almost,
-      .count.full {
-        color: var(--af-warning-text);
-      }
-      /* the album as its capacity: five columns across the section, only the stored pictures, free places are said in the count, never drawn */
-      .strip {
-        display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        gap: var(--af-space-4) var(--af-space-3);
-      }
-      .strip > af-tooltip {
-        display: block;
-        min-width: 0;
-      }
-      .cell {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        gap: var(--af-space-2);
-        min-width: 0;
-        outline-offset: var(--af-focus-offset);
-      }
-      /* a picture with a copy in the library opens it: a link with the pointer */
-      a.cell {
-        color: inherit;
-        text-decoration: none;
-        cursor: pointer;
-      }
-      /* the copy is in the trash, the picture is still on the frame: dimmed, with the trash mark */
-      .cell.trashed af-image {
-        opacity: var(--af-trashed-opacity);
-      }
-      .mark {
-        position: absolute;
-        top: var(--af-space-1);
-        right: var(--af-space-1);
-        display: grid;
-        place-items: center;
-        padding: var(--af-space-0);
-        border-radius: var(--af-radius-xs);
-        background: var(--af-surface-raised);
-        color: var(--af-text-2);
-      }
-      .thumb {
-        position: relative;
-        aspect-ratio: 3 / 4;
-        background: var(--af-surface-sunken);
-        border-radius: var(--af-radius-xs);
-        overflow: hidden;
-        box-shadow: var(--af-shadow-thumb);
-        transition: transform var(--af-dur-fast) var(--af-ease-std);
-      }
-      /* the picture mask of every picture in the panel (af-thumb): one state layer over the thumb, the hover cue of a picture */
-      a.cell::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border-radius: var(--af-radius-xs);
-        background: var(--af-layer-hover);
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity var(--af-dur-state) var(--af-ease-state);
-      }
-      @media (hover: hover) {
-        a.cell:hover::after {
-          opacity: 1;
-        }
-      }
-      .cell:active .thumb {
-        transform: scale(var(--af-press-scale));
-      }
-      /* The proxy turns each thumb as the frame hangs, so a landscape frame shows landscape tiles. */
-      :host([orientation="landscape"]) .thumb {
-        aspect-ratio: 4 / 3;
-      }
-      .thumb af-image {
-        width: 100%;
-        height: 100%;
-      }
-      /* the shown picture's rule and the focus on a picture are neutral, never the red ink */
-      .cell:focus-visible {
-        outline: none;
-      }
-      .cell:focus-visible .thumb {
-        box-shadow: var(--af-picture-focus-ring);
-      }
-      .cell.on .thumb::after {
-        content: "";
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        height: var(--af-sweep-w);
-        background: var(--af-picture-select);
-        transform-origin: left center;
-        animation: draw var(--af-dur-slow) var(--af-ease-out) both;
-      }
-      @keyframes draw {
-        from {
-          transform: scaleX(0);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .cell.on .thumb::after {
-          animation: none;
-        }
-      }
-      /* the section rhythm: the blocks after the strip follow at the flow gap */
-      af-notice,
-      af-inline-error,
-      af-skeleton-gate {
-        margin-top: var(--af-info-flow);
-      }
-      :is(af-notice, af-inline-error) {
-        padding-block: 0;
-      }
-      .sec-head + * {
-        margin-top: 0;
-      }
-    `,
-  ];
+  static override styles = [baseStyles, sectionStyles, frameTokens, doomedStyles, albumStyles];
 
   @property({ attribute: false }) load: AlbumLoad = { status: "loading" };
   /** UPLOAD_JOINS_ROTATION is unsupported (Gen 1): one hint line. */
@@ -182,7 +58,16 @@ export class AfFrameAlbum extends AfElement {
   @property({ attribute: "base-path" }) basePath = "";
   /** The frame page's own address, the way back of a picture opened from here. */
   @property() from = "";
+  /** The frame: its name heads the delete question and its capabilities decide whether a picture can be deleted. */
+  @property({ attribute: "device-id" }) deviceId = "";
   private readonly store = new StoreController(this);
+  private readonly deletion = new AlbumDelete(this, {
+    store: () => this.store.value,
+    device: () => this.deviceId,
+    changed: (first) => this.deleted(first),
+  });
+  /** Where the focus goes once the album is read again after a delete: the place of the picture that was deleted. */
+  private focusAt: number | null = null;
 
   /**
    * no app account is connected (the store says "none"). The backend sends "none" to every non admin, so only an
@@ -211,6 +96,49 @@ export class AfFrameAlbum extends AfElement {
     return { ...e, image_id: fate === "deleted" ? null : e.image_id, in_trash: fate === "trashed" };
   }
 
+  /** An admin of a frame that supports deleting, with the app account signed in. Outside the panel there is no store: then nothing is offered. */
+  private canDelete(): boolean {
+    try {
+      const info = this.store.value.frame(this.deviceId)?.info;
+      return !!info && this.admin && deleteGate(info, true, this.store.state.appAuthFailed).available;
+    } catch {
+      return false;
+    }
+  }
+
+  private frameName(): string {
+    try {
+      return this.store.value.frameName(this.deviceId);
+    } catch {
+      return "";
+    }
+  }
+
+  private deleted(first: FrameAlbum["entries"][number]): void {
+    this.focusAt =
+      this.load.status === "ready"
+        ? Math.max(
+            0,
+            this.load.entries.findIndex((e) => e.album_id === first.album_id),
+          )
+        : 0;
+    emit(this, "af-album-changed");
+  }
+
+  protected override updated(changed: Map<string, unknown>): void {
+    if (!changed.has("load") || this.focusAt === null || this.load.status !== "ready") return;
+    const cells = this.renderRoot.querySelectorAll<HTMLElement>(".strip .cell");
+    (cells[Math.min(this.focusAt, cells.length - 1)] ?? this.renderRoot.querySelector<HTMLElement>("h2"))?.focus();
+    this.focusAt = null;
+  }
+
+  private menuItems(e: FrameAlbum["entries"][number], href: string | null): MenuItem[] {
+    const items: MenuItem[] = href ? [{ id: "open", label: t("frames.album.open"), icon: "library" }] : [];
+    const hint = e.pending ? t("frames.album.pending") : t("frames.album.onDisplay");
+    items.push({ id: "delete", label: t("frames.delete.confirm"), icon: "trash", destructive: true, disabled: !goes(e), hint: goes(e) ? undefined : hint });
+    return items;
+  }
+
   /** The one small action of a notice: a link to `href`, for admins only. */
   private action(label: string, href: string, icon?: string): TemplateResult | typeof nothing {
     return this.admin ? html`<af-button size="sm" href=${href} icon=${icon ?? nothing} @click=${(e: MouseEvent) => navClick(e, this, href)}>${label}</af-button>` : nothing;
@@ -224,16 +152,34 @@ export class AfFrameAlbum extends AfElement {
     </div>`;
   }
 
-  /** Pictures whose copy is in the trash are still on the frame: say it once under the strip. */
+  private chose(id: string, e: FrameAlbum["entries"][number], href: string | null): void {
+    if (id === "open" && href) this.dispatchEvent(new NavigateEvent(href));
+    else this.deletion.open([e]);
+  }
+
+  /** On a touch screen a button on each small thumb would cover the pictures: the picture itself opens its menu. */
+  private touchItem(e: FrameAlbum["entries"][number], href: string | null, cls: string, label: string, said: string, thumb: TemplateResult): TemplateResult {
+    const key = (ev: KeyboardEvent): void => {
+      if (ev.key !== "Enter" && ev.key !== " ") return;
+      ev.preventDefault();
+      (ev.currentTarget as HTMLElement).click();
+    };
+    return html`<div class="item" role="listitem">
+      <af-menu class="whole" .items=${this.menuItems(e, href)} label=${label} @af-select=${(ev: CustomEvent<{ id: string }>) => this.chose(ev.detail.id, e, href)}>
+        <div slot="trigger" class=${cls} role="button" tabindex="0" aria-haspopup="menu" aria-expanded="false" aria-label=${said} @keydown=${key}>${thumb}</div>
+      </af-menu>
+    </div>`;
+  }
+
+  /** Pictures whose copy is in the trash are still on the frame: say it once under the strip, with the way to take them off. */
   private trashNotice(entries: FrameAlbum["entries"]): TemplateResult | typeof nothing {
-    const n = entries.filter((e) => e.in_trash).length;
-    if (!n) return nothing;
-    return html`<af-notice
-      class="trash-note"
-      tone="neutral"
-      text=${n === 1 ? t("frames.album.trashed.single") : t("frames.album.trashed.several", { n: formatNumber(n) })}
-      detail=${t("frames.album.trashed.text")}
-    ></af-notice>`;
+    const trashed = entries.filter((e) => e.in_trash);
+    if (!trashed.length) return nothing;
+    const n = trashed.length;
+    const going = trashed.filter(goes);
+    return html`<af-notice class="trash-note" tone="neutral" text=${n === 1 ? t("frames.album.trashed.single") : t("frames.album.trashed.several", { n: formatNumber(n) })}>
+      ${this.canDelete() && going.length ? html`<af-button size="sm" icon="trash" ?disabled=${this.deletion.busy} @click=${() => this.deletion.open(going)}>${t("frames.album.deleteTrashed")}</af-button>` : nothing}
+    </af-notice>`;
   }
 
   override render(): TemplateResult | typeof nothing {
@@ -262,22 +208,36 @@ export class AfFrameAlbum extends AfElement {
     const entries = load.entries.map((e) => this.current(e));
     const fill = albumFill(entries.length, capacity);
     const count = t("frames.album.count", { n: formatNumber(entries.length), max: formatNumber(capacity) });
+    const can = this.canDelete();
+    const touch = noHover();
     return html`${this.head(count, fill === "ok" ? null : fill)}
       <div class="strip" role="list">
-        ${entries.map((e, i) => {
-          const label = e.title ?? t("frames.album.slot", { n: i + 1 });
-          const said = [label, e.on_frame ? t("frames.album.showing") : "", e.in_trash ? t("frames.album.inTrash") : ""].filter(Boolean).join(", ");
-          const tip = e.image_id ? `${said}. ${t("frames.album.open")}` : said;
-          const cls = `cell ${e.on_frame ? "on" : ""} ${e.in_trash ? "trashed" : ""}`;
-          const thumb = html`<div class="thumb">
-            <af-image src=${e.proxied_thumb_url} alt="" eager></af-image>
-            ${e.in_trash ? html`<span class="mark" aria-hidden="true"><af-icon name="trash" size="16"></af-icon></span>` : nothing}
-          </div>`;
-          // the tooltip is the list item: a list owns its items directly
-          if (!e.image_id) return html`<af-tooltip role="listitem" text=${tip}><div class=${cls} tabindex="0" aria-label=${tip}>${thumb}</div></af-tooltip>`;
-          const href = withFrom(imageHref(this.basePath, e.image_id), this.from);
-          return html`<af-tooltip role="listitem" text=${tip}><a class=${cls} href=${href} aria-label=${tip} @click=${(ev: MouseEvent) => navClick(ev, this, href)}>${thumb}</a></af-tooltip>`;
-        })}
+        ${repeat(
+          entries,
+          (e) => e.album_id ?? e.image_index,
+          (e, i) => {
+            const label = e.title ?? t("frames.album.slot", { n: i + 1 });
+            const said = [label, e.on_frame ? t("frames.album.showing") : "", e.in_trash ? t("frames.album.inTrash") : "", e.pending ? t("frames.album.pending") : ""].filter(Boolean).join(", ");
+            const tip = e.image_id ? `${said}. ${t("frames.album.open")}` : said;
+            const cls = `cell ${e.on_frame ? "on" : ""} ${e.in_trash ? "trashed" : ""} ${e.pending ? "pending" : ""}`;
+            const thumb = html`<div class="thumb">
+              <af-image src=${e.proxied_thumb_url} alt="" eager></af-image>
+              ${e.pending || e.in_trash ? html`<span class="mark" aria-hidden="true"><af-icon name=${e.pending ? "moon" : "trash"} size="16"></af-icon></span>` : nothing}
+            </div>`;
+            const href = e.image_id ? withFrom(imageHref(this.basePath, e.image_id), this.from) : null;
+            // the link and the menu are siblings inside the list item: a button inside a link is no valid control
+            const cell = href
+              ? html`<a class=${cls} href=${href} aria-label=${tip} @click=${(ev: MouseEvent) => navClick(ev, this, href)}>${thumb}</a>`
+              : html`<div class=${cls} tabindex="0" aria-label=${tip}>${thumb}</div>`;
+            if (can && touch) return this.touchItem(e, href, cls, label, said, thumb);
+            const menu = can
+              ? html`<af-menu class="more" .items=${this.menuItems(e, href)} label=${t("action.more")} @af-select=${(ev: CustomEvent<{ id: string }>) => this.chose(ev.detail.id, e, href)}>
+                  <af-icon-button slot="trigger" tone="on-image" size="sm" icon="more" label=${t("frames.album.more", { name: label })}></af-icon-button>
+                </af-menu>`
+              : nothing;
+            return html`<div class="item" role="listitem"><af-tooltip text=${tip}>${cell}</af-tooltip>${menu}</div>`;
+          },
+        )}
       </div>
       ${this.trashNotice(entries)}
       ${
@@ -285,7 +245,8 @@ export class AfFrameAlbum extends AfElement {
           ? html`<af-notice tone="warning" text=${t("frames.album.full.title")} detail=${t("frames.album.full.text")}>${this.action(t("frames.album.full.action"), this.settingsHref)}</af-notice>`
           : nothing
       }
-      ${this.gen1 ? html`<af-notice tone="neutral" text=${t("frames.album.gen1")} help="help.frame.gen1Rotation"></af-notice>` : nothing}`;
+      ${this.gen1 ? html`<af-notice tone="neutral" text=${t("frames.album.gen1")} help="help.frame.gen1Rotation"></af-notice>` : nothing}
+      ${load.unknown ? html`<af-notice class="unknown-note" tone="neutral" text=${t("frames.album.unknown", { n: load.unknown })}></af-notice>` : nothing} ${this.deletion.render(this.frameName())}`;
   }
 }
 

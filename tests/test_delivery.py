@@ -194,7 +194,7 @@ async def test_evict_requires_backup_of_every_album_entry(
 ) -> None:
     env = Env(hass, tmp_path, aioclient_mock)
     await env.library.load()
-    datas = await _full_album(env, displayed_oldest=True)
+    await _full_album(env, displayed_oldest=True)
     await env.coordinator.async_refresh()
     env.build_queue(app=True)
     seen: list[list[LibraryImage]] = []
@@ -212,7 +212,8 @@ async def test_evict_requires_backup_of_every_album_entry(
     assert len(imports) == 10
     assert all(i.protected for i in imports)
     assert env.frame.delete_calls == 1
-    assert datas  # the displayed oldest image was the one deleted
+    # The oldest picture is on display, so the one after it went.
+    assert [e["id"] for e in env.frame.album[1:]] == [10, 9, 8, 7, 6, 5, 4, 3, 1]
     assert env.frame.upload_calls == 1
 
 
@@ -471,19 +472,18 @@ async def test_restart_during_eviction_phases_resumes(
     await _full_album(env)
     env.build_queue(app=True)
     gate = asyncio.Event()
-    original_delete = env.openapi.delete
+    forget = env.queue._app.forget_image
 
-    async def delete_then_hang(device_id: str, which: str) -> tuple[int, int]:
-        result = await original_delete(device_id, which)
+    async def forget_then_hang(device_id: str, index: int) -> None:
+        await forget(device_id, index)
         await gate.wait()
-        return result
 
     async def download_hang(hass: HomeAssistant, url: str) -> bytes:
         await gate.wait()
         return b""
 
     if phase is DeliveryPhase.EVICTING:
-        hook = patch.object(env.openapi, "delete", delete_then_hang)
+        hook = patch.object(env.queue._app, "forget_image", forget_then_hang)
     else:
         hook = patch("custom_components.artframe_studio.frame_sync.fetch_bytes", download_hang)
     with hook:

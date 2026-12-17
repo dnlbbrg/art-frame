@@ -5,7 +5,7 @@ import { t } from "../../i18n";
 import { isProtectedCopy } from "./copies";
 import { joinList } from "./logic";
 
-export type Confirm = { kind: "purge"; ids: string[] } | { kind: "trashCopy"; ids: string[] } | { kind: "empty" } | { kind: "album"; id: string; name: string } | null;
+export type Confirm = { kind: "purge"; ids: string[] } | { kind: "trashCopy"; ids: string[]; alsoFrames?: boolean } | { kind: "empty" } | { kind: "album"; id: string; name: string } | null;
 
 /** Heading, text and button label of the question for `confirm`. */
 export function confirmCopyOf(store: Store, confirm: Confirm, imagesOf: (ids: readonly string[]) => ImageEntry[]): { h: string; text: string; label: string } {

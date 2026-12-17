@@ -425,10 +425,16 @@
       "message": "A frame could not be reached: {error}. Nothing was finished. Not finished: {failed}."
     },
     "delete_needs_app": {
-      "message": "Deleting on a frame needs the app account, so every other image can be saved first."
+      "message": "Deleting on a frame needs the app account, so the image can be saved first."
     },
     "backup_failed": {
-      "message": "The frame's images could not all be saved first, so nothing was deleted."
+      "message": "The copy in the library could not be verified, so the image was not deleted."
+    },
+    "picture_on_display": {
+      "message": "This image is on display right now. Send another image first."
+    },
+    "delete_not_found": {
+      "message": "This image is not on the frame."
     },
     "unknown_frame": {
       "message": "This frame is unknown."
@@ -1011,7 +1017,7 @@
     },
     "delete_from_frame": {
       "name": "Delete from frame",
-      "description": "Delete one image on the frame. Only works with the app account, after every other image has a saved copy.",
+      "description": "Delete one image on the frame: either by age or by its image in the library. Only works with the app account, after its copy in the library was verified. The image on display stays.",
       "fields": {
         "place_id": {
           "name": "Place",
@@ -1019,7 +1025,11 @@
         },
         "which": {
           "name": "Which",
-          "description": "Which image to delete."
+          "description": "Which image to delete by age. Leave out when an image is given."
+        },
+        "image_id": {
+          "name": "Library image",
+          "description": "ID of the library image to delete from the frame. It stays in the library."
         }
       }
     },

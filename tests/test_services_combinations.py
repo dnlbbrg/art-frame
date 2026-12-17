@@ -15,7 +15,6 @@ import importlib
 import io
 from itertools import count, product
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -37,11 +36,12 @@ from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 from custom_components.artframe_studio import frame_sync as real_frame_sync, services
 from custom_components.artframe_studio.capabilities import capabilities_for
 from custom_components.artframe_studio.const import DOMAIN, PRIORITY_AUTOMATION, PRIORITY_MANUAL
-from custom_components.artframe_studio.models import AlbumEntry, Capability, FrameInfo, Support
+from custom_components.artframe_studio.models import Capability, FrameInfo, Support
 from custom_components.artframe_studio.models_places import Placement
 from custom_components.artframe_studio.models_schedule import Rotation
 from custom_components.artframe_studio.places import DEFAULT_BACKGROUND
 from custom_components.artframe_studio.scheduler import RotationScheduler
+from tests.album_app import AlbumApp, album_entry
 from tests.allpairs import covering, missing
 from tests.module_fakes import (
     FakeQueue,
@@ -850,26 +850,8 @@ async def test_stop_rotation_stops_rotations_made_by_the_switch_and_the_panel(
 F_WHICH = ["oldest", "newest", "random", "all"]
 F_APP = ["none", "connected"]
 F_MODEL = {"gen1": GEN1, "gen2": GEN2, "unknown": UNKNOWN}
-F_BACKUP = ["ok", "fails", "changes", "stale"]
+F_BACKUP = ["ok", "fails", "damaged", "displayed"]
 F_ROWS = list(product(F_WHICH, F_APP, F_MODEL, F_BACKUP))
-
-
-def _entry(row: int, index: int, on_frame: bool = False) -> AlbumEntry:
-    url = f"https://img-example.s3.amazonaws.com/{row}/{index}"
-    return AlbumEntry(index, index, 0, on_frame, "t", url, f"Bild {index}", None, False)
-
-
-class FakeApp:
-    """App client stand-in: answers list_album from a script."""
-
-    def __init__(self, listings: list[list[AlbumEntry]]) -> None:
-        self.listings = listings
-        self.calls = 0
-
-    async def list_album(self, device_id: str) -> list[AlbumEntry]:
-        listing = self.listings[min(self.calls, len(self.listings) - 1)]
-        self.calls += 1
-        return listing
 
 
 def real_sync(world: World, frame_id: str) -> real_frame_sync.FrameSync:
@@ -886,18 +868,20 @@ def real_sync(world: World, frame_id: str) -> real_frame_sync.FrameSync:
     return sync
 
 
-def oracle_delete(which: str, app: str, model: str, backup: str, device: str) -> tuple[Any, ...]:
-    """Admin; delete only with the app, a listing younger than 60 s and a
-    verified protected copy of every non-displayed image; otherwise never delete."""
+def oracle_delete(which: str, app: str, model: str, backup: str) -> tuple[Any, ...]:
+    """Admin; delete only with the app, a verified protected copy of the picture that goes and
+    never the one on display; otherwise never delete."""
     if which not in ("oldest", "newest", "random"):
         return ("schema", 0)
     if app == "none":
         return ("error", "delete_needs_app", 0)
     if model == "unknown":
         return ("error", "unsupported_for_frame", 0)
-    if backup in ("fails", "stale"):
+    if backup in ("fails", "damaged"):
         return ("error", "backup_failed", 0)
-    return ("ok", 1, (device, which), True, [(device, 1, 2)])
+    if backup == "displayed" and which == "oldest":
+        return ("error", "picture_on_display", 0)
+    return ("ok", 1, 2)
 
 
 async def _delete_row(
@@ -906,57 +890,45 @@ async def _delete_row(
     runtime = world.runtime
     library = runtime.library
     device = F_MODEL[model]
-    e1, e2, e3 = _entry(n, 1, True), _entry(n, 2), _entry(n, 3)
-    blobs = {e.main_url: png((n, e.image_index * 40, 200)) for e in (e1, e2, e3)}
-    if backup == "fails":
-        blobs[e2.main_url] = b"broken bytes"
-    listings = [[e1, e2], [e1, e2, e3]] if backup == "changes" else [[e1, e2, e3]]
-    app_client = FakeApp(listings) if app == "connected" else None
-    runtime.app = app_client
-    deletes: list[tuple[str, str]] = []
-    covered: list[bool] = []
+    album = [album_entry(number) for number in (3, 2, 1)]
+    blobs = {e.main_url: png((n, e.album_id * 40, 200)) for e in album}
+    # 41 is the index of the oldest entry.
+    selected = 41 if backup == "displayed" else 99
+    client = AlbumApp({device: album}, selected, gen1=(GEN1,))
+    runtime.app = client if app == "connected" else None
     # Every row reuses album ids 1 to 3, so each row starts from an empty album map.
     for frame_id in (GEN1, GEN2):
         real_sync(world, frame_id)
 
     async def fetch(hass: HomeAssistant, url: str) -> bytes:
-        return blobs[url]
+        return b"broken bytes" if backup == "fails" else blobs[url]
 
-    async def delete(device_id: str, which_: str) -> tuple[int, int]:
-        deletes.append((device_id, which_))
-        assert app_client is not None
-        imports, _ = await library.list(None, limit=100_000, view="imports")
-        protected = {i.sha256 for i in imports if i.protected}
-        covered.append(
-            all(
-                hashlib.sha256(blobs[e.main_url]).hexdigest() in protected
-                for e in app_client.listings[-1]
-                if not e.on_frame
-            )
-        )
-        return (1, 2)
+    original = library.original_bytes
 
-    clock = count(0.0, 61.0 if backup == "stale" else 0.0)
+    async def read(image_id: str) -> bytes:
+        return await original(image_id) + (b"x" if backup == "damaged" else b"")
+
     with (
         patch.object(real_frame_sync, "fetch_bytes", fetch),
-        patch.object(runtime.openapi, "delete", delete),
-        patch(f"{SVC}.time", SimpleNamespace(monotonic=lambda: next(clock))),
+        patch.object(library, "original_bytes", read),
     ):
         kind, detail = await attempt(
             world.hass, "delete_from_frame", {"device_id": world.dev[device], "which": which}
         )
     runtime.app = None
-    if kind == "ok":
-        return (
-            "ok",
-            len(deletes),
-            deletes[0] if deletes else None,
-            all(covered) and bool(covered),
-            [(d["device_id"], d["deleted_index"], d["remaining"]) for d in detail["deleted"]],
-        )
-    if kind == "schema":
-        return ("schema", len(deletes))
-    return (kind, detail, len(deletes))
+    assert client.released == client.forgotten
+    if kind != "ok":
+        return (kind, *([detail] if kind == "error" else []), len(client.forgotten))
+    [(_, index)] = client.forgotten
+    assert index != selected
+    picked = {"oldest": {41}, "newest": {43}, "random": {41, 42, 43}}[which]
+    assert index in picked
+    protected = {i.sha256 for i in (await library.list(None, 100_000, view="imports"))[0]}
+    assert hashlib.sha256(blobs[album_entry(index - 40).main_url]).hexdigest() in protected
+    assert detail["deleted"] == [
+        {"device_id": device, "deleted_index": index, "remaining": 2, "state": "done"}
+    ]
+    return ("ok", len(client.forgotten), detail["deleted"][0]["remaining"])
 
 
 async def test_matrix_f_delete_from_frame_full_product(world: World) -> None:
@@ -964,7 +936,7 @@ async def test_matrix_f_delete_from_frame_full_product(world: World) -> None:
     mismatches = []
     for n, (which, app, model, backup) in enumerate(F_ROWS):
         actual = await _delete_row(world, n, which, app, model, backup)
-        expected = oracle_delete(which, app, model, backup, F_MODEL[model])
+        expected = oracle_delete(which, app, model, backup)
         if actual != expected:
             mismatches.append(((which, app, model, backup), expected, actual))
     assert mismatches == []
@@ -975,13 +947,9 @@ async def test_matrix_services_4_backup_protects_existing_library_copy(world: Wo
     library = runtime.library
     data = png((123, 45, 67))
     mine = await library.add(data, title="mine", source="upload")
-    entry = _entry(0, 2)
-    runtime.app = FakeApp([[entry]])
+    runtime.app = AlbumApp({GEN2: [album_entry(2)]}, selected=99)
     real_sync(world, GEN2)
-    with (
-        patch.object(real_frame_sync, "fetch_bytes", AsyncMock(return_value=data)),
-        patch.object(runtime.openapi, "delete", AsyncMock(return_value=(1, 0))),
-    ):
+    with patch.object(real_frame_sync, "fetch_bytes", AsyncMock(return_value=data)):
         kind, _ = await attempt(
             world.hass, "delete_from_frame", {"device_id": world.dev[GEN2], "which": "oldest"}
         )
@@ -1094,11 +1062,10 @@ async def test_matrix_h_authorization(world: World) -> None:
     mismatches = []
     for service, ctx in rows:
         world.clear()
-        runtime.app = FakeApp([[_entry(0, 1)]])
+        runtime.app = AlbumApp({GEN2: [album_entry(1)]}, selected=99)
         with (
             patch(FETCH, AsyncMock(return_value=png((4, 4, 4)))),
             patch.object(real_frame_sync, "fetch_bytes", AsyncMock(return_value=png((4, 4, 4)))),
-            patch.object(runtime.openapi, "delete", AsyncMock(return_value=(1, 0))),
             patch.object(runtime.openapi, "next", AsyncMock()),
             patch.object(runtime.openapi, "previous", AsyncMock()),
         ):

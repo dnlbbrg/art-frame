@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import timedelta
 import random
-import time
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
@@ -19,7 +18,7 @@ from homeassistant.helpers import (
 from homeassistant.helpers.service import async_register_admin_service
 
 from .const import DOMAIN
-from .frame_sync_copy import DiskFullSyncError, FrameSyncError
+from .frame_delete_chosen import Pick, async_delete_chosen, require_delete
 from .imaging import InvalidImageError
 from .importing import async_fetch_image, intake_error
 from .library_errors import LibraryError
@@ -41,10 +40,6 @@ from .services_tidy import async_setup_tidy_service
 
 if TYPE_CHECKING:
     from .sleep import Target
-
-
-DELETE_BACKUP_ROUNDS = 3
-DELETE_LISTING_MAX_AGE = 60.0
 
 
 def _error(key: str, **placeholders: str) -> ServiceValidationError:
@@ -321,54 +316,18 @@ async def _stop_rotation(call: ServiceCall) -> dict[str, Any]:
     return {"rotations": stopped}
 
 
-async def async_delete_backed_up(
-    hass: HomeAssistant, runtime: ArtFrameRuntime, device_id: str, which: str
-) -> tuple[int, int]:
-    """Back up the frame's album, then delete one image once the album is fully covered.
-
-    The album is listed again right before the delete. When it changed while the
-    copies were made, the new entries are backed up too and the check repeats.
-    shortcut: not serialized with a delivery of the same frame, upgrade by routing
-    this through the frame's delivery queue once it exposes a guarded backup.
-    """
-    assert runtime.app is not None
-    # The frame sync keeps the saved map, links the origin and books the download.
-    sync = runtime.syncs[device_id]
-    for _attempt in range(DELETE_BACKUP_ROUNDS):
-        listed = await runtime.app.list_album(device_id)
-        try:
-            await sync.import_entries(listed, strict=True)
-        except DiskFullSyncError as err:
-            raise _error("disk_full") from err
-        except FrameSyncError as err:
-            # Without a verified local copy the delete would lose the image.
-            raise _error("backup_failed") from err
-        fresh = await runtime.app.list_album(device_id)
-        listed_at = time.monotonic()
-        if all(sync.has_entry(entry.album_id, protected=True) for entry in fresh):
-            if time.monotonic() - listed_at >= DELETE_LISTING_MAX_AGE:
-                continue
-            return await runtime.openapi.delete(device_id, which)  # type: ignore[arg-type]
-    raise _error("backup_failed")
-
-
 async def _delete_from_frame(call: ServiceCall) -> dict[str, Any]:
     runtime = _runtime(call.hass)
     targets = await _targets(call, runtime)
-    # Deleting is only safe when every other image on the frame has a local copy,
-    # and only the app API can list them.
-    if runtime.app is None:
-        raise _error("delete_needs_app")
     for device_id in targets.frames:
-        frame = runtime.frames[device_id]
-        if not frame.supports(Capability.DELETE):
-            raise _error("unsupported_for_frame", frame=frame.name)
+        require_delete(runtime, device_id)
+    pick = Pick(image_id=call.data.get("image_id"), which=call.data.get("which"))
 
     async def delete(device_id: str) -> dict[str, Any]:
-        index, remaining = await async_delete_backed_up(
-            call.hass, runtime, device_id, call.data["which"]
-        )
-        return {"device_id": device_id, "deleted_index": index, "remaining": remaining}
+        return {
+            "device_id": device_id,
+            **(await async_delete_chosen(runtime, device_id, pick)).wire(),
+        }
 
     return {"deleted": await each_frame(runtime, targets.frames, delete)}
 

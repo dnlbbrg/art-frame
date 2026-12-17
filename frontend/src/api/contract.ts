@@ -385,12 +385,10 @@ interface LibraryPage {
 }
 
 export interface FrameAlbum {
-  /**
-   * `image_id` is the picture's copy in the library (null while it is not copied yet); `in_trash` says that
-   * copy lies in the trash: the trash takes it out of the library only, the picture stays on the frame.
-   */
-  entries: (AlbumEntry & { proxied_thumb_url: string; image_id?: string | null; in_trash?: boolean })[];
+  /** `image_id`: library copy (null while not copied); `in_trash`: that copy is trashed; `pending`: gone at the frame's next wake; `deletable`: "on_display" never goes. Older backends omit new fields. */
+  entries: (AlbumEntry & { proxied_thumb_url: string; image_id?: string | null; in_trash?: boolean; pending?: boolean; deletable?: "yes" | "on_display" })[];
   capacity: number;
+  unknown_stored?: number;
 }
 
 /** Live updates pushed by `artframe_studio/subscribe`. */
@@ -486,10 +484,10 @@ export interface CommandMap {
   };
   /** `fresh: false` (panel extension) signs the album the backend already holds anew, without an app request. */
   "artframe_studio/frame/album": { req: { device_id: string; fresh?: boolean }; res: FrameAlbum };
-  /** Panel extension: delete one image on the frame after backing its album up to the library (admin). */
+  /** Panel extension: delete one picture on the frame after its verified backup (admin), named by exactly one key. */
   "artframe_studio/frame/delete": {
-    req: { device_id: string; which: "oldest" | "newest" | "random" };
-    res: { deleted_index: number | null; remaining: number | null };
+    req: { device_id: string } & ({ album_id: number } | { image_id: string } | { which: "oldest" | "newest" | "random" });
+    res: { deleted_index: number | null; remaining: number | null; state?: "done" | "pending" };
   };
   /** Copy the frames' pictures again now, after a failure or a reached daily limit (admin). */
   "artframe_studio/frame_sync/retry": { req: { device_id?: string }; res: { frame_sync: Record<string, FrameSyncStatus> } };

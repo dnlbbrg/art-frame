@@ -18,6 +18,8 @@ export interface MenuItem {
   checked?: boolean;
   destructive?: boolean;
   disabled?: boolean;
+  /** The reason under the label, in the second grey; a disabled item keeps it readable (only its icon and label dim). */
+  hint?: string;
   /** A non interactive group heading row ("Format", "Sortierung"); only `label` is used. */
   heading?: boolean;
 }
@@ -121,6 +123,29 @@ export class AfMenu extends AfElement {
         padding: var(--af-space-2) var(--af-space-3) var(--af-space-1);
         color: var(--af-text-2);
         font: var(--af-type-caption);
+      }
+      .item.hinted {
+        height: auto;
+        min-height: var(--af-control-h);
+        padding-block: var(--af-space-2);
+      }
+      :host([size="narrow"]) .item.hinted,
+      .sheet-list .item.hinted {
+        min-height: var(--af-target-min);
+      }
+      .item.hinted[disabled] {
+        opacity: 1;
+      }
+      .item.hinted[disabled] af-icon,
+      .item.hinted[disabled] .name {
+        opacity: var(--af-disabled-opacity);
+      }
+      .hint {
+        display: block;
+        color: var(--af-text-2);
+        font: var(--af-type-meta);
+        white-space: normal;
+        text-wrap: pretty;
       }
       .item .label {
         flex: 1;
@@ -318,14 +343,14 @@ export class AfMenu extends AfElement {
   private renderItem(item: MenuItem, lead: boolean): TemplateResult {
     if (item.heading) return html`<div class="heading" role="presentation">${item.label}</div>`;
     return html`<button
-      class="item ${item.destructive ? "destructive" : ""}"
+      class="item ${item.destructive ? "destructive" : ""} ${item.hint ? "hinted" : ""}"
       role=${item.checked !== undefined ? "menuitemradio" : "menuitem"}
       aria-checked=${item.checked !== undefined ? String(item.checked) : nothing}
       ?disabled=${item.disabled}
       @click=${() => this.select(item)}
     >
       ${item.icon || lead ? html`<af-icon name=${item.icon ?? ""}></af-icon>` : nothing}
-      <span class="label">${item.label}</span>
+      <span class="label">${item.hint ? html`<span class="name">${item.label}</span><span class="hint">${item.hint}</span>` : item.label}</span>
       ${item.shortcut && this.size.value !== "narrow" ? html`<span class="shortcut">${item.shortcut}</span>` : nothing} ${item.checked ? html`<af-icon name="check"></af-icon>` : nothing}
     </button>`;
   }
@@ -337,6 +362,11 @@ export class AfMenu extends AfElement {
     return html`<div class="list" role="menu" aria-label=${this.label} @keydown=${this.onMenuKey}>
       ${normal.map((i) => this.renderItem(i, lead))}${danger.length ? html`<hr />` : nothing}${danger.map((i) => this.renderItem(i, lead))}
     </div>`;
+  }
+
+  /** The host says it is open, so its owner can keep the trigger visible while the menu is. */
+  protected override updated(): void {
+    this.toggleAttribute("open", this.open);
   }
 
   override render(): TemplateResult {

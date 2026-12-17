@@ -10,7 +10,8 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 import pytest
 
 from custom_components.artframe_studio.api.errors import ApiBudgetError, ApiCommandError
-from custom_components.artframe_studio.frame_sync_copy import DiskFullSyncError, FrameSyncError
+from custom_components.artframe_studio.frame_delete import Removed
+from custom_components.artframe_studio.frame_delete_chosen import Pick
 from tests.module_fakes import Spy
 from tests.services_support import (
     GEN1,
@@ -105,15 +106,13 @@ async def test_delete_from_frame_names_the_frames_deleted_before_a_failure(
     runtime = entry.runtime_data
     runtime.app = AsyncMock()
 
-    async def delete(
-        hass: HomeAssistant, runtime: Any, device_id: str, which: str
-    ) -> tuple[int, int]:
+    async def delete(runtime: Any, device_id: str, pick: Pick) -> Removed:
         if device_id == GEN2:
             raise ApiCommandError(500, "x")
-        return (1, 4)
+        return Removed(1, [], "done")
 
     with (
-        patch("custom_components.artframe_studio.services.async_delete_backed_up", delete),
+        patch("custom_components.artframe_studio.services.async_delete_chosen", delete),
         pytest.raises(HomeAssistantError) as err,
     ):
         await _call(
@@ -126,30 +125,17 @@ async def test_delete_from_frame_names_the_frames_deleted_before_a_failure(
     assert err.value.translation_placeholders["failed"] == runtime.frames[GEN2].name
 
 
-@pytest.mark.parametrize(
-    ("backup_error", "reason"),
-    [(FrameSyncError("copy"), "backup_failed"), (DiskFullSyncError("full"), "disk_full")],
-)
+@pytest.mark.parametrize("reason", ["backup_failed", "disk_full"])
 async def test_delete_from_frame_names_the_deleted_frame_when_a_later_backup_fails(
-    hass: HomeAssistant,
-    entry,
-    backup_error: Exception,
-    reason: str,
+    hass: HomeAssistant, entry, reason: str
 ) -> None:
     runtime = entry.runtime_data
     runtime.app = AsyncMock()
-    runtime.app.list_album.return_value = []
     done, stopped = _in_call_order(hass)
-    delete = AsyncMock(return_value=(1, 4))
+    refusal = ServiceValidationError(translation_domain="artframe_studio", translation_key=reason)
+    delete = AsyncMock(side_effect=[Removed(1, [], "done"), refusal])
     with (
-        patch.object(runtime.openapi, "delete", delete),
-        patch.object(runtime.syncs[done], "import_entries", AsyncMock(), create=True),
-        patch.object(
-            runtime.syncs[stopped],
-            "import_entries",
-            AsyncMock(side_effect=backup_error),
-            create=True,
-        ),
+        patch("custom_components.artframe_studio.services.async_delete_chosen", delete),
         pytest.raises(ServiceValidationError) as err,
     ):
         await _call(
@@ -157,14 +143,16 @@ async def test_delete_from_frame_names_the_deleted_frame_when_a_later_backup_fai
             "delete_from_frame",
             {"device_id": [_device(hass, GEN1), _device(hass, GEN2)], "which": "oldest"},
         )
-    delete.assert_awaited_once_with(done, "oldest")
+    assert [c.args[1:] for c in delete.await_args_list] == [
+        (done, Pick(which="oldest")),
+        (stopped, Pick(which="oldest")),
+    ]
     assert err.value.translation_key == f"{reason}_some_done"
     assert err.value.translation_placeholders == {
         "done": runtime.frames[done].name,
         "failed": runtime.frames[stopped].name,
     }
-    assert isinstance(err.value.__cause__, ServiceValidationError)
-    assert err.value.__cause__.translation_key == reason
+    assert err.value.__cause__ is refusal
 
 
 async def test_a_refusal_after_a_finished_frame_names_the_frames_done_and_not_done(
@@ -200,7 +188,7 @@ async def test_a_refusal_of_this_server_is_raised_unchanged_on_several_frames(
     )
     delete = AsyncMock(side_effect=refusal)
     with (
-        patch("custom_components.artframe_studio.services.async_delete_backed_up", delete),
+        patch("custom_components.artframe_studio.services.async_delete_chosen", delete),
         pytest.raises(ServiceValidationError) as err,
     ):
         await _call(
