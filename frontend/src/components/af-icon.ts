@@ -9,6 +9,7 @@ import {
   BatteryLow,
   BatteryMedium,
   BatteryWarning,
+  Bug,
   CalendarClock,
   Camera,
   Cast,
@@ -32,6 +33,7 @@ import {
   Frame,
   HardDriveDownload,
   History,
+  House,
   ImageOff,
   Image,
   Images,
@@ -52,6 +54,7 @@ import {
   RectangleHorizontal,
   RectangleVertical,
   Redo2,
+  Repeat,
   RotateCw,
   Save,
   Search,
@@ -60,10 +63,12 @@ import {
   SlidersHorizontal,
   SquareCheck,
   Timer,
+  ToggleRight,
   Trash2,
   TriangleAlert,
   Undo2,
   Upload,
+  User,
   Wifi,
   WifiOff,
   X,
@@ -142,6 +147,7 @@ const ICONS: Record<string, IconNode> = {
   pencil: Pencil,
   eye: Eye,
   alert: TriangleAlert,
+  bug: Bug,
   clock: Clock,
   "folder-plus": FolderPlus,
   portrait: RectangleVertical,
@@ -149,6 +155,11 @@ const ICONS: Record<string, IconNode> = {
   save: Save,
   /* the one glyph for asleep */
   moon: Moon,
+  /* conditions and repeating times of a slideshow: who is home, a switch, a rhythm */
+  home: House,
+  person: User,
+  toggle: ToggleRight,
+  repeat: Repeat,
 } as Record<string, IconNode>;
 
 /**
@@ -200,7 +211,12 @@ export function batteryIcon(percent: number): string {
 function toMarkup(node: IconNode): string {
   // Static icon geometry from the lucide package, never user input.
   return node
-    .map(([tag, attrs]) => `<${tag} ${Object.entries(attrs).map(([k, v]) => `${k}="${String(v)}"`).join(" ")}/>`)
+    .map(
+      ([tag, attrs]) =>
+        `<${tag} ${Object.entries(attrs)
+          .map(([k, v]) => `${k}="${String(v)}"`)
+          .join(" ")}/>`,
+    )
     .join("");
 }
 
@@ -268,9 +284,7 @@ export class AfIcon extends AfElement {
   override render(): TemplateResult {
     const own = FILLED[this.name];
     const node = ICONS[this.name];
-    return html`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      ${own ? unsafeSVG(own) : node ? unsafeSVG(toMarkup(node)) : null}
-    </svg>`;
+    return html`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${own ? unsafeSVG(own) : node ? unsafeSVG(toMarkup(node)) : null}</svg>`;
   }
 }
 

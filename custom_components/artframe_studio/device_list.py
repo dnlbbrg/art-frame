@@ -11,6 +11,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from .api.errors import ApiAuthError, ApiBudgetError, ApiClockSkewError, ApiError, ApiLimitError
 from .api.limiter import RequestLimiter
 from .api.openapi import OpenApiClient
+from .const import DOMAIN
 from .repairs import (
     async_clear_clock_skew,
     async_raise_budget_exhausted,
@@ -19,6 +20,15 @@ from .repairs import (
 from .runtime import ArtFrameRuntime, load_frame_settings
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def clock_skew_not_ready(err: ApiClockSkewError) -> ConfigEntryNotReady:
+    """Return the retry notice of the integrations page, in the language of the reader."""
+    return ConfigEntryNotReady(
+        translation_domain=DOMAIN,
+        translation_key="setup_clock_skew",
+        translation_placeholders={"minutes": str(err.skew_minutes)},
+    )
 
 
 async def _list_devices(
@@ -39,7 +49,7 @@ async def _list_devices(
     except ApiClockSkewError as err:
         # The token is fine; a reauth would send the user to the SwitchBot app for nothing.
         async_raise_clock_skew(hass, err.skew_minutes)
-        raise ConfigEntryNotReady(str(err)) from err
+        raise clock_skew_not_ready(err) from err
     except ApiAuthError as err:
         # The limiter already decided: a 401 for a token that worked recently is an
         # ApiLimitError (handled below), so this one is a real rejection.
@@ -50,12 +60,16 @@ async def _list_devices(
             _LOGGER.warning("Starting from the saved frame list: %s", err)
             return cached, True
         retry = err.retry_after if isinstance(err, ApiLimitError) else None
-        raise ConfigEntryNotReady(f"No requests left for now: {err}", retry_after=retry) from err
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN, translation_key="setup_no_requests", retry_after=retry
+        ) from err
     except ApiError as err:
         if cached:
             _LOGGER.warning("Starting from the saved frame list: %s", err)
             return cached, True
-        raise ConfigEntryNotReady(f"SwitchBot is not reachable: {err}") from err
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN, translation_key="setup_cloud_unreachable"
+        ) from err
     async_clear_clock_skew(hass)
     return devices, False
 

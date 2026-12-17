@@ -45,12 +45,7 @@ const DIP = 0.72;
  */
 @customElement("af-frame")
 export class AfFrame extends AfElement {
-  static override styles = [
-    baseStyles,
-    shimmerStyles,
-    frameMouldingStyles,
-    frameMatStyles,
-  ];
+  static override styles = [baseStyles, shimmerStyles, frameMouldingStyles, frameMatStyles];
 
   @property() src = "";
   @property({ attribute: "avg-color" }) avgColor = "";
@@ -209,7 +204,8 @@ export class AfFrame extends AfElement {
     this.skipSweep = true;
     this.setBand(null);
     await this.updateComplete;
-    if (!b.still && this.screenEl) await animate(this.screenEl, [{ filter: "brightness(1)" }, { filter: `brightness(${DIP})`, offset: 0.4 }, { filter: "brightness(1)" }], { duration: DUR.slow, easing: EASE.out, fill: "none" });
+    if (!b.still && this.screenEl)
+      await animate(this.screenEl, [{ filter: "brightness(1)" }, { filter: `brightness(${DIP})`, offset: 0.4 }, { filter: "brightness(1)" }], { duration: DUR.slow, easing: EASE.out, fill: "none" });
     // the frame's own picture of the new image lands later: it takes over without a second sweep
     if (this.src && this.src !== b.was) void this.swap(this.src);
   }
@@ -253,10 +249,18 @@ export class AfFrame extends AfElement {
     const el = this.sweepEl;
     if (!el) return;
     if (prefersReducedMotion()) {
-      await animate(el, [{ opacity: 1, transform: "scaleX(1)" }, { opacity: 1, transform: "scaleX(1)", offset: 0.85 }, { opacity: 0, transform: "scaleX(1)" }], {
-        duration: DUR.sweep * 2,
-        easing: EASE.linear,
-      });
+      await animate(
+        el,
+        [
+          { opacity: 1, transform: "scaleX(1)" },
+          { opacity: 1, transform: "scaleX(1)", offset: 0.85 },
+          { opacity: 0, transform: "scaleX(1)" },
+        ],
+        {
+          duration: DUR.sweep * 2,
+          easing: EASE.linear,
+        },
+      );
     } else {
       await animate(
         el,
@@ -281,22 +285,19 @@ export class AfFrame extends AfElement {
           : html`<div class="layer">
                 <af-image src=${this.shown} alt=${this.alt} avg-color=${this.avgColor} .focal=${this.focal} fit=${this.fit} eager></af-image>
               </div>
-              ${this.incoming
-                ? html`<div class="layer incoming"><af-image src=${this.incoming} alt=${this.alt} .focal=${this.focal} fit=${this.fit} eager></af-image></div>`
-                : nothing}`;
+              ${this.incoming ? html`<div class="layer incoming"><af-image src=${this.incoming} alt=${this.alt} .focal=${this.focal} fit=${this.fit} eager></af-image></div>` : nothing}`;
     const g = this.geometry;
     return html`<div class="frame ${g.board ? "has-board" : ""} ${g.stepped ? "stepped" : ""} ${this.resolvedColor === "other" ? "other" : ""}" part="frame" style=${styleMap(this.vars)}>
-      ${this.shadow && this.resolvedColor !== "other" ? html`<i class="cast" aria-hidden="true"></i>` : nothing}
-      <i class="bar t"></i><i class="bar r"></i><i class="bar b"></i><i class="bar l"></i>
-      ${g.board ? html`<i class="board"></i>` : nothing}
-      <div class="screen">
-        <div class="mat ${hasMat ? "has-mat" : ""}">${body}</div>
-        ${this.state === "offline" ? html`<span class="chip" aria-hidden="true"><af-icon name="offline"></af-icon></span>` : nothing}
-        ${this.renderArrival(hasMat)}
-        <div class="sweep" aria-hidden="true"></div>
+        ${this.shadow && this.resolvedColor !== "other" ? html`<i class="cast" aria-hidden="true"></i>` : nothing}
+        <i class="bar t"></i><i class="bar r"></i><i class="bar b"></i><i class="bar l"></i>
+        ${g.board ? html`<i class="board"></i>` : nothing}
+        <div class="screen">
+          <div class="mat ${hasMat ? "has-mat" : ""}">${body}</div>
+          ${this.state === "offline" ? html`<span class="chip" aria-hidden="true"><af-icon name="offline"></af-icon></span>` : nothing} ${this.renderArrival(hasMat)}
+          <div class="sweep" aria-hidden="true"></div>
+        </div>
       </div>
-    </div>
-    ${this.hairline ? html`<div class="hairline" style=${styleMap({ "--hairline": this.vars["--hairline"] ?? "", "--hairline-fill": this.hairlineFillNow() })} aria-hidden="true"></div>` : this.stillLine()}`;
+      ${this.hairline ? html`<div class="hairline" style=${styleMap({ "--hairline": this.vars["--hairline"] ?? "", "--hairline-fill": this.hairlineFillNow() })} aria-hidden="true"></div>` : this.stillLine()}`;
   }
 
   /** One progress signal: while a band is in flight the hairline follows the band (it only rises), else the view's own fill. */
@@ -319,7 +320,13 @@ export class AfFrame extends AfElement {
     return keyed(
       b.id,
       html`<div class="arrival ${b.still ? "still" : ""} ${b.end ? "leaving" : ""}" style=${styleMap({ "--_p": String(b.p) })} aria-hidden="true">
-        <div class="reveal"><div class="pic"><div class="mat ${hasMat ? "has-mat" : ""}"><div class="layer"><af-image src=${b.src} avg-color=${b.avgColor} .focal=${this.focal} fit=${this.fit} eager></af-image></div></div></div></div>
+        <div class="reveal">
+          <div class="pic">
+            <div class="mat ${hasMat ? "has-mat" : ""}">
+              <div class="layer"><af-image src=${b.src} avg-color=${b.avgColor} .focal=${this.focal} fit=${this.fit} eager></af-image></div>
+            </div>
+          </div>
+        </div>
         <div class="edge"></div>
       </div>`,
     );

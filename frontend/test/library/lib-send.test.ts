@@ -19,7 +19,21 @@ afterEach(() => document.body.replaceChildren());
 
 const frame = (id: string, name: string, online: boolean): FrameEntry =>
   ({
-    info: { device_id: id, name, model: "m", generation: 1, firmware: null, capabilities: { upload: "supported" }, mounting: 0, mat_percent: 6, contain_background: "blur", size_class: "13.3", size_class_set: false, frame_color: "black", frame_color_set: false },
+    info: {
+      device_id: id,
+      name,
+      model: "m",
+      generation: 1,
+      firmware: null,
+      capabilities: { upload: "supported" },
+      mounting: 0,
+      mat_percent: 6,
+      contain_background: "blur",
+      size_class: "13.3",
+      size_class_set: false,
+      frame_color: "black",
+      frame_color_set: false,
+    },
     status: { online, observed_at: "2026-12-10T09:00:00.000Z", reported: null } as unknown as FrameEntry["status"],
     current_url: null,
     avg_color: null,
@@ -30,8 +44,7 @@ const frame = (id: string, name: string, online: boolean): FrameEntry =>
     poll_interval_s: 60,
   }) as FrameEntry;
 
-const busyDelivery = (deviceId: string): DeliveryEntry =>
-  ({ id: `d-${deviceId}`, device_id: deviceId, image_id: "x", phase: "uploading", updated_at: "2026-12-10T10:00:00.000Z" }) as DeliveryEntry;
+const busyDelivery = (deviceId: string): DeliveryEntry => ({ id: `d-${deviceId}`, device_id: deviceId, image_id: "x", phase: "uploading", updated_at: "2026-12-10T10:00:00.000Z" }) as DeliveryEntry;
 
 async function mount(frames: FrameEntry[], deliveries: DeliveryEntry[], images = 1, size: PanelSize = "wide", fixture?: string): Promise<LibSend> {
   const store = new Store({ now: () => NOW });
@@ -54,8 +67,11 @@ const items = (send: LibSend): HTMLElement[] => [...send.shadowRoot!.querySelect
 const text = (send: LibSend, selector: string): string[] => [...send.shadowRoot!.querySelectorAll(selector)].map((n) => n.textContent?.trim() ?? "");
 const ids = (send: LibSend): (string | null)[] => items(send).map((i) => i.getAttribute("data-id"));
 const metas = (send: LibSend): string[] => items(send).map((i) => i.querySelector("[slot=meta]")?.textContent?.trim() ?? "");
-const checked = (send: LibSend): (string | null)[] => items(send).filter((i) => i.hasAttribute("checked")).map((i) => i.getAttribute("data-id"));
-const sendButton = (send: LibSend): (HTMLElement & { disabled: boolean; disabledReason: string }) => send.shadowRoot!.querySelector("af-button[variant=primary]") as never;
+const checked = (send: LibSend): (string | null)[] =>
+  items(send)
+    .filter((i) => i.hasAttribute("checked"))
+    .map((i) => i.getAttribute("data-id"));
+const sendButton = (send: LibSend): HTMLElement & { disabled: boolean; disabledReason: string } => send.shadowRoot!.querySelector("af-button[variant=primary]") as never;
 async function choose(send: LibSend, picked: string[]): Promise<void> {
   (send as unknown as { picked: string[] }).picked = picked;
   await send.updateComplete;

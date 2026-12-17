@@ -22,15 +22,12 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.setup import async_setup_component
 import pytest
-from pytest_homeassistant.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.artframe_studio.api.errors import ApiBudgetError, ApiCommandError
 from custom_components.artframe_studio.api.limiter import RequestLimiter
-from custom_components.artframe_studio.battery_runtime import Estimate
+from custom_components.artframe_studio.battery_model import Estimate
 from custom_components.artframe_studio.capabilities import capabilities_for, generation_for
 from custom_components.artframe_studio.const import DOMAIN
 from custom_components.artframe_studio.entity import PLATFORMS
@@ -43,8 +40,8 @@ from custom_components.artframe_studio.models import (
     FrameInfo,
     FrameStatus,
     ReportedImage,
-    Rotation,
 )
+from custom_components.artframe_studio.models_schedule import Rotation
 from custom_components.artframe_studio.runtime import SIGNAL_CHANGED
 from tests.fakes import pattern
 from tests.sleep_support import make_sleep
@@ -103,6 +100,9 @@ class FakeQueue:
     def async_add_listener(self, listener: Callable[[Delivery], None]) -> Callable[[], None]:
         self._listeners.append(listener)
         return lambda: self._listeners.remove(listener)
+
+    def async_add_loaded_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        return lambda: None
 
     def emit(self, delivery: Delivery) -> None:
         for listener in list(self._listeners):
@@ -178,17 +178,12 @@ class FakeRuntime:
     openapi: FakeOpenApi = field(default_factory=FakeOpenApi)
     scheduler: FakeScheduler = field(default_factory=FakeScheduler)
     library: FakeLibrary = field(default_factory=FakeLibrary)
-    frame_listeners: list[Callable[[Any], None]] = field(default_factory=list)
     estimates: dict[str, Estimate] = field(default_factory=dict)
     app: Any = None
     app_connection: str = "none"
 
     def battery_estimate(self, device_id: str, *, planned: bool = True) -> Estimate | None:
         return self.estimates.get(device_id)
-
-    def async_add_frame_listener(self, listener: Callable[[Any], None]) -> Callable[[], None]:
-        self.frame_listeners.append(listener)
-        return lambda: self.frame_listeners.remove(listener)
 
     async def async_shutdown(self) -> None:
         """Mirror ArtFrameRuntime.async_shutdown: the fakes own no workers."""
@@ -493,17 +488,6 @@ async def test_rotation_switch_is_off_for_static(hass: HomeAssistant) -> None:
     assert runtime.scheduler.rotation_for_frame(GEN2.device_id).mode == "rotate"  # type: ignore[union-attr]
 
 
-async def test_frame_found_later_gets_entities(hass: HomeAssistant) -> None:
-    entry, runtime = await setup_entry(hass, [GEN1])
-    status = make_status(GEN2.device_id, 1)
-    rt = FakeFrameRuntime(GEN2, FakeCoordinator(hass, entry, status), FakeQueue())
-    runtime.frames[GEN2.device_id] = rt
-    for listener in list(runtime.frame_listeners):
-        listener(rt)
-    await hass.async_block_till_done()
-    assert "display_mode" in ids(hass, GEN2.device_id)
-
-
 async def test_data_age_ticks(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
     freezer.move_to(NOW)
     # data_age is disabled by default. Enabling it in the registry before setup avoids the
@@ -678,7 +662,7 @@ async def test_home_sleep_switch_on_service_device(hass: HomeAssistant) -> None:
 
 
 async def test_plan_switch_toggles_enabled_and_is_removed_with_plan(hass: HomeAssistant) -> None:
-    from custom_components.artframe_studio.models import SleepPlan  # noqa: PLC0415
+    from custom_components.artframe_studio.models_schedule import SleepPlan  # noqa: PLC0415
 
     _, runtime = await setup_entry(hass, [GEN2])
     sleep = runtime.scheduler.sleep
@@ -696,7 +680,7 @@ async def test_plan_switch_toggles_enabled_and_is_removed_with_plan(hass: HomeAs
 async def test_asleep_binary_sensor_reasons_and_until(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
-    from custom_components.artframe_studio.models import SleepPlan  # noqa: PLC0415
+    from custom_components.artframe_studio.models_schedule import SleepPlan  # noqa: PLC0415
 
     freezer.move_to("2026-12-14 23:00:00+00:00")
     await hass.config.async_set_time_zone("UTC")
@@ -840,7 +824,7 @@ async def test_budget_sensor_follows_the_share(
     await hass.async_block_till_done()
     state = _state(hass, sensor)
     assert state.state == "ok"
-    assert state.attributes["options"] == ["ok", "warning", "exhausted"]
+    assert state.attributes["options"] == ["ok", "warning", "exhausted", "blocked"]
     assert {k: state.attributes[k] for k in ("used", "daily_share", "remaining")} == {
         "used": 0,
         "daily_share": 20,
@@ -910,24 +894,6 @@ async def test_cloud_sensor_follows_the_frame_reads(hass: HomeAssistant) -> None
     assert _state(hass, sensor).state == "on"
 
 
-async def test_cloud_sensor_follows_a_frame_found_later(hass: HomeAssistant) -> None:
-    _, runtime = await setup_entry(hass, [GEN2])
-    entry = hass.config_entries.async_entries(DOMAIN)[0]
-    status = make_status(GEN1.device_id, None)
-    later = FakeFrameRuntime(GEN1, FakeCoordinator(hass, entry, status), FakeQueue())
-    runtime.frames[GEN1.device_id] = later
-    for listener in list(runtime.frame_listeners):
-        listener(later)
-    await hass.async_block_till_done()
-    runtime.frames[GEN2.device_id].coordinator.async_set_update_error(UpdateFailed("down"))
-    await hass.async_block_till_done()
-    sensor = _hub(hass, "binary_sensor", "cloud")
-    assert _state(hass, sensor).state == "on"
-    later.coordinator.async_set_update_error(UpdateFailed("down"))
-    await hass.async_block_till_done()
-    assert _state(hass, sensor).state == "off"
-
-
 async def test_app_login_sensor_turns_on_when_the_login_must_be_renewed(
     hass: HomeAssistant,
 ) -> None:
@@ -991,8 +957,6 @@ async def test_budget_states_are_translated(hass: HomeAssistant) -> None:
     await _setup_with_app(hass)
     de = await async_get_translations(hass, "de", "entity", {DOMAIN})
     prefix = f"component.{DOMAIN}.entity.sensor.api_budget.state"
-    assert [de[f"{prefix}.{s}"] for s in ("ok", "warning", "exhausted")] == [
-        "Im Rahmen",
-        "Knapp",
-        "Aufgebraucht",
-    ]
+    states = {"ok": "Im Rahmen", "warning": "Knapp", "exhausted": "Aufgebraucht"}
+    states["blocked"] = "Von SwitchBot gesperrt"
+    assert {s: de[f"{prefix}.{s}"] for s in states} == states

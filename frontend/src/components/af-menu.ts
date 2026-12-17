@@ -55,7 +55,9 @@ export class AfMenu extends AfElement {
         background: var(--af-surface-raised);
         border-radius: var(--af-radius-md);
         /* a hairline ring keeps the edge on a dark wall where the shadow is lost */
-        box-shadow: var(--af-shadow-float), 0 0 0 var(--af-line-w) var(--af-line);
+        box-shadow:
+          var(--af-shadow-float),
+          0 0 0 var(--af-line-w) var(--af-line);
       }
       .list {
         display: flex;
@@ -183,9 +185,7 @@ export class AfMenu extends AfElement {
     const trigger = this.trigger;
     const at = this.point;
     // a point is a zero size reference; the menu opens to its bottom right and flips/shifts to stay in view
-    const ref = at
-      ? { getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) }
-      : (this.anchor && this.closest<HTMLElement>(this.anchor)) || trigger;
+    const ref = at ? { getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) } : (this.anchor && this.closest<HTMLElement>(this.anchor)) || trigger;
     if (pop && ref) {
       if (typeof pop.showPopover === "function" && !pop.matches(":popover-open")) pop.showPopover();
       const place = async (): Promise<void> => {
@@ -294,7 +294,8 @@ export class AfMenu extends AfElement {
         this.close();
         break;
       case "Tab":
-        this.close(false);
+        // the popover is no modal and Tab leaves it; the sheet of a narrow menu keeps Tab inside itself
+        if (this.size.value !== "narrow") this.close(false);
         break;
       default:
         if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
@@ -325,8 +326,7 @@ export class AfMenu extends AfElement {
     >
       ${item.icon || lead ? html`<af-icon name=${item.icon ?? ""}></af-icon>` : nothing}
       <span class="label">${item.label}</span>
-      ${item.shortcut && this.size.value !== "narrow" ? html`<span class="shortcut">${item.shortcut}</span>` : nothing}
-      ${item.checked ? html`<af-icon name="check"></af-icon>` : nothing}
+      ${item.shortcut && this.size.value !== "narrow" ? html`<span class="shortcut">${item.shortcut}</span>` : nothing} ${item.checked ? html`<af-icon name="check"></af-icon>` : nothing}
     </button>`;
   }
 
@@ -341,13 +341,14 @@ export class AfMenu extends AfElement {
 
   override render(): TemplateResult {
     const narrow = this.size.value === "narrow";
-    return html`<slot name="trigger" aria-haspopup="menu"></slot>
-      ${this.open && !narrow ? html`<div class="pop" popover="manual">${this.renderList()}</div>` : nothing}
-      ${narrow
-        ? html`<af-sheet heading=${this.label} ?open=${this.open} @af-close=${() => this.close()}>
-            <div class="sheet-list">${this.renderList()}</div>
-          </af-sheet>`
-        : nothing}`;
+    return html`<slot name="trigger" aria-haspopup="menu"></slot> ${this.open && !narrow ? html`<div class="pop" popover="manual">${this.renderList()}</div>` : nothing}
+      ${
+        narrow
+          ? html`<af-sheet heading=${this.label} ?open=${this.open} @af-close=${() => this.close()}>
+              <div class="sheet-list">${this.renderList()}</div>
+            </af-sheet>`
+          : nothing
+      }`;
   }
 }
 

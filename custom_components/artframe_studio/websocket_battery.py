@@ -10,9 +10,10 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 import probatio
 
-from .battery_runtime import Estimate, WhatIf, what_if
+from .battery_model import Estimate
+from .battery_what_if import WhatIf, what_if
 from .const import DOMAIN
-from .models import Rotation
+from .models_schedule import Rotation
 from .runtime import ArtFrameRuntime, battery_generation
 from .websocket_common import Connection, _require_frame, _rt
 

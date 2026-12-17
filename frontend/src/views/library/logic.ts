@@ -5,7 +5,7 @@
  */
 import type { DeliveryEntry, FrameEntry, FrameSyncState, FrameSyncStatus, Home, ImageEntry } from "../../api/contract";
 import { EMPTY_HOME } from "../../data/house";
-import { storedChip } from "./copies";
+import { storedChip, type TileChip } from "./copies";
 import { formatClock, formatNumber, t } from "../../i18n";
 import { SIZE } from "../../styles/sizes";
 import type { LibraryQuery, LibraryView } from "../../data/store";
@@ -24,10 +24,7 @@ export interface Scope {
   frame?: string | null;
 }
 
-export type LibraryRoute =
-  | { kind: "list"; scope: Scope }
-  | { kind: "viewer"; id: string }
-  | { kind: "studio"; id: string };
+export type LibraryRoute = { kind: "list"; scope: Scope } | { kind: "viewer"; id: string } | { kind: "studio"; id: string };
 
 export const ALL_SCOPE: Scope = { view: "all", album: null, source: null };
 
@@ -42,9 +39,7 @@ export function parseLibraryRoute(params: readonly string[]): LibraryRoute {
     case "imports":
       return { kind: "list", scope: arg ? { view: "imports", album: null, source: null, frame: arg } : { view: "imports", album: null, source: null } };
     case "source":
-      return arg === "upload" || arg === "media_source"
-        ? { kind: "list", scope: { view: "all", album: null, source: arg } }
-        : { kind: "list", scope: ALL_SCOPE };
+      return arg === "upload" || arg === "media_source" ? { kind: "list", scope: { view: "all", album: null, source: arg } } : { kind: "list", scope: ALL_SCOPE };
     case "image":
       if (!arg) return { kind: "list", scope: ALL_SCOPE };
       return tail === "studio" ? { kind: "studio", id: arg } : { kind: "viewer", id: arg };
@@ -85,7 +80,10 @@ export function parseStudioQuery(query: Record<string, string> | undefined): Stu
   const tool = query?.tool;
   const ret = query?.return;
   return {
-    for: (query?.for ?? "").split(",").map((x) => x.trim()).filter(Boolean),
+    for: (query?.for ?? "")
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean),
     tool: tool === "crop" || tool === "light" || tool === "finish" ? tool : null,
     return: ret === "send" || ret === "frame" ? ret : "back",
   };
@@ -136,8 +134,15 @@ export function aggregateSync(statuses: readonly FrameSyncStatus[]): FrameSyncSt
   if (!statuses.length) return null;
   const state = SYNC_RANK.find((s) => statuses.some((x) => x.state === s)) ?? "done";
   const sum = (k: "done" | "total" | "imported" | "removed" | "failed"): number => statuses.reduce((n, x) => n + x[k], 0);
-  const synced = statuses.map((x) => x.synced_at).filter((x): x is string => !!x).sort();
-  const retry = statuses.filter((x) => x.state === state).map((x) => x.retry_at).filter((x): x is string => !!x).sort();
+  const synced = statuses
+    .map((x) => x.synced_at)
+    .filter((x): x is string => !!x)
+    .sort();
+  const retry = statuses
+    .filter((x) => x.state === state)
+    .map((x) => x.retry_at)
+    .filter((x): x is string => !!x)
+    .sort();
   return {
     state,
     done: sum("done"),
@@ -203,12 +208,6 @@ export function syncText(line: SyncLine): string {
   return t(line.key, line.params);
 }
 
-/** A tile chip: its short text and, for the accessible name, what it means. */
-export interface TileChip {
-  text: string;
-  hint?: string;
-}
-
 /** "Sofa (Wohnzimmer)": a frame's name with its Home Assistant room, the name alone without one. */
 export function frameWithRoom(frame: FrameEntry, home: Home): string {
   const room = frame.info.area_id ? home.areas.find((a) => a.area_id === frame.info.area_id)?.name : undefined;
@@ -219,7 +218,7 @@ export function frameWithRoom(frame: FrameEntry, home: Home): string {
  * The frame chip of a tile: the frame that shows the picture now (by id, so untitled copies match too), else the frames
  * whose album holds it ("auf Sofa"), in the frames' scopes that it left a frame's album. The hint is the tooltip and the
  * accessible name ("Gerade auf Sofa (Wohnzimmer) und Flur"); a frame without a room shows its name alone. */
-export function frameChip(image: ImageEntry, frames: readonly FrameEntry[], scope: Scope, home: Home = EMPTY_HOME): Required<TileChip> | null {
+export function frameChip(image: ImageEntry, frames: readonly FrameEntry[], scope: Scope, home: Home = EMPTY_HOME): Required<Omit<TileChip, "short">> | null {
   const showing = frames.filter((f) => f.current_image_id === image.id);
   if (showing.length) {
     const names = showing.map((f) => f.info.name);
@@ -278,7 +277,7 @@ export function selectionActions(trash: boolean, admin: boolean): SelectionActio
 
 export type SortId = "relevance" | "newest" | "oldest" | "title" | "shown";
 
-/** Text without case or accents, "_" read as a space: the search rule of the backend (library.py `fold`). */
+/** Text without case or accents, "_" read as a space: the search rule of the backend (library_text.py `fold`). */
 export function foldText(text: string): string {
   return text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").replace(/_/g, " ");
 }
@@ -868,7 +867,10 @@ export function checkUpload(file: { name: string; type: string; size: number }):
 }
 
 export function titleFromFile(name: string): string {
-  return name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim();
+  return name
+    .replace(/\.[^.]+$/, "")
+    .replace(/[_]+/g, " ")
+    .trim();
 }
 
 /**
@@ -891,4 +893,3 @@ export function freeWords(bytes: number): string {
 export function dragHasFiles(types: readonly string[]): boolean {
   return types.includes("Files");
 }
-

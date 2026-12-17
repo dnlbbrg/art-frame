@@ -12,14 +12,11 @@ from custom_components.artframe_studio.models import (
     FrameInfo,
     FrameStatus,
     LibraryImage,
-    Place,
-    Placement,
     ReportedImage,
-    Rotation,
-    SleepHold,
-    SleepPlan,
     Support,
 )
+from custom_components.artframe_studio.models_places import Place, Placement
+from custom_components.artframe_studio.models_schedule import Rotation, SleepHold, SleepPlan
 
 NOW = datetime(2026, 12, 10, 14, 0, tzinfo=UTC)
 

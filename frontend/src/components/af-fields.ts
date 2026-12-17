@@ -4,8 +4,11 @@ import { customElement } from "../define";
 import { AfElement, baseStyles, emit } from "../styles/base";
 import { formatNumber, t } from "../i18n";
 import { fieldStyles } from "./af-field-styles";
+import { switchStyles } from "./af-switch-styles";
+import "./af-checkbox"; // registered here: a view with fields has its options too
 import "./af-icon";
 import "./af-icon-button";
+import "./af-spinner";
 
 let uid = 0;
 const nextId = (p: string): string => `${p}-${++uid}`;
@@ -22,14 +25,12 @@ const nextId = (p: string): string => `${p}-${++uid}`;
  */
 @customElement("af-field")
 export class AfField extends AfElement {
-  static override styles = [
-    baseStyles,
-    fieldStyles,
-  ];
+  static override styles = [baseStyles, fieldStyles];
 
   @property() label = "";
   @property() value = "";
   @property() placeholder = "";
+  /** The line under the box, linked to the input; while `error` is set it is the error and is read out when it appears. */
   @property() helper = "";
   @property({ type: Boolean, reflect: true }) error = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -57,7 +58,7 @@ export class AfField extends AfElement {
   /** Character limit of the input (none when unset). */
   @property({ type: Number }) maxlength?: number;
   /** Accessible name for a field without a visible label (the search variant names itself). */
-  @property({ attribute: "aria-name" }) ariaName = "";
+  @property({ attribute: "accessible-name" }) accessibleName = "";
   private readonly fid = nextId("af-field");
 
   override focus(): void {
@@ -121,9 +122,17 @@ export class AfField extends AfElement {
     return html`${this.label && !search ? html`<label for=${this.fid}>${this.label}</label>` : nothing}
       <div class="box" style=${this.variant === "value" ? `--_chars:${this.chars}` : nothing}>
         ${search ? html`<af-icon class="lead" name="search"></af-icon>` : nothing}
-        ${step
-          ? html`<af-icon-button size="sm" icon="minus" label=${t("action.decrease")} ?disabled=${this.disabled || (this.min !== undefined && Number(this.value) <= this.min)} @click=${() => this.nudge(-1)}></af-icon-button>`
-          : nothing}
+        ${
+          step
+            ? html`<af-icon-button
+                size="sm"
+                icon="minus"
+                label=${t("action.decrease")}
+                ?disabled=${this.disabled || (this.min !== undefined && Number(this.value) <= this.min)}
+                @click=${() => this.nudge(-1)}
+              ></af-icon-button>`
+            : nothing
+        }
         <input
           id=${this.fid}
           class=${decimal || this.type === "number" ? "num" : nothing}
@@ -133,7 +142,7 @@ export class AfField extends AfElement {
           placeholder=${this.placeholder}
           autocomplete=${this.autocomplete}
           ?disabled=${this.disabled}
-          aria-label=${search ? this.label || this.placeholder : this.ariaName || nothing}
+          aria-label=${search ? this.label || this.placeholder : this.accessibleName || nothing}
           maxlength=${this.maxlength ?? nothing}
           aria-invalid=${this.error ? "true" : "false"}
           aria-describedby=${this.helper ? `${this.fid}-h` : nothing}
@@ -146,138 +155,54 @@ export class AfField extends AfElement {
           @keydown=${this.onKey}
         />
         ${this.unit ? html`<span class="unit ${this.unit === "°" ? "deg" : ""}">${this.unit}</span>` : nothing}
-        ${this.menu
-          ? html`<button class="menu" type="button" aria-haspopup="menu" aria-label=${this.menuLabel || nothing} @click=${(e: MouseEvent) => emit(this, "af-menu", e.currentTarget)}>
-              <af-icon name="chevron-down" size="16"></af-icon>
-            </button>`
-          : nothing}
-        ${step
-          ? html`<af-icon-button size="sm" icon="plus" label=${t("action.increase")} ?disabled=${this.disabled || (this.max !== undefined && Number(this.value) >= this.max)} @click=${() => this.nudge(1)}></af-icon-button>`
-          : nothing}
-        ${search && this.value
-          ? html`<button
-              class="clear"
-              type="button"
-              aria-label=${t("action.clear")}
-              @click=${() => {
-                this.value = "";
-                emit(this, "af-input", "");
-                this.focus();
-              }}
-            >
-              <af-icon name="close" size="16"></af-icon>
-            </button>`
-          : nothing}
+        ${
+          this.menu
+            ? html`<button class="menu" type="button" aria-haspopup="menu" aria-label=${this.menuLabel || nothing} @click=${(e: MouseEvent) => emit(this, "af-menu", e.currentTarget)}>
+                <af-icon name="chevron-down" size="16"></af-icon>
+              </button>`
+            : nothing
+        }
+        ${
+          step
+            ? html`<af-icon-button
+                size="sm"
+                icon="plus"
+                label=${t("action.increase")}
+                ?disabled=${this.disabled || (this.max !== undefined && Number(this.value) >= this.max)}
+                @click=${() => this.nudge(1)}
+              ></af-icon-button>`
+            : nothing
+        }
+        ${
+          search && this.value
+            ? html`<button
+                class="clear"
+                type="button"
+                aria-label=${t("action.clear")}
+                @click=${() => {
+                  this.value = "";
+                  emit(this, "af-input", "");
+                  this.focus();
+                }}
+              >
+                <af-icon name="close" size="16"></af-icon>
+              </button>`
+            : nothing
+        }
       </div>
-      ${this.helper ? html`<div class="helper" id="${this.fid}-h">${this.helper}</div>` : nothing}`;
+      ${this.helper ? html`<div class="helper" id="${this.fid}-h" role=${this.error ? "alert" : nothing}>${this.helper}</div>` : nothing}`;
   }
 }
 
 /**
- * Switch: a 40 x 24 square-cornered track (never a pill) with one round 18 px thumb on a 3 px inset, label on the
- * left, the whole row is the hit area. Off: a filled neutral track; on: the accent track. The thumb is the same
- * white disc in both states and moves by transform only; the track sits at the row's right edge, first line.
+ * Switch: a setting that takes effect the moment it flips and stays. A 36 x 20 outlined track with a square knob (look
+ * in af-switch-styles), label on the left, the whole row is the hit area. `busy`: the change is being saved, input is
+ * ignored and a spinner takes the knob's place. `error`: the last change was not saved, the track edge turns red and
+ * "Nicht gespeichert" is added to the description; the next click clears it.
  */
 @customElement("af-switch")
 export class AfSwitch extends AfElement {
-  static override styles = [
-    baseStyles,
-    css`
-      :host {
-        display: block;
-      }
-      button {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        align-content: center;
-        column-gap: var(--af-space-4);
-        width: 100%;
-        min-height: var(--af-control-h);
-        padding: 0;
-        border: 0;
-        border-radius: var(--af-radius-sm);
-        background: transparent;
-        color: var(--af-text);
-        font: var(--af-type-ui);
-        text-align: left;
-        cursor: pointer;
-      }
-      @media (pointer: coarse) {
-        button {
-          min-height: var(--af-target-min);
-        }
-      }
-      .desc {
-        grid-column: 1;
-        color: var(--af-text-2);
-        font: var(--af-type-meta);
-      }
-      .track {
-        position: relative;
-        grid-column: 2;
-        grid-row: 1;
-        justify-self: end;
-        width: var(--af-switch-w);
-        height: var(--af-switch-h);
-        /* square-cornered like every other control, never a pill (Look v3) */
-        border-radius: var(--af-radius-md);
-        background-color: var(--af-switch-off);
-        transition: var(--af-state-transition);
-      }
-      .thumb {
-        position: absolute;
-        top: var(--af-switch-inset);
-        left: var(--af-switch-inset);
-        width: calc(var(--af-switch-h) - 2 * var(--af-switch-inset));
-        height: calc(var(--af-switch-h) - 2 * var(--af-switch-inset));
-        border-radius: var(--af-radius-round);
-        background-color: var(--af-switch-thumb);
-        box-shadow: var(--af-shadow-switch-thumb);
-        transition: transform var(--af-dur-base) var(--af-ease-out);
-      }
-      button[aria-checked="true"] .track {
-        background-color: var(--af-switch-on);
-      }
-      button[aria-checked="true"] .thumb {
-        transform: translateX(calc(var(--af-switch-w) - var(--af-switch-h)));
-      }
-      @media (hover: hover) {
-        button:hover:not([aria-disabled="true"]) .track {
-          background-color: var(--af-switch-off-hover);
-        }
-        button[aria-checked="true"]:hover:not([aria-disabled="true"]) .track {
-          background-color: var(--af-switch-on-hover);
-        }
-      }
-      /* pressed: the thumb settles a touch */
-      button:active:not([aria-disabled="true"]) .thumb {
-        transform: scale(var(--af-press-scale));
-      }
-      button[aria-checked="true"]:active:not([aria-disabled="true"]) .thumb {
-        transform: translateX(calc(var(--af-switch-w) - var(--af-switch-h))) scale(var(--af-press-scale));
-      }
-      button[aria-disabled="true"] {
-        opacity: var(--af-disabled-opacity);
-        cursor: not-allowed;
-      }
-      /* the ring goes round the track, not the whole row */
-      button:focus-visible {
-        outline: none;
-        box-shadow: none;
-      }
-      button:focus-visible .track {
-        outline: var(--af-rule-w) solid var(--af-focus);
-        outline-offset: var(--af-focus-offset);
-      }
-      /* reduced motion: the thumb jumps, the track colour still eases */
-      @media (prefers-reduced-motion: reduce) {
-        .thumb {
-          transition: none;
-        }
-      }
-    `,
-  ];
+  static override styles = [baseStyles, switchStyles];
 
   @property({ type: Boolean, reflect: true }) checked = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -285,24 +210,34 @@ export class AfSwitch extends AfElement {
   /** A second line under the label, in the meta style. */
   @property() description = "";
 
+  /** The change is being saved: clicks are ignored, a spinner replaces the knob. */
+  @property({ type: Boolean, reflect: true }) busy = false;
+  /** The last change was not saved. */
+  @property({ type: Boolean, reflect: true }) error = false;
+
   private toggle(): void {
-    if (this.disabled) return;
+    if (this.disabled || this.busy) return;
+    this.error = false;
     this.checked = !this.checked;
     emit(this, "af-change", this.checked);
     this.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
   }
 
   override render(): TemplateResult {
+    const described = this.description !== "" || this.error;
     return html`<button
       type="button"
       role="switch"
+      part="control"
       aria-checked=${String(this.checked)}
       aria-disabled=${this.disabled ? "true" : "false"}
+      aria-busy=${this.busy ? "true" : nothing}
+      aria-describedby=${described ? "d" : nothing}
       @click=${this.toggle}
     >
       <span class="text">${this.label}<slot></slot></span>
-      <span class="track"><span class="thumb"></span></span>
-      ${this.description ? html`<span class="desc">${this.description}</span>` : nothing}
+      <span class="track" aria-hidden="true">${this.busy ? html`<af-spinner class="spin"></af-spinner>` : html`<span class="knob"></span>`}</span>
+      ${described ? html`<span class="desc" id="d">${this.description}${this.error ? html`<span class="sr-only">${t("switch.notSaved")}</span>` : nothing}</span>` : nothing}
     </button>`;
   }
 }

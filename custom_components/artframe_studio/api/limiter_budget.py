@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
-import math
-from typing import Any
+from datetime import date, timedelta
+from zoneinfo import ZoneInfo
 
-from ..models import Rotation
+from homeassistant.util import dt as dt_util
+
+from ..local_zone import local_zone
+from ..models_schedule import Rotation
+from ..time_rules_zone import busiest_day
 
 ACCOUNT_DAILY_LIMIT = 10000
 HISTORY_DAYS = 7
@@ -30,8 +33,9 @@ REFUSAL_STEPS = (timedelta(minutes=15), timedelta(hours=1))
 # One rotation step: a status read, the upload, the confirmation polls and the delete of
 # the image it replaces.
 CALLS_PER_ROTATION = 1 + 1 + 8 + 1
-# One step on the frame's own pictures: the next command and one status poll.
-CALLS_PER_STEP = 1 + 1
+# One step on the frame's own pictures: the next command, the status poll right after it and
+# the regular poll the shorter interval after a command adds (the upload path counts it too).
+CALLS_PER_STEP = 1 + 1 + 1
 SAVE_DELAY = 10
 # Idle status polls of one frame a day at the calm interval.
 IDLE_POLLS_PER_FRAME = 24 * 60 // int(INTERVAL_CALM.total_seconds() // 60)
@@ -41,32 +45,59 @@ APP_DAILY_SOFT_CAP = 1000
 APP_BLOCK = timedelta(minutes=15)
 
 
-def _window_minutes(window: dict[str, Any]) -> int:
-    """Return the minutes one window spans (it may wrap midnight)."""
-    start_h, start_m = window["start"].split(":")
-    end_h, end_m = window["end"].split(":")
-    start = int(start_h) * 60 + int(start_m)
-    end = int(end_h) * 60 + int(end_m)
-    return (end - start) % (24 * 60)
-
-
-def allowed_minutes_per_day(windows: list[dict[str, Any]]) -> float:
-    """Return the average minutes a day the windows allow (1440 without windows); no sleep."""
-    if not windows:
-        return float(24 * 60)
-    week = sum(len(set(w["days"])) * _window_minutes(w) for w in windows)
-    return min(week / 7, float(24 * 60))
-
-
 def calls_per_change(rotation: Rotation) -> int:
-    """Return the requests one change costs: 2 for the frame source, else 11."""
+    """Return the requests one change costs: 3 for the frame source, else 11."""
     return CALLS_PER_STEP if rotation.source == "frame" else CALLS_PER_ROTATION
 
 
-def changes_upper_bound(rotation: Rotation) -> int:
-    """Return the changes a day the interval and the windows allow, sleep and dwell ignored."""
-    interval = max(rotation.interval_minutes, 1)
-    if not rotation.windows:
-        return 24 * 60 // interval
-    openings = sum(len(w["days"]) for w in rotation.windows) / 7
-    return math.ceil(allowed_minutes_per_day(rotation.windows) / interval + openings)
+def changes_upper_bound(rotation: Rotation, today: date, zone: ZoneInfo) -> int:
+    """Return the changes of the busiest day the interval and the rules allow, sleep ignored.
+
+    Conditions count as always holding: an upper bound, never an underestimate.
+    """
+    return busiest_day(
+        rotation.rules, max(rotation.interval_minutes, 1), rotation.outside, today, zone
+    )[1]
+
+
+def peak_day(rotation: Rotation, today: date, zone: ZoneInfo) -> date:
+    """Return the local day `changes_upper_bound` counts."""
+    return busiest_day(
+        rotation.rules, max(rotation.interval_minutes, 1), rotation.outside, today, zone
+    )[0]
+
+
+class LoadEstimates:
+    """Daily call estimates of idle polls and rotations; no state, shared by the limiter."""
+
+    @staticmethod
+    def base_load(frames: int) -> int:
+        """Estimate the idle status polls of ``frames`` frames in one day (calm interval)."""
+        return frames * IDLE_POLLS_PER_FRAME
+
+    @staticmethod
+    def rotation_load(
+        rotations: list[Rotation],
+        frames: int,
+        today: date | None = None,
+        zone: ZoneInfo | None = None,
+    ) -> int:
+        """Estimate daily calls if every running rotation runs on ``frames`` frames.
+
+        One change is a status read, the upload, the confirmation polls and the delete of
+        the image it replaces (three calls for a step on the frame's own pictures). A rotation
+        with rules counts its busiest day, plus the change at each opening; sleep, conditions
+        and the battery dwell are ignored (an upper bound). A static rotation costs nothing.
+        The day is Home Assistant's today and its zone unless the caller passes them.
+        """
+        today = today or dt_util.now().date()
+        zone = zone or local_zone()
+        return sum(
+            changes_upper_bound(r, today, zone) * calls_per_change(r) * frames
+            for r in rotations
+            if r.runs
+        )
+
+    def projected(self, rotations: list[Rotation], frames: int) -> int:
+        """Estimate the day's calls: idle polls of ``frames`` frames plus the rotations on them."""
+        return self.base_load(frames) + self.rotation_load(rotations, frames)

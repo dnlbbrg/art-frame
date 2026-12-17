@@ -25,8 +25,8 @@ def sleep_window_covers(window: dict[str, Any], local: datetime) -> bool:
     """Return True when the weekly window covers the local time.
 
     A window with start after end crosses midnight and belongs to the day it starts on. In
-    sleep only, equal times mean 24 hours from the start (the rotation helper `_in_span`
-    keeps reading them as never: changing it would start stored rotations sending).
+    sleep only, equal times mean 24 hours from the start (a rotation rule with equal times
+    never occurs).
     In the repeated hour of the autumn switch the second pass reads as its last minute, so
     nothing flips back and no second wake change happens.
     """

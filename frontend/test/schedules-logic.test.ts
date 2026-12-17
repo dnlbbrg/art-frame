@@ -3,6 +3,7 @@ import type { Place, Rotation } from "../src/api/contract";
 import { dictionaries } from "../src/i18n";
 import "../src/views/schedules/strings";
 import { at, rot } from "./support/schedules-logic-fixtures";
+import { times, window } from "./support/rules";
 import {
   agenda,
   budgetLevel,
@@ -11,14 +12,12 @@ import {
   dayRow,
   minIntervalMinutes,
   nextRun,
-  overlappingWindows,
   parseClock,
   plannedChanges,
   subtractSpans,
   targetFrameIds,
   validationProblem,
 } from "../src/views/schedules/logic";
-
 
 describe("clock parsing", () => {
   it("parses and formats clock times", () => {
@@ -39,11 +38,16 @@ describe("planned changes", () => {
 
   it("skips the sleep spans it is given, also across midnight", () => {
     const r = rot({ interval_minutes: 180 });
-    expect(plannedChanges(r, 3, [{ start: 1320, end: 1440 }, { start: 0, end: 420 }]).map((c) => c.at)).toEqual([420, 600, 780, 960, 1140]);
+    expect(
+      plannedChanges(r, 3, [
+        { start: 1320, end: 1440 },
+        { start: 0, end: 420 },
+      ]).map((c) => c.at),
+    ).toEqual([420, 600, 780, 960, 1140]);
   });
 
   it("restricts changes to the days and hours of a window", () => {
-    const r = rot({ interval_minutes: 120, windows: [{ days: [0, 1, 2, 3, 4], start: "07:00", end: "13:00", album_id: "a2" }] });
+    const r = rot({ interval_minutes: 120, ...times(window([0, 1, 2, 3, 4], "07:00", "13:00", "a2")) });
     expect(plannedChanges(r, 3)).toEqual([
       { at: 420, albumId: "a2" },
       { at: 540, albumId: "a2" },
@@ -53,7 +57,7 @@ describe("planned changes", () => {
   });
 
   it("carries a window that crosses midnight into the next day", () => {
-    const r = rot({ interval_minutes: 60, windows: [{ days: [4], start: "22:00", end: "02:00", album_id: "a1" }] });
+    const r = rot({ interval_minutes: 60, ...times(window([4], "22:00", "02:00", "a1")) });
     expect(plannedChanges(r, 4).map((c) => c.at)).toEqual([1320, 1380]);
     expect(plannedChanges(r, 5).map((c) => c.at)).toEqual([0, 60]);
   });
@@ -66,7 +70,10 @@ describe("next run", () => {
 
   it("rolls over to the next day after a sleep span", () => {
     const r = rot({ interval_minutes: 180 });
-    const night = () => [{ start: 1320, end: 1440 }, { start: 0, end: 420 }];
+    const night = () => [
+      { start: 1320, end: 1440 },
+      { start: 0, end: 420 },
+    ];
     expect(nextRun(r, at(18, 30), night)?.at).toEqual(at(19));
     expect(nextRun(r, at(19, 30), night)?.at).toEqual(at(7, 0, 11));
     expect(nextRun(r, at(21, 30), night)?.at).toEqual(at(7, 0, 11));
@@ -74,7 +81,7 @@ describe("next run", () => {
 
   it("is null when disabled and finds a window days away", () => {
     expect(nextRun(rot({ enabled: false }), at(10))).toBeNull();
-    const r = rot({ windows: [{ days: [0], start: "08:00", end: "10:00", album_id: "a1" }] });
+    const r = rot(times(window([0], "08:00", "10:00", "a1")));
     expect(nextRun(r, at(10))?.at).toEqual(at(8, 0, 14));
   });
 
@@ -84,13 +91,7 @@ describe("next run", () => {
   });
 });
 
-describe("windows", () => {
-  const w = (days: number[], start: string, end: string) => ({ days, start, end, album_id: "a1" });
-  it("flags the second of two overlapping windows only", () => {
-    expect([...overlappingWindows([w([0], "08:00", "12:00"), w([0, 1], "11:00", "14:00")])]).toEqual([1]);
-    expect(overlappingWindows([w([0], "08:00", "12:00"), w([1], "08:00", "12:00"), w([0], "12:00", "14:00")]).size).toBe(0);
-  });
-
+describe("spans", () => {
   it("cuts spans", () => {
     expect(subtractSpans([{ start: 0, end: 100 }], [{ start: 20, end: 40 }])).toEqual([
       { start: 0, end: 20 },
@@ -120,7 +121,16 @@ describe("budget", () => {
 
 describe("targets and rows", () => {
   const places: Place[] = [
-    { id: "p1", name: "Büro", background_id: "b", order: 0, placements: [{ device_id: "F1", x: 0, y: 0, width: 0.1, rotation: 0 }, { device_id: "F2", x: 0, y: 0, width: 0.1, rotation: 0 }] },
+    {
+      id: "p1",
+      name: "Büro",
+      background_id: "b",
+      order: 0,
+      placements: [
+        { device_id: "F1", x: 0, y: 0, width: 0.1, rotation: 0 },
+        { device_id: "F2", x: 0, y: 0, width: 0.1, rotation: 0 },
+      ],
+    },
   ];
   it("resolves places to their frames", () => {
     expect(targetFrameIds({ target_type: "place", target_id: "p1" }, places)).toEqual(["F1", "F2"]);
@@ -130,9 +140,15 @@ describe("targets and rows", () => {
 
   it("builds a frame track with blocks, sleep spans from the plans and ticks", () => {
     const r = rot({ target_type: "place", target_id: "p1", interval_minutes: 360 });
-    const row = dayRow([r, rot({ id: "off", enabled: false })], places, "F2", 3, [{ start: 1320, end: 1440 }, { start: 0, end: 420 }]);
+    const row = dayRow([r, rot({ id: "off", enabled: false })], places, "F2", 3, [
+      { start: 1320, end: 1440 },
+      { start: 0, end: 420 },
+    ]);
     expect(row.blocks).toEqual([{ rotationId: "r1", albumId: "a1", start: 420, end: 1320 }]);
-    expect(row.quiet).toEqual([{ start: 1320, end: 1440 }, { start: 0, end: 420 }]);
+    expect(row.quiet).toEqual([
+      { start: 1320, end: 1440 },
+      { start: 0, end: 420 },
+    ]);
     expect(row.ticks.map((t) => t.at)).toEqual([420, 780, 1140]);
     expect(dayRow([r], places, "F3", 3).blocks).toEqual([]);
   });
@@ -144,7 +160,8 @@ describe("validation", () => {
     expect(validationProblem({ ...base, target_id: "" }, 15)).toBe("target");
     expect(validationProblem({ ...base, album_id: "", album_ids: [] }, 15)).toBe("album");
     expect(validationProblem({ ...base, interval_minutes: 10 }, 15)).toBe("interval");
-    expect(validationProblem({ ...base, windows: [{ days: [], start: "08:00", end: "09:00", album_id: "a1" }] }, 15)).toBe("window");
+    expect(validationProblem(base, 15, 1)).toBe("rules");
+    expect(validationProblem({ ...base, interval_minutes: 10 }, 15, 1)).toBe("interval");
     expect(validationProblem(base, 15)).toBeNull();
   });
 });
@@ -159,13 +176,11 @@ describe("schedule strings", () => {
 });
 
 describe("describe", async () => {
-  const { summary, timeLabel, joinNames, intervalLabel, whenPhrase, untilNewDay } = await import("../src/views/schedules/describe");
+  const { timeLabel, joinNames, intervalLabel, whenPhrase, untilNewDay } = await import("../src/views/schedules/describe");
   const { setLanguage } = await import("../src/i18n");
 
-  it("writes the summary sentence in German", () => {
+  it("labels an interval in minutes", () => {
     setLanguage("de", "24");
-    expect(summary(rot({ interval_minutes: 180 }), "Natur")).toBe("Alle 3 Std. zufällig aus Natur");
-    expect(summary(rot({ interval_minutes: 45, order: "sequential" }), "Natur")).toBe("Alle 45 Min. der Reihe nach aus Natur");
     expect(intervalLabel(90)).toBe("90 Min.");
   });
 
@@ -210,12 +225,6 @@ describe("describe", async () => {
     setLanguage("de", "24");
     expect(dictionaries.de["sched.row.paused"]).toBe("Pausiert bis {time}, weil du ein Bild von Hand gesendet hast.");
     expect(dictionaries.en["sched.row.paused"]).toBe("Paused until {time} because you sent an image by hand.");
-  });
-
-  it("writes English too", () => {
-    setLanguage("en", "24");
-    expect(summary(rot({ interval_minutes: 120 }), "Nature")).toBe("Every 2 h, shuffled, from Nature");
-    setLanguage("de");
   });
 });
 
@@ -281,17 +290,21 @@ describe("forecast rounding (one rule for Settings and the editor)", async () =>
   });
 });
 
-
 describe("budget countdown and shell line", async () => {
-  const { budgetExhaustedText, setLanguage, untilMidnight } = await import("../src/i18n");
+  const { budgetExhaustedText, countdownText, setLanguage } = await import("../src/i18n");
   const { budgetLineLevel } = await import("../src/components/af-toolbar");
-  it("counts hours and minutes to midnight", () => {
-    expect(untilMidnight(at(14, 19))).toBe("9:41");
-    expect(untilMidnight(at(23, 55))).toBe("0:05");
-  });
-  it("gives every send flow one reason line with the countdown", () => {
+  it("spells out the hours and minutes to midnight in words", () => {
     setLanguage("de", "24");
-    expect(budgetExhaustedText(at(14, 19))).toBe("Abrufbudget aufgebraucht. Senden geht ab 0:00 wieder (in 9:41 Std.).");
+    expect(countdownText(at(14, 19))).toBe("9\u00a0Stunden und 41\u00a0Minuten");
+    expect(countdownText(at(23, 55))).toBe("5\u00a0Minuten");
+  });
+  it("gives every send flow one reason line with the countdown in the banner's words, no clock figure", () => {
+    setLanguage("de", "24");
+    expect(budgetExhaustedText(at(14, 19))).toBe("Abrufbudget aufgebraucht. Senden geht ab 0:00 wieder, in 9\u00a0Stunden und 41\u00a0Minuten.");
+    expect(budgetExhaustedText(at(14, 19))).not.toMatch(/\(|\d:\d\d Std/);
+    setLanguage("en", "24");
+    expect(budgetExhaustedText(at(14, 19))).toBe("Request budget used up. Sending works again from 0:00, in 9\u00a0hours and 41\u00a0minutes.");
+    setLanguage("de", "24");
   });
   it("hides the shell line below 70 %, then goes quiet, yellow from 85 %, red when spent", () => {
     expect(budgetLineLevel(0.28)).toBe("hidden");

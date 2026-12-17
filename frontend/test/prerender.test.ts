@@ -103,6 +103,20 @@ describe("idle pre-render", () => {
     expect(layerOf(outlet, "n2")).not.toBeNull();
   });
 
+  it("keeps the page the shown one goes back to, whatever fills the outlet meanwhile", async () => {
+    const outlet = await mounted();
+    outlet.keepAlive = 3;
+    await outlet.show(entry("frame"), { direction: "forward" });
+    const frame = layerOf(outlet, "frame");
+    outlet.origin = "frame";
+    await outlet.show(entry("picture"), { direction: "forward" });
+    await outlet.prerender([entry("n1"), entry("n2")]);
+    expect(layerOf(outlet, "frame"), "the same page, with its scroll position").toBe(frame);
+    outlet.origin = "";
+    await outlet.show(entry("other"), { direction: "forward" });
+    expect(layerOf(outlet, "frame"), "nothing goes back to it any more").toBeNull();
+  });
+
   it("does nothing on a low end device", async () => {
     const outlet = await mounted();
     vi.stubGlobal("location", { search: "?lowend=1" });
@@ -126,16 +140,17 @@ describe("pre-render targets", () => {
     expect(neighbours(parseRoute(path))).toEqual(want);
   });
 
-  const cache = (view: string, patch: Partial<LibraryCache> = {}): LibraryCache => ({
-    key: `${view}||`,
-    images: [],
-    cursor: null,
-    total: 0,
-    loading: false,
-    done: true,
-    error: null,
-    ...patch,
-  } as LibraryCache);
+  const cache = (view: string, patch: Partial<LibraryCache> = {}): LibraryCache =>
+    ({
+      key: `${view}||`,
+      images: [],
+      cursor: null,
+      total: 0,
+      loading: false,
+      done: true,
+      error: null,
+      ...patch,
+    }) as LibraryCache;
   const store = (isAdmin: boolean, libraries: Record<string, LibraryCache>): Store => {
     const s = new Store();
     (s as unknown as { set(p: object): void }).set({ status: "ready", isAdmin, libraries });

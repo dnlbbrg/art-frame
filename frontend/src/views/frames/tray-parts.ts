@@ -37,6 +37,8 @@ export interface TileInput {
   now: number;
   store: Store;
   armed: boolean;
+  /** The tab stop of the tray: the only tile (and enlarge button) a Tab reaches. */
+  stop: boolean;
   onDown: (e: PointerEvent) => void;
   onKey: (e: KeyboardEvent) => void;
   onArm: () => void;
@@ -57,6 +59,7 @@ export function trayTile(i: TileInput): TemplateResult {
       pressed
       ?selected=${i.armed}
       ?disabled=${i.budget}
+      ?no-tab=${!i.stop}
       ratio=${i.ratio.css}
       .image=${image}
       label=${t("frames.tray.send", { title: name })}
@@ -71,6 +74,7 @@ export function trayTile(i: TileInput): TemplateResult {
       class="enlarge"
       tone="on-image"
       size="sm"
+      ?no-tab=${!i.stop}
       icon="fullscreen"
       label=${t("frames.tray.enlarge", { title: own })}
       @click=${(e: Event) => {

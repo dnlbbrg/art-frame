@@ -78,6 +78,12 @@ describe("alignment gate", () => {
     expect(found.headings).toEqual(['nav: "Alben" starts at x 36, the icon of "Alle Bilder" below it at 32']);
   });
 
+  it("leaves the title of a menu sheet out: it sits in the list that opened it, not above the rows", () => {
+    render(fixed);
+    document.querySelector("nav")!.insertAdjacentHTML("afterbegin", `<af-sheet open data-box="0 700 390 200"><h2 data-box="16 710 60 20">Mehr</h2></af-sheet>`);
+    expect((collect(document) as Found).headings).toEqual([]);
+  });
+
   it("fails a sub row whose text starts between the icons and the labels", () => {
     render({ ...fixed, subX: 48 });
     expect((collect(document) as Found).lists).toEqual(['nav: text starts at x 64, but "Büro links 1" at 48']);
@@ -116,12 +122,36 @@ describe("alignment gate: the contract in the source", () => {
     ["a button with an icon pads less again", "components/af-button.ts", ".label {", ".btn.has-icon { padding: 0 var(--af-space-2); } .label {", /af-button: \.btn\.has-icon pads/],
     ["the send button pads on its own", "components/af-send-button.ts", "padding: 0 var(--af-button-pad-x);", "padding: 0 var(--af-space-4) 0 var(--af-space-3);", /af-send-button/],
     ["a list row pads with a raw step", "components/af-list-item.ts", "padding: var(--af-row-pad-y) var(--af-row-inset);", "padding: var(--af-row-pad-y) var(--af-space-4);", /af-list-item/],
-    ["the frame rows start between icon and label", "views/library/lib-rail.ts", "padding-inline-start: calc(var(--af-lead-w) + var(--af-lead-gap));", "padding-inline-start: var(--af-space-4);", /Von Rahmen/],
-    ["the group heading leaves the row inset", "views/library/lib-rail.ts", "margin: var(--af-group-gap) var(--af-row-inset) var(--af-group-head-gap);", "margin: var(--af-space-4) var(--af-space-5) var(--af-space-1);", /group heading/],
+    [
+      "the frame rows start between icon and label",
+      "views/library/lib-rail.ts",
+      "padding-inline-start: calc(var(--af-lead-w) + var(--af-lead-gap));",
+      "padding-inline-start: var(--af-space-4);",
+      /Von Rahmen/,
+    ],
+    [
+      "the group heading leaves the row inset",
+      "views/library/lib-rail.ts",
+      "margin: var(--af-group-gap) var(--af-row-inset) var(--af-group-head-gap);",
+      "margin: var(--af-space-4) var(--af-space-5) var(--af-space-1);",
+      /group heading/,
+    ],
     ["the rail stops hanging", "views/library/library-view-styles.ts", "margin-inline-start: calc(-1 * var(--af-row-inset));", "", /hang/],
-    ["a quiet button hangs out of the edge again", "views/frames/frame-unit.ts", ":host([target]) .actions {", ".actions af-button { margin-left: calc(-1 * (var(--af-button-pad-x) + var(--af-line-w))); }\n      :host([target]) .actions {", /frame-unit.*hangs out/],
+    [
+      "a quiet button hangs out of the edge again",
+      "views/frames/frame-unit.ts",
+      ":host([target]) .actions {",
+      ".actions af-button { margin-left: calc(-1 * (var(--af-button-pad-x) + var(--af-line-w))); }\n      :host([target]) .actions {",
+      /frame-unit.*hangs out/,
+    ],
     ["the wall tray hangs out of the edge again", "views/wall/wall-picker.ts", ".tools {", ".tools { margin-left: calc(var(--af-space-3) * -1); }\n.tools {", /wall-picker.*hangs out/],
-    ["the phone album menu hangs into the gutter", "views/library/library-view-styles.ts", "padding: 0 var(--af-space-1) 0 var(--af-gutter);", "padding: 0 var(--af-space-1) 0 calc(var(--af-gutter) - var(--af-button-pad-x) - var(--af-line-w));", /phone/],
+    [
+      "the phone album menu hangs into the gutter",
+      "views/library/library-view-styles.ts",
+      "padding: 0 var(--af-space-1) 0 var(--af-gutter);",
+      "padding: 0 var(--af-space-1) 0 calc(var(--af-gutter) - var(--af-button-pad-x) - var(--af-line-w));",
+      /phone/,
+    ],
     ["the bottom sheet title keeps its own inset", "components/af-sheet-styles.ts", "padding-inline-start: var(--af-sheet-inset);", "padding-inline-start: var(--af-space-5);", /af-sheet/],
     ["the menu items in a sheet stop hanging", "components/af-menu.ts", "margin-inline: calc(-1 * var(--af-space-3));", "margin-inline: 0;", /af-menu/],
     ["the onboarding frames lose their column", "views/onboarding/onboarding-view-styles-part2.ts", "inline-size: var(--af-thumb-xs);", "", /onboarding/],

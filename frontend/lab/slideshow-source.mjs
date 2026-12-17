@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Lab: the slideshow source picker (sheet "Diashow", section "Quelle") in two states at 390 and 1440 px.
-// `npm run build:lab && node lab/slideshow-source.mjs`. Writes lab/out/slideshow-source-*.png and prints the left
+// `npm run build:lab && node lab/slideshow-source.mjs`. Writes .lab-out/slideshow-source-*.png and prints the left
 // inset of each heading of the sheet, measured against the sheet's own left edge.
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -9,7 +9,7 @@ import { chromium } from "playwright";
 import { startServer } from "./lab-common.mjs";
 import { stateUrl } from "./state-url.mjs";
 
-const out = join(dirname(fileURLToPath(import.meta.url)), "out");
+const out = join(dirname(fileURLToPath(import.meta.url)), "../.lab-out");
 mkdirSync(out, { recursive: true });
 const states = [
   { name: "albums", fixture: "sourceOwnAlbums" },

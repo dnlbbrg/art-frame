@@ -83,10 +83,7 @@ export type WallAction = "rotate" | "slot" | "remove" | "pick" | "details" | "mo
  */
 @customElement("af-wall-stage")
 export class AfWallStage extends AfElement {
-  static override styles = [
-    baseStyles,
-    wallStageStyles,
-  ];
+  static override styles = [baseStyles, wallStageStyles];
 
   /** Url of the wall photo; empty draws the plain wall. */
   @property() background = "";
@@ -149,7 +146,11 @@ export class AfWallStage extends AfElement {
 
   private readonly store = new StoreController(this);
   private readonly tick = new TickController(this);
-  private readonly box = new BoxAspectController(this, () => this.renderRoot?.querySelector(".fit"), () => (this.photoBefore = this.photoEl?.getBoundingClientRect()));
+  private readonly box = new BoxAspectController(
+    this,
+    () => this.renderRoot?.querySelector(".fit"),
+    () => (this.photoBefore = this.photoEl?.getBoundingClientRect()),
+  );
   private drag?: Drag;
   private pinch?: { id: string; origin: Placement; dist0: number };
   private readonly pointers = new Map<number, { x: number; y: number }>();
@@ -227,10 +228,17 @@ export class AfWallStage extends AfElement {
     const dx = before.left - after.left;
     const dy = before.top - after.top;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01) return;
-    void animate(el, [{ transformOrigin: "0 0", transform: `${translatePx(dx, dy)} scale(${sx}, ${sy})` }, { transformOrigin: "0 0", transform: "none" }], {
-      duration: DUR.slow,
-      easing: EASE.out,
-    });
+    void animate(
+      el,
+      [
+        { transformOrigin: "0 0", transform: `${translatePx(dx, dy)} scale(${sx}, ${sy})` },
+        { transformOrigin: "0 0", transform: "none" },
+      ],
+      {
+        duration: DUR.slow,
+        easing: EASE.out,
+      },
+    );
   }
 
   private windowAspect(): number {
@@ -753,33 +761,44 @@ export class AfWallStage extends AfElement {
         </div>
       </af-thumb>
       ${mark === "failed" ? html`<span class="mark failed" aria-hidden="true"></span>` : nothing}
-      ${showHandles
-        ? html`<div class="handles">
-              ${(["nw", "ne", "sw", "se"] as const).map(
-                (c) => html`<af-resize-handle
-                  corner=${c}
-                  pointer-only
-                  label=${t("wall.resizeHandle", { frame: info.name })}
-                  @pointerdown=${(e: PointerEvent) => this.onHandleDown(e, p, c)}
-                ></af-resize-handle>`,
-              )}
-            </div>
-            <div class="chips ${chipsBelow ? "below" : ""}" role="group" aria-label=${t("wall.frameOptions", { frame: info.name })}>
-              <af-icon-button size="sm" tone="on-image" icon="rotate" label=${t("wall.rotateFrame", { frame: info.name })} @click=${() => this.act("rotate", info.device_id)}></af-icon-button>
-              ${this.touch
-                ? html`<af-icon-button size="sm" tone="on-image" icon="more" label=${t("wall.frameOptions", { frame: info.name })} @click=${() => emit(this, "wall-menu", info.device_id)}></af-icon-button>`
-                : html`<af-menu
-                    anchor=".slot"
-                    placement="bottom-end"
-                    distance="14"
-                    .items=${this.menuItems()}
-                    label=${t("wall.frameOptions", { frame: info.name })}
-                    @af-select=${(e: CustomEvent<{ id: WallAction }>) => this.act(e.detail.id, info.device_id)}
-                  >
-                    <af-icon-button slot="trigger" size="sm" tone="on-image" icon="more" label=${t("wall.frameOptions", { frame: info.name })}></af-icon-button>
-                  </af-menu>`}
-            </div>`
-        : nothing}
+      ${
+        showHandles
+          ? html`<div class="handles">
+                ${(["nw", "ne", "sw", "se"] as const).map(
+                  (c) =>
+                    html`<af-resize-handle
+                      corner=${c}
+                      pointer-only
+                      label=${t("wall.resizeHandle", { frame: info.name })}
+                      @pointerdown=${(e: PointerEvent) => this.onHandleDown(e, p, c)}
+                    ></af-resize-handle>`,
+                )}
+              </div>
+              <div class="chips ${chipsBelow ? "below" : ""}" role="group" aria-label=${t("wall.frameOptions", { frame: info.name })}>
+                <af-icon-button size="sm" tone="on-image" icon="rotate" label=${t("wall.rotateFrame", { frame: info.name })} @click=${() => this.act("rotate", info.device_id)}></af-icon-button>
+                ${
+                  this.touch
+                    ? html`<af-icon-button
+                        size="sm"
+                        tone="on-image"
+                        icon="more"
+                        label=${t("wall.frameOptions", { frame: info.name })}
+                        @click=${() => emit(this, "wall-menu", info.device_id)}
+                      ></af-icon-button>`
+                    : html`<af-menu
+                        anchor=".slot"
+                        placement="bottom-end"
+                        distance="14"
+                        .items=${this.menuItems()}
+                        label=${t("wall.frameOptions", { frame: info.name })}
+                        @af-select=${(e: CustomEvent<{ id: WallAction }>) => this.act(e.detail.id, info.device_id)}
+                      >
+                        <af-icon-button slot="trigger" size="sm" tone="on-image" icon="more" label=${t("wall.frameOptions", { frame: info.name })}></af-icon-button>
+                      </af-menu>`
+                }
+              </div>`
+          : nothing
+      }
     </div>`;
   }
 
@@ -851,12 +870,19 @@ export class AfWallStage extends AfElement {
     const lifts = [...this.renderRoot.querySelectorAll<HTMLElement>(".slot .lift")];
     await Promise.all(
       lifts.map((el, i) =>
-        animate(el, [{ opacity: 0, transform: `translateY(${-SHIFT.push}px)` }, { opacity: 1, transform: "none" }], {
-          duration: DUR.image,
-          easing: EASE.out,
-          delay: i * 90,
-          fill: "backwards",
-        }),
+        animate(
+          el,
+          [
+            { opacity: 0, transform: `translateY(${-SHIFT.push}px)` },
+            { opacity: 1, transform: "none" },
+          ],
+          {
+            duration: DUR.image,
+            easing: EASE.out,
+            delay: i * 90,
+            fill: "backwards",
+          },
+        ),
       ),
     );
   }
@@ -901,7 +927,11 @@ export class AfWallStage extends AfElement {
         <div class="photo ${this.background ? "on-photo" : ""}" style=${styleMap(photoStyle)}>
           ${this.renderBackground()}
           <div class="layer">
-            ${this.markFresh(placed.map((p) => p.device_id))}${repeat(placed, (p) => p.device_id, (p, i) => this.renderSlot(p, i))}
+            ${this.markFresh(placed.map((p) => p.device_id))}${repeat(
+              placed,
+              (p) => p.device_id,
+              (p, i) => this.renderSlot(p, i),
+            )}
             ${this.labels ? placed.map((p) => this.renderLabel(p)) : nothing}
             <div class="guides" aria-hidden="true">${this.guides.map((g) => this.renderGuide(g))}</div>
           </div>

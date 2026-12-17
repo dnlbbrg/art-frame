@@ -411,10 +411,7 @@ describe("deleting an own photo", () => {
     confirm.dispatchEvent(new CustomEvent("af-confirm"));
     await settle(photos);
     expect(store.background(own.id)).toBeUndefined();
-    expect(store.state.places.filter((p) => ["place-slats", "place-attic"].includes(p.id)).map((p) => p.background_id)).toEqual([
-      "wand-sideboard",
-      "wand-sideboard",
-    ]);
+    expect(store.state.places.filter((p) => ["place-slats", "place-attic"].includes(p.id)).map((p) => p.background_id)).toEqual(["wand-sideboard", "wand-sideboard"]);
     expect(store.state.toasts.at(-1)?.text).toBe("Wall photo “Flur” deleted. Esszimmer and Dachboden now show the wall “Sideboard with mirror”.");
     expect(gone).toEqual([{ id: own.id, moved: ["place-slats", "place-attic"] }]);
     expect($(photos, "af-confirm")!.hasAttribute("open")).toBe(false);

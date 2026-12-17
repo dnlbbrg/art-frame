@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  dragOffset,
-  stepIndex,
-  swipeDirection,
-} from "../src/views/mobile/logic";
+import { dragOffset, stepIndex, swipeDirection } from "../src/views/mobile/logic";
 
 describe("swipe", () => {
   it("settles on the neighbour after a far or fast swipe and stays after a short one", () => {
@@ -27,11 +23,7 @@ describe("kept mobile helpers", () => {
   it("export only what live code imports (no leftovers of the deleted m-* screens)", async () => {
     expect(Object.keys(await import("../src/views/mobile/m-common")).sort()).toEqual(["registerStrings"]);
     expect(Object.keys(await import("../src/views/mobile/logic")).sort()).toEqual(["dragOffset", "stepIndex", "swipeDirection"]);
-    expect(Object.keys(await import("../src/views/mobile/chrome")).sort()).toEqual([
-      "TOOLBAR_BACK_EVENT",
-      "TOOLBAR_EVENT",
-      "toolbarSignature",
-    ]);
+    expect(Object.keys(await import("../src/views/mobile/chrome")).sort()).toEqual(["TOOLBAR_BACK_EVENT", "TOOLBAR_EVENT", "toolbarSignature"]);
   });
 });
 

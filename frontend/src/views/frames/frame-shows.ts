@@ -1,19 +1,22 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { property } from "lit/decorators.js";
+import type { PropertyValues } from "lit";
+import { property, state } from "lit/decorators.js";
 import { customElement } from "../../define";
 import { errorMessage, StoreController } from "../../data/store";
 import { TickController } from "../../data/ticker";
 import { t } from "../../i18n";
 import { AfElement, baseStyles, emit, sectionStyles } from "../../styles/base";
-import { joinNames } from "../schedules/describe";
+import type { ConditionNames } from "../schedules/conditions-logic";
 import "../../components/af-button";
 import "../../components/af-help";
 import "../../components/af-icon";
 import "../../components/af-list-item";
 import "../../components/af-notice";
 import "../../components/af-skeleton";
-import { effectiveRotation, originText, sectionSentence, showsFor, showsIcon, showsMeta, showsNotices, type ShowsNotice } from "./shows-logic";
+import { effectiveRotation, originText, sectionSentence, showsFor, showsIcon, showsNotices, type ShowsNotice } from "./shows-logic";
 import "./shows-strings";
+import { loadNames, NO_NAMES, whenWords } from "./shows-when";
+import { sideBySide, stateLines } from "./shows-wait";
 
 /**
  * The slideshow section of the frame detail: what decides which picture the frame shows, in one
@@ -80,6 +83,23 @@ export class AfFrameShows extends AfElement {
 
   private readonly store = new StoreController(this);
   private readonly tick = new TickController(this);
+  /** What the conditions of the slideshow are called; the object ids until Home Assistant has said. */
+  @state() private names: ConditionNames = NO_NAMES;
+  private namesFor = "";
+
+  protected override willUpdate(_changed: PropertyValues<this>): void {
+    const store = this.store.value;
+    const shows = showsFor(this.deviceId, store.state);
+    const conditions = (sideBySide(shows) ?? [effectiveRotation(shows)]).flatMap((r) => r?.conditions ?? []);
+    const key = store.state.isAdmin ? JSON.stringify(conditions) : "";
+    if (key === this.namesFor) return;
+    this.namesFor = key;
+    void loadNames(store, conditions)
+      .then((names) => {
+        if (this.namesFor === key) this.names = names;
+      })
+      .catch(() => undefined);
+  }
 
   private edit(): void {
     emit(this, "af-edit");
@@ -138,11 +158,11 @@ export class AfFrameShows extends AfElement {
     const now = new Date(this.tick.now);
     const shows = showsFor(this.deviceId, state);
     const rotation = effectiveRotation(shows);
-    const sentence = sectionSentence(shows, state.albums, entry);
-    const runs = !!rotation && rotation.enabled && rotation.mode === "rotate";
+    const sentence = sectionSentence(shows, state.albums, entry, whenWords(state.timeZone, this.tick.now, this.names, state.rotationStatus[rotation?.id ?? ""]));
     const sleep = state.sleep.frames.find((f) => f.device_id === this.deviceId);
-    const meta = runs && shows.kind !== "several" ? showsMeta(sleep, entry.next_change?.at ?? null, now) : "";
-    const origin = shows.kind === "several" ? joinNames(shows.rotations.map((r) => r.name || state.albums.find((a) => a.id === r.album_id)?.name || t("sched.row.noAlbum"))) : originText(shows);
+    const lines = stateLines({ shows, deviceId: this.deviceId, ctx: { store, now, names: this.names }, albums: state.albums, sleep, nextAt: entry.next_change?.at ?? null });
+    // several slideshows side by side each have their line, which names them
+    const origin = shows.kind === "several" ? "" : originText(shows);
     const notices = showsNotices({
       shows,
       albums: state.albums,
@@ -154,12 +174,13 @@ export class AfFrameShows extends AfElement {
       now,
       libraryTotal: store.library({})?.total ?? null,
       frameAlbumCount: this.frameAlbumCount,
+      status: state.rotationStatus[rotation?.id ?? ""],
     });
     const icon = showsIcon(shows.kind === "several" ? null : rotation);
     const href = shows.kind === "several" && state.isAdmin ? `${this.basePath}/schedules` : "";
     const body = html`<af-icon class="lead" slot="leading" name=${icon} size="20" aria-hidden="true"></af-icon>
       <span class="sentence">${sentence}</span>
-      <span slot="meta" class="lines">${meta ? html`<span>${meta}</span>` : nothing}${origin ? html`<span>${origin}</span>` : nothing}</span>
+      <span slot="meta" class="lines">${lines.map((line) => html`<span>${line}</span>`)}${origin ? html`<span>${origin}</span>` : nothing}</span>
       ${state.isAdmin ? html`<af-icon slot="trailing" name="next" size="18" aria-hidden="true"></af-icon>` : nothing}`;
     const row = state.isAdmin ? html`<af-list-item href=${href} @click=${(e: MouseEvent) => this.rowClick(e, href)}>${body}</af-list-item>` : html`<af-list-item static>${body}</af-list-item>`;
     return html`<section class="sec">

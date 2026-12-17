@@ -5,12 +5,12 @@
   "codeowners": ["@dnlbbrg"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "media_source", "panel_custom", "websocket_api"],
-  "documentation": "https://github.com/dnlbbrg/art-frame",
+  "documentation": "https://github.com/dnlbbrg/art-frame-studio",
   "integration_type": "hub",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/dnlbbrg/art-frame/issues",
+  "issue_tracker": "https://github.com/dnlbbrg/art-frame-studio/issues",
   "loggers": ["custom_components.artframe_studio"],
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.1.7"
+  "version": "0.2.0"
 }

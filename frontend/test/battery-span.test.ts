@@ -11,10 +11,7 @@ interface Vector {
 }
 
 const vectors = (
-  JSON.parse(readFileSync(
-    fileURLToPath(new URL("../../tests/fixtures/battery_copy_vectors.json", import.meta.url)),
-    "utf-8",
-  )) as {
+  JSON.parse(readFileSync(fileURLToPath(new URL("../../tests/fixtures/battery_copy_vectors.json", import.meta.url)), "utf-8")) as {
     cases: Vector[];
   }
 ).cases;

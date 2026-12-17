@@ -7,6 +7,7 @@ import type { PanelSize } from "../data/layout";
 import { t } from "../i18n";
 import { navItemFor, SECTIONS, sectionHref, type RouteId } from "../nav";
 import { AfElement, baseStyles, emit } from "../styles/base";
+import { NavigateEvent, type NavMode } from "../events";
 import { TOOLBAR_BACK_EVENT, type ToolbarBack } from "../views/mobile/chrome";
 import "./af-button";
 import "./af-icon-button";
@@ -94,6 +95,25 @@ export class AfToolbar extends AfElement {
       }
       .spacer {
         flex: 1;
+      }
+      /* a medium panel down to 600 px (a phone held sideways, a tablet beside Home Assistant's sidebar): the bar gives up
+         the product's name first, then the air between the sections and the mark where Home Assistant's menu button
+         stands before it. Upload and settings never leave the bar. */
+      @container (width < 900px) {
+        .brand .word {
+          display: none;
+        }
+      }
+      @container (width < 640px) {
+        af-segmented-nav {
+          --af-nav-gap: var(--af-space-1);
+        }
+        .brand.beside-menu {
+          display: none;
+        }
+        .spacer {
+          margin-inline-start: calc(-1 * var(--af-space-6));
+        }
       }
       .actions {
         display: flex;
@@ -213,6 +233,8 @@ export class AfToolbar extends AfElement {
   @property({ type: Boolean, attribute: "ha-menu" }) haMenu = false;
   @property() pageTitle = "";
   @property({ type: Boolean, attribute: "can-upload" }) canUpload = true;
+  /** The page's own name of the upload target ("In „Urlaub“ hochladen"); empty says "Hochladen". */
+  @property({ attribute: false }) uploadLabel = "";
   /** Share of today's request budget in use, 0 to 1 (and above when spent). */
   @property({ type: Number }) budget = 0;
   /** Ways back announced by pushed pages, by their toolbar title. */
@@ -247,16 +269,14 @@ export class AfToolbar extends AfElement {
     if (fresh) play(fresh, [{ opacity: CUT_IN.from.narrow }, { opacity: 1 }], { duration: DUR.title, easing: EASE.out });
   }
 
-  private navigate(href: string): void {
-    emit(this, "af-navigate", href);
+  private navigate(href: string, mode?: NavMode): void {
+    this.dispatchEvent(new NavigateEvent(href, mode));
   }
 
   override render(): TemplateResult {
     const narrow = this.size === "narrow";
     const items = SECTIONS.map((s) => ({ id: s.id, label: t(s.labelKey), href: sectionHref(this.basePath, s.id) }));
-    const menu = this.haMenu
-      ? html`<af-icon-button icon="menu" label=${t("nav.haMenu")} @click=${() => emit(this, "hass-toggle-menu")}></af-icon-button>`
-      : nothing;
+    const menu = this.haMenu ? html`<af-icon-button icon="menu" label=${t("nav.haMenu")} @click=${() => emit(this, "hass-toggle-menu")}></af-icon-button>` : nothing;
     const level = budgetLineLevel(this.budget);
     const settingsHref = sectionHref(this.basePath, "settings");
     const settings = html`<span class="settings" data-level=${level}
@@ -274,38 +294,34 @@ export class AfToolbar extends AfElement {
       // a pushed page (frame detail) whose title is shown: the chevron back replaces the menu button
       const back = this.backs.get(this.pageTitle);
       return html`<header role="banner">
-        ${back?.href
-          ? html`<af-icon-button class="back" icon="previous" label=${back.label ?? back.href} @click=${() => this.navigate(back.href!)}></af-icon-button>`
-          : menu}
+        ${back?.href ? html`<af-icon-button class="back" icon="previous" label=${back.label ?? back.href} @click=${() => this.navigate(back.href!, "back")}></af-icon-button>` : menu}
         <div class="page-title" aria-hidden="true"><span class="in">${this.pageTitle}</span></div>
         <div class="actions"><slot name="actions"></slot>${settings}</div>
       </header>`;
     }
     return html`<header role="banner" style="container-type:inline-size">
-      ${menu}
-      <a class="brand" href=${sectionHref(this.basePath, "wall")} @click=${(e: MouseEvent) => {
-        if (e.button === 0 && !e.metaKey && !e.ctrlKey) {
-          e.preventDefault();
-          this.navigate(sectionHref(this.basePath, "wall"));
-        }
-      }}
-        ><af-brand-mark></af-brand-mark>${t("brand")}</a
-      >
-      <af-segmented-nav
-        .items=${items}
-        current=${navItemFor(this.current)}
-        label=${t("nav.main")}
-      ></af-segmented-nav>
-      <span class="spacer"></span>
-      <div class="actions">
-        <slot name="actions"></slot>
-        ${this.canUpload
-          ? html`<af-icon-button icon="upload" label=${t("action.upload")} shortcut="U" @click=${() => emit(this, "af-upload")}></af-icon-button>`
-          : nothing}
-        ${settings}
-      </div>
-    </header>
-    ${line}`;
+        ${menu}
+        <a
+          class="brand ${this.haMenu ? "beside-menu" : ""}"
+          aria-label=${t("brand")}
+          href=${sectionHref(this.basePath, "wall")}
+          @click=${(e: MouseEvent) => {
+            if (e.button === 0 && !e.metaKey && !e.ctrlKey) {
+              e.preventDefault();
+              this.navigate(sectionHref(this.basePath, "wall"));
+            }
+          }}
+          ><af-brand-mark></af-brand-mark><span class="word">${t("brand")}</span></a
+        >
+        <af-segmented-nav .items=${items} current=${navItemFor(this.current)} label=${t("nav.main")}></af-segmented-nav>
+        <span class="spacer"></span>
+        <div class="actions">
+          <slot name="actions"></slot>
+          ${this.canUpload ? html`<af-icon-button icon="upload" label=${this.uploadLabel || t("action.upload")} shortcut="U" @click=${() => emit(this, "af-upload")}></af-icon-button>` : nothing}
+          ${settings}
+        </div>
+      </header>
+      ${line}`;
   }
 }
 

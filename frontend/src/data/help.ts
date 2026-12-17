@@ -7,7 +7,7 @@
 import { currentLanguage, type Lang } from "../i18n";
 
 const DE_BASE = "https://alles-automatisch.de/lernen/art-frame-studio";
-const EN_BASE = "https://github.com/dnlbbrg/art-frame";
+const EN_BASE = "https://github.com/dnlbbrg/art-frame-studio";
 
 /** German page of a topic: the part after `art-frame-studio-`, empty for the overview page. */
 export type HelpPage = "" | "einrichten" | "fehlerbehebung" | "wand-rahmen" | "bibliothek" | "bildstudio" | "bilder-senden" | "diashows" | "akku-abrufe" | "automationen";
@@ -85,6 +85,7 @@ export const HELP = {
   "help.library.formats": ["bibliothek", "dateiformate-und-grenzen", "file-formats-and-limits"],
   "help.library.heic": ["bibliothek", "heic-vom-iphone", "heic-from-the-iphone"],
   "help.library.duplicates": ["bibliothek", "was-passiert-bei-doppelten-bildern", "duplicate-images"],
+  "help.library.tidy": ["bibliothek", "bibliothek-aufraeumen", "tidy-the-library"],
   "help.library.disk": ["bibliothek", "speicherplatz-auf-dem-server", "storage-on-the-server"],
   "help.library.albums": ["bibliothek", "alben", "albums"],
   "help.library.search": ["bibliothek", "suchen-sortieren-filtern", "search-sort-filter"],
@@ -117,8 +118,9 @@ export const HELP = {
   "help.activity": ["bilder-senden", "aktivitaet", "activity"],
   "help.schedules": ["diashows", "was-eine-diashow-macht", "what-a-slideshow-does"],
   "help.schedules.new": ["diashows", "diashow-anlegen", "create-a-slideshow"],
-  "help.schedules.windows": ["diashows", "intervall-oder-zeitfenster", "interval-or-time-windows"],
   "help.schedules.order": ["diashows", "zufaellig-oder-der-reihe-nach", "shuffled-or-in-order"],
+  "help.schedules.often": ["diashows", "wie-oft-das-bild-wechselt", "how-often-the-picture-changes"],
+  "help.schedules.when": ["diashows", "wann-eine-diashow-laeuft", "when-a-slideshow-runs"],
   "help.schedules.minInterval": ["diashows", "wie-kurz-darf-der-abstand-sein-kuerzestes-intervall", "shortest-interval"],
   "help.schedules.overBudget": ["diashows", "wenn-das-abrufbudget-nicht-reicht", "when-the-request-budget-is-not-enough"],
   "help.schedules.suggestion": ["diashows", "der-vorschlag-fuer-den-anfang", "the-suggestion-to-start-with"],

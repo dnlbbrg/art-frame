@@ -184,6 +184,12 @@ export const INK = `
     // anything that runs to the panel edge is a bleed (a full width photo, a bar's fill), not ink on an edge;
     // a vertical hairline (a divider, the studio's grid) has no edge to align
     if (r.left <= bounds.left + 1 || r.right >= bounds.right - 1 || r.width < 1.5) return out;
+    // a quiet button's box is its hover surface and stands on the content edge, its words sit inside by the
+    // button's padding (owner 2026-12-14, "Fläche ragt links raus"; the alignment gate holds the CSS side)
+    const owner = el.getRootNode().host;
+    if (el.classList.contains("btn") && owner?.localName === "af-button" && /quiet/.test(owner.getAttribute("variant") || "")) out.push({ el, r, kind: "box" });
+    // a frame switcher's thumbnail is a quiet button of pictures: its hover surface stands on the content edge like a quiet button's
+    if (name === "a" && el.classList.contains("mini")) out.push({ el, r, kind: "box" });
     if (["img", "canvas", "video"].includes(name)) out.push({ el, r, kind: "picture" });
     // an icon inside a text link (the external mark after its words) runs with the words: it wraps where they wrap
     else if (name === "svg") out.push({ el, r: svgInk(el), kind: inLink(el) ? "text" : "picture" });

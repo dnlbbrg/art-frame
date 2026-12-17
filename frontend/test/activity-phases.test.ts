@@ -6,6 +6,7 @@ import type { DeliveryEntry, DeliveryPhase } from "../src/api/contract";
 import { setLanguage } from "../src/i18n";
 import { createMockTransport } from "../src/data/mock";
 import { Store, storeContext } from "../src/data/store";
+import { layerPhaseContext, type LayerPhase } from "../src/data/activity";
 import { sizeContext, type PanelSize } from "../src/data/layout";
 import { SEGMENTS, segmentsFor, type SegmentState } from "../src/data/delivery";
 import { parseRoute } from "../src/nav";
@@ -283,5 +284,29 @@ describe("activity: the search rule runs under the filter button", () => {
     const view = await activity("wide");
     expect(q(view, ".tools")).toBeNull();
     expect(q(view, ".toolbar af-field.search")).not.toBeNull();
+  });
+});
+
+describe("activity: the filter sheet does not wait for the way back", () => {
+  it("closes when the page goes to the back of the stack and stays closed when it returns", async () => {
+    const store = new Store({ now: () => NOW });
+    await store.start(createMockTransport({ delayScale: 0, fixture: "default", now: () => NOW }));
+    const host = document.createElement("div");
+    document.body.append(host);
+    new ContextProvider(host, { context: storeContext, initialValue: store });
+    new ContextProvider(host, { context: sizeContext, initialValue: "narrow" });
+    const phase = new ContextProvider(host, { context: layerPhaseContext, initialValue: "active" as LayerPhase });
+    const view = document.createElement("af-view-activity") as LitElement & { route: unknown };
+    view.route = parseRoute("/activity");
+    host.append(view);
+    await settle(view);
+    q<HTMLElement>(view, "af-icon-button[icon=sliders]")!.click();
+    await settle(view);
+    expect(q<HTMLElement & { open: boolean }>(view, "af-sheet")!.open).toBe(true);
+    phase.setValue("outgoing");
+    phase.setValue("hidden");
+    phase.setValue("active");
+    await settle(view);
+    expect(q<HTMLElement & { open: boolean }>(view, "af-sheet")!.open).toBe(false);
   });
 });

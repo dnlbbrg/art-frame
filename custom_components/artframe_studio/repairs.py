@@ -11,10 +11,10 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 import probatio
 
+from .app_tokens import async_app_login, async_save_app_tokens
 from .config_flow_errors import app_error_key
 from .const import CONF_APP_EMAIL, CONF_APP_PASSWORD, DOMAIN
 from .help_links import MANUAL_URL, help_placeholders
-from .runtime import async_app_login, async_save_app_tokens
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,6 +26,7 @@ ISSUE_LIBRARY_LARGE = "library_large_for_backup"
 ISSUE_QUIET_WIDENED = "quiet_hours_widened"
 ISSUE_QUIET_DEPRECATED = "deprecated_quiet_hours_fields"
 ISSUE_NEVER_RUNS = "rotation_never_runs"
+ISSUE_CONDITION_MISSING = "condition_missing"
 ISSUE_STORE_TOO_NEW = "store_too_new"
 
 
@@ -35,7 +36,14 @@ def _create_issue(
     translation_placeholders: dict[str, str] | None = None,
     **kwargs: Any,
 ) -> None:
-    """Create one issue of this integration; its text may link into the guide."""
+    """Create one issue of this integration; its text may link into the guide.
+
+    The issue belongs to the account's entry (there is one), so Home Assistant removes it
+    with the entry and hides it while the entry is disabled. The note that the library stays
+    after a removal passes ``config_entry_id=None``: it is raised while the entry goes away.
+    """
+    entry = next(iter(hass.config_entries.async_entries(DOMAIN)), None)
+    kwargs.setdefault("config_entry_id", entry.entry_id if entry else None)
     ir.async_create_issue(
         hass,
         DOMAIN,
@@ -112,6 +120,28 @@ def async_raise_never_runs(
 def async_clear_never_runs(hass: HomeAssistant, rotation_id: str) -> None:
     """Remove the "never runs" repair of a rotation."""
     ir.async_delete_issue(hass, DOMAIN, never_runs_issue_id(rotation_id))
+
+
+@callback
+def async_raise_condition_missing(
+    hass: HomeAssistant, rotation_id: str, index: int, rotation_name: str, entity_id: str
+) -> None:
+    """Report a slideshow that waits because the entity of one of its conditions is missing."""
+    _create_issue(
+        hass,
+        f"{ISSUE_CONDITION_MISSING}_{rotation_id}_{index}",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=ISSUE_CONDITION_MISSING,
+        learn_more_url=learn_more_url(ISSUE_CONDITION_MISSING),
+        translation_placeholders={"rotation": rotation_name, "entity": entity_id},
+    )
+
+
+@callback
+def async_clear_condition_missing(hass: HomeAssistant, rotation_id: str, index: int) -> None:
+    """Remove the "condition missing" repair of one condition."""
+    ir.async_delete_issue(hass, DOMAIN, f"{ISSUE_CONDITION_MISSING}_{rotation_id}_{index}")
 
 
 @callback
@@ -247,6 +277,7 @@ def async_raise_library_retained(hass: HomeAssistant, path: str, count: int) -> 
     _create_issue(
         hass,
         ISSUE_LIBRARY_RETAINED,
+        config_entry_id=None,
         is_fixable=False,
         is_persistent=True,
         severity=ir.IssueSeverity.WARNING,
@@ -297,6 +328,9 @@ class AppLoginRepairFlow(RepairsFlow):
         """Show the login form and save it once the login works."""
         errors: dict[str, str] = {}
         if user_input is not None:
+            if self.hass.config_entries.async_get_entry(self._entry_id) is None:
+                # The integration was removed while this dialog stood open: save no tokens.
+                return self.async_abort(reason="entry_removed")
             try:
                 tokens = await async_app_login(
                     self.hass, user_input[CONF_APP_EMAIL], user_input[CONF_APP_PASSWORD]
@@ -306,6 +340,9 @@ class AppLoginRepairFlow(RepairsFlow):
                 if errors["base"] == "unknown":
                     _LOGGER.error("Unexpected error while renewing the app login", exc_info=err)
             else:
+                if self.hass.config_entries.async_get_entry(self._entry_id) is None:
+                    # Removed while the login ran: its token file is gone, so write none.
+                    return self.async_abort(reason="entry_removed")
                 await async_save_app_tokens(self.hass, user_input[CONF_APP_EMAIL], tokens)
                 entry = self.hass.config_entries.async_get_known_entry(self._entry_id)
                 # Only the email goes into the options; the tokens are in the token store.

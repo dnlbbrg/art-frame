@@ -1,5 +1,7 @@
 import { css, LitElement, unsafeCSS, type CSSResultGroup } from "lit";
 import { LocalizeController } from "../i18n";
+import { inSlices } from "./render-slices";
+export { FrameRead } from "./frame-read";
 import tokens from "./tokens.css?inline";
 import features from "./tokens-features.css?inline";
 
@@ -41,6 +43,11 @@ export const baseStyles = css`
   a {
     color: inherit;
   }
+  /* a long press on a control marks no text on a phone or tablet; Safari knows the prefixed name only */
+  button {
+    user-select: none;
+    -webkit-user-select: none;
+  }
   :focus {
     outline: none;
   }
@@ -51,6 +58,8 @@ export const baseStyles = css`
     outline: var(--af-rule-w) solid var(--af-focus);
     outline-offset: var(--af-focus-offset);
     box-shadow: var(--af-focus-ring);
+    /* a page with a bar pinned to an edge sets how much of its scroll area the bar covers: Tab never parks focus under it */
+    scroll-margin-block: var(--af-scroll-clear-top, 0px) var(--af-scroll-clear-bottom, 0px);
   }
   .sr-only {
     position: absolute;
@@ -70,10 +79,31 @@ export const baseStyles = css`
   }
 `;
 
+/** A link inside a sentence: a grey underline at rest that turns to ink on hover, nothing painted behind it. Class `inline-link`. */
+export const linkStyles = css`
+  .inline-link {
+    color: var(--af-text);
+    text-decoration: underline;
+    text-decoration-color: var(--af-line-strong);
+    text-underline-offset: var(--af-underline-offset);
+    transition: var(--af-state-transition);
+  }
+  @media (hover: hover) {
+    .inline-link:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+`;
+
 /** Base class: re-renders on language change. */
 export class AfElement extends LitElement {
   protected readonly localize = new LocalizeController(this);
   static override styles: CSSResultGroup = baseStyles;
+
+  /** A page that builds in the background renders in short slices (render-slices.ts), so a tap is never held behind it. */
+  protected override scheduleUpdate(): void | Promise<unknown> {
+    return inSlices(this, () => super.scheduleUpdate());
+  }
 }
 
 /** Text style helpers shared by components (token based). */
@@ -212,7 +242,8 @@ export const shimmerStyles = css`
 /**
  * Horizontal scroller: `.no-scrollbar` hides the bar, `.fade-x` fades an edge that has more to
  * scroll to. The component toggles `fade-start` and `fade-end` from the scroll position. The fade is one width,
- * `--af-fade-edge`.
+ * `--af-fade-edge`. Where a chevron covers the edge, `--_cover-start` and `--_cover-end` are its width: the fade ends
+ * where the chevron starts, so no letter is cut by it.
  */
 export const scrollerStyles = css`
   .no-scrollbar {
@@ -222,16 +253,28 @@ export const scrollerStyles = css`
     display: none;
   }
   .fade-x.fade-end {
-    -webkit-mask-image: linear-gradient(to right, var(--af-mask) calc(100% - var(--af-fade-edge)), transparent);
-    mask-image: linear-gradient(to right, var(--af-mask) calc(100% - var(--af-fade-edge)), transparent);
+    -webkit-mask-image: linear-gradient(to right, var(--af-mask) calc(100% - var(--af-fade-edge) - var(--_cover-end, 0px)), transparent calc(100% - var(--_cover-end, 0px)));
+    mask-image: linear-gradient(to right, var(--af-mask) calc(100% - var(--af-fade-edge) - var(--_cover-end, 0px)), transparent calc(100% - var(--_cover-end, 0px)));
   }
   .fade-x.fade-start {
-    -webkit-mask-image: linear-gradient(to left, var(--af-mask) calc(100% - var(--af-fade-edge)), transparent);
-    mask-image: linear-gradient(to left, var(--af-mask) calc(100% - var(--af-fade-edge)), transparent);
+    -webkit-mask-image: linear-gradient(to left, var(--af-mask) calc(100% - var(--af-fade-edge) - var(--_cover-start, 0px)), transparent calc(100% - var(--_cover-start, 0px)));
+    mask-image: linear-gradient(to left, var(--af-mask) calc(100% - var(--af-fade-edge) - var(--_cover-start, 0px)), transparent calc(100% - var(--_cover-start, 0px)));
   }
   .fade-x.fade-start.fade-end {
-    -webkit-mask-image: linear-gradient(to right, transparent, var(--af-mask) var(--af-fade-edge), var(--af-mask) calc(100% - var(--af-fade-edge)), transparent);
-    mask-image: linear-gradient(to right, transparent, var(--af-mask) var(--af-fade-edge), var(--af-mask) calc(100% - var(--af-fade-edge)), transparent);
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent var(--_cover-start, 0px),
+      var(--af-mask) calc(var(--_cover-start, 0px) + var(--af-fade-edge)),
+      var(--af-mask) calc(100% - var(--af-fade-edge) - var(--_cover-end, 0px)),
+      transparent calc(100% - var(--_cover-end, 0px))
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent var(--_cover-start, 0px),
+      var(--af-mask) calc(var(--_cover-start, 0px) + var(--af-fade-edge)),
+      var(--af-mask) calc(100% - var(--af-fade-edge) - var(--_cover-end, 0px)),
+      transparent calc(100% - var(--_cover-end, 0px))
+    );
   }
 `;
 

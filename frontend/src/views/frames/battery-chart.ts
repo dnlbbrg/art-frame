@@ -1,11 +1,12 @@
 import { css, html, nothing, svg, type TemplateResult } from "lit";
-import { property } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 import { customElement } from "../../define";
 import type { BatteryReply, BatteryWhatIf } from "../../api/contract";
 import { formatPercent, t } from "../../i18n";
 import { AfElement, baseStyles } from "../../styles/base";
 import { batteryRows } from "../schedules/describe";
 import { dayText } from "./battery";
+import "./battery-chart-strings";
 import "./strings";
 
 const DAY_MS = 86_400_000;
@@ -13,6 +14,11 @@ const DAY_MS = 86_400_000;
 const W = 1000;
 const H = 160;
 const PAD = 10;
+/**
+ * The room in px a date label needs to stand beside "Heute" without touching it (the date, half of "Heute", a gap).
+ * shortcut: one estimate for both languages and the usual type size, when labels grow measure them instead.
+ */
+const LABEL_ROOM = 110;
 
 /**
  * The battery history of one frame: the level as a step line, the forecast as a fan from now to the
@@ -31,13 +37,17 @@ export class AfBatteryChart extends AfElement {
       }
       .chart {
         position: relative;
-        /* above: the room of the marker label; below: the axis and basis labels hanging under the box (about
+        /* above: the flow gap to the block before it; below: the axis and basis labels hanging under the box (about
            --af-space-12), then the section's flow gap to the next block */
-        margin: var(--af-space-8) 0 calc(var(--af-space-12) + var(--af-info-flow)) var(--_gutter);
+        margin: var(--af-info-flow) 0 calc(var(--af-space-12) + var(--af-info-flow)) var(--_gutter);
         height: var(--af-chart-h);
         font: var(--af-type-tick);
         color: var(--af-text-2);
         font-variant-numeric: tabular-nums;
+      }
+      /* the marker label hangs above the box: its line of room on top of the flow gap, only when it is drawn */
+      .chart.marked {
+        margin-top: var(--af-space-8);
       }
       svg {
         display: block;
@@ -128,6 +138,21 @@ export class AfBatteryChart extends AfElement {
   @property({ attribute: false }) reply: BatteryReply | null = null;
   /** The time of "Heute", in ms; the days of the forecast count from it. */
   @property({ type: Number }) now = 0;
+  /** The plot's width in px, 0 until measured (then the labels follow the fractions alone). */
+  @state() private plotW = 0;
+  private observer?: ResizeObserver;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (typeof ResizeObserver !== "function") return;
+    this.observer = new ResizeObserver(() => (this.plotW = this.renderRoot.querySelector<HTMLElement>(".chart")?.offsetWidth ?? 0));
+    this.observer.observe(this);
+  }
+
+  override disconnectedCallback(): void {
+    this.observer?.disconnect();
+    super.disconnectedCallback();
+  }
 
   override render(): TemplateResult | typeof nothing {
     const r = this.reply?.runtime;
@@ -153,25 +178,27 @@ export class AfBatteryChart extends AfElement {
     const target = far && r.days !== null ? r.days : r.low;
     const date = (d: number): string => dayText(new Date(this.now + d * DAY_MS));
     const x = (d: number): string => `--_x:${frac(d).toFixed(4)}`;
-    const left = frac(0) > 0.18;
-    return html`<div class="chart" role="img" aria-label=${t("frames.bat.chartLabel")}>
+    // a label needs room in px: on a 320 px phone the same fraction leaves a third of the width
+    const room = (fraction: number): boolean => this.plotW === 0 || fraction * this.plotW > LABEL_ROOM;
+    const left = frac(0) > 0.18 && room(frac(0));
+    return html`<div class="chart ${showCharge ? "marked" : ""}" role="img" aria-label=${t("frames.bat.chartLabel")}>
       ${[100, 50, 0].map((l) => html`<span class="yl" style="--_y:${(Y(l) / H).toFixed(4)}">${formatPercent(l)}</span>`)}
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-        ${[0, 50, 100].map((l) => svg`<path class="grid" d="M0 ${Y(l)}H${W}"></path>`)}
-        ${showCharge ? svg`<path class="rise" d="M${X(charge!)} ${PAD / 2}V${H - PAD}"></path>` : nothing}
+        ${[0, 50, 100].map((l) => svg`<path class="grid" d="M0 ${Y(l)}H${W}"></path>`)} ${showCharge ? svg`<path class="rise" d="M${X(charge!)} ${PAD / 2}V${H - PAD}"></path>` : nothing}
         <path class="now" d="M${X(0)} ${PAD / 2}V${H - PAD}"></path>
         ${fan}${mid}
         <path class="hist" d=${line}></path>
       </svg>
-      ${showCharge ? html`<span class="mk" style=${x(charge!)}>${t("frames.bat.rise")}</span>` : nothing}
-      ${left ? html`<span class="xl l" style="--_x:0">${date(x0)}</span>` : nothing}
+      ${showCharge ? html`<span class="mk" style=${x(charge!)}>${t("frames.bat.rise")}</span>` : nothing} ${left ? html`<span class="xl l" style="--_x:0">${date(x0)}</span>` : nothing}
       <span class="xl today" style=${x(0)}>${t("frames.bat.today")}</span>
-      ${frac(target) - frac(0) > 0.14 ? html`<span class="xl ${frac(target) > 0.88 ? "r" : ""}" style=${x(Math.min(target, x1))}>${date(target)}</span>` : nothing}
-      ${r.window_days > 0
-        ? html`<div class="basis" style="--_x:${frac(-r.window_days).toFixed(4)};--_w:${(frac(0) - frac(-r.window_days)).toFixed(4)}">
-            <span>${t("frames.bat.basisRule", { n: Math.max(1, Math.floor(r.window_days)) })}</span>
-          </div>`
-        : nothing}
+      ${frac(target) - frac(0) > 0.14 && room(frac(target) - frac(0)) ? html`<span class="xl ${frac(target) > 0.88 ? "r" : ""}" style=${x(Math.min(target, x1))}>${date(target)}</span>` : nothing}
+      ${
+        r.window_days > 0
+          ? html`<div class="basis" style="--_x:${frac(-r.window_days).toFixed(4)};--_w:${(frac(0) - frac(-r.window_days)).toFixed(4)}">
+              <span>${t("frames.bat.basisRule", { n: Math.max(1, Math.floor(r.window_days)) })}</span>
+            </div>`
+          : nothing
+      }
     </div>`;
   }
 }
@@ -250,10 +277,13 @@ export class AfBatteryWhatIf extends AfElement {
     const { rows } = batteryRows(this.rows, current ? Math.round(DAY_MINUTES / current.per_day) : 0);
     return html`<h3>${t("frames.bat.whatIf.title")}</h3>
       <ul>
-        ${rows.map((r) => html`<li class=${r.now ? "current" : ""}>
-            <span>${r.label}${r.now ? html`<span class="set">${t("frames.bat.whatIf.set")}</span>` : nothing}</span>
-            <span class="range">${r.range}</span>
-          </li>`)}
+        ${rows.map(
+          (r) =>
+            html`<li class=${r.now ? "current" : ""}>
+              <span>${r.label}${r.now ? html`<span class="set">${t("frames.bat.whatIf.set")}</span>` : nothing}</span>
+              <span class="range">${r.range}</span>
+            </li>`,
+        )}
       </ul>
       ${this.rows.some((w) => w.method === "bounds") ? html`<p>${t("frames.bat.whatIf.bounds", { name: this.name })}</p>` : nothing}`;
   }

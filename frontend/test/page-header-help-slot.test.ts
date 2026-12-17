@@ -34,3 +34,27 @@ describe("page header and frames note typography", () => {
     expect(view).toMatch(/\.note span \{\s*font: var\(--af-type-body\);/);
   });
 });
+
+describe("page header row", () => {
+  it("puts the title, the actions and the help mark on one baseline in the first grid row, the fact under the title", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { cssRule, flatCss } = await import("./support/css-text");
+    const css = flatCss(readFileSync("src/components/af-page-header.ts", "utf8")).replace("css` :host {", "css`\n:host {");
+    expect(cssRule(css, ":host")).toMatch(/display: grid;.*align-items: last baseline;/);
+    expect(cssRule(css, ".end")).toMatch(/grid-area: 1 \/ 2;.*align-items: last baseline;/);
+    expect(cssRule(css, "h1")).toContain("grid-area: 1 / 1;");
+    expect(cssRule(css, ".fact")).toContain("grid-area: 2 / 1;");
+  });
+
+  it("keeps the problem fact and the help mark in one row on narrow, where the hidden title leaves row 1", async () => {
+    // seen failing: dropping the :host([narrow]) fact, end and host rules puts the fact in row 2 under a lone help mark
+    const { readFileSync } = await import("node:fs");
+    const { cssRule, flatCss } = await import("./support/css-text");
+    const css = flatCss(readFileSync("src/components/af-page-header.ts", "utf8"));
+    expect(cssRule(css, ":host([narrow]) h1")).toContain("position: absolute;");
+    expect(cssRule(css, ":host([narrow]) .fact")).toContain("grid-area: 1 / 1;");
+    expect(cssRule(css, ":host([narrow]) .end")).toContain("margin-block-end: 0;");
+    // the host's last baseline holds here too: at the end of the line box the mark stood 6 px under the words
+    expect(cssRule(css, ":host([narrow])")).not.toContain("align-items");
+  });
+});

@@ -52,6 +52,15 @@ export const frameDetailSectionStyles = css`
     --swatch: var(--af-warning);
     outline: var(--af-line-w) solid var(--af-warning-edge);
   }
+  /* the forecast's warning line is a status square and its text, as in a notice: the square beside the first line, the text apart from it */
+  .bat-head.soon {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--af-space-3);
+  }
+  .bat-head .sq.soon {
+    margin-top: calc((1lh - var(--af-mark)) / 2);
+  }
   .row-chev {
     color: var(--af-text-2);
   }

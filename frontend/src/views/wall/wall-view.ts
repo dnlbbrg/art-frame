@@ -3,7 +3,7 @@ import { property, query, state } from "lit/decorators.js";
 import { customElement } from "../../define";
 import { repeat } from "lit/directives/repeat.js";
 import type { FrameEntry, Place, Placement } from "../../api/contract";
-import { arrivalFor, orientationFor } from "../../data/delivery";
+import { orientationFor } from "../../data/delivery";
 import { SizeController } from "../../data/layout";
 import { StoreController, errorMessage, renameIsNoop } from "../../data/store";
 import { ActivityController } from "../../data/activity";
@@ -11,8 +11,8 @@ import { layerOf, shellQuery } from "../nav-ready";
 import { currentLanguage, formatNumber, t } from "../../i18n";
 import { areaChoices } from "../../data/house";
 import type { ParsedRoute } from "../../nav";
+import { withFrom } from "../../return-path";
 import { AfElement, baseStyles, emit } from "../../styles/base";
-import { SIZE } from "../../styles/sizes";
 import { animate, DUR, EASE, play, prefersReducedMotion } from "../../styles/motion";
 import type { MenuItem } from "../../components/af-menu";
 import "../../components/af-button";
@@ -22,7 +22,7 @@ import "../../components/af-empty";
 import "../../components/af-filter-register";
 import "../../components/af-fields";
 import "../../components/af-help";
-import { frameLook, homeLongest, shapeOf, slotScale } from "../../data/frame-specs";
+import { shapeOf } from "../../data/frame-specs";
 import "../../components/af-frame";
 import "../../components/af-frame-label";
 import "../../components/af-icon-button";
@@ -46,20 +46,38 @@ import "../mobile/m-actions";
 import type { ActionItem } from "../mobile/m-actions";
 import { TOOLBAR_EVENT, toolbarSignature, type ToolbarSpec } from "../mobile/chrome";
 import { dragOffset, stepIndex, swipeDirection } from "../mobile/logic";
-import { atWallScale, clampPlacement, DEFAULT_SHAPE, fitsWall, freeSlot, inSlot, nextMounting, rectOf, turnPlacement, WALL_OBJECTS, wallMm, wallScale, type Rect, type Shape, type WallObject } from "./geometry";
-import { History } from "./history";
+import {
+  atWallScale,
+  clampPlacement,
+  DEFAULT_SHAPE,
+  fitsWall,
+  freeSlot,
+  inSlot,
+  nextMounting,
+  rectOf,
+  turnPlacement,
+  WALL_OBJECTS,
+  wallMm,
+  wallScale,
+  type Rect,
+  type Shape,
+  type WallObject,
+} from "./geometry";
+import { History, WallTurns, type WallSnapshot } from "./history";
 import { preloadPlaces } from "./preload";
+import { WallLift } from "./wall-lift";
+import { placeActions, placeMenu } from "./wall-place-menu";
+import { cardFrame, cardRowHeight } from "./wall-card-frame";
+import { rowHead } from "./wall-row-head";
+import { saveFailedHint, saveStatus } from "./wall-save-status";
+import { slidePlace, type SlideHost, type SlideMotion } from "./wall-slide";
+import { rebaseDraft, samePlacements, type DraftBase } from "./wall-rebase";
 import type { WallAction as StageAction } from "./wall-stage";
-import { addableFrames, isOverview, nameTaken, PLAIN_BACKGROUND, reorderPlan, resolvePlaceId, sortedPlaces } from "./model";
+import { deleteText } from "./delete-text";
+import { addableFrames, isOverview, nameTaken, movedIds, PLAIN_BACKGROUND, resolvePlaceId, sortedPlaces } from "./model";
 import type { AfWallPicker, WallDrag } from "./wall-picker";
 import { dropTargetStyles, pictureRectOf, type DropHit, type Rect as ScreenRect } from "../../components/af-drag-ghost";
 import type { AfWallStage, WallAction, WallChange } from "./wall-stage";
-
-/** One undo step: the placements plus the mountings of the frames on them (turning changes both). */
-interface WallSnapshot {
-  placements: Placement[];
-  mountings: Record<string, number>;
-}
 
 /** The shell listens for this to hide the bottom navigation (imported from app-shell it would form a cycle). */
 const CHROME_EVENT = "af-chrome-hide";
@@ -78,12 +96,7 @@ type SaveState = "idle" | "saving" | "saved" | "error";
  */
 @customElement("af-view-wall")
 export class AfViewWall extends AfElement {
-  static override styles = [
-    baseStyles,
-    dropTargetStyles,
-    wallViewStyles,
-    wallViewStylesRows,
-  ];
+  static override styles = [baseStyles, dropTargetStyles, wallViewStyles, wallViewStylesRows];
 
   @property({ attribute: false }) route!: ParsedRoute;
   @property() basePath = "";
@@ -122,6 +135,8 @@ export class AfViewWall extends AfElement {
    */
   @state() private sheetAside = false;
   @state() private nameDraft = "";
+  /** The wall the rename or delete dialog was opened for: it keeps acting on that one when the shown wall changes. */
+  @state() private dialogPlace = "";
   @state() private backgroundDraft = "";
   @state() private busy = false;
   /** Narrow: the place actions and the options of one frame open as bottom sheets. */
@@ -141,12 +156,21 @@ export class AfViewWall extends AfElement {
   @query("af-wall-photos.place-photos") private photosEl?: AfWallPhotos;
 
   private readonly store = new StoreController(this);
-  private readonly size = new SizeController(this);
+  private readonly size = new SizeController(this, { shortIsNarrow: true });
   private readonly history = new History<WallSnapshot>(50);
+  private readonly turns = new WallTurns();
   private committed: Placement[] = [];
   private saveTimer = 0;
   private dirty = false;
-  private saveChain: Promise<void> = Promise.resolve();
+  /** What the open draft last shared with the server (see wall-rebase). */
+  private base: DraftBase = { placements: [], backgroundId: "", mm: null };
+  /** A save is on its way: the store holds its optimistic place, which is no change from elsewhere. */
+  private saving = false;
+  /** The place of the store the draft was last compared with. */
+  private seen?: Place;
+  /** A wall the user could not leave because its edits did not save: the route asks for it until it is back. */
+  private refused = "";
+  private saveChain: Promise<boolean> = Promise.resolve(true);
   private lastCoalesce = { key: "", at: 0 };
   private mainObserver?: ResizeObserver;
   private skipFade = false;
@@ -155,10 +179,7 @@ export class AfViewWall extends AfElement {
   /** Watches the tray (or the statement bar in its place): its height moves the dock's lift whenever it changes. */
   private trayObserver?: ResizeObserver;
   private observedTray: Element | null = null;
-  /** The lift currently applied to the dock (`--af-selbar-lift` on `af-dock`), "" when none. */
-  private dockLift = "";
-  /** The dock that carries the lift: kept, since a disconnected view can no longer find it. */
-  private liftedDock: HTMLElement | null = null;
+  private readonly lift = new WallLift(this);
   private toolbarSent = "";
   private suppressClick = false;
   private fullscreenEntered = false;
@@ -174,17 +195,25 @@ export class AfViewWall extends AfElement {
       window.addEventListener("keydown", this.onKey);
       document.addEventListener("fullscreenchange", this.onFullscreen);
       this.syncDockLift();
+      // edits that did not save kept the wall in edit mode while the page was away
+      if (this.editing) emit(this, CHROME_EVENT, true);
     },
     deactivate: () => {
       window.removeEventListener("keydown", this.onKey);
       document.removeEventListener("fullscreenchange", this.onFullscreen);
-      if (this.editing) void this.exitEdit();
+      if (this.editing) {
+        void this.exitEdit().then((left) => {
+          if (left) return;
+          this.reportSaveFailure();
+          emit(this, CHROME_EVENT, false);
+        });
+      }
       if (this.presenting) void this.exitPresent();
       this.selectedId = "";
       // the tray's search belongs to this visit: back on the wall it starts closed
       this.pickerEl?.closeSearch();
-      // the lifted dock belongs to the page on screen
-      this.setDockLift("");
+      // the lifted dock and toasts belong to the page on screen
+      this.lift.release();
     },
   });
 
@@ -212,10 +241,10 @@ export class AfViewWall extends AfElement {
     this.dockObserver?.disconnect();
     this.trayObserver?.disconnect();
     this.observedTray = null;
-    this.setDockLift("");
+    this.lift.release();
     window.clearTimeout(this.saveTimer);
     if (this.editing) {
-      void this.flush();
+      void this.flush().then((saved) => saved || this.reportSaveFailure());
       emit(this, CHROME_EVENT, false);
     }
     if (document.fullscreenElement && this.fullscreenEntered) void document.exitFullscreen().catch(() => undefined);
@@ -272,7 +301,11 @@ export class AfViewWall extends AfElement {
     this.watchTray(this.pickerEl ?? this.placeBar ?? null);
     const h = tray?.offsetHeight ?? 0;
     // the dock sits 24 px above the bottom edge: lift it so it floats 16 px above the tray's top
-    this.setDockLift(h > 0 ? `${h - 24 + 16}px` : "");
+    this.lift.dockAbove(h > 0 ? `${h - 24 + 16}px` : "");
+    // the phone edit bar sticks to the bottom of the page and the tray fills the bottom of the wide wall: a toast stands above
+    // them (and so above the dock that floats over the tray), never over their buttons
+    const bar = this.activity.interactive ? this.renderRoot.querySelector<HTMLElement>(".edit-bar") : null;
+    this.lift.toastsAbove(bar ? `calc(${bar.offsetHeight}px - var(--af-safe-bottom))` : h > 0 ? `${h}px` : "");
   }
 
   /**
@@ -286,18 +319,6 @@ export class AfViewWall extends AfElement {
     this.trayObserver ??= new ResizeObserver(() => this.syncDockLift());
     this.trayObserver.disconnect();
     if (el) this.trayObserver.observe(el);
-  }
-
-  private setDockLift(lift: string): void {
-    if (lift === this.dockLift) return;
-    this.dockLift = lift;
-    if (lift) {
-      this.liftedDock = shellQuery<HTMLElement>(this, "af-dock");
-      this.liftedDock?.style.setProperty("--af-selbar-lift", lift);
-    } else {
-      this.liftedDock?.style.removeProperty("--af-selbar-lift");
-      this.liftedDock = null;
-    }
   }
 
   /**
@@ -319,6 +340,8 @@ export class AfViewWall extends AfElement {
     if (!this.shownPlace) this.shownPlace = wanted;
     this.setAttribute("size", this.size.value);
     if (this.pickerOpen) this.pickerMounted = true;
+    if ((this.renameOpen || this.deleteOpen) && !this.dialogTarget) this.renameOpen = this.deleteOpen = false;
+    this.rebase();
   }
 
   protected override updated(): void {
@@ -328,7 +351,8 @@ export class AfViewWall extends AfElement {
     this.syncDockLift();
     this.sendToolbar();
     const wanted = resolvePlaceId(this.store.value.state.places, this.route?.params[0]);
-    if (wanted !== this.shownPlace) void this.showPlace(wanted);
+    if (wanted === this.shownPlace) this.refused = "";
+    else void this.showPlace(wanted);
     if (this.narrow && this.activity.renders) this.preloadBackgrounds();
   }
 
@@ -337,24 +361,38 @@ export class AfViewWall extends AfElement {
     const store = this.store.value;
     const places = this.places;
     const urls = places.map((p) => store.background(p.background_id)?.url ?? "");
-    preloadPlaces(urls, Math.max(0, places.findIndex((p) => p.id === this.shownPlace)));
+    preloadPlaces(
+      urls,
+      Math.max(
+        0,
+        places.findIndex((p) => p.id === this.shownPlace),
+      ),
+    );
   }
 
   /** Switch the place on stage: cross-fade on wide and medium, the stage strip slides on narrow. */
   private async showPlace(id: string): Promise<void> {
-    if (this.shownPlace === id || this.switching) return;
+    if (this.shownPlace === id || this.switching || id === this.refused) return;
     this.switching = true;
     try {
+      if (this.editing && !(await this.flush())) {
+        // edits that did not save stay on their wall, with the reason
+        this.refused = id;
+        this.reportSaveFailure();
+        this.goToPlace(this.shownPlace);
+        return;
+      }
       await this.switchPlace(id);
     } finally {
       this.switching = false;
     }
+    // a tab clicked during the switch: the updates that came meanwhile saw `switching` and left it alone
+    this.requestUpdate();
   }
 
   private switching = false;
 
   private async switchPlace(id: string): Promise<void> {
-    if (this.editing) await this.flush();
     const swap = (): void => {
       this.shownPlace = id;
       this.selectedId = "";
@@ -380,8 +418,7 @@ export class AfViewWall extends AfElement {
     // on top, the new place renders and decodes underneath, then the old one fades away. Each stage
     // shows exactly one place, so a photo never carries another place's frames, and no frame shows
     // an empty ground.
-    const bg = this.background();
-    this.ghost = { placements: this.placements, slots: bg.slots, areas: bg.areas, url: bg.url, name: this.place?.name ?? "", wallMm: this.stageWallMm() };
+    this.ghost = this.ghostOf();
     await this.updateComplete;
     const ghostEl = this.renderRoot.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>("af-wall-stage.ghost");
     await ghostEl?.updateComplete;
@@ -399,81 +436,27 @@ export class AfViewWall extends AfElement {
   /** A released swipe hands its direction and offset to the slide (narrow). */
   private pendingSlide: { dir: 1 | -1; dx: number } | null = null;
 
-  /**
-   * Narrow place switch (WALL-4): the old place stays as a still stage and the new one renders next
-   * to it, then both move as one strip by the stage width: a released swipe settles over
-   * --af-dur-slow, a tab tap over --af-dur-base so the switch is settled inside
-   * the 340 ms mobile tab budget (a tap only starts about 70 ms later on a slow phone). No opacity change:
-   * the backgrounds are decoded ahead (preloadPlaces), and the stage box keeps its 4 : 3 aspect.
-   * `dx` is where a released swipe left the strip.
-   */
-  private async slidePlace(el: HTMLElement, swap: () => void, { dir, dx, swiped }: { dir: 1 | -1; dx: number; swiped: boolean }): Promise<void> {
+  /** Narrow place switch (WALL-4): see wall-slide. */
+  private slidePlace(el: HTMLElement, swap: () => void, motion: SlideMotion): Promise<void> {
+    const host: SlideHost = {
+      root: this.renderRoot,
+      settled: () => this.updateComplete,
+      stage: this.stageEl as SlideHost["stage"],
+      hold: () => (this.heldRow = this.placeFrames()),
+      release: () => (this.heldRow = null),
+      ghost: (on) => (this.ghost = on ? this.ghostOf() : null),
+    };
+    return slidePlace(host, el, swap, motion);
+  }
+
+  /** The place on stage as a still stage that stays while the next one comes in. */
+  private ghostOf(): NonNullable<AfViewWall["ghost"]> {
     const bg = this.background();
-    const width = el.clientWidth || 1;
-    const out = -dir * width;
-    const stage = this.stageEl as (HTMLElement & { updateComplete?: Promise<unknown> }) | undefined;
-    // The new place renders into the live stage beside the strip, where the slide starts it: its
-    // photo and frames settle out of view, never under the still old place (that counted as a layout
-    // shift of the whole stage, CLS 0.0575). The slide takes over from this inline offset.
-    stage?.style.setProperty("transform", `translateX(${dx - out}px)`);
-    // the list under the stage keeps the old place's frames until it has faded out. Its fade starts on
-    // the tap itself, before the new place renders: the first visible change never waits for that
-    // render and the photo's decode (it came at 79 to 97 ms on a loaded phone, the budget is 100)
-    this.heldRow = this.placeFrames();
-    const rowFade = this.crossFadeRow();
-    // the still old place and the new one render in the same update: the slide starts one frame sooner
-    this.ghost = { placements: this.placements, slots: bg.slots, areas: bg.areas, url: bg.url, name: this.place?.name ?? "", wallMm: this.stageWallMm() };
-    swap();
-    await this.updateComplete;
-    const ghostEl = this.renderRoot.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>("af-wall-stage.ghost");
-    await Promise.all([ghostEl?.updateComplete, stage?.updateComplete]);
-    const img = stage?.shadowRoot?.querySelector<HTMLImageElement>(".bg.current img");
-    // preloaded backgrounds are ready at once; a cold one may hold the slide for one short beat
-    await Promise.race([img?.decode?.().catch(() => undefined), new Promise((ok) => setTimeout(ok, DUR.hold))]);
-    // the swipe moved the whole strip; from here the two stages move on their own, starting where it was
-    el.style.removeProperty("transform");
-    // fill backwards only, so the new stage keeps no stacking context after the slide; the old one
-    // holds its end position inline, so it never snaps back over the new place before it is removed
-    const opts = { duration: swiped ? DUR.slow : DUR.base, easing: EASE.out, fill: "backwards" as const };
-    if (ghostEl) ghostEl.style.transform = `translateX(${out}px)`;
-    const slides = [
-      ghostEl ? animate(ghostEl, [{ transform: `translateX(${dx}px)` }, { transform: `translateX(${out}px)` }], opts) : null,
-      stage ? animate(stage, [{ transform: `translateX(${dx - out}px)` }, { transform: "none" }], opts) : null,
-    ];
-    stage?.style.removeProperty("transform");
-    await Promise.all([...slides, rowFade]);
-    this.ghost = null;
+    return { placements: this.placements, slots: bg.slots, areas: bg.areas, url: bg.url, name: this.place?.name ?? "", wallMm: this.stageWallMm() };
   }
 
   /** Narrow: the frames the list under the stage still shows while a place switch fades it out. */
   @state() private heldRow: FrameEntry[] | null = null;
-
-  /**
-   * Narrow place switch, the list under the stage: it fades out over 100 ms as the
-   * stage starts to slide, takes the new place's frames and fades in over 140 ms. Its height is held
-   * at the old one meanwhile, so nothing below jumps; a taller new list simply grows.
-   */
-  private async crossFadeRow(): Promise<void> {
-    const section = (): HTMLElement | null => this.renderRoot.querySelector<HTMLElement>("section.frames-here");
-    const old = section();
-    if (old) {
-      old.style.minHeight = `${old.offsetHeight}px`;
-      // the fade starts before the held row renders: the old cards stop taking taps right away
-      old.inert = true;
-    }
-    const fadeOut = old ? play(old, [{ opacity: 1 }, { opacity: 0 }], { duration: DUR.fadeOut, easing: EASE.in, fill: "forwards" }) : null;
-    await fadeOut?.finished.catch(() => undefined);
-    this.heldRow = null;
-    await this.updateComplete;
-    const next = section();
-    // a list that was scrolled sideways starts the new place at its first frame
-    const row = next?.querySelector<HTMLElement>(".row");
-    if (row) row.scrollLeft = 0;
-    const fadeIn = next ? play(next, [{ opacity: 0 }, { opacity: 1 }], { duration: DUR.fast, easing: EASE.out }) : null;
-    fadeOut?.cancel();
-    await fadeIn?.finished.catch(() => undefined);
-    (next ?? old)?.style.removeProperty("min-height");
-  }
 
   /** The place that is fading out during a place switch (desktop and medium). */
   @state() private ghost: { placements: Placement[]; slots: { x: number; y: number; width: number }[]; areas: readonly Rect[]; url: string; name: string; wallMm: number | null } | null = null;
@@ -504,12 +487,21 @@ export class AfViewWall extends AfElement {
     return this.places.find((p) => p.id === this.shownPlace);
   }
 
+  private get dialogTarget(): Place | undefined {
+    return this.places.find((p) => p.id === this.dialogPlace);
+  }
+
   private get isAdmin(): boolean {
     return this.store.value.state.isAdmin;
   }
 
   private get narrow(): boolean {
     return this.size.value === "narrow";
+  }
+
+  /** The shell shows its narrow toolbar: the tools live there. On a short viewport the shell stays wide, so the place bar keeps them. */
+  private get shellNarrow(): boolean {
+    return this.size.panel === "narrow";
   }
 
   private get placements(): Placement[] {
@@ -592,17 +584,44 @@ export class AfViewWall extends AfElement {
 
   private beginDraft(placeId: string): void {
     const place = this.places.find((p) => p.id === placeId);
-    // a legacy wall or a frame resized in its settings: the draft starts on the wall's one scale
-    const mm = place ? wallScale(place, this.store.value.background(place.background_id)) : null;
-    const bg = place ? this.store.value.background(place.background_id) : undefined;
-    this.draft = atWallScale(structuredClone(place?.placements ?? []), this.shapeById, mm, false, bg?.free_areas ?? []);
-    this.draftMm = mm ?? wallMm(this.draft, this.shapeById);
+    const base = this.baseOf(place);
+    this.draft = base.placements;
+    this.draftMm = base.mm ?? wallMm(this.draft, this.shapeById);
     this.scaleOpen = false;
     this.committed = this.draft;
     this.history.clear();
     this.syncHistory();
     this.save = "idle";
     this.dirty = false;
+    [this.base, this.seen] = [base, place];
+  }
+
+  /** What a place offers the draft. A legacy wall or a frame resized in its settings starts on the wall's one scale. */
+  private baseOf(place: Place | undefined): DraftBase {
+    const bg = place ? this.store.value.background(place.background_id) : undefined;
+    const mm = place ? wallScale(place, bg) : null;
+    return { placements: atWallScale(structuredClone(place?.placements ?? []), this.shapeById, mm, false, bg?.free_areas ?? []), backgroundId: place?.background_id ?? "", mm };
+  }
+
+  /** A place that changed on the server while it is edited (another browser, a new photo, a new frame) reaches the draft. */
+  private rebase(): void {
+    const place = this.place;
+    if (!this.editing || !place || this.saving || place === this.seen) return;
+    this.seen = place;
+    const remote = this.baseOf(place);
+    const result = rebaseDraft(this.base, this.draft, remote);
+    if (result.kind === "same") return;
+    if (result.kind === "reset") {
+      if (this.dirty) this.store.value.toast(t("wall.rebased"));
+      this.beginDraft(this.shownPlace);
+      return;
+    }
+    this.base = remote;
+    if (samePlacements(result.placements, this.draft)) return;
+    // shortcut: the undo steps hold walls without the new frames, so they start over, when undo learns about merges
+    this.draft = this.committed = result.placements;
+    this.history.clear();
+    this.syncHistory();
   }
 
   private syncHistory(): void {
@@ -622,19 +641,22 @@ export class AfViewWall extends AfElement {
     this.stageEl?.focusFrame();
   }
 
-  private async exitEdit(): Promise<void> {
-    if (!this.editing) return;
-    await this.flush();
+  /** False when the edits did not save: the wall then stays in edit mode with its draft and the retry. */
+  private async exitEdit(): Promise<boolean> {
+    if (!this.editing) return true;
+    if (!(await this.flush())) return false;
     this.editing = false;
     this.selectedId = "";
     emit(this, CHROME_EVENT, false);
+    return true;
   }
 
   private onChange = (e: CustomEvent<WallChange>): void => {
     const { placements, commit, coalesce } = e.detail;
     this.draft = placements;
     this.followScale();
-    if (!commit) return;
+    // an arrow key at the edge or a pinch that ended where it began changes nothing: no undo step, no save
+    if (!commit || samePlacements(placements, this.committed)) return;
     this.commit(coalesce);
   };
 
@@ -676,9 +698,7 @@ export class AfViewWall extends AfElement {
     this.draft = snap.placements;
     this.committed = snap.placements;
     this.followScale();
-    for (const [id, mounting] of Object.entries(snap.mountings)) {
-      if (this.store.value.frame(id)?.info.mounting !== mounting) void this.setMounting(id, mounting);
-    }
+    for (const [id, mounting] of this.turns.restorable(snap.mountings, (x) => this.store.value.frame(x)?.info.mounting)) void this.setMounting(id, mounting);
     this.syncHistory();
     this.scheduleSave();
   }
@@ -687,6 +707,7 @@ export class AfViewWall extends AfElement {
   private async setMounting(id: string, mounting: number): Promise<void> {
     try {
       await this.store.value.actions.updateFrame(id, { mounting });
+      this.turns.wrote(id, mounting);
     } catch (err) {
       this.store.value.toast(t("wall.saveError", { reason: errorMessage(err) }), { tone: "red" });
     }
@@ -699,25 +720,37 @@ export class AfViewWall extends AfElement {
     this.saveTimer = window.setTimeout(() => void this.flush(), SAVE_DELAY_MS);
   }
 
-  /** Save now (optimistic through the store); several calls queue up behind each other. */
-  private flush(): Promise<void> {
+  /** Save now (optimistic through the store); several calls queue up behind each other. Resolves false when the save failed. */
+  private flush(): Promise<boolean> {
     window.clearTimeout(this.saveTimer);
     this.saveChain = this.saveChain.then(async () => {
-      if (!this.dirty || !this.place) return;
+      if (!this.dirty || !this.place) return true;
       this.dirty = false;
       const placeId = this.shownPlace;
+      const sent = this.draft;
+      const backgroundId = this.place.background_id;
       this.save = "saving";
+      this.saving = true;
       try {
-        await this.store.value.actions.setPlacements(placeId, this.draft, this.draftMm ?? undefined);
+        await this.store.value.actions.setPlacements(placeId, sent, this.draftMm ?? undefined);
+        this.base = { placements: sent, backgroundId, mm: this.placeMm() };
+        this.saving = false;
         if (!this.dirty) this.save = "saved";
+        return true;
       } catch (err) {
+        this.saving = false;
         this.dirty = true;
         this.save = "error";
-        // the toolbar says it once, with the retry beside it; a second toast would repeat it
+        // the toolbar says it once, with the retry beside it; where the toolbar is gone a toast says it (reportSaveFailure)
         this.saveReason = errorMessage(err);
+        return false;
       }
     });
     return this.saveChain;
+  }
+
+  private reportSaveFailure(): void {
+    this.store.value.toast(t("wall.saveError", { reason: this.saveReason }), { tone: "red" });
   }
 
   private retrySave = (): void => {
@@ -751,7 +784,7 @@ export class AfViewWall extends AfElement {
       return;
     }
     if (action === "details") {
-      this.navigate(`${this.basePath}/frames/${encodeURIComponent(id)}`);
+      this.navigate(withFrom(`${this.basePath}/frames/${encodeURIComponent(id)}`, this.route?.path));
       return;
     }
     if (!this.isAdmin) return;
@@ -775,7 +808,11 @@ export class AfViewWall extends AfElement {
       this.hintNoRoom([id], (x) => (x === id ? shapeOf(entry.info, next) : this.shapeById(x)));
       void this.setMounting(id, next);
     } else if (action === "slot") {
-      const slot = freeSlot(this.background().slots, this.draft.filter((x) => x.device_id !== id), this.background().objects);
+      const slot = freeSlot(
+        this.background().slots,
+        this.draft.filter((x) => x.device_id !== id),
+        this.background().objects,
+      );
       this.draft = this.draft.map((x) => (x.device_id === id ? inSlot(x, slot, this.draft, this.shapeById, this.currentMm(), this.background().areas) : x));
       this.commit();
       this.hintNoRoom([id]);
@@ -843,9 +880,7 @@ export class AfViewWall extends AfElement {
   private addItems(): MenuItem[] {
     const store = this.store.value;
     const { unplaced, others } = addableFrames(store.state.frames, store.state.places, this.shownPlace);
-    const items: MenuItem[] = [...unplaced, ...others]
-      .filter((f) => !this.draft.some((p) => p.device_id === f.info.device_id))
-      .map((f) => ({ id: f.info.device_id, label: f.info.name }));
+    const items: MenuItem[] = [...unplaced, ...others].filter((f) => !this.draft.some((p) => p.device_id === f.info.device_id)).map((f) => ({ id: f.info.device_id, label: f.info.name }));
     return items.length ? items : [{ id: "", label: t("wall.addFrameNone"), disabled: true }];
   }
 
@@ -856,7 +891,7 @@ export class AfViewWall extends AfElement {
   }
 
   private async submitRename(): Promise<void> {
-    const place = this.place;
+    const place = this.dialogTarget;
     const name = this.nameDraft.trim();
     if (!place || !name || nameTaken(name, this.places, place.id)) return;
     // nothing changed (or the default place got its own default back): close without a request
@@ -906,6 +941,11 @@ export class AfViewWall extends AfElement {
       return;
     }
     this.backgroundOpen = false;
+    // the server refits the placements it holds: edits not saved yet go first, so the refit starts from them
+    if (this.editing && !(await this.flush())) {
+      this.reportSaveFailure();
+      return;
+    }
     try {
       await this.store.value.actions.updatePlace(place.id, { background_id: id });
     } catch (err) {
@@ -916,9 +956,7 @@ export class AfViewWall extends AfElement {
   private async movePlace(id: string, dir: -1 | 1): Promise<void> {
     this.busy = true;
     try {
-      for (const step of reorderPlan(this.places, id, dir)) {
-        await this.store.value.actions.updatePlace(step.id, { order: step.order });
-      }
+      await this.store.value.actions.reorderPlaces(movedIds(this.places, id, dir));
     } catch (err) {
       this.store.value.toast(t("wall.placeError", { reason: errorMessage(err) }), { tone: "red" });
     } finally {
@@ -927,17 +965,18 @@ export class AfViewWall extends AfElement {
   }
 
   private async deletePlace(): Promise<void> {
-    const place = this.place;
+    const place = this.dialogTarget;
     if (!place) return;
     this.busy = true;
     try {
-      if (this.editing) {
-        this.dirty = false;
-        await this.exitEdit();
-      }
       const next = this.places.find((p) => p.id !== place.id)?.id;
+      const shown = place.id === this.shownPlace;
       await this.store.value.actions.deletePlace(place.id);
       this.deleteOpen = false;
+      if (!shown) return; // another wall went: the shown one keeps its edits
+      // edits to the deleted wall have nowhere to go; a failed delete above kept them
+      if (this.editing) this.dirty = false;
+      await this.exitEdit();
       this.skipFade = true;
       this.navigate(next ? `${this.basePath}/wall/${encodeURIComponent(next)}` : `${this.basePath}/wall`);
     } catch (err) {
@@ -953,6 +992,7 @@ export class AfViewWall extends AfElement {
     switch (e.detail.id) {
       case "rename":
         this.nameDraft = place.name;
+        this.dialogPlace = place.id;
         this.renameOpen = true;
         break;
       case "background":
@@ -968,6 +1008,7 @@ export class AfViewWall extends AfElement {
         this.orderOpen = true;
         break;
       case "delete":
+        this.dialogPlace = place.id;
         this.deleteOpen = true;
         break;
     }
@@ -979,17 +1020,9 @@ export class AfViewWall extends AfElement {
     return !!bg && !bg.shipped;
   }
 
-  /** The place menu; the overview keeps its name and stays, so it offers neither rename nor delete. */
+  /** The place menu (see wall-place-menu). */
   private moreItems(): MenuItem[] {
-    const overview = isOverview(this.place);
-    return [
-      ...(overview ? [] : [{ id: "rename", label: t("wall.rename") }]),
-      { id: "background", label: t("wall.changeBackground") },
-      ...(this.ownPhoto() ? [{ id: "photo-edit", label: t("wall.photo.menuEdit") }] : []),
-      { id: "photo-upload", label: t("wall.photo.menuUpload") },
-      ...(this.places.length > 1 ? [{ id: "order", label: t("wall.reorder") }] : []),
-      ...(overview ? [] : [{ id: "delete", label: t("wall.delete"), destructive: true }]),
-    ];
+    return placeMenu(isOverview(this.place), this.ownPhoto(), this.places.length > 1);
   }
 
   /* ---------------------------------------------------------------- narrow: toolbar and sheets */
@@ -998,7 +1031,7 @@ export class AfViewWall extends AfElement {
    * Narrow: edit, present and the place actions live in the shell's toolbar so the place register gets the full width under it.
    */
   private toolbarSpec(): ToolbarSpec | null {
-    if (!this.narrow || this.presenting) return null;
+    if (!this.shellNarrow || this.presenting) return null;
     const actions: ToolbarSpec["actions"] = [];
     const hasPlace = !!this.place;
     if (this.isAdmin && hasPlace) {
@@ -1018,8 +1051,7 @@ export class AfViewWall extends AfElement {
   }
 
   private moreActions(): ActionItem[] {
-    const icons: Record<string, string> = { rename: "pencil", background: "camera", "photo-edit": "crop", "photo-upload": "upload", order: "menu", delete: "trash" };
-    return this.moreItems().map((m) => ({ id: m.id, label: m.label, icon: icons[m.id], destructive: m.destructive }));
+    return placeActions(this.moreItems());
   }
 
   private frameActions(): ActionItem[] {
@@ -1169,28 +1201,22 @@ export class AfViewWall extends AfElement {
 
   /* ---------------------------------------------------------------- render */
 
-  private renderSave(): TemplateResult | typeof nothing {
-    if (this.save === "idle") return nothing;
-    const text = this.save === "saving" ? t("wall.saving") : this.save === "error" ? t("wall.saveFailed") : t("wall.saved");
-    return html`<span class="save ${this.save}" role="status" title=${this.save === "error" ? t("wall.saveError", { reason: this.saveReason }) : nothing} aria-live="polite">
-      <span class="swatch" aria-hidden="true"></span>${text}
-      ${this.save === "error" ? html`<af-button variant="link" size="sm" @click=${this.retrySave}>${t("wall.saveRetry")}</af-button>` : nothing}
-    </span>`;
-  }
-
   /** "Rahmen hinzufügen"; the overview already holds every frame, so it has nothing to add. */
   private renderAdd(): TemplateResult | typeof nothing {
     if (isOverview(this.place)) return nothing;
     const compact = this.size.value !== "wide";
     return html`<af-menu .items=${this.addItems()} label=${t("wall.addFrame")} @af-select=${(e: CustomEvent<{ id: string }>) => e.detail.id && this.addFrame(e.detail.id)}>
-      ${compact
-        ? html`<af-icon-button class="add-trigger" slot="trigger" icon="plus" label=${t("wall.addFrame")}></af-icon-button>`
-        : html`<af-button class="add-trigger" slot="trigger" variant="quiet" icon="plus">${t("wall.addFrame")}</af-button>`}
+      ${
+        compact
+          ? html`<af-icon-button class="add-trigger" slot="trigger" icon="plus" label=${t("wall.addFrame")}></af-icon-button>`
+          : html`<af-button class="add-trigger" slot="trigger" variant="quiet" icon="plus">${t("wall.addFrame")}</af-button>`
+      }
     </af-menu>`;
   }
 
-  /** The edit hint, one piece per sentence so a tight line wraps between sentences instead of cutting words. */
+  /** The edit hint, one piece per sentence so a tight line wraps between sentences instead of cutting words. A failed save takes its place. */
   private renderHint(cls: string): TemplateResult {
+    if (this.save === "error") return saveFailedHint(cls, this.saveReason, this.retrySave);
     const text = t("wall.hint");
     return html`<p class="hint ${cls}" role="note" title=${text}>${text.split(/(?<=\.)\s+/).map((s) => html`<span>${s}</span>`)}</p>`;
   }
@@ -1217,7 +1243,7 @@ export class AfViewWall extends AfElement {
         type="decimal"
         stepper
         unit="m"
-        aria-name=${t("wall.scale")}
+        accessible-name=${t("wall.scale")}
         .min=${SCALE_MIN_M}
         .max=${SCALE_MAX_M}
         .step=${0.1}
@@ -1233,15 +1259,17 @@ export class AfViewWall extends AfElement {
       ${this.renderScale()}
       <af-tool-group label=${t("wall.edit")}>
         ${this.renderAdd()}
-        ${compact
-          ? html`<af-icon-button icon="camera" label=${t("wall.background")} @click=${() => (this.backgroundOpen = true)}></af-icon-button>`
-          : html`<af-button variant="quiet" @click=${() => (this.backgroundOpen = true)}>${t("wall.background")}</af-button>`}
+        ${
+          compact
+            ? html`<af-icon-button icon="camera" label=${t("wall.background")} @click=${() => (this.backgroundOpen = true)}></af-icon-button>`
+            : html`<af-button variant="quiet" @click=${() => (this.backgroundOpen = true)}>${t("wall.background")}</af-button>`
+        }
       </af-tool-group>
       <af-tool-group label=${t("wall.history")}>
         <af-icon-button icon="undo" label=${t("wall.undo")} shortcut="⌘Z" ?disabled=${!this.canUndo} @click=${this.undo}></af-icon-button>
         <af-icon-button class="redo" icon="redo" label=${t("wall.redo")} shortcut="⇧⌘Z" ?disabled=${!this.canRedo} @click=${this.redo}></af-icon-button>
       </af-tool-group>
-      ${this.renderSave()}
+      <div class="save-slot">${saveStatus(this.save, this.saveReason)}</div>
       <af-help topic="help.wall.edit" about=${t("wall.edit")}></af-help>
       <af-button @click=${() => void this.exitEdit()}>${t("wall.done")}</af-button>
     </div>`;
@@ -1250,19 +1278,30 @@ export class AfViewWall extends AfElement {
   private renderTools(): TemplateResult {
     const hasPlace = !!this.place;
     if (!this.places.length && !(this.isAdmin && hasPlace)) return html`<div class="tools"></div>`;
-    return html`<div class="tools"><af-tool-group label=${t("wall.tools")}>
-      ${this.isAdmin && hasPlace
-        ? html`<af-icon-button toggle icon="edit" ?pressed=${this.editing} label=${t("wall.edit")} shortcut="E" @click=${() => void (this.editing ? this.exitEdit() : this.enterEdit())}></af-icon-button>`
-        : nothing}
-      ${this.places.length
-        ? html`<af-icon-button icon="fullscreen" label=${t("wall.present")} shortcut="F" @click=${() => void this.present()}></af-icon-button>`
-        : nothing}
-      ${this.isAdmin && hasPlace
-        ? html`<af-menu .items=${this.moreItems()} label=${t("wall.more")} @af-select=${this.onMore}>
-            <af-icon-button slot="trigger" icon="more" label=${t("wall.more")}></af-icon-button>
-          </af-menu>`
-        : nothing}
-    </af-tool-group></div>`;
+    return html`<div class="tools">
+      <af-tool-group label=${t("wall.tools")}>
+        ${
+          this.isAdmin && hasPlace
+            ? html`<af-icon-button
+                toggle
+                icon="edit"
+                ?pressed=${this.editing}
+                label=${t("wall.edit")}
+                shortcut="E"
+                @click=${() => void (this.editing ? this.exitEdit() : this.enterEdit())}
+              ></af-icon-button>`
+            : nothing
+        }
+        ${this.places.length ? html`<af-icon-button icon="fullscreen" label=${t("wall.present")} shortcut="F" @click=${() => void this.present()}></af-icon-button>` : nothing}
+        ${
+          this.isAdmin && hasPlace
+            ? html`<af-menu .items=${this.moreItems()} label=${t("wall.more")} @af-select=${this.onMore}>
+                <af-icon-button slot="trigger" icon="more" label=${t("wall.more")}></af-icon-button>
+              </af-menu>`
+            : nothing
+        }
+      </af-tool-group>
+    </div>`;
   }
 
   private renderBar(): TemplateResult {
@@ -1276,16 +1315,18 @@ export class AfViewWall extends AfElement {
     const addPlace = this.isAdmin && (!this.editing || this.narrow);
     return html`<div class="bar ${this.editing && !this.narrow ? "editing" : ""}">
       <div class="places">
-        ${tabs.length
-          ? html`<af-wall-tabs label=${t("wall.places")} .tabs=${tabs} value=${current} @af-change=${(e: CustomEvent<string>) => this.goToPlace(e.detail)}>
-              ${addPlace && !this.narrow ? this.renderAddPlace() : nothing}
-            </af-wall-tabs>${addPlace && this.narrow ? this.renderAddPlace() : nothing}`
-          : this.isAdmin
-            ? this.renderAddPlace()
-            : nothing}
+        ${
+          tabs.length
+            ? html`<af-wall-tabs label=${t("wall.places")} .tabs=${tabs} value=${current} @af-change=${(e: CustomEvent<string>) => this.goToPlace(e.detail)}>
+                  ${addPlace && !this.narrow ? this.renderAddPlace() : nothing} </af-wall-tabs
+                >${addPlace && this.narrow ? this.renderAddPlace() : nothing}`
+            : this.isAdmin
+              ? this.renderAddPlace()
+              : nothing
+        }
         ${this.editing ? nothing : html`<af-help topic="help.wall.places" about=${t("wall.places")}></af-help>`}
       </div>
-      ${this.narrow ? nothing : this.editing ? this.renderEditTools() : this.renderTools()}
+      ${this.shellNarrow || (this.narrow && this.editing) ? nothing : this.editing ? this.renderEditTools() : this.renderTools()}
     </div>`;
   }
 
@@ -1307,22 +1348,21 @@ export class AfViewWall extends AfElement {
     return html`<div class="areas-group" role="group" aria-labelledby="areas-label">
       <span class="group-hint" id="areas-label">${t("wall.areasLabel")}</span>
       ${groups.map(
-        (g) => html`${headings ? html`<span class="floor">${g.floor?.name ?? t("wall.areasOther")}</span>` : nothing}
-          <div class="areas">
-            ${g.areas.map(
-              (a) => {
+        (g) =>
+          html`${headings ? html`<span class="floor">${g.floor?.name ?? t("wall.areasOther")}</span>` : nothing}
+            <div class="areas">
+              ${g.areas.map((a) => {
                 const on = a.name.trim().toLocaleLowerCase() === chosen;
                 return html`<af-button size="sm" icon=${on ? "check" : "plus-small"} toggle ?pressed=${on} @click=${() => (this.nameDraft = a.name)}>${a.name}</af-button>`;
-              },
-            )}
-          </div>`,
+              })}
+            </div>`,
       )}
     </div>`;
   }
 
   private async openNewPlace(): Promise<void> {
     // the draft of the wall being edited is saved before a new place takes over
-    if (this.editing) await this.exitEdit();
+    if (this.editing && !(await this.exitEdit())) return;
     this.nameDraft = "";
     this.backgroundDraft = this.store.value.state.backgrounds[0]?.id ?? "";
     this.newPlaceOpen = true;
@@ -1336,53 +1376,28 @@ export class AfViewWall extends AfElement {
 
   private renderRow(frames: FrameEntry[], plain: boolean): TemplateResult {
     return html`<section class="frames-here ${plain ? "plain-wall" : ""}" aria-labelledby="row-head" ?inert=${!plain && !!this.heldRow}>
-      <div class="row-head">
-        <h2 id="row-head">${t(plain ? "wall.framesAll" : "wall.framesHere")} <af-help topic="help.wall.send"></af-help></h2>
-        <af-button size="sm" icon="library" @click=${() => this.pickFromRow(frames)}>${t("wall.pickTitle")}</af-button>
-      </div>
-      <div class="row">
+      ${rowHead(plain, () => this.pickFromRow(frames))}
+      <div class="row" style="--_frame-box:${cardRowHeight(frames, this.store.value)}px">
         ${repeat(
           frames,
           // keyed: another place's frames get their own cards, so no card cross-fades one frame's picture into another's
           (f) => f.info.device_id,
-          (f) => html`<af-thumb
-            class="card"
-            data-id=${f.info.device_id}
-            data-drop=${this.dropTarget === f.info.device_id ? "over" : nothing}
-            bare
-            pressed
-            ?selected=${this.selectedId === f.info.device_id}
-            @click=${() => this.selectFromRow(f.info.device_id)}
-          >
-            <span class="frame-wrap" slot="media">${this.renderCardFrame(f)}</span>
-            <af-frame-label slot="caption" device-id=${f.info.device_id}></af-frame-label>
-          </af-thumb>`,
+          (f) =>
+            html`<af-thumb
+              class="card"
+              data-id=${f.info.device_id}
+              data-drop=${this.dropTarget === f.info.device_id ? "over" : nothing}
+              bare
+              pressed
+              ?selected=${this.selectedId === f.info.device_id}
+              @click=${() => this.selectFromRow(f.info.device_id)}
+            >
+              <span class="frame-wrap" slot="media">${cardFrame(f, this.store.value, this.selectedId === f.info.device_id)}</span>
+              <af-frame-label slot="caption" device-id=${f.info.device_id}></af-frame-label>
+            </af-thumb>`,
         )}
       </div>
     </section>`;
-  }
-
-  private renderCardFrame(f: FrameEntry): TemplateResult {
-    const store = this.store.value;
-    const delivery = store.activeDelivery(f.info.device_id);
-    const online = f.status?.online;
-    const imageState = !f.status ? "loading" : online === false ? "offline" : f.current_url ? "idle" : "empty";
-    return html`<af-frame
-      shadow
-      ?selected=${this.selectedId === f.info.device_id}
-      orientation=${orientationFor(f.info.mounting)}
-      .scale=${slotScale(frameLook(f.info), SIZE.frameMini, homeLongest(store.state.frames))}
-      gen=${frameLook(f.info).gen}
-      size=${frameLook(f.info).size}
-      color=${frameLook(f.info).color}
-      src=${f.current_url ?? ""}
-      avg-color=${f.avg_color ?? ""}
-      alt=${f.current_title ?? ""}
-      .mat=${f.info.mat_percent}
-      state=${imageState}
-      hairline=${delivery ? "var(--af-text-2)" : ""}
-      .arrival=${arrivalFor(store.lastDelivery(f.info.device_id), f.confirm_stats, Date.now())}
-    ></af-frame>`;
   }
 
   private renderEmpty(): TemplateResult {
@@ -1390,11 +1405,13 @@ export class AfViewWall extends AfElement {
     const frames = store.state.frames;
     if (frames.length === 0) {
       // nothing to hang yet: say where frames come from and how to get help (no buttons without admin rights)
-      return html`<div class="empty-wrap wide"><af-empty headline=${t("term.noFrames")} text=${t("wall.noFramesText")}>
-        <!-- the buttons go straight into af-empty's actions row: on a phone af-empty stacks them full width like every page empty -->
-        ${this.isAdmin ? html`<af-button variant="primary" trailing-icon="external" href="/config/integrations/integration/artframe_studio">${t("wall.checkIntegration")}</af-button>` : nothing}
-        ${this.isAdmin ? html`<af-help slot="help" text topic="help.setup.noFrames">${t("wall.setupHelp")}</af-help>` : html`<af-help slot="help" text topic="help.wall"></af-help>`}
-      </af-empty></div>`;
+      return html`<div class="empty-wrap wide">
+        <af-empty headline=${t("term.noFrames")} text=${t("wall.noFramesText")}>
+          <!-- the buttons go straight into af-empty's actions row: on a phone af-empty stacks them full width like every page empty -->
+          ${this.isAdmin ? html`<af-button variant="primary" trailing-icon="external" href="/config/integrations/integration/artframe_studio">${t("wall.checkIntegration")}</af-button>` : nothing}
+          ${this.isAdmin ? html`<af-help slot="help" text topic="help.setup.noFrames">${t("wall.setupHelp")}</af-help>` : html`<af-help slot="help" text topic="help.wall"></af-help>`}
+        </af-empty>
+      </div>`;
     }
     // frames and no wall: only an admin gets here (everyone else sees the plain row, renderEmptyPlain)
     return html`<af-wall-first></af-wall-first>`;
@@ -1404,60 +1421,59 @@ export class AfViewWall extends AfElement {
     const place = this.place;
     const bg = this.background();
     const narrow = this.narrow;
-    return html`${bg.url && bg.url === this.photoFailed ? this.renderPhotoMissing() : nothing}<div
-      class="swap"
-      @pointerdown=${this.onSwipeDown}
-      @pointermove=${this.onSwipeMove}
-      @pointerup=${this.onSwipeEnd}
-      @pointercancel=${this.onSwipeEnd}
-    >
-      <af-wall-stage
-        ?fill=${!narrow}
-        ?touch=${narrow}
-        .crop=${narrow && !this.editing}
-        .zoom=${narrow && this.editing}
-        .aspect=${narrow && this.editing && this.editAspect ? this.editAspect : 4 / 3}
-        .labels=${!this.presenting}
-        .editing=${this.editing}
-        .slots=${bg.slots}
-        .areas=${bg.areas}
-        .placements=${this.placements}
-        .wallMm=${this.stageWallMm()}
-        .interactive=${true}
-        .removable=${!isOverview(place)}
-        selected=${this.selectedId}
-        drop-target=${this.dropTarget}
-        .carrying=${this.carrying}
-        background=${bg.url}
-        place-name=${place?.name ?? ""}
-        @wall-photo-failed=${(e: CustomEvent<string>) => (this.photoFailed = e.detail)}
-        @wall-select=${this.onSelect}
-        @wall-change=${this.onChange}
-        @wall-action=${this.onAction}
-        @wall-menu=${(e: CustomEvent<string>) => (this.frameMenuFor = e.detail)}
-      ></af-wall-stage>
-      ${this.ghost
-        ? html`<af-wall-stage
-            class="ghost"
-            aria-hidden="true"
-            inert
-            ?fill=${!narrow}
-            .crop=${narrow}
-            .aspect=${4 / 3}
-            .labels=${false}
-            .slots=${this.ghost.slots}
-            .areas=${this.ghost.areas}
-            .placements=${this.ghost.placements}
-            .wallMm=${this.ghost.wallMm}
-            .interactive=${false}
-            background=${this.ghost.url}
-            place-name=${this.ghost.name}
-          ></af-wall-stage>`
-        : nothing}
-      ${!bg.url && this.isAdmin && !this.editing
-        ? html`<div class="corner"><af-button variant="secondary" size="sm" icon="camera" @click=${() => (this.backgroundOpen = true)}>${t("wall.chooseBackground")}</af-button></div>`
-        : nothing}
-    </div>`;
+    return html`${bg.url && bg.url === this.photoFailed ? this.renderPhotoMissing() : nothing}
+      <div class="swap" @pointerdown=${this.onSwipeDown} @pointermove=${this.onSwipeMove} @pointerup=${this.onSwipeEnd} @pointercancel=${this.onSwipeEnd}>
+        <af-wall-stage
+          ?fill=${!narrow}
+          ?touch=${narrow}
+          .crop=${narrow && !this.editing}
+          .zoom=${narrow && this.editing}
+          .aspect=${narrow && this.editing && this.editAspect ? this.editAspect : 4 / 3}
+          .labels=${!this.presenting}
+          .editing=${this.editing}
+          .slots=${bg.slots}
+          .areas=${bg.areas}
+          .placements=${this.placements}
+          .wallMm=${this.stageWallMm()}
+          .interactive=${true}
+          .removable=${!isOverview(place)}
+          selected=${this.selectedId}
+          drop-target=${this.dropTarget}
+          .carrying=${this.carrying}
+          background=${bg.url}
+          place-name=${place?.name ?? ""}
+          @wall-photo-failed=${(e: CustomEvent<string>) => (this.photoFailed = e.detail)}
+          @wall-select=${this.onSelect}
+          @wall-change=${this.onChange}
+          @wall-action=${this.onAction}
+          @wall-menu=${(e: CustomEvent<string>) => (this.frameMenuFor = e.detail)}
+        ></af-wall-stage>
+        ${
+          this.ghost
+            ? html`<af-wall-stage
+                class="ghost"
+                aria-hidden="true"
+                inert
+                ?fill=${!narrow}
+                .crop=${narrow}
+                .aspect=${4 / 3}
+                .labels=${false}
+                .slots=${this.ghost.slots}
+                .areas=${this.ghost.areas}
+                .placements=${this.ghost.placements}
+                .wallMm=${this.ghost.wallMm}
+                .interactive=${false}
+                background=${this.ghost.url}
+                place-name=${this.ghost.name}
+              ></af-wall-stage>`
+            : nothing
+        }
+        ${
+          !bg.url && this.isAdmin && !this.editing
+            ? html`<div class="corner"><af-button variant="secondary" size="sm" icon="camera" @click=${() => (this.backgroundOpen = true)}>${t("wall.chooseBackground")}</af-button></div>`
+            : nothing
+        }
+      </div>`;
   }
 
   /** The wall photo does not load: the notice sits above the stage, the frames hang on the plain ground below it. */
@@ -1471,13 +1487,20 @@ export class AfViewWall extends AfElement {
   private renderPlaceEmpty(): TemplateResult {
     return html`<div class="place-empty">
       <p class="say"><strong>${t("wall.placeEmpty")}</strong><span>${t("wall.placeEmptyText")}</span></p>
-      ${this.isAdmin && !isOverview(this.place)
-        ? html`<af-button variant="primary" icon="plus" @click=${async () => {
-            await this.enterEdit();
-            await this.updateComplete;
-            this.addTrigger?.click();
-          }}>${t("wall.placeEmptyAction")}</af-button>`
-        : nothing}
+      ${
+        this.isAdmin && !isOverview(this.place)
+          ? html`<af-button
+              variant="primary"
+              icon="plus"
+              @click=${async () => {
+                await this.enterEdit();
+                await this.updateComplete;
+                this.addTrigger?.click();
+              }}
+              >${t("wall.placeEmptyAction")}</af-button
+            >`
+          : nothing
+      }
     </div>`;
   }
 
@@ -1507,7 +1530,7 @@ export class AfViewWall extends AfElement {
   private renderEditBar(): TemplateResult {
     return html`<p class="hint" role="note">${t("wall.hintTouch")}</p>
       ${this.renderScale()}
-      <div class="edit-bar" role="toolbar" aria-label=${t("wall.edit")}>
+      <div class="edit-bar ${this.save === "error" ? "failed" : ""}" role="toolbar" aria-label=${t("wall.edit")}>
         <af-tool-group label=${t("wall.edit")}>
           ${this.renderAdd()}
           <af-icon-button icon="camera" label=${t("wall.background")} @click=${() => (this.backgroundOpen = true)}></af-icon-button>
@@ -1516,19 +1539,20 @@ export class AfViewWall extends AfElement {
           <af-icon-button icon="undo" label=${t("wall.undo")} ?disabled=${!this.canUndo} @click=${this.undo}></af-icon-button>
           <af-icon-button icon="redo" label=${t("wall.redo")} ?disabled=${!this.canRedo} @click=${this.redo}></af-icon-button>
         </af-tool-group>
-        <span class="grow">${this.renderSave()}</span>
-        <af-help topic="help.wall.edit" about=${t("wall.edit")}></af-help>
+        <span class="grow">${saveStatus(this.save, this.saveReason, { markOnly: true, onRetry: this.retrySave })}</span>
+        ${this.save === "error" ? nothing : html`<af-help topic="help.wall.edit" about=${t("wall.edit")}></af-help>`}
         <af-button @click=${() => void this.exitEdit()}>${t("wall.done")}</af-button>
       </div>`;
   }
 
   private renderSheets(): TemplateResult {
     const place = this.place;
+    const target = this.dialogTarget;
     const store = this.store.value;
     const narrow = this.narrow;
     const selected = this.selectedId ? store.frame(this.selectedId) : undefined;
     const sheetOpen = !!selected && !this.editing && !this.presenting;
-    const taken = this.nameDraft.trim() !== "" && nameTaken(this.nameDraft, this.places, this.renameOpen ? place?.id : "");
+    const taken = this.nameDraft.trim() !== "" && nameTaken(this.nameDraft, this.places, this.renameOpen ? this.dialogPlace : "");
     const nameField = html`<af-field
       label=${t("wall.name")}
       placeholder=${t("wall.namePlaceholder")}
@@ -1543,62 +1567,68 @@ export class AfViewWall extends AfElement {
     const nameOk = this.nameDraft.trim() !== "" && !taken;
     return html`
       <af-sheet heading=${selected?.info.name ?? ""} ?open=${sheetOpen} ?aside=${this.sheetAside} @af-close=${() => (this.selectedId = "")}>
-        ${selected
-          ? html`<af-wall-frame-detail
-              device-id=${selected.info.device_id}
-              base-path=${this.basePath}
-              ?narrow=${narrow}
-              ?can-pick=${narrow}
-              ?can-remove=${!isOverview(place) && this.placements.some((p) => p.device_id === selected.info.device_id)}
-              @wall-action=${this.onAction}
-              @wall-pick=${() => (this.pickerOpen = true)}
-            ></af-wall-frame-detail>`
-          : nothing}
+        ${
+          selected
+            ? html`<af-wall-frame-detail
+                device-id=${selected.info.device_id}
+                base-path=${this.basePath}
+                from=${this.route?.path ?? ""}
+                ?narrow=${narrow}
+                ?can-pick=${narrow}
+                ?can-remove=${!isOverview(place) && this.placements.some((p) => p.device_id === selected.info.device_id)}
+                @wall-action=${this.onAction}
+                @wall-pick=${() => (this.pickerOpen = true)}
+              ></af-wall-frame-detail>`
+            : nothing
+        }
       </af-sheet>
 
-      ${narrow && (this.pickerOpen || this.pickerMounted)
-        ? html`<af-wall-picker
-            layout="grid"
-            ?open=${this.pickerOpen}
-            ?aside=${this.sheetAside}
-            ?no-wall=${!this.place}
-            frame-id=${this.target()}
-            orientation=${this.targetOrientation()}
-            .dropAt=${this.dropHit}
-            .dragHost=${this.renderRoot}
-            @wall-drag=${this.onDrag}
-            @wall-close=${() => (this.pickerOpen = false)}
-            @wall-schedule=${() => this.navigate(`${this.basePath}/schedules`)}
-            @wall-sent=${() => {
-              this.pickerOpen = false;
-              this.selectedId = "";
-            }}
-          ></af-wall-picker>`
-        : nothing}
-
-      ${narrow
-        ? html`<af-m-actions
-              heading=${place?.name ?? t("wall.title")}
-              ?open=${this.moreOpen}
-              .items=${this.moreActions()}
-              @af-close=${() => (this.moreOpen = false)}
-              @af-action=${(e: CustomEvent<{ id: string }>) => {
-                this.moreOpen = false;
-                this.onMore(e);
+      ${
+        narrow && (this.pickerOpen || this.pickerMounted)
+          ? html`<af-wall-picker
+              layout="grid"
+              ?open=${this.pickerOpen}
+              ?aside=${this.sheetAside}
+              ?no-wall=${!this.place}
+              frame-id=${this.target()}
+              orientation=${this.targetOrientation()}
+              .dropAt=${this.dropHit}
+              .dragHost=${this.renderRoot}
+              @wall-drag=${this.onDrag}
+              @wall-close=${() => (this.pickerOpen = false)}
+              @wall-schedule=${() => this.navigate(`${this.basePath}/schedules`)}
+              @wall-sent=${() => {
+                this.pickerOpen = false;
+                this.selectedId = "";
               }}
-            ></af-m-actions>
-            <af-m-actions
-              heading=${this.frameMenuFor ? t("wall.frameOptions", { frame: store.frameName(this.frameMenuFor) }) : ""}
-              ?open=${!!this.frameMenuFor}
-              .items=${this.frameMenuFor ? this.frameActions() : []}
-              @af-close=${() => (this.frameMenuFor = "")}
-              @af-action=${(e: CustomEvent<{ id: string }>) => {
-                const id = this.frameMenuFor;
-                this.frameMenuFor = "";
-                this.onAction(new CustomEvent("wall-action", { detail: { action: e.detail.id as StageAction, id } }));
-              }}
-            ></af-m-actions>`
-        : nothing}
+            ></af-wall-picker>`
+          : nothing
+      }
+      ${
+        narrow
+          ? html`<af-m-actions
+                heading=${place?.name ?? t("wall.title")}
+                ?open=${this.moreOpen}
+                .items=${this.moreActions()}
+                @af-close=${() => (this.moreOpen = false)}
+                @af-action=${(e: CustomEvent<{ id: string }>) => {
+                  this.moreOpen = false;
+                  this.onMore(e);
+                }}
+              ></af-m-actions>
+              <af-m-actions
+                heading=${this.frameMenuFor ? t("wall.frameOptions", { frame: store.frameName(this.frameMenuFor) }) : ""}
+                ?open=${!!this.frameMenuFor}
+                .items=${this.frameMenuFor ? this.frameActions() : []}
+                @af-close=${() => (this.frameMenuFor = "")}
+                @af-action=${(e: CustomEvent<{ id: string }>) => {
+                  const id = this.frameMenuFor;
+                  this.frameMenuFor = "";
+                  this.onAction(new CustomEvent("wall-action", { detail: { action: e.detail.id as StageAction, id } }));
+                }}
+              ></af-m-actions>`
+          : nothing
+      }
 
       <af-sheet heading=${t("wall.backgroundTitle")} ?open=${this.backgroundOpen} .dockable=${false} @af-close=${() => (this.backgroundOpen = false)}>
         <af-help slot="header-actions" topic="help.wall.background" about=${t("wall.backgroundTitle")}></af-help>
@@ -1615,27 +1645,31 @@ export class AfViewWall extends AfElement {
       <af-dialog heading=${t("wall.renameTitle")} ?open=${this.renameOpen} @af-close=${() => (this.renameOpen = false)}>
         ${this.renameOpen ? nameField : nothing}
         <af-button slot="footer" variant="quiet" @click=${() => (this.renameOpen = false)}>${t("action.cancel")}</af-button>
-        <af-button slot="footer" variant="primary" ?disabled=${!nameOk || (!!place && renameIsNoop(place, this.nameDraft))} ?loading=${this.busy} @click=${() => void this.submitRename()}>${t("action.save")}</af-button>
+        <af-button slot="footer" variant="primary" ?disabled=${!nameOk || (!!target && renameIsNoop(target, this.nameDraft))} ?loading=${this.busy} @click=${() => void this.submitRename()}
+          >${t("action.save")}</af-button
+        >
       </af-dialog>
 
       <af-dialog heading=${t("wall.newPlace")} ?open=${this.newPlaceOpen} @af-close=${() => (this.newPlaceOpen = false)}>
-        ${this.newPlaceOpen
-          ? html`<div class="new-place">
-              ${nameField} ${this.renderAreaChoices()}
-              <div role="group" aria-labelledby="photo-label" aria-describedby="photo-hint">
-                <span class="group-label" id="photo-label">${t("wall.photoLabel")}</span>
-                <span class="group-hint" id="photo-hint">${t("wall.photoHint")}</span>
-                <af-wall-backgrounds
-                  label=${t("wall.photoLabel")}
-                  ?manage=${this.isAdmin}
-                  .backgrounds=${store.state.backgrounds}
-                  plain
-                  value=${this.backgroundDraft}
-                  @af-change=${(e: CustomEvent<string>) => (this.backgroundDraft = e.detail)}
-                ></af-wall-backgrounds>
-              </div>
-            </div>`
-          : nothing}
+        ${
+          this.newPlaceOpen
+            ? html`<div class="new-place">
+                ${nameField} ${this.renderAreaChoices()}
+                <div role="group" aria-labelledby="photo-label" aria-describedby="photo-hint">
+                  <span class="group-label" id="photo-label">${t("wall.photoLabel")}</span>
+                  <span class="group-hint" id="photo-hint">${t("wall.photoHint")}</span>
+                  <af-wall-backgrounds
+                    label=${t("wall.photoLabel")}
+                    ?manage=${this.isAdmin}
+                    .backgrounds=${store.state.backgrounds}
+                    plain
+                    value=${this.backgroundDraft}
+                    @af-change=${(e: CustomEvent<string>) => (this.backgroundDraft = e.detail)}
+                  ></af-wall-backgrounds>
+                </div>
+              </div>`
+            : nothing
+        }
         <af-button slot="footer" variant="quiet" @click=${() => (this.newPlaceOpen = false)}>${t("action.cancel")}</af-button>
         <af-button slot="footer" variant="primary" ?disabled=${!nameOk} ?loading=${this.busy} @click=${() => void this.submitNewPlace()}>${t("wall.create")}</af-button>
       </af-dialog>
@@ -1643,11 +1677,24 @@ export class AfViewWall extends AfElement {
       <af-dialog heading=${t("wall.reorderTitle")} ?open=${this.orderOpen} @af-close=${() => (this.orderOpen = false)}>
         <ul class="names">
           ${this.places.map(
-            (p, i) => html`<li>
-              <span>${p.name}</span>
-              <af-icon-button icon="next" style="rotate:-90deg" label=${t("wall.moveUp", { name: p.name })} ?disabled=${i === 0 || this.busy} @click=${() => void this.movePlace(p.id, -1)}></af-icon-button>
-              <af-icon-button icon="next" style="rotate:90deg" label=${t("wall.moveDown", { name: p.name })} ?disabled=${i === this.places.length - 1 || this.busy} @click=${() => void this.movePlace(p.id, 1)}></af-icon-button>
-            </li>`,
+            (p, i) =>
+              html`<li>
+                <span>${p.name}</span>
+                <af-icon-button
+                  icon="next"
+                  style="rotate:-90deg"
+                  label=${t("wall.moveUp", { name: p.name })}
+                  ?disabled=${i === 0 || this.busy}
+                  @click=${() => void this.movePlace(p.id, -1)}
+                ></af-icon-button>
+                <af-icon-button
+                  icon="next"
+                  style="rotate:90deg"
+                  label=${t("wall.moveDown", { name: p.name })}
+                  ?disabled=${i === this.places.length - 1 || this.busy}
+                  @click=${() => void this.movePlace(p.id, 1)}
+                ></af-icon-button>
+              </li>`,
           )}
         </ul>
         <af-button slot="footer" @click=${() => (this.orderOpen = false)}>${t("wall.done")}</af-button>
@@ -1657,8 +1704,8 @@ export class AfViewWall extends AfElement {
 
       <af-confirm
         ?open=${this.deleteOpen}
-        heading=${t("wall.deleteTitle", { name: place?.name ?? "" })}
-        text=${t("wall.deleteText")}
+        heading=${t("wall.deleteTitle", { name: target?.name ?? "" })}
+        text=${deleteText(this.store.value.state.rotations, this.store.value.state.sleep.plans, target?.id ?? "")}
         confirm-label=${t("wall.delete")}
         ?busy=${this.busy}
         @af-cancel=${() => (this.deleteOpen = false)}
@@ -1684,7 +1731,7 @@ export class AfViewWall extends AfElement {
     if (this.narrow) {
       // during a place switch the list keeps the old place's frames until its fade out ends
       const rowFrames = this.heldRow ?? frames;
-      return html`<div class="page ${this.editing ? "editing" : ""}">
+      return html`<div class="page ${this.editing ? "editing" : ""}" ?inert=${this.presenting}>
         ${this.renderBar()}
         <div class="stage-area">${this.renderStage(frames)}</div>
         ${this.editing ? this.renderEditBar() : rowFrames.length ? this.renderRow(rowFrames, false) : this.showsPlaceEmpty ? this.renderPlaceEmpty() : nothing}
@@ -1695,20 +1742,17 @@ export class AfViewWall extends AfElement {
     // before the first delivery there is no bar to measure: the same strip is kept free from the start (the bar is
     // space-12 high, plus its 24 px inset and 16 px gap), so the stage never jumps when the dock appears
     const keepClear = `padding-bottom:max(var(--af-space-6), ${this.dockReserve.h > 0 ? `${this.dockReserve.h}px` : "calc(var(--af-space-12) + 40px)"})`;
-    return html`<div class="page">
+    return html`<div class="page" ?inert=${this.presenting}>
       ${this.renderBar()}
-      <div class="stage-area" style=${keepClear}>
-        ${this.editing ? this.renderHint("stage-hint") : nothing}
-        ${this.renderStage(frames)}
-      </div>
+      <div class="stage-area" style=${keepClear}>${this.editing ? this.renderHint("stage-hint") : nothing} ${this.renderStage(frames)}</div>
       ${this.renderTray()}
     </div>`;
   }
 
   private renderEmptyPlain(frames: FrameEntry[]): TemplateResult {
-    return html`<af-empty headline=${t("wall.emptyTitle")} text=${t("wall.emptyNonAdmin")}>
-        <af-button @click=${() => this.navigate(`${this.basePath}/frames`)}>${t("wall.toFrames")}</af-button>
-      </af-empty>${this.renderRow(frames, true)}`;
+    return html`<af-empty start headline=${t("wall.emptyTitle")} text=${t("wall.emptyNonAdmin")}>
+        <af-button @click=${() => this.navigate(`${this.basePath}/frames`)}>${t("wall.toFrames")}</af-button> </af-empty
+      >${this.renderRow(frames, true)}`;
   }
 
   override render(): TemplateResult {
@@ -1716,7 +1760,10 @@ export class AfViewWall extends AfElement {
       ? html`<af-wall-present
           .places=${this.places}
           .backgrounds=${this.store.value.state.backgrounds}
-          .index=${Math.max(0, this.places.findIndex((p) => p.id === this.shownPlace))}
+          .index=${Math.max(
+            0,
+            this.places.findIndex((p) => p.id === this.shownPlace),
+          )}
           @wall-present-exit=${() => void this.exitPresent()}
           @wall-present-change=${(e: CustomEvent<{ index: number }>) => {
             const next = this.places[e.detail.index];
@@ -1727,7 +1774,8 @@ export class AfViewWall extends AfElement {
           }}
         ></af-wall-present>`
       : nothing;
-    return html`<h1 class="sr-only">${t("wall.title")}</h1>${this.renderBody()}${this.renderSheets()}${present}`;
+    return html`<h1 class="sr-only">${t("wall.title")}</h1>
+      ${this.renderBody()}${this.renderSheets()}${present}`;
   }
 }
 

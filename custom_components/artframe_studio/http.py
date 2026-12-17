@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import re
-import time
 from urllib.parse import unquote
 
 from aiohttp import BodyPartReader, ClientTimeout, web
@@ -19,21 +17,25 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util.hass_dict import HassKey
 
+from .api.errors import ApiError
 from .api.openapi import vendor_url
-from .const import ALBUM_FRESHNESS_SECONDS, BACKGROUND_NAME_MAX, DOMAIN, MAX_UPLOAD_BYTES
-from .decode_gate import pixel_count, run_gated
+from .const import BACKGROUND_NAME_MAX, DOMAIN, MAX_UPLOAD_BYTES
+from .http_album import async_album_entries
 from .http_support import (
     BASE,
     CACHE_HEADERS,
     _error,
     _image_response,
     _runtime,
+    _store_background,
     sniff_mime,
+    unsplash_credit,
 )
 from .http_zip import AlbumZipView
-from .imaging import InvalidImageError, cached_upright, fit_intake, proof_preview, upright
-from .library import DiskFullError, LibraryError
-from .models import AlbumEntry, FrameInfo, ImageCredit, LibraryImage
+from .imaging import InvalidImageError, cached_upright, proof_preview, upright
+from .library_errors import DiskFullError, LibraryError
+from .library_upload import UploadResult, upload_flags
+from .models import FrameInfo
 from .runtime import ArtFrameRuntime, async_notify_changed, async_notify_library
 from .wire import background_entries, image_entry, signer
 
@@ -53,9 +55,6 @@ _ORIGINAL_MIME = {
 }
 
 DATA_VIEWS: HassKey[bool] = HassKey(f"{DOMAIN}_panel_views")
-DATA_ALBUM_CACHE: HassKey[dict[str, tuple[float, list[AlbumEntry]]]] = HassKey(
-    f"{DOMAIN}_panel_album_cache"
-)
 
 
 def _frame(rt: ArtFrameRuntime, device_id: str | None) -> FrameInfo:
@@ -69,38 +68,8 @@ def _frame(rt: ArtFrameRuntime, device_id: str | None) -> FrameInfo:
         raise web.HTTPNotFound(text="Unknown frame") from None
 
 
-async def async_album_entries(
-    hass: HomeAssistant, rt: ArtFrameRuntime, device_id: str, *, fresh: bool = False
-) -> list[AlbumEntry]:
-    """Return the frame's album, cached for the freshness window."""
-    if rt.app is None:
-        raise ServiceValidationError("The app connection is not configured")
-    cache = hass.data.setdefault(DATA_ALBUM_CACHE, {})
-    hit = cache.get(device_id)
-    if not fresh and hit and time.monotonic() - hit[0] < ALBUM_FRESHNESS_SECONDS:
-        return hit[1]
-    entries = await rt.app.list_album(device_id)
-    cache[device_id] = (time.monotonic(), entries)
-    return entries
-
-
 async def _album_known(rt: ArtFrameRuntime, album: str | None) -> bool:
     return not album or any(a.id == album for a in await rt.library.albums())
-
-
-# An Unsplash download: <author>-<11 character photo id>-unsplash.<ext> (the id may hold "-", "_").
-_UNSPLASH_NAME = re.compile(r"^(?P<author>.+?)-(?P<id>[\w-]{11})-unsplash$", re.IGNORECASE)
-
-
-def _unsplash_credit(filename: str) -> ImageCredit | None:
-    """Return the credit an Unsplash download name carries, None for any other name."""
-    match = _UNSPLASH_NAME.match(unquote(filename).rsplit(".", 1)[0])
-    if not match:
-        return None
-    page = f"https://unsplash.com/photos/{match['id']}"
-    return ImageCredit(
-        name=match["author"].replace("-", " ").title(), url=page, site="Unsplash", source_url=page
-    )
 
 
 async def _read_file(part: BodyPartReader) -> bytearray | None:
@@ -124,7 +93,7 @@ async def _add_file(  # noqa: PLR0917
     part: BodyPartReader,
     title: str | None,
     album: str | None,
-    images: list[tuple[LibraryImage, tuple[int, int] | None]],
+    images: list[tuple[UploadResult, str | None]],
     errors: list[dict[str, int | str]],
 ) -> web.Response | None:
     """Check and store one file part; return a response only when the whole request stops."""
@@ -134,14 +103,13 @@ async def _add_file(  # noqa: PLR0917
     payload = bytes(data)
     del data  # one copy of up to 40 MB, not two
     try:
-        payload, scaled = await run_gated(hass, pixel_count(payload), fit_intake, payload)
-        image = await rt.library.add(
+        result = await rt.library.add_upload(
             payload,
             title=title,
             source="upload",
             albums=[album] if album else [],
             original_name=unquote(str(part.filename)),
-            credit=_unsplash_credit(str(part.filename)),
+            credit=unsplash_credit(str(part.filename)),
         )
     except DiskFullError:
         return _error("disk_full", 507)
@@ -150,7 +118,7 @@ async def _add_file(  # noqa: PLR0917
     except LibraryError:
         errors.append({"filename": str(part.filename), "error": "invalid_image"})
     else:
-        images.append((image, scaled))
+        images.append((result, album))
     return None
 
 
@@ -174,7 +142,7 @@ class UploadView(HomeAssistantView):
         album = request.query.get("album")
         if not await _album_known(rt, album):
             return _error("unknown_album", 404)
-        images: list[tuple[LibraryImage, tuple[int, int] | None]] = []
+        images: list[tuple[UploadResult, str | None]] = []
         errors: list[dict[str, int | str]] = []
         reader = await request.multipart()
         while part := await reader.next():
@@ -191,23 +159,22 @@ class UploadView(HomeAssistantView):
             # An Unsplash download name is no title: the credit names the author instead.
             title = (
                 None
-                if _unsplash_credit(part.filename)
+                if unsplash_credit(part.filename)
                 else unquote(part.filename).rsplit(".", 1)[0] or None
             )
             stop = await _add_file(hass, rt, part, title, album, images, errors)
             if stop is not None:
                 return stop
         if images:
-            async_notify_library(hass, "upsert", [i.id for i, _ in images])
+            async_notify_library(hass, "upsert", [r.image.id for r, _ in images])
+            if album:
+                async_notify_changed(hass, "albums")
         elif errors:
             return self.json({"images": [], "errors": errors}, status_code=415)
         else:
             return _error("no_file", 400)
         sign = signer(hass, request.get(KEY_HASS_REFRESH_TOKEN_ID))
-        entries = [
-            {**image_entry(i, sign), **({"scaled": list(scaled)} if scaled else {})}
-            for i, scaled in images
-        ]
+        entries = [{**image_entry(r.image, sign), **upload_flags(r, a, sign)} for r, a in images]
         return self.json({"images": entries, "errors": errors})
 
 
@@ -308,6 +275,8 @@ class FrameAlbumThumbView(HomeAssistantView):
             entries = await async_album_entries(hass, rt, device_id)
         except ServiceValidationError as err:
             raise web.HTTPNotFound(text=str(err)) from err
+        except ApiError as err:
+            raise web.HTTPBadGateway(text="Thumbnail unavailable") from err
         entry = next((e for e in entries if str(e.image_index) == image_index), None)
         if entry is None or not vendor_url(entry.thumb_url):
             raise web.HTTPNotFound(text="Unknown album image")
@@ -360,20 +329,6 @@ def _is_own(rt: ArtFrameRuntime, background_id: str) -> bool:
     return any(b["id"] == background_id and not b["shipped"] for b in rt.places.backgrounds())
 
 
-async def _store_background(
-    rt: ArtFrameRuntime, payload: bytes, title: str, replace_id: str
-) -> str:
-    """Store an upload as a new own background, or under `replace_id`; return its id."""
-    if not replace_id:
-        return await rt.places.add_background(payload, title)
-    await rt.places.replace_background(replace_id, payload)
-    return replace_id
-
-
-# Intake codes a background upload answers with; everything else is "unreadable".
-_BACKGROUND_CODES = ("too_large", "too_many_pixels")
-
-
 class BackgroundUploadView(HomeAssistantView):
     """Upload of an own wall photo as a place background (admin only)."""
 
@@ -417,15 +372,11 @@ class BackgroundUploadView(HomeAssistantView):
             payload = bytes(data)
             del data
             title = name or unquote(part.filename).rsplit(".", 1)[0] or part.filename
-            try:
-                background_id = await _store_background(rt, payload, title, replace_id)
-            except ServiceValidationError as err:
-                cause = err.__cause__
-                if isinstance(cause, InvalidImageError) and cause.code in _BACKGROUND_CODES:
-                    return _error(cause.code, 415, **cause.details)
-                return _error("unreadable", 415)
-            # shortcut: other open panels see the new background after their next bootstrap,
-            # push a live event if several admins edit walls at the same time.
+            background_id = await _store_background(rt, payload, title, replace_id)
+            if isinstance(background_id, web.Response):
+                return background_id
+            # the other open panels list the photo before a wall on it reaches them
+            async_notify_changed(hass, "backgrounds")
             if replace_id:
                 # the places on it start over on the new photo
                 await rt.places.refit(rt.frames.values())

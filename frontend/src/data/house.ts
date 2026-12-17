@@ -54,12 +54,7 @@ const codePointOrder = (a: string, b: string): number => {
 /** Rule 3: numeric collation on the name, then code point order, then the device id. Total and stable. */
 const framesInOrder = (frames: readonly FrameEntry[], lang: string): FrameEntry[] => {
   const collator = collatorFor(lang);
-  return [...frames].sort(
-    (a, b) =>
-      collator.compare(plainName(a), plainName(b)) ||
-      codePointOrder(plainName(a), plainName(b)) ||
-      codePointOrder(a.info.device_id, b.info.device_id),
-  );
+  return [...frames].sort((a, b) => collator.compare(plainName(a), plainName(b)) || codePointOrder(plainName(a), plainName(b)) || codePointOrder(a.info.device_id, b.info.device_id));
 };
 
 /** Rules 1 to 5 of the order: floors in HA order, rooms in HA's global area order, frames by name. */
@@ -67,9 +62,7 @@ export function houseOf(frames: readonly FrameEntry[], home: Home, lang: string)
   const flat = framesInOrder(frames, lang);
   const areaIds = new Set(home.areas.map((a) => a.area_id));
   const roomOf = (f: FrameEntry): string | null => (f.info.area_id && areaIds.has(f.info.area_id) ? f.info.area_id : null);
-  const rooms: HouseRoom[] = home.areas
-    .map((area) => ({ area, frames: flat.filter((f) => roomOf(f) === area.area_id) }))
-    .filter((r) => r.frames.length > 0);
+  const rooms: HouseRoom[] = home.areas.map((area) => ({ area, frames: flat.filter((f) => roomOf(f) === area.area_id) })).filter((r) => r.frames.length > 0);
   if (rooms.length === 0) return { sections: [], flat, hasRooms: false, floorHeadings: false };
   const countOf = (list: HouseRoom[]): number => list.reduce((n, r) => n + r.frames.length, 0);
   const sections: HouseSection[] = [];
@@ -86,8 +79,7 @@ export function houseOf(frames: readonly FrameEntry[], home: Home, lang: string)
   return { sections, flat, hasRooms: true, floorHeadings };
 }
 
-const areaName = (home: Home, areaId: string | null | undefined): string | null =>
-  (areaId && home.areas.find((a) => a.area_id === areaId)?.name) || null;
+const areaName = (home: Home, areaId: string | null | undefined): string | null => (areaId && home.areas.find((a) => a.area_id === areaId)?.name) || null;
 
 const lastFour = (frame: FrameEntry): string => frame.info.device_id.slice(-4);
 

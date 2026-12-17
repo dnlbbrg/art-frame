@@ -112,6 +112,37 @@ describe("sheet stack", () => {
     expect(outer.open).toBe(false);
   });
 
+  it("keeps the focus in a sheet that opened while the one it was opened from slid out", async () => {
+    // a menu item on a phone: the menu's sheet slides out for a while, the settings sheet is already up and has the focus
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    made.push(opener);
+    opener.focus();
+    const menu = sheet("Mehr");
+    const item = document.createElement("button");
+    menu.append(item);
+    menu.open = true;
+    await settle(menu);
+    item.focus();
+    const settings = sheet("Rahmeneinstellungen");
+    const proto = HTMLElement.prototype as { animate?: unknown };
+    proto.animate = () => ({ finished: new Promise((ok) => setTimeout(ok, 30)), ready: Promise.resolve(), cancel() {} });
+    try {
+      menu.open = false;
+      await menu.updateComplete;
+      settings.open = true;
+      await settle(menu, settings);
+      expect(settings.shadowRoot!.activeElement?.localName).toBe("h2");
+      await new Promise((ok) => setTimeout(ok, 120));
+      await settle(menu, settings);
+    } finally {
+      proto.animate = undefined;
+    }
+    expect(settings.open).toBe(true);
+    expect(settings.shadowRoot!.activeElement?.localName).toBe("h2");
+    expect(document.activeElement).not.toBe(opener);
+  });
+
   it("returns focus to the first opener when a sheet replaces the one it was opened from", async () => {
     // "Aus Medien" in the add sheet: the add sheet closes and the import opens in the same moment
     const opener = document.createElement("button");

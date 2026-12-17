@@ -11,7 +11,7 @@ from homeassistant.components.http import KEY_HASS, HomeAssistantView, require_a
 
 from .const import DOMAIN
 from .http_support import BASE, _extension, _runtime, sniff_mime
-from .library import LibraryError
+from .library_errors import LibraryError
 
 
 class _ZipSink:
@@ -52,14 +52,18 @@ class AlbumZipView(HomeAssistantView):
         album = next((a for a in await rt.library.albums() if a.id == album_id), None)
         if album is None:
             raise web.HTTPNotFound(text="Unknown album")
+        # The album as the panel shows it: a picture in the trash is not handed out.
+        album = rt.library.live_album(album)
         name = re.sub(r"[^\w.-]+", "_", album.name) or "album"
         # Headers are Latin-1: an ASCII fallback for old clients, the real name as RFC 6266
         # filename* (an album "Küche" downloads as Küche.zip, not mangled).
         fallback = re.sub(r"[^A-Za-z0-9.-]+", "_", name)
         response = web.StreamResponse(
             headers={
+                # A shared cache that keys on ".zip" must not keep the private originals.
+                "Cache-Control": "private, no-store",
                 "Content-Disposition": f'attachment; filename="{fallback}.zip"; '
-                f"filename*=UTF-8''{quote(name + '.zip')}"
+                f"filename*=UTF-8''{quote(name + '.zip')}",
             }
         )
         response.content_type = "application/zip"

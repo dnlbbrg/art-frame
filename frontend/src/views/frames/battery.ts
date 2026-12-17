@@ -6,7 +6,7 @@
  */
 import type { BatteryRuntime } from "../../api/contract";
 import { span } from "../../data/battery-span";
-import { currentLanguage, formatPercent, t } from "../../i18n";
+import { currentLanguage, dateFormat, dateLocale, formatClock, formatPercent, t } from "../../i18n";
 import { thirdText } from "../schedules/sleep-logic";
 import "./strings";
 
@@ -55,8 +55,8 @@ function cappedLow(r: BatteryRuntime, gen: Generation): boolean {
   return r.capped && cap !== null && r.low !== null && r.level !== null && r.low >= (cap * r.level) / 100 - 1e-6;
 }
 
-const monthName = (d: Date): string => new Intl.DateTimeFormat(currentLanguage(), { month: "long" }).format(d);
-const weekdayName = (d: Date): string => new Intl.DateTimeFormat(currentLanguage(), { weekday: "long" }).format(d);
+const monthName = (d: Date): string => dateFormat(dateLocale(), { month: "long" }).format(d);
+const weekdayName = (d: Date): string => dateFormat(dateLocale(), { weekday: "long" }).format(d);
 
 /** "14. Dezember" or "14 December"; with the weekday "Montag, 14. Dezember" or "Monday 14 December". */
 export function dayText(date: Date, weekday = false): string {
@@ -137,11 +137,9 @@ export function headline(r: BatteryRuntime, gen: Generation, nowMs: number): str
   return t("frames.bat.hNone");
 }
 
-/** "08:15" of the first rising reading; the wire's rising_since is an ISO time. */
+/** The clock time of the first rising reading ("8:15" or "8:15 AM"); the wire's rising_since is an ISO time. */
 function risingTime(r: BatteryRuntime): string {
-  if (!r.rising_since) return "";
-  const d = new Date(r.rising_since);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return r.rising_since ? formatClock(r.rising_since) : "";
 }
 
 /** The overview caption: the headline, led by what was seen of the last charge while the forecast still collects. */
@@ -180,11 +178,14 @@ export function chargeNote(r: BatteryRuntime): string | null {
   return t("frames.bat.chargeNote", { day: dayText(new Date(r.charged_at)), from: r.charge_from, to: r.charge_to });
 }
 
+/** The status carries a cautious end: an estimate, a lower bound, or the bound a stale frame held (the sensor and the trigger count all three). */
+const hasBound = (r: BatteryRuntime | null): r is BatteryRuntime & { low: number } => r !== null && (r.status === "estimate" || r.status === "lower_bound" || r.status === "stale") && r.low !== null;
+
 /** The cautious end is under a week: charge soon. */
-export const isSoon = (r: BatteryRuntime): boolean => r.status === "estimate" && r.low !== null && r.low < SOON_DAYS;
+export const isSoon = (r: BatteryRuntime): boolean => hasBound(r) && r.low < SOON_DAYS;
 
 /** Overview order: the cautious end, soonest first; frames without a bound go last. */
-export const sortKey = (r: BatteryRuntime | null): number => (r && (r.status === "estimate" || r.status === "lower_bound") && r.low !== null ? r.low : Infinity);
+export const sortKey = (r: BatteryRuntime | null): number => (hasBound(r) ? r.low : Infinity);
 
 /** "etwa bis Anfang März 2027" or "mindestens bis Mitte September 2028", for the summary sentence. */
 export function untilText(r: BatteryRuntime, gen: Generation, nowMs: number): string | null {
@@ -195,7 +196,7 @@ export function untilText(r: BatteryRuntime, gen: Generation, nowMs: number): st
     return t("frames.bat.untilAt", { when: text });
   }
   if (cappedLow(r, gen)) return short(r, gen);
-  if ((r.status === "estimate" || r.status === "lower_bound") && r.low !== null) return t("frames.bat.untilLeast", { when: atLeastDate(r.low, nowMs) });
+  if (hasBound(r)) return t("frames.bat.untilLeast", { when: atLeastDate(r.low, nowMs) });
   return null;
 }
 
@@ -215,8 +216,10 @@ export function summary(rows: BatteryRow[], nowMs: number): string {
   if (known.length === 0) return t("frames.bat.noData");
   const [first, ...rest] = known;
   const until = (r: BatteryRow): string => untilText(r.runtime, r.gen, nowMs) ?? "";
+  // a lower bound or a held bound has no range: "mindestens", never a point estimate
+  const range = (r: BatteryRuntime): string => nb(span(r.low ?? 0, r.status === "estimate" ? r.high : null, lang()));
   const lead = isSoon(first!.runtime)
-    ? t("frames.bat.next", { name: first!.name, span: nb(span(first!.runtime.low ?? 0, first!.runtime.high, lang())), until: until(first!) })
+    ? t("frames.bat.next", { name: first!.name, span: range(first!.runtime), until: until(first!) })
     : t("frames.bat.ok", { name: first!.name, until: until(first!) });
   const more = rest.map((r, i) => t(i === 0 ? "frames.bat.then" : "frames.bat.also", { name: r.name, until: until(r) }));
   if (unknown.length) more.push(t("frames.bat.noneYet", { names: unknown.map((r) => r.name).join(t("frames.bat.and")) }));
@@ -227,5 +230,4 @@ export function summary(rows: BatteryRow[], nowMs: number): string {
 export const axisX = (days: number): number => Math.log1p(Math.max(0, Math.min(days, AXIS_MAX))) / Math.log1p(AXIS_MAX);
 
 /** The row label for assistive tech: name, percent, the headline. */
-export const rowLabel = (name: string, level: number | null, text: string): string =>
-  t("frames.bat.rowLabel", { name, percent: level === null ? "" : formatPercent(level), headline: text });
+export const rowLabel = (name: string, level: number | null, text: string): string => t("frames.bat.rowLabel", { name, percent: level === null ? "" : formatPercent(level), headline: text });

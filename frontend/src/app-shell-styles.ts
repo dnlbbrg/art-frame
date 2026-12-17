@@ -24,21 +24,16 @@ export const shellStyles = css`
     min-height: 0;
   }
   /* main is a non-scrolling frame: each page scrolls in its own layer of the outlet which also carries the side sheet padding and the content column. Wide and medium:
-         main ends above the strip the floating delivery dock covers, so the dock never lies over a
-         row, at rest or scrolled. Pages that run their ground under the dock (ownsDock: the wall, the
-         frame detail whose stage column reaches the bottom edge) keep the full height instead and get
-         the strip as --af-dock-h: the outlet layer pads its scroll end by it, the page pulls its ground
-         back under the dock with a negative margin and clears it itself. */
+         a layer ends above the strip the floating delivery dock covers, so the dock never lies over a row, at rest or
+         scrolled. Pages that run their ground under the dock (ownsDock: the wall, the frame detail whose stage column
+         reaches the bottom edge) keep the full height instead and get the strip as --af-dock-h. Both are the layer's own
+         (af-router-outlet-styles), never main's: a size or a custom property that flips on main with every page
+         change resizes and restyles every page, the hidden ones too (90 ms at 4x CPU). */
   main {
     position: relative;
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    padding-bottom: var(--af-dock-reserve, 0px);
-  }
-  main.own-dock {
-    --af-dock-h: var(--af-dock-reserve, 0px);
-    padding-bottom: 0;
   }
   /* bootstrap states (booting, failed, not set up) live outside the outlet */
   .boot {

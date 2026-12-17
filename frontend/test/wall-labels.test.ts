@@ -92,25 +92,59 @@ describe("sampleWall", () => {
   const box = { x: 100, y: 100, w: 100, h: 40 };
 
   it("gives a black label on a light wall, not mixed", () => {
-    expect(sampleWall(grid(() => 0.6), box, photo)).toEqual({ tone: "ink", mixed: false });
+    expect(
+      sampleWall(
+        grid(() => 0.6),
+        box,
+        photo,
+      ),
+    ).toEqual({ tone: "ink", mixed: false });
   });
 
   it("gives a white label on a dark wall, not mixed", () => {
-    expect(sampleWall(grid(() => 0.02), box, photo)).toEqual({ tone: "paper", mixed: false });
+    expect(
+      sampleWall(
+        grid(() => 0.02),
+        box,
+        photo,
+      ),
+    ).toEqual({ tone: "paper", mixed: false });
   });
 
   it("marks a label over half dark and half light wall as mixed", () => {
     // the box (plus 4 px) covers cells 9 to 21: dark to the left of cell 15, light to the right
-    const out = sampleWall(grid((x) => (x < 15 ? 0.02 : 0.6)), box, photo);
+    const out = sampleWall(
+      grid((x) => (x < 15 ? 0.02 : 0.6)),
+      box,
+      photo,
+    );
     expect(out.mixed).toBe(true);
   });
 
   it("splits at 0.179: just above is ink, just below is paper", () => {
-    expect(sampleWall(grid(() => WALL_SPLIT + 0.01), box, photo).tone).toBe("ink");
-    expect(sampleWall(grid(() => WALL_SPLIT - 0.01), box, photo).tone).toBe("paper");
+    expect(
+      sampleWall(
+        grid(() => WALL_SPLIT + 0.01),
+        box,
+        photo,
+      ).tone,
+    ).toBe("ink");
+    expect(
+      sampleWall(
+        grid(() => WALL_SPLIT - 0.01),
+        box,
+        photo,
+      ).tone,
+    ).toBe("paper");
   });
 
   it("stays on the plain wall rule when the box lies off the grid", () => {
-    expect(sampleWall(grid(() => 0.02), { x: 2000, y: 2000, w: 10, h: 10 }, photo)).toEqual({ tone: "ink", mixed: false });
+    expect(
+      sampleWall(
+        grid(() => 0.02),
+        { x: 2000, y: 2000, w: 10, h: 10 },
+        photo,
+      ),
+    ).toEqual({ tone: "ink", mixed: false });
   });
 });

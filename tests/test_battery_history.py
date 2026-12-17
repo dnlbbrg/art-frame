@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 import pytest
 
 from custom_components.artframe_studio.battery_history import async_backfill
-from custom_components.artframe_studio.battery_runtime import Sample
+from custom_components.artframe_studio.battery_model import Sample
 from custom_components.artframe_studio.battery_store import BatteryReadings
 from custom_components.artframe_studio.const import DOMAIN
 

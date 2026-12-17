@@ -70,11 +70,18 @@ export class AfToast extends AfElement {
   private leaving = false;
 
   override firstUpdated(): void {
-    void animate(this, [{ opacity: 0, transform: `translateY(${SHIFT.toast}px)` }, { opacity: 1, transform: "none" }], {
-      duration: DUR.base,
-      easing: EASE.out,
-      fill: "backwards",
-    });
+    void animate(
+      this,
+      [
+        { opacity: 0, transform: `translateY(${SHIFT.toast}px)` },
+        { opacity: 1, transform: "none" },
+      ],
+      {
+        duration: DUR.base,
+        easing: EASE.out,
+        fill: "backwards",
+      },
+    );
     this.remaining = this.toast.duration;
     this.arm();
     this.addEventListener("pointerenter", this.pause);
@@ -126,7 +133,10 @@ export class AfToast extends AfElement {
   }
 }
 
-/** Stack of up to three toasts, bottom centre (above the bottom navigation on narrow). */
+/**
+ * Stack of up to three toasts, bottom centre (above the bottom navigation on narrow). A view with a bar of its own at the
+ * bottom (the wall's phone edit bar) raises it by `--af-toast-lift` on the panel.
+ */
 @customElement("af-toast-host")
 export class AfToastHost extends AfElement {
   static override styles = [
@@ -136,7 +146,7 @@ export class AfToastHost extends AfElement {
         position: absolute;
         left: 0;
         right: 0;
-        bottom: var(--af-toast-bottom, var(--af-space-6));
+        bottom: calc(var(--af-toast-bottom, var(--af-space-6)) + var(--af-toast-lift, 0px));
         z-index: var(--af-z-toast);
         display: flex;
         flex-direction: column;
@@ -147,7 +157,7 @@ export class AfToastHost extends AfElement {
       /* above an open sheet: the host joins the top layer over the panel's box (top-layer.ts) */
       :host(:popover-open) {
         position: fixed;
-        inset: auto auto calc(var(--_vb, 0px) + var(--af-toast-bottom, var(--af-space-6))) var(--_vl, 0px);
+        inset: auto auto calc(var(--_vb, 0px) + var(--af-toast-bottom, var(--af-space-6)) + var(--af-toast-lift, 0px)) var(--_vl, 0px);
         width: var(--_vw, 100%);
         height: auto;
         margin: 0;

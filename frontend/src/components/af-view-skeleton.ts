@@ -301,7 +301,14 @@ export class AfViewSkeleton extends AfElement {
 
   private rows(n: number): TemplateResult {
     return html`<div class="rows">
-      ${range(n).map(() => html`<div class="row"><af-skeleton class="thumb"></af-skeleton><div><af-skeleton class="l1"></af-skeleton></div><af-skeleton class="end"></af-skeleton></div>`)}
+      ${range(n).map(
+        () =>
+          html`<div class="row">
+            <af-skeleton class="thumb"></af-skeleton>
+            <div><af-skeleton class="l1"></af-skeleton></div>
+            <af-skeleton class="end"></af-skeleton>
+          </div>`,
+      )}
     </div>`;
   }
 
@@ -313,7 +320,12 @@ export class AfViewSkeleton extends AfElement {
   /** Frame cards in the colours of the pictures the frames show (a flat grey page read as blank). */
   private cards(n: number): TemplateResult[] {
     const tints = libraryTints(this.store.value?.state?.frames, n);
-    return range(n).map((i) => html`<div class="card"><af-skeleton class="frame" style=${styleMap(tints[i] ? { background: tints[i] } : {})}></af-skeleton><af-skeleton class="l1"></af-skeleton><af-skeleton class="l2"></af-skeleton></div>`);
+    return range(n).map(
+      (i) =>
+        html`<div class="card">
+          <af-skeleton class="frame" style=${styleMap(tints[i] ? { background: tints[i] } : {})}></af-skeleton><af-skeleton class="l1"></af-skeleton><af-skeleton class="l2"></af-skeleton>
+        </div>`,
+    );
   }
 
   override render(): TemplateResult | typeof nothing {
@@ -346,9 +358,7 @@ export class AfViewSkeleton extends AfElement {
       case "page":
       default:
         return html`${this.head()}
-          <div class="cards">
-            ${this.cards(4)}
-          </div>`;
+          <div class="cards">${this.cards(4)}</div>`;
     }
   }
 }

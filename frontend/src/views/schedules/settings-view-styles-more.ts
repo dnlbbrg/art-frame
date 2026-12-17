@@ -3,11 +3,18 @@ import { css } from "lit";
 /** The second half of the styles of af-view-settings; it follows the first in the cascade. */
 export const settingsViewStylesMore = [
   css`
-    .register li {
-      transition: opacity var(--af-dur-fast) var(--af-ease-std);
+    .register li,
+    .register li .swatch {
+      transition:
+        color var(--af-dur-fast) var(--af-ease-std),
+        opacity var(--af-dur-fast) var(--af-ease-std);
     }
-    /* One part read out (its row or its meter segment under the pointer, the finger or the keyboard): the other rows step back. */
+    /* One part read out (its row or its meter segment under the pointer, the finger or the keyboard): the other rows step back.
+         Their swatch fades and their words rest in the quiet text colour, which stays readable. */
     .register.reading li:not(.on) {
+      color: var(--af-text-3);
+    }
+    .register.reading li:not(.on) .swatch {
       opacity: var(--af-chart-dim);
     }
     .register li.apart {
@@ -69,10 +76,16 @@ export const settingsViewStylesMore = [
       color: var(--af-text-2);
       font-variant-numeric: tabular-nums;
     }
-    .pfs .pf {
-      transition: opacity var(--af-dur-fast) var(--af-ease-std);
+    .pfs .pf,
+    .pfs .pf .bar {
+      transition:
+        color var(--af-dur-fast) var(--af-ease-std),
+        opacity var(--af-dur-fast) var(--af-ease-std);
     }
     .pfs.reading .pf:not(.on) {
+      color: var(--af-text-3);
+    }
+    .pfs.reading .pf:not(.on) .bar {
       opacity: var(--af-chart-dim);
     }
     .pfs.wait .bar i {
@@ -111,20 +124,6 @@ export const settingsViewStylesMore = [
       margin: 0;
       padding: var(--af-space-3) var(--af-space-4) var(--af-space-4);
     }
-    /* the download links close the card, one row each and a full touch target tall, so no hit area overlaps the next */
-    .store-links {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: var(--af-text-action-gap);
-      padding: var(--af-space-3) var(--af-space-4) var(--af-space-4);
-      font: var(--af-type-meta);
-    }
-    .store-links > * {
-      display: inline-flex;
-      align-items: center;
-      min-height: var(--af-target-min);
-    }
     .free {
       display: inline-flex;
       align-items: center;
@@ -154,11 +153,13 @@ export const settingsViewStylesMore = [
       font-weight: var(--af-weight-strong);
       font-variant-numeric: tabular-nums;
     }
-    .store-legend li {
-      transition: opacity var(--af-dur-fast) var(--af-ease-std);
+    .store-legend li,
+    .store-legend b {
+      transition: color var(--af-dur-fast) var(--af-ease-std);
     }
-    .store-legend.reading li:not(.on) {
-      opacity: var(--af-chart-dim);
+    .store-legend.reading li:not(.on),
+    .store-legend.reading li:not(.on) b {
+      color: var(--af-text-3);
     }
     /* the meter's readout sits between the scale and the register */
     .meter-read {
@@ -167,17 +168,18 @@ export const settingsViewStylesMore = [
     .store .readout {
       margin: var(--af-space-2) 0 0;
     }
-    /* a frame's last answer, before its chevron */
-    .seen {
-      font: var(--af-type-meta);
-      color: var(--af-text-2);
-      white-space: nowrap;
+    /* the exhausted budget's sentence is spaced by the section flow like any block: right under the heading, one flow step above the instrument */
+    .budget af-empty[tier="section"] {
+      padding-block: 0;
+      margin-bottom: var(--af-info-flow);
+    }
+    /* a frame's facts and its last answer: two lines of the row's meta, so no width decides where "Akku 52 %" breaks
+         and every row of the list has the same height */
+    .frame-row [slot="meta"] {
       font-variant-numeric: tabular-nums;
     }
-    /* narrow: the facts line needs the width (it wrapped "Akku 52 %" onto a line of its own); the per-frame
-         readout still names each frame's last answer */
-    :host([narrow]) .seen {
-      display: none;
+    .frame-row [slot="meta"] > span {
+      display: block;
     }
     /* When label and path do not fit on one line the path moves under the label; a long path breaks, never truncates. */
     .rowx.pathrow {
@@ -205,7 +207,8 @@ export const settingsViewStylesMore = [
       display: block;
     }
     /* the frames keep their true size relation; a fixed column (FRAME_ROW_SLOT_PX) keeps the names aligned */
-    .group > af-list-item + af-list-item {
+    .group > af-list-item + af-list-item,
+    .group > af-menu + af-list-item {
       border-top: var(--af-border);
     }
     .mini {

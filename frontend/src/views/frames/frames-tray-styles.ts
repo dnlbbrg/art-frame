@@ -182,10 +182,6 @@ export const trayStyles = css`
   .state {
     padding: var(--af-space-4) var(--af-card-pad) var(--af-card-pad);
   }
-  .state af-inline-error {
-    flex-direction: column;
-    align-items: flex-start;
-  }
   .upload {
     margin-top: var(--af-space-3);
   }

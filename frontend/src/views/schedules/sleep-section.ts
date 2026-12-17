@@ -9,21 +9,49 @@ import "../../components/af-icon";
 import "../../components/af-list-item";
 import { StoreController } from "../../data/store";
 import { SizeController } from "../../data/layout";
-import { currentLanguage, formatClock, t } from "../../i18n";
+import { dateLocale, formatClock, listFormat, t } from "../../i18n";
 import { AfElement, baseStyles } from "../../styles/base";
+import { copyText } from "../frames/ui";
 import "./day-line";
 import { timeLabel } from "./describe";
 import { type SleepEditorDeps } from "./sleep-editor";
 import "./sleep-editor";
+import "./sleep-away";
+import "./sleep-automation";
 import "./sleep-plan-row";
-import { sleepWindowSpans, awayHold, holdDate, batteryLines, dayLineRows, gapBefore, neverWarning, openHold, planActiveUntil, planName, planSentence, sleepMode, suggestNight, summaryLine, type Names } from "./sleep-logic";
+import { SaveMarks } from "./save-marks";
+import {
+  sleepWindowSpans,
+  awayHold,
+  holdDate,
+  batteryLines,
+  dayLineRows,
+  gapBefore,
+  neverWarning,
+  openHold,
+  planActiveUntil,
+  planName,
+  planSentence,
+  sleepMode,
+  suggestNight,
+  summaryLine,
+  type Names,
+} from "./sleep-logic";
 import "./strings";
 import { WEEK } from "./logic";
 
 type Sheet = { kind: "edit"; id: string } | { kind: "new"; seed: SleepPlan | null } | { kind: "away" } | { kind: "auto" };
 
 /** The 22:00 to 7:00 night of the empty state. */
-const nightSeed = (name: string): SleepPlan => ({ id: "", name, origin_rotation_id: null, target_type: "home", target_id: null, windows: [{ days: [...WEEK], start: "22:00", end: "07:00" }], enabled: true });
+const nightSeed = (name: string): SleepPlan => ({
+  id: "",
+  name,
+  origin_rotation_id: null,
+  target_type: "home",
+  target_id: null,
+  windows: [{ days: [...WEEK], start: "22:00", end: "07:00" }],
+  enabled: true,
+});
 
 /**
  * The sleep half of the schedules page (ruhezeiten v2 2.1): the banner while away or on hold, the day line with its
@@ -90,11 +118,11 @@ export class AfSleepSection extends AfElement {
         align-items: center;
         column-gap: var(--af-space-4);
         min-height: var(--af-space-16);
-        padding-right: var(--af-space-2);
         border-bottom: var(--af-border);
       }
-      .row.plain af-list-item {
+      .row > af-list-item {
         min-width: 0;
+        margin-inline-start: calc(-1 * var(--af-row-inset));
       }
       .strip {
         max-width: var(--af-measure);
@@ -124,6 +152,7 @@ export class AfSleepSection extends AfElement {
 
   private readonly store = new StoreController(this);
   private readonly size = new SizeController(this);
+  private readonly marks = new SaveMarks(this);
   @state() private sheet: Sheet | null = null;
 
   private get names(): Names {
@@ -170,12 +199,8 @@ export class AfSleepSection extends AfElement {
   }
 
   private async toggle(plan: SleepPlan, enabled: boolean): Promise<void> {
-    try {
-      await this.store.value.actions.setSleepPlanEnabled(plan.id, enabled);
-    } catch {
-      this.toast("sched.sleep.toggleFailed", "red");
-      this.requestUpdate();
-    }
+    const saved = await this.marks.run(plan.id, () => this.store.value.actions.setSleepPlanEnabled(plan.id, enabled));
+    if (!saved) this.toast("sched.sleep.toggleFailed", "red");
   }
 
   private async rewrite(plan: SleepPlan, windowIndex: number, change: Partial<SleepPlan["windows"][number]>): Promise<void> {
@@ -188,12 +213,8 @@ export class AfSleepSection extends AfElement {
   }
 
   private async copy(text: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(text);
-      this.toast("sched.sleep.copied");
-    } catch {
-      this.toast("sched.sleep.copyFailed", "red");
-    }
+    if (await copyText(text)) this.toast("sched.sleep.copied");
+    else this.toast("sched.sleep.copyFailed", "red");
   }
 
   /* ------------------------------------------------------------ pieces */
@@ -255,16 +276,23 @@ export class AfSleepSection extends AfElement {
       data-id=${plan.id}
       ?admin=${s.state.isAdmin}
       ?narrow=${this.size.value === "narrow"}
-      ?enabled=${plan.enabled}
+      .enabled=${plan.enabled}
+      ?busy=${this.marks.busy(plan.id)}
+      ?failed=${this.marks.failed(plan.id)}
       ?active=${status.active}
       ?suppress=${editing}
       name=${planName(plan, names, s.state.places)}
       sentence=${planSentence(plan, names)}
       status=${status.text}
-      .gap=${gap ? { text: `${t("sched.sleep.gapMany", { from: clock(gap.from), to: clock(gap.to), frames: new Intl.ListFormat(currentLanguage(), { style: "long", type: "conjunction" }).format(gap.deviceIds.map((id) => names.frame(id))) })} ${t("sched.sleep.gapCost", { n: gap.cost })}`, fix: t("sched.sleep.gapFix", { time: clock(gap.from) }) } : null}
-      .warning=${mine
-        ? { text: t("sched.sleep.edNever", { name: rotation?.name || names.rotation(mine.rotationId) }), fix: mine.fix ? t("sched.sleep.edNeverFix", { time: clock(Number(mine.fix.end.slice(0, 2)) * 60 + Number(mine.fix.end.slice(3))) }) : null }
-        : null}
+      .gap=${gap ? { text: `${t("sched.sleep.gapMany", { from: clock(gap.from), to: clock(gap.to), frames: listFormat(dateLocale(), { style: "long", type: "conjunction" }).format(gap.deviceIds.map((id) => names.frame(id))) })} ${t("sched.sleep.gapCost", { n: gap.cost })}`, fix: t("sched.sleep.gapFix", { time: clock(gap.from) }) } : null}
+      .warning=${
+        mine
+          ? {
+              text: t("sched.sleep.edNever", { name: rotation?.name || names.rotation(mine.rotationId) }),
+              fix: mine.fix ? t("sched.sleep.edNeverFix", { time: clock(Number(mine.fix.end.slice(0, 2)) * 60 + Number(mine.fix.end.slice(3))) }) : null,
+            }
+          : null
+      }
       @af-edit=${() => (this.sheet = { kind: "edit", id: plan.id })}
       @af-toggle=${(e: CustomEvent<boolean>) => void this.toggle(plan, e.detail)}
       @af-gap-fix=${() => gap && void this.rewrite(plan, index, { start: `${String(Math.floor(gap.from / 60)).padStart(2, "0")}:${String(gap.from % 60).padStart(2, "0")}` })}
@@ -280,11 +308,13 @@ export class AfSleepSection extends AfElement {
     return html`<section>
       <div class="head"><h2>${t("sched.sleep.sleepTitle")}</h2></div>
       <af-empty tier="section" headline=${t("sched.sleep.emptyTitle")}>
-        ${admin
-          ? html`<af-button ?block=${narrow} @click=${() => (this.sheet = { kind: "new", seed: nightSeed(t("sched.sleep.nightName")) })}>${t("sched.sleep.emptyNight")}</af-button>
-            <af-button variant="quiet" ?block=${narrow} @click=${() => (this.sheet = { kind: "new", seed: null })}>${t("sched.sleep.emptyOther")}</af-button>
-            <af-button variant="quiet" ?block=${narrow} @click=${() => (this.sheet = { kind: "away" })}>${t("sched.sleep.away")}</af-button>`
-          : nothing}
+        ${
+          admin
+            ? html`<af-button ?block=${narrow} @click=${() => (this.sheet = { kind: "new", seed: nightSeed(t("sched.sleep.nightName")) })}>${t("sched.sleep.emptyNight")}</af-button>
+                <af-button variant="quiet" ?block=${narrow} @click=${() => (this.sheet = { kind: "new", seed: null })}>${t("sched.sleep.emptyOther")}</af-button>
+                <af-button variant="quiet" ?block=${narrow} @click=${() => (this.sheet = { kind: "away" })}>${t("sched.sleep.away")}</af-button>`
+            : nothing
+        }
         <af-help slot="help" text topic="help.sleep" about=${t("sched.sleep.sleepTitle")}></af-help>
       </af-empty>
       ${suggest ? html`<p class="suggest">${t("sched.sleep.emptySuggest", { skipped: suggest.skipped, planned: suggest.planned })}</p>` : nothing}
@@ -319,7 +349,14 @@ export class AfSleepSection extends AfElement {
         .save=${async (until: string) => void (await s.actions.setAway(until))}
         @af-close=${() => (this.sheet = null)}
       ></af-sleep-away>
-      <af-sleep-automation ?open=${sheet?.kind === "auto"} .frames=${state.frames} .plans=${state.sleep.plans} .copy=${(text: string) => void this.copy(text)} .load=${() => this.store.value.actions.sleepEntityIds()} @af-close=${() => (this.sheet = null)}></af-sleep-automation>`;
+      <af-sleep-automation
+        ?open=${sheet?.kind === "auto"}
+        .frames=${state.frames}
+        .plans=${state.sleep.plans}
+        .copy=${(text: string) => void this.copy(text)}
+        .load=${() => this.store.value.actions.sleepEntityIds()}
+        @af-close=${() => (this.sheet = null)}
+      ></af-sleep-automation>`;
   }
 
   override render(): TemplateResult {
@@ -331,40 +368,50 @@ export class AfSleepSection extends AfElement {
     const warn = neverWarning(sleep, state.rotations, state.places);
     const admin = state.isAdmin;
     return html`${mode === "hold" || mode === "away" ? this.renderBanner(mode) : nothing}
-      ${mode === "empty" && this.suggested ? nothing : html`<af-sleep-day-line
-        .rows=${rows}
-        mode=${mode}
-        .now=${this.now}
-        ?announced=${this.announced}
-        summary=${mode === "empty" ? "" : summaryLine(mode, rows, sleep, this.now)}
-        .battery=${mode === "plans" ? batteryLines(rows, sleep, state.frames, this.now) : []}
-        holdSince=${mode === "hold" ? formatClock(openHold(sleep, this.now)!.created_at) : ""}
-      ></af-sleep-day-line>`}
-      <slot name="schedules"></slot>
-      ${mode === "empty"
-        ? this.suggested
+      ${
+        mode === "empty" && this.suggested
           ? nothing
-          : this.renderEmpty()
-        : html`<section>
-            <div class="head">
-              <h2>${t("sched.sleep.sleepTitle")} <af-help topic="help.sleep" about=${t("sched.sleep.sleepTitle")}></af-help></h2>
-              ${admin ? html`<af-button size="sm" @click=${() => (this.sheet = { kind: "new", seed: null })}>${t("sched.sleep.addSleep")}</af-button>` : nothing}
-            </div>
-            <div class="list" role="list" aria-label=${t("sched.sleep.sleepTitle")}>
-              ${sleep.plans.map((p) => this.renderPlan(p, warn))}
-              ${mode !== "away" && admin
-                ? html`<div class="row" role="listitem">
-                    <af-list-item static><b>${t("sched.sleep.away")}</b><span slot="meta">${t("sched.sleep.awayRowMeta")} <af-help topic="help.sleep.away" about=${t("sched.sleep.away")}></af-help></span></af-list-item>
-                    <af-button @click=${() => (this.sheet = { kind: "away" })}>${t("sched.sleep.awayRowBtn")}</af-button>
-                  </div>`
-                : nothing}
-              <div class="row plain" role="listitem">
-                <af-list-item @af-activate=${() => (this.sheet = { kind: "auto" })}>
-                  <b>${t("sched.sleep.autoTitle")}</b><span slot="meta">${t("sched.sleep.autoMeta")}</span><af-icon slot="trailing" name="chevron-right"></af-icon>
-                </af-list-item>
+          : html`<af-sleep-day-line
+              .rows=${rows}
+              mode=${mode}
+              .now=${this.now}
+              ?announced=${this.announced}
+              summary=${mode === "empty" ? "" : summaryLine(mode, rows, sleep, this.now)}
+              .battery=${mode === "plans" ? batteryLines(rows, sleep, state.frames, this.now) : []}
+              holdSince=${mode === "hold" ? formatClock(openHold(sleep, this.now)!.created_at) : ""}
+            ></af-sleep-day-line>`
+      }
+      <slot name="schedules"></slot>
+      ${
+        mode === "empty"
+          ? this.suggested
+            ? nothing
+            : this.renderEmpty()
+          : html`<section>
+              <div class="head">
+                <h2>${t("sched.sleep.sleepTitle")} <af-help topic="help.sleep" about=${t("sched.sleep.sleepTitle")}></af-help></h2>
+                ${admin ? html`<af-button size="sm" icon="plus" @click=${() => (this.sheet = { kind: "new", seed: null })}>${t("sched.sleep.addSleep")}</af-button>` : nothing}
               </div>
-            </div>
-          </section>`}
+              <div class="list" role="list" aria-label=${t("sched.sleep.sleepTitle")}>
+                ${sleep.plans.map((p) => this.renderPlan(p, warn))}
+                ${
+                  mode !== "away" && admin
+                    ? html`<div class="row" role="listitem">
+                        <af-list-item static
+                          ><b>${t("sched.sleep.away")}</b><span slot="meta">${t("sched.sleep.awayRowMeta")} <af-help topic="help.sleep.away" about=${t("sched.sleep.away")}></af-help></span
+                        ></af-list-item>
+                        <af-button @click=${() => (this.sheet = { kind: "away" })}>${t("sched.sleep.awayRowBtn")}</af-button>
+                      </div>`
+                    : nothing
+                }
+                <div class="row plain" role="listitem">
+                  <af-list-item @af-activate=${() => (this.sheet = { kind: "auto" })}>
+                    <b>${t("sched.sleep.autoTitle")}</b><span slot="meta">${t("sched.sleep.autoMeta")}</span><af-icon slot="trailing" name="next"></af-icon>
+                  </af-list-item>
+                </div>
+              </div>
+            </section>`
+      }
       ${this.renderSheets()}`;
   }
 }

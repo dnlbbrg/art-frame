@@ -28,7 +28,15 @@ from custom_components.artframe_studio.storage import (
     VersionedStore,
     version_of,
 )
-from tests.module_fakes import Spy, config_dir, devices_mock, make_entry, mock_deps, spy
+from tests.module_fakes import (
+    FakeQueue as SetupQueue,
+    Spy,
+    config_dir,
+    devices_mock,
+    make_entry,
+    mock_deps,
+    spy,
+)
 from tests.sleep_support import make_sleep
 from tests.test_scheduler import FakeLibrary, FakePlaces, FakeQueue
 
@@ -71,9 +79,10 @@ async def test_v1_fixture_loads_through_the_versioned_store(
     migrate = MIGRATIONS.get(prefix)
     expected = migrate(1, copy.deepcopy(raw["data"])) if migrate else raw["data"]
     assert loaded == expected
-    _major, minor = version_of(name)
-    if minor > 1:
+    major, minor = version_of(name)
+    if (major, minor) != (1, 1):
         # The migrated file is written back at the current version.
+        assert hass_storage[raw["key"]]["version"] == major
         assert hass_storage[raw["key"]]["minor_version"] == minor
 
 
@@ -113,6 +122,21 @@ async def test_old_limiter_total_is_migrated_to_status_reads(
     assert limiter.usage_snapshot()["by_kind"] == {"status": 42, "command": 1, "confirm": 0}
 
 
+async def test_library_index_migrates_1_1_to_1_2(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """An index of 1.1 gains the pairs kept apart and the merges in flight, nothing else moves."""
+    raw = _fixtures()["library_index"]
+    hass_storage[raw["key"]] = copy.deepcopy(raw)
+    loaded = await VersionedStore(hass, "library_index", key=raw["key"]).async_load()
+    assert (loaded["apart"], loaded["merging"]) == ([], {})
+    assert {k: v for k, v in loaded.items() if k not in ("apart", "merging")} == raw["data"]
+    assert version_of("library_index") == (1, 2)
+    stored = {"apart": [["a", "b"]], "merging": {"c": "d"}, **raw["data"]}
+    assert MIGRATIONS["library_index"](2, copy.deepcopy(stored)) == stored
+    assert MIGRATIONS["library_index"](1, {"apart": [["a", "b"]]})["apart"] == [["a", "b"]]
+
+
 async def test_old_places_get_the_default_marker_and_dict_backgrounds(
     hass: HomeAssistant, hass_storage: dict[str, Any], tmp_path: Path
 ) -> None:
@@ -147,7 +171,7 @@ LEGACY_ROTATION: dict[str, Any] = {
 }
 
 
-async def test_rotations_migrate_1_1_to_1_2(
+async def test_rotations_migrate_1_1_to_1_3(
     hass: HomeAssistant, hass_storage: dict[str, Any], freezer: FrozenDateTimeFactory
 ) -> None:
     """A rotation stored before the source fields keeps its album, its round and its schedule."""
@@ -192,17 +216,19 @@ async def test_rotations_migrate_1_1_to_1_2(
         False,
     )
     assert (r2.album_id, r2.album_ids) == ("", [])
-    # Run state and the quiet hours flag pass through; the file is written at 1.2.
+    # Run state and the quiet hours flag pass through; the file is written at 1.3.
     saved = hass_storage["artframe_studio.rotations"]
-    assert saved["minor_version"] == 2
+    assert (saved["version"], saved["minor_version"]) == (2, 3)
     assert saved["data"]["played"] == {"r1:A": ["i1"]}
     assert saved["data"]["paused"] == {"F2": None}
     assert saved["data"]["migrated_quiet_hours"] is True
     # An entry that is no dict is left as it is by the migration.
     junk = MIGRATIONS["rotations"](1, {"rotations": ["junk"]})
     assert junk == {"rotations": ["junk"]}
+    # From 1.2 only the time fields change: no rules, outside held, no conditions.
+    current = {k: v for k, v in LEGACY_ROTATION.items() if k not in ("windows", "only_when")}
     assert MIGRATIONS["rotations"](2, {"rotations": [LEGACY_ROTATION]}) == {
-        "rotations": [LEGACY_ROTATION]
+        "rotations": [{**current, "rules": [], "outside": "hold", "conditions": []}]
     }
     # The same behaviour as before: the round continues after i1, once the dwell is over.
     await scheduler.tick()
@@ -219,7 +245,7 @@ async def test_library_index_v1_loads(
     assert [a.id for a in await library.albums()] == ["al1"]
 
 
-@pytest.mark.parametrize("name", ["rotations", "limiter", "frame_settings", "places"])
+@pytest.mark.parametrize("name", ["rotations", "limiter", "frame_settings", "places", "sleep"])
 async def test_store_from_a_newer_major_is_a_repair_not_a_crash(
     hass: HomeAssistant,
     hass_storage: dict[str, Any],
@@ -229,7 +255,12 @@ async def test_store_from_a_newer_major_is_a_repair_not_a_crash(
     name: str,
 ) -> None:
     raw = _fixtures()[name]
-    hass_storage[raw["key"]] = {**raw, "version": 2}
+    _load_all(hass_storage)
+    if name != "sleep":
+        # No sleep file yet: the quiet hours migration reads the rotations store.
+        del hass_storage[f"{DOMAIN}.sleep"]
+    hass_storage[raw["key"]] = {**raw, "version": version_of(name)[0] + 1}
+    before = copy.deepcopy(hass_storage)
     entry = make_entry()
     entry.add_to_hass(hass)
     await hass.config_entries.async_setup(entry.entry_id)
@@ -240,8 +271,36 @@ async def test_store_from_a_newer_major_is_a_repair_not_a_crash(
     assert {
         k: v for k, v in issue.translation_placeholders.items() if not k.startswith("help_")
     } == {"store": name}
-    # The newer file is left as it was.
-    assert hass_storage[raw["key"]]["version"] == 2
+    # The newer file is left as it was, and the stop writes over no other store of the user.
+    assert hass_storage[raw["key"]] == before[raw["key"]]
+    owned = ("sleep", "rotations", "deliveries_", "frame_sync_")
+    assert {
+        k: v for k, v in hass_storage.items() if k.removeprefix(f"{DOMAIN}.").startswith(owned)
+    } == {k: v for k, v in before.items() if k.removeprefix(f"{DOMAIN}.").startswith(owned)}
+
+
+async def test_setup_that_stops_before_the_stores_loaded_writes_no_empty_ones(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    spy: Spy,
+    config_dir: Any,
+    devices_mock: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _load_all(hass_storage)
+    before = copy.deepcopy(hass_storage)
+
+    def broken(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("stops between the queues and the sleep load")
+
+    monkeypatch.setattr(SetupQueue, "__init__", broken)
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    for key in (f"{DOMAIN}.sleep", f"{DOMAIN}.rotations"):
+        assert hass_storage[key] == before[key]
 
 
 @pytest.mark.parametrize(

@@ -133,6 +133,8 @@ export class AfIconButton extends AfElement {
   @property({ reflect: true }) tone: "default" | "on-image" = "default";
   /** Optional keyboard shortcut shown in the tooltip. */
   @property() shortcut = "";
+  /** Not a tab stop: a control that a group reaches through its own stop (the enlarge button of a tray tile). */
+  @property({ type: Boolean, attribute: "no-tab" }) noTab = false;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -157,6 +159,7 @@ export class AfIconButton extends AfElement {
         aria-pressed=${this.toggle || this.pressed ? String(this.pressed) : nothing}
         aria-current=${this.current ? "page" : nothing}
         aria-disabled=${this.disabled ? "true" : "false"}
+        tabindex=${this.noTab ? "-1" : nothing}
       >
         <af-icon name=${this.icon}></af-icon>
       </button>

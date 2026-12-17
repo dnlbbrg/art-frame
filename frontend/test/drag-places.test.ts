@@ -211,7 +211,7 @@ describe("wall tray onto a frame", () => {
     expect(session.rect).toEqual(area);
   });
 
-  it("a drop while Home Assistant is away is no send: the frame says why and the picture flies back", async () => {
+  it("a drop while the connection is lost is no send: the frame says why and the picture flies back", async () => {
     const { view, store } = await mountWall();
     const picker = view.shadowRoot!.querySelector<AfWallPicker>("af-wall-picker.tray")!;
     const stage = view.shadowRoot!.querySelector<AfWallStage>("af-wall-stage:not(.ghost)")!;
@@ -228,7 +228,7 @@ describe("wall tray onto a frame", () => {
     window.dispatchEvent(pointer("pointermove", 650, 150));
     const session = picker.drag!;
     expect(session.target?.accepts).toBe(false);
-    expect(session.ghost!.reason).toContain("Home Assistant");
+    expect(session.ghost!.reason).toBe("No connection. Sending works again once it is back.");
     window.dispatchEvent(pointer("pointerup", 650, 150));
     expect(send).not.toHaveBeenCalled();
     (store.state as { connected: boolean }).connected = true;

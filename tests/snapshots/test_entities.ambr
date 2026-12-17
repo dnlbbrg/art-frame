@@ -268,6 +268,13 @@
       None,
     ),
     tuple(
+      'switch.hall_pause_when_nobody_is_home',
+      'hub_AA0000000001_nobody_home',
+      'nobody_home',
+      'config',
+      None,
+    ),
+    tuple(
       'switch.hall_rotation',
       'AA0000000001_rotation',
       'rotation',
@@ -286,6 +293,13 @@
       'hub_sleep',
       'sleep_home',
       'None',
+      None,
+    ),
+    tuple(
+      'switch.living_room_pause_when_nobody_is_home',
+      'hub_AA0000000002_nobody_home',
+      'nobody_home',
+      'config',
       None,
     ),
     tuple(
@@ -444,7 +458,7 @@
       dict({
         <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'duration',
         <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Rotation interval',
-        <NumberEntityCapabilityAttribute.MAX: 'max'>: 1440,
+        <NumberEntityCapabilityAttribute.MAX: 'max'>: 10080,
         <NumberEntityCapabilityAttribute.MIN: 'min'>: 15,
         <NumberEntityCapabilityAttribute.MODE: 'mode'>: <NumberMode.BOX: 'box'>,
         <NumberEntityCapabilityAttribute.STEP: 'step'>: 1,
@@ -457,7 +471,7 @@
       dict({
         <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'duration',
         <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Rotation interval',
-        <NumberEntityCapabilityAttribute.MAX: 'max'>: 1440,
+        <NumberEntityCapabilityAttribute.MAX: 'max'>: 10080,
         <NumberEntityCapabilityAttribute.MIN: 'min'>: 15,
         <NumberEntityCapabilityAttribute.MODE: 'mode'>: <NumberMode.BOX: 'box'>,
         <NumberEntityCapabilityAttribute.STEP: 'step'>: 1,
@@ -587,6 +601,7 @@
           'ok',
           'warning',
           'exhausted',
+          'blocked',
         ]),
         'remaining': 1000,
         'used': 0,
@@ -673,6 +688,13 @@
       }),
     ),
     tuple(
+      'switch.hall_pause_when_nobody_is_home',
+      'off',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Pause when nobody is home',
+      }),
+    ),
+    tuple(
       'switch.hall_rotation',
       'off',
       dict({
@@ -691,6 +713,13 @@
       'off',
       dict({
         <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hub Sleep mode',
+      }),
+    ),
+    tuple(
+      'switch.living_room_pause_when_nobody_is_home',
+      'off',
+      dict({
+        <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living room Pause when nobody is home',
       }),
     ),
     tuple(

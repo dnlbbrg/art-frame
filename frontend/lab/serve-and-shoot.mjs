@@ -5,7 +5,7 @@
  * overflow, text overlap, images loaded). Writes PNGs and results.json to --out.
  *
  *   npm run build:lab && npm run lab -- --port 5180 --out <dir> [--routes wall,frames] [--fixture phases]
- *     [--widths 768,1024,1920] [--themes light] [--theme dark] [--lang de,en]
+ *     [--widths 768,1024,1920] [--themes light] [--theme dark] [--lang de,en] [--clock 12|24] [--numbers <number_format>] [--week <first_weekday>]
  *
  * --state-file <key> runs lab/states/<key>.mjs instead of the route list.
  * --lang runs every entry in each language (default de); a states entry that names its own `lang`
@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { bundle, inspect, shoot, startServer, stateFileEntries } from "./lab-common.mjs";
 import { stateUrl } from "./state-url.mjs";
+import { withoutExpected } from "./expected-failures.mjs";
 import { failures, inPage as alignment } from "./gates/alignment.mjs";
 import { failures as rhythmFailures, inPage as rhythm } from "./gates/rhythm.mjs";
 import { hoverFailures } from "./gates/hover.mjs";
@@ -48,7 +49,10 @@ const VIEWPORTS = [
         { name: "mobile", width: 390, height: 844 },
       ]),
   // --widths 768,1024,1920 adds light-theme checks at more widths (named w<width>)
-  ...(args.widths ?? "").split(",").filter(Boolean).map((w) => ({ name: `w${w}`, width: Number(w), height: Number(w) < 600 ? 844 : 900, extra: true })),
+  ...(args.widths ?? "")
+    .split(",")
+    .filter(Boolean)
+    .map((w) => ({ name: `w${w}`, width: Number(w), height: Number(w) < 600 ? 844 : 900, extra: true })),
 ];
 const steps = (args.steps ?? "").split(",").filter(Boolean);
 const STEP_SELECTORS = { edit: 'af-icon-button[icon="edit"]', select: ".slot .hit", menu: ".slot.selected .chips af-icon-button[icon=more]" };
@@ -69,10 +73,14 @@ const server = await startServer(port);
 const entries = args["state-file"]
   ? await stateFileEntries(args["state-file"])
   : args.states
-  ? (await import(`./states-${args.states}.mjs`)).default
-  : fixtures.flatMap((fixture) => routes.map((route) => ({ name: `${fixture}-${route}`, fixture, route })));
+    ? (await import(`./states-${args.states}.mjs`)).default
+    : fixtures.flatMap((fixture) => routes.map((route) => ({ name: `${fixture}-${route}`, fixture, route })));
 
-const results = { generatedAt: new Date().toISOString(), shots: [], totals: { actErrors: 0, consoleErrors: 0, failedRequests: 0, overflow: 0, overlap: 0, images: 0, alignment: 0, rhythm: 0, hover: 0, fields: 0, tooltips: 0 } };
+const results = {
+  generatedAt: new Date().toISOString(),
+  shots: [],
+  totals: { actErrors: 0, consoleErrors: 0, failedRequests: 0, overflow: 0, overlap: 0, images: 0, alignment: 0, rhythm: 0, hover: 0, fields: 0, tooltips: 0 },
+};
 // The browser and the server are released even when a shot throws.
 let browser;
 try {
@@ -90,13 +98,19 @@ try {
         page.on("pageerror", (e) => consoleErrors.push(String(e)));
         page.on("requestfailed", (r) => failedRequests.push(`${r.url()} ${r.failure()?.errorText ?? ""}`));
         page.on("response", (r) => r.status() >= 400 && failedRequests.push(`${r.status()} ${r.url()}`));
-        await page.goto(stateUrl(port, { fixture, route, dark: theme === "dark", lang }), { waitUntil: "networkidle" });
+        await page.goto(stateUrl(port, { fixture, route, dark: theme === "dark", lang, clock: args.clock, numbers: args.numbers, week: args.week }), { waitUntil: "networkidle" });
         await page.evaluate(() => document.fonts.ready);
-        await page.waitForFunction(() => {
-          const p = document.querySelector("artframe-studio-panel");
-          const o = p?.shadowRoot?.querySelector("af-router-outlet");
-          return !!o?.shadowRoot?.querySelector('section.layer[data-state="active"] .column > :not(af-skeleton-gate)');
-        }, null, { timeout: 8000 }).catch(() => {});
+        await page
+          .waitForFunction(
+            () => {
+              const p = document.querySelector("artframe-studio-panel");
+              const o = p?.shadowRoot?.querySelector("af-router-outlet");
+              return !!o?.shadowRoot?.querySelector('section.layer[data-state="active"] .column > :not(af-skeleton-gate)');
+            },
+            null,
+            { timeout: 8000 },
+          )
+          .catch(() => {});
         await page.waitForTimeout(600);
         for (const step of steps) {
           await page.evaluate((selector) => {
@@ -135,11 +149,12 @@ try {
         problems.hover = await hoverFailures(page);
         problems.fields = await fieldFailures(page);
         problems.tooltips = await tipFailures(page);
-        results.shots.push({ file, route, fixture, viewport: vp.name, theme, lang, actErrors, consoleErrors, failedRequests, ...problems });
+        const loaded = withoutExpected(failedRequests, consoleErrors, entry.expectFailed);
+        results.shots.push({ file, route, fixture, viewport: vp.name, theme, lang, actErrors, consoleErrors: loaded.consoleErrors, failedRequests: loaded.failedRequests, ...problems });
         if (actErrors.length) console.log(`FAIL ${file}: act ${actErrors.join("; ")}`);
         results.totals.actErrors += actErrors.length;
-        results.totals.consoleErrors += consoleErrors.length;
-        results.totals.failedRequests += failedRequests.length;
+        results.totals.consoleErrors += loaded.consoleErrors.length;
+        results.totals.failedRequests += loaded.failedRequests.length;
         results.totals.overflow += problems.overflow.length;
         results.totals.overlap += problems.overlap.length;
         results.totals.images += problems.images.length;

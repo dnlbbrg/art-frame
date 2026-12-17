@@ -14,7 +14,8 @@ from homeassistant.util import dt as dt_util
 import pytest
 
 from custom_components.artframe_studio.const import FRAME_IMPORT_SOURCE
-from custom_components.artframe_studio.library import Library, date_labels, fold
+from custom_components.artframe_studio.library import Library
+from custom_components.artframe_studio.library_text import date_labels, fold
 from custom_components.artframe_studio.media_source import async_import_media
 from custom_components.artframe_studio.models import FrameOrigin, ImageCredit
 from tests.panel_support import FakeRuntime, png, setup_panel
@@ -166,7 +167,7 @@ async def test_media_path_folder(hass: HomeAssistant, lib: Library, tmp_path: Pa
     source.write_bytes(png((9, 9, 9)))
     play = PlayMedia("/media/local/Urlaub/IMG_7.png", "image/png", path=source)
     with patch(
-        "custom_components.artframe_studio.media_source.async_resolve_media",
+        "custom_components.artframe_studio.importing.media_source.async_resolve_media",
         new=AsyncMock(return_value=play),
     ):
         await async_import_media(

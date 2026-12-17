@@ -220,7 +220,7 @@ describe("af-frame arrival band", () => {
 describe("every view hands its in-flight delivery to af-frame", () => {
   it.each([
     ["views/wall/wall-stage.ts"],
-    ["views/wall/wall-view.ts"],
+    ["views/wall/wall-card-frame.ts"],
     ["views/wall/wall-panels.ts"],
     ["views/frames/frame-unit.ts"],
     ["views/frames/frame-detail.ts"],

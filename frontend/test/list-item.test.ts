@@ -16,7 +16,12 @@ async function row(attrs: Record<string, string> = {}, inner = "Titel"): Promise
   return el;
 }
 
-const css = (): string => AfListItem.styles.flat().map((s) => ("cssText" in s ? s.cssText : "")).join("\n").replace(/\s+/g, " ");
+const css = (): string =>
+  AfListItem.styles
+    .flat()
+    .map((s) => ("cssText" in s ? s.cssText : ""))
+    .join("\n")
+    .replace(/\s+/g, " ");
 
 describe("af-list-item", () => {
   it("renders a button by default, a link with href and nothing interactive when static", async () => {

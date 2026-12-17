@@ -24,23 +24,7 @@ export const BREAKPOINTS = [480, 600, 640, 900, 1000, 1200];
 /** Widths at which one small element changes its own drawing, `@container` only. */
 export const ELEMENT_STEPS = [48, 120, 160];
 
-export const RULES = [
-  "length",
-  "breakpoint",
-  "length-js",
-  "style-js",
-  "font",
-  "radius",
-  "z",
-  "duration",
-  "easing",
-  "opacity",
-  "transform",
-  "mix",
-  "colour",
-  "control",
-  "motion-js",
-];
+export const RULES = ["length", "breakpoint", "length-js", "style-js", "font", "radius", "z", "duration", "easing", "opacity", "transform", "mix", "colour", "control", "motion-js"];
 
 /** Token a finding of a rule is mapped to in the report. */
 const HINTS = {
@@ -296,8 +280,7 @@ function balancedEnd(text, openIdx, open = "(", close = ")") {
 // (keyframes passed to animate and play).
 // ---------------------------------------------------------------------------------------------------------------
 
-const NAMED =
-  "white|black|red|blue|green|yellow|gray|grey|navy|teal|cyan|aqua|purple|orange|pink|silver|maroon|olive|lime|fuchsia|magenta";
+const NAMED = "white|black|red|blue|green|yellow|gray|grey|navy|teal|cyan|aqua|purple|orange|pink|silver|maroon|olive|lime|fuchsia|magenta";
 
 /** Raw colour literals in a CSS text (the logic of test/no-raw-colour.test.ts, copied: the lint must not import a test). */
 export function rawColours(text) {
@@ -404,7 +387,10 @@ export function cssFindings(text, ctx) {
   }
   for (const m of body.matchAll(/(?<![\w-])(scale(?:[XYZ]|3d)?)\(/g)) {
     const open = m.index + m[0].length - 1;
-    const args = body.slice(open + 1, balancedEnd(body, open)).split(/[\s,]+/).filter(Boolean);
+    const args = body
+      .slice(open + 1, balancedEnd(body, open))
+      .split(/[\s,]+/)
+      .filter(Boolean);
     if (args.some((a) => isNumber(a) && Number(a) !== 0 && Number(a) !== 1)) add(ids.transform, body.slice(m.index, balancedEnd(body, open) + 1), m.index);
   }
   for (const m of body.matchAll(/(?<![\w-])rotate[XYZ]?\(\s*(-?(?:\d+\.?\d*|\.\d+))deg\s*\)/g)) {

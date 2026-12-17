@@ -222,16 +222,16 @@ describe("the Übersicht in the first run", () => {
     return { el, store };
   }
 
-  it("shows a note instead of the name field and the frame switches, and its stage removes nothing", async () => {
+  it("shows a note instead of the name field and the frame checkboxes, and its stage removes nothing", async () => {
     const { el } = await walls();
     const root = el.shadowRoot!;
     expect(root.querySelector(".helper.overview")?.textContent).toBe("Die Übersicht zeigt immer alle deine Rahmen. Für einen Raum legst du eine weitere Wand an.");
     expect(root.querySelector(".panel af-field")).toBeNull();
-    expect(root.querySelector("af-switch")).toBeNull();
+    expect(root.querySelector("af-checkbox")).toBeNull();
     expect((root.querySelector("af-wall-stage") as AfWallStage).removable).toBe(false);
   });
 
-  it("gives a new wall its name field, its frame switches and removal", async () => {
+  it("gives a new wall its name field, its frame checkboxes and removal", async () => {
     const { el, store } = await walls();
     const add = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".places af-button")].find((b) => b.textContent?.trim() === "Weitere Wand")!;
     add.click();
@@ -240,7 +240,7 @@ describe("the Übersicht in the first run", () => {
     const root = el.shadowRoot!;
     expect(root.querySelector(".helper.overview")).toBeNull();
     expect(root.querySelector(".panel af-field")).not.toBeNull();
-    expect(root.querySelectorAll("af-switch").length).toBe(store.state.frames.length);
+    expect(root.querySelectorAll("af-checkbox").length).toBe(store.state.frames.length);
     expect((root.querySelector("af-wall-stage") as AfWallStage).removable).toBe(true);
   });
 });

@@ -17,7 +17,11 @@ async function handle(set: Partial<AfResizeHandle>): Promise<AfResizeHandle> {
 const press = (el: AfResizeHandle, key: string, shiftKey = false): void => {
   el.shadowRoot!.querySelector("button")!.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
 };
-const css = AfResizeHandle.styles.flat().map((s) => ("cssText" in s ? s.cssText : "")).join("\n").replace(/\s+/g, " ");
+const css = AfResizeHandle.styles
+  .flat()
+  .map((s) => ("cssText" in s ? s.cssText : ""))
+  .join("\n")
+  .replace(/\s+/g, " ");
 
 describe("af-resize-handle", () => {
   it("fires af-nudge with the direction and a big step on Shift, and is a plain button without a value", async () => {
@@ -27,7 +31,10 @@ describe("af-resize-handle", () => {
     press(el, "ArrowLeft");
     press(el, "ArrowDown", true);
     press(el, "Enter");
-    expect(seen).toEqual([{ dx: -1, dy: 0, big: false }, { dx: 0, dy: 1, big: true }]);
+    expect(seen).toEqual([
+      { dx: -1, dy: 0, big: false },
+      { dx: 0, dy: 1, big: true },
+    ]);
     const button = el.shadowRoot!.querySelector("button")!;
     expect(button.getAttribute("role")).toBeNull();
     expect(button.getAttribute("aria-label")).toBe("Rahmen skalieren");

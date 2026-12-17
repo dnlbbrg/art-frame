@@ -9,22 +9,22 @@ import math
 from pathlib import Path
 import unittest
 
-from custom_components.artframe_studio.battery_runtime import (
-    BASE_MIN_DWELL,
-    MAX_DWELL,
+from custom_components.artframe_studio.battery_model import (
     VENDOR,
     Estimate,
     Reason,
     Sample,
     Status,
-    denoise,
-    estimate,
     generation,
+)
+from custom_components.artframe_studio.battery_runtime import estimate
+from custom_components.artframe_studio.battery_what_if import (
+    BASE_MIN_DWELL,
+    MAX_DWELL,
     min_dwell,
-    since_last_charge,
-    step_events,
     what_if,
 )
+from custom_components.artframe_studio.battery_window import denoise, since_last_charge, step_events
 
 from .battery_copy_text import NB, basis, charge_note, headline, short, span, when, when_floor
 from .battery_synthetic import simulate
@@ -600,21 +600,21 @@ if __name__ == "__main__":
 
 class VendorCeilingScalesWithLevel(unittest.TestCase):
     def test_ceiling_at_95_percent_is_95_percent_of_claim(self):
-        from custom_components.artframe_studio.battery_runtime import _cap
+        from custom_components.artframe_studio.battery_model import cap_to_claim
 
-        days, capped = _cap(10_000.0, "gen1", 95.0)
+        days, capped = cap_to_claim(10_000.0, "gen1", 95.0)
         self.assertTrue(capped)
         self.assertAlmostEqual(days, 0.95 * VENDOR["gen1"].claim_days)
 
     def test_full_battery_keeps_full_claim(self):
-        from custom_components.artframe_studio.battery_runtime import _cap
+        from custom_components.artframe_studio.battery_model import cap_to_claim
 
-        self.assertEqual(_cap(10_000.0, "gen2", 100.0), (VENDOR["gen2"].claim_days, True))
+        self.assertEqual(cap_to_claim(10_000.0, "gen2", 100.0), (VENDOR["gen2"].claim_days, True))
 
     def test_below_ceiling_untouched(self):
-        from custom_components.artframe_studio.battery_runtime import _cap
+        from custom_components.artframe_studio.battery_model import cap_to_claim
 
-        self.assertEqual(_cap(100.0, "gen1", 50.0), (100.0, False))
+        self.assertEqual(cap_to_claim(100.0, "gen1", 50.0), (100.0, False))
 
 
 class SpanVectors(unittest.TestCase):

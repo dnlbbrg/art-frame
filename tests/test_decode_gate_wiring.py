@@ -40,7 +40,7 @@ async def test_upload_view_is_gated(rt: FakeRuntime, hass_client, acquired: list
     client = await hass_client()
     reply = await client.post(f"{BASE}/upload", data=form(png(size=(40, 30))))
     assert reply.status == 200
-    assert acquired == [1200]
+    assert acquired == [1200]  # one gated job: intake check, optimising, thumbnail and look
 
 
 async def test_media_import_is_gated(
@@ -48,7 +48,7 @@ async def test_media_import_is_gated(
 ) -> None:
     play = SimpleNamespace(mime_type="image/png")
     with (
-        patch.object(media_source, "async_resolve_media", AsyncMock(return_value=play)),
+        patch.object(media_source, "async_resolve_image", AsyncMock(return_value=play)),
         patch.object(media_source, "_fetch", AsyncMock(return_value=png(size=(40, 30)))),
     ):
         await media_source.async_import_media(hass, rt.library, "media-source://x")

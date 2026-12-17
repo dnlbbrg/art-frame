@@ -93,9 +93,7 @@ export class AfDialogShortcuts extends AfElement {
   @property({ attribute: false }) os: KeyOs = keyOs();
 
   private combo(ids: KeyId[]): TemplateResult {
-    return html`<span class="kc-combo"
-      >${caps(ids, this.os).map((c) => html`<kbd class="kc ${c.word ? "kc-word" : ""}" aria-label=${c.aria || c.text}>${c.text}</kbd>`)}</span
-    >`;
+    return html`<span class="kc-combo">${caps(ids, this.os).map((c) => html`<kbd class="kc ${c.word ? "kc-word" : ""}" aria-label=${c.aria || c.text}>${c.text}</kbd>`)}</span>`;
   }
 
   override render(): TemplateResult {
@@ -103,12 +101,13 @@ export class AfDialogShortcuts extends AfElement {
     return html`<af-dialog size="lg" focus-title heading=${t("shortcuts.title")} ?open=${this.open}>
       <div class="groups">
         ${shortcutGroups(this.section || currentSection()).map(
-          (g) => html`<section aria-label=${g.title}>
-            <h3>${g.title}</h3>
-            <ul>
-              ${g.rows.map((r) => html`<li><span>${r.label}</span>${this.combo(r.keys)}</li>`)}
-            </ul>
-          </section>`,
+          (g) =>
+            html`<section aria-label=${g.title}>
+              <h3>${g.title}</h3>
+              <ul>
+                ${g.rows.map((r) => html`<li><span>${r.label}</span>${this.combo(r.keys)}</li>`)}
+              </ul>
+            </section>`,
         )}
       </div>
       <p class="kc-closehint" slot="footer" aria-hidden="true">${t("shortcuts.closeHint")} ${this.combo(["esc"])} ${t("shortcuts.or")} ${this.combo(["?"])}</p>

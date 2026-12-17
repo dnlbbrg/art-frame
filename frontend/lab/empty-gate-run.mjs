@@ -46,13 +46,17 @@ try {
         try {
           await page.goto(stateUrl(Number(args.port ?? 5190), { fixture: entry.fixture, route: entry.route, dark: theme === "dark", lang: row.lang }), { waitUntil: "networkidle" });
           await page.evaluate(() => document.fonts.ready);
-          await page.waitForFunction(() => {
-            const root = document.querySelector("artframe-studio-panel")?.shadowRoot;
-            // a shell state (not set up, failed, booting) stands in place of the outlet: its own .boot column is the page
-            if (root?.querySelector(".boot .column")) return true;
-            const o = root?.querySelector("af-router-outlet");
-            return !!o?.shadowRoot?.querySelector('section.layer[data-state="active"] .column > :not(af-skeleton-gate)');
-          }, null, { timeout: 8000 });
+          await page.waitForFunction(
+            () => {
+              const root = document.querySelector("artframe-studio-panel")?.shadowRoot;
+              // a shell state (not set up, failed, booting) stands in place of the outlet: its own .boot column is the page
+              if (root?.querySelector(".boot .column")) return true;
+              const o = root?.querySelector("af-router-outlet");
+              return !!o?.shadowRoot?.querySelector('section.layer[data-state="active"] .column > :not(af-skeleton-gate)');
+            },
+            null,
+            { timeout: 8000 },
+          );
           if (entry.act) await entry.act(page, { name: `w${vp.width}`, ...vp });
           await page.waitForTimeout(600);
           const found = await gate(page, entry.gate ?? {});
@@ -66,7 +70,9 @@ try {
         }
         results.push(row);
         const bad = row.actError || row.reasons.length;
-        console.log(`${bad ? "FAIL" : "ok  "} ${row.name} w${vp.width} ${theme} ${row.lang}${row.actError ? `\n       act: ${row.actError}` : ""}${row.reasons.map((r) => `\n       ${r}`).join("")}${row.accepted.map((r) => `\n       accepted: ${r}`).join("")}`);
+        console.log(
+          `${bad ? "FAIL" : "ok  "} ${row.name} w${vp.width} ${theme} ${row.lang}${row.actError ? `\n       act: ${row.actError}` : ""}${row.reasons.map((r) => `\n       ${r}`).join("")}${row.accepted.map((r) => `\n       accepted: ${r}`).join("")}`,
+        );
       }
       await context.close();
     }

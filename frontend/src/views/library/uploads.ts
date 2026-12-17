@@ -7,8 +7,6 @@ import { problemOf, type UploadErrorProblem } from "../../data/upload-errors";
 import { checkUpload, titleFromFile, type UploadProblem } from "./logic";
 
 export const UPLOAD_PARALLEL = 3;
-/** A returned image that existed this long before the upload started was already in the library. */
-const DUPLICATE_AGE_MS = 2000;
 
 export type JobState = "queued" | "uploading" | "processing" | "done" | "duplicate" | "error" | "cancelled";
 export type JobProblem = UploadProblem | UploadErrorProblem;
@@ -40,6 +38,11 @@ export function canSendToLibrary(job: Pick<UploadJob, "state" | "problem" | "alb
   return job.state === "error" && job.problem?.code === "unknown_album" && job.albumId !== null;
 }
 
+/** A failed job no second try and no other album can fix: its file is named in the notice above the grid. */
+export function finalRejection(job: Pick<UploadJob, "state" | "problem" | "albumId">): boolean {
+  return !canRetry(job.problem) && !canSendToLibrary(job);
+}
+
 export interface JobContext {
   albumId: string | null;
   onProgress: (fraction: number) => void;
@@ -64,15 +67,14 @@ export interface UploadJob {
 
 interface Internal {
   job: UploadJob;
-  run: (ctx: JobContext) => Promise<UploadedEntry>;
+  /** The transfer, which holds the file; null once the job is over, so a settled job keeps no file in memory. */
+  run: ((ctx: JobContext) => Promise<UploadedEntry>) | null;
   abort: AbortController;
-  startedAt: number;
   revoke: boolean;
 }
 
 export interface QueueOptions {
   upload: (file: File, ctx: JobContext) => Promise<UploadedEntry>;
-  now?: () => number;
   createPreview?: (file: File) => string;
   revokePreview?: (url: string) => void;
   onChange?: (jobs: readonly UploadJob[]) => void;
@@ -80,17 +82,21 @@ export interface QueueOptions {
   onSettled?: (job: UploadJob) => void;
 }
 
+/** What a run came to: pictures that arrived, files that failed, and the arrivals per album (a new picture only). */
+export interface RunOutcome {
+  uploaded: number;
+  failed: number;
+  albums: Record<string, number>;
+}
+
 export class UploadQueue {
   private items: Internal[] = [];
   private seq = 0;
   private running = 0;
   /** Outcomes of the current run (jobs started since the queue was last idle), for one summary toast. */
-  private run: { uploaded: number; failed: number } | null = null;
-  private readonly now: () => number;
+  private run: RunOutcome | null = null;
 
-  constructor(private readonly options: QueueOptions) {
-    this.now = options.now ?? Date.now;
-  }
+  constructor(private readonly options: QueueOptions) {}
 
   get jobs(): readonly UploadJob[] {
     return this.items.map((i) => i.job);
@@ -125,18 +131,24 @@ export class UploadQueue {
     return item.job;
   }
 
-  private make(kind: UploadJob["kind"], title: string, preview: string, albumId: string | null, run: Internal["run"], revoke: boolean): Internal {
+  private make(kind: UploadJob["kind"], title: string, preview: string, albumId: string | null, run: NonNullable<Internal["run"]>, revoke: boolean): Internal {
     return {
       job: { id: ++this.seq, kind, title, state: "queued", progress: 0, preview, problem: null, image: null, albumId },
       run,
       abort: new AbortController(),
-      startedAt: 0,
       revoke,
     };
   }
 
   private find(id: number): Internal | undefined {
     return this.items.find((i) => i.job.id === id);
+  }
+
+  /** A job that is over (done, duplicate, cancelled) frees its local preview and lets go of the file. */
+  private release(item: Internal): void {
+    if (item.revoke && item.job.preview) this.options.revokePreview?.(item.job.preview);
+    if (item.revoke) item.job = { ...item.job, preview: "" };
+    item.run = null;
   }
 
   private update(item: Internal, patch: Partial<UploadJob>): void {
@@ -158,10 +170,9 @@ export class UploadQueue {
   }
 
   private async start(item: Internal): Promise<void> {
-    item.startedAt = this.now();
     this.update(item, { state: "uploading", progress: 0 });
     try {
-      const image = await item.run({
+      const image = await item.run!({
         albumId: item.job.albumId,
         signal: item.abort.signal,
         onProgress: (f) => {
@@ -171,9 +182,15 @@ export class UploadQueue {
         },
       });
       if (item.job.state === "cancelled") return;
-      const duplicate = Date.parse(image.created_at) < item.startedAt - DUPLICATE_AGE_MS;
+      // the backend names a picture it held already (`existing`) or took out of the trash (`restored`), for uploads and imports alike
+      const duplicate = image.existing === true || image.restored === true;
+      this.release(item);
       this.update(item, { state: duplicate ? "duplicate" : "done", progress: 1, image });
-      if (!duplicate && this.run) this.run.uploaded += 1;
+      if (!duplicate && this.run) {
+        this.run.uploaded += 1;
+        const album = item.job.albumId;
+        if (album) this.run.albums[album] = (this.run.albums[album] ?? 0) + 1;
+      }
     } catch (err) {
       if (item.job.state !== "cancelled") {
         const problem = problemOf(err);
@@ -192,6 +209,7 @@ export class UploadQueue {
     if (!item || !["queued", "uploading", "processing"].includes(item.job.state)) return;
     const wasQueued = item.job.state === "queued";
     item.abort.abort();
+    this.release(item);
     this.update(item, { state: "cancelled", problem: { code: "aborted" } });
     if (wasQueued) this.options.onSettled?.(item.job);
   }
@@ -234,8 +252,8 @@ export class UploadQueue {
   }
 
   /** The run new jobs join: the current one while jobs are active, else a fresh one. */
-  private openRun(): { uploaded: number; failed: number } {
-    if (!this.run || !this.busy()) this.run = { uploaded: 0, failed: 0 };
+  private openRun(): RunOutcome {
+    if (!this.run || !this.busy()) this.run = { uploaded: 0, failed: 0, albums: {} };
     return this.run;
   }
 
@@ -243,7 +261,7 @@ export class UploadQueue {
    * The outcome of a run once nothing is active any more, exactly once per run (null while jobs are active
    * or after it was taken). Counts only jobs of this run: finished jobs leave the list, older failures stay.
    */
-  takeRun(): { uploaded: number; failed: number } | null {
+  takeRun(): RunOutcome | null {
     if (!this.run || this.busy()) return null;
     const run = this.run;
     this.run = null;

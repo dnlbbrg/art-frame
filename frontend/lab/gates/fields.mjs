@@ -61,7 +61,7 @@ export function collectFields(doc) {
       continue;
     }
     out.measured += 1;
-    const name = `af-field${host.className ? "." + String(host.className).split(/\s+/)[0] : ""} "${host.getAttribute("label") || host.getAttribute("aria-name") || host.ariaName || host.label || ""}"`;
+    const name = `af-field${host.className ? "." + String(host.className).split(/\s+/)[0] : ""} "${host.getAttribute("label") || host.getAttribute("accessible-name") || host.accessibleName || host.label || ""}"`;
     const box = host.shadowRoot.querySelector(".box");
     if (!box) {
       out.fails.push(`${name}: no .box`);
@@ -70,7 +70,8 @@ export function collectFields(doc) {
     const variant = host.getAttribute("variant") ?? "field";
     const stepper = host.hasAttribute("stepper");
     const probe = doc.createElement("div");
-    probe.style.cssText = "position:absolute;visibility:hidden;width:var(--af-field-pad-x);height:var(--af-field-h);min-width:var(--af-field-pad-tight);min-height:var(--af-value-h);padding-left:var(--af-field-pad-inline);border-left:var(--af-line-w) solid;border-top-left-radius:var(--af-radius-sm)";
+    probe.style.cssText =
+      "position:absolute;visibility:hidden;width:var(--af-field-pad-x);height:var(--af-field-h);min-width:var(--af-field-pad-tight);min-height:var(--af-value-h);padding-left:var(--af-field-pad-inline);border-left:var(--af-line-w) solid;border-top-left-radius:var(--af-radius-sm)";
     host.shadowRoot.appendChild(probe);
     const p = getComputedStyle(probe);
     const tok = { padX: p.width, h: p.height, tight: p.minWidth, valueH: p.minHeight, inline: p.paddingLeft, line: p.borderLeftWidth, radius: p.borderTopLeftRadius };
@@ -106,10 +107,12 @@ export function findInline(doc) {
     }
   };
   walk(doc);
-  globalThis.__afInline = all.filter((el) => el.localName === "af-field" && /^(inline|value)$/.test(el.getAttribute("variant") ?? "") && !el.closest?.("af-kit-view") && el.getBoundingClientRect().width > 0);
+  globalThis.__afInline = all.filter(
+    (el) => el.localName === "af-field" && /^(inline|value)$/.test(el.getAttribute("variant") ?? "") && !el.closest?.("af-kit-view") && el.getBoundingClientRect().width > 0,
+  );
   return globalThis.__afInline.map((el, i) => {
     const r = el.shadowRoot.querySelector(".box").getBoundingClientRect();
-    return { i, name: el.getAttribute("aria-name") || el.ariaName || el.className || "af-field", point: [r.left + Math.min(8, r.width / 4), r.top + r.height / 2] };
+    return { i, name: el.getAttribute("accessible-name") || el.accessibleName || el.className || "af-field", point: [r.left + Math.min(8, r.width / 4), r.top + r.height / 2] };
   });
 }
 
@@ -201,9 +204,12 @@ export function checkSource(ctx) {
   const body = (sel) => rules.find((r) => r.selector === sel)?.body ?? "";
   if (!/height: var\(--af-field-h\)/.test(body(".box")) || !/padding: 0 var\(--af-field-pad-x\)/.test(body(".box"))) fails.push("af-field: the box does not take --af-field-h and --af-field-pad-x");
   if (!/color: var\(--af-text-3\)/.test(body("input::placeholder"))) fails.push("af-field: the placeholder is not --af-text-3");
-  if (!/padding: var\(--af-field-pad-block\) var\(--af-field-pad-inline\)/.test(body(':host([variant="inline"]) .box'))) fails.push("af-field: the in-place field does not pad with --af-field-pad-block and --af-field-pad-inline");
-  if (!/margin: calc\(-1 \* \(var\(--af-field-pad-block\) \+ var\(--af-line-w\)\)\) calc\(-1 \* \(var\(--af-field-pad-inline\) \+ var\(--af-line-w\)\)\)/.test(body(':host([variant="inline"])'))) fails.push("af-field: the in-place field does not hang by its padding and border, its text leaves the column");
-  if (!/width: calc\(var\(--_chars\) \* var\(--af-figure-w\)\)/.test(body(':host([variant="value"]) input'))) fails.push("af-field: a value field's figure has no fixed width, the box would jump with the value");
+  if (!/padding: var\(--af-field-pad-block\) var\(--af-field-pad-inline\)/.test(body(':host([variant="inline"]) .box')))
+    fails.push("af-field: the in-place field does not pad with --af-field-pad-block and --af-field-pad-inline");
+  if (!/margin: calc\(-1 \* \(var\(--af-field-pad-block\) \+ var\(--af-line-w\)\)\) calc\(-1 \* \(var\(--af-field-pad-inline\) \+ var\(--af-line-w\)\)\)/.test(body(':host([variant="inline"])')))
+    fails.push("af-field: the in-place field does not hang by its padding and border, its text leaves the column");
+  if (!/width: calc\(var\(--_chars\) \* var\(--af-figure-w\)\)/.test(body(':host([variant="value"]) input')))
+    fails.push("af-field: a value field's figure has no fixed width, the box would jump with the value");
   // nothing on hover or focus may move the text of a field: no padding, border width, height or font there
   for (const r of rules) {
     if (!/\.box(:hover|:focus-within)/.test(r.selector)) continue;

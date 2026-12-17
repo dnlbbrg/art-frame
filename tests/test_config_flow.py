@@ -28,6 +28,7 @@ from custom_components.artframe_studio.api.errors import (
     ApiTwoFactorError,
     ApiUnavailableError,
 )
+from custom_components.artframe_studio.app_tokens import app_token_store
 from custom_components.artframe_studio.config_flow import format_count
 from custom_components.artframe_studio.const import (
     CONF_APP_EMAIL,
@@ -39,7 +40,6 @@ from custom_components.artframe_studio.const import (
 )
 from custom_components.artframe_studio.discovery import async_discover
 from custom_components.artframe_studio.models import AlbumEntry
-from custom_components.artframe_studio.runtime import app_token_store
 from tests.conftest import load_fixture
 from tests.module_fakes import DEVICES_URL, SECRET, TOKEN, make_entry, mock_deps
 
@@ -161,9 +161,9 @@ async def test_full_user_flow_lists_frames_and_creates_entry(
     assert result["step_id"] == "frames"
     frame_list = result["description_placeholders"]["frame_list"]
     assert frame_list.splitlines()[0] == (
-        "- **Gen 2 Living Room** · AI Art Frame, 2nd generation · online · battery 84\u00a0%"
+        "- **Gen 2 Living Room** · AI Art Frame, 2nd generation · online · battery 84%"
     )
-    assert "- **Gen 1 Office** · AI Art Frame, 1st generation · online · battery 52\u00a0%" in (
+    assert "- **Gen 1 Office** · AI Art Frame, 1st generation · online · battery 52%" in (
         frame_list
     )
     assert len(frame_list.splitlines()) == 4

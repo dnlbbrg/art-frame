@@ -64,34 +64,24 @@ describe("an upload into an album that no longer exists", () => {
     await settle(view);
     view.queue.options.upload = async (_file, ctx) => {
       albums.push(ctx.albumId);
-      if (ctx.albumId)
-        throw Object.assign(new Error("x"), { code: "unknown_album" });
+      if (ctx.albumId) throw Object.assign(new Error("x"), { code: "unknown_album" });
       return image;
     };
     view.addFiles([new File(["x"], "Sommer.png", { type: "image/png" })]);
     await settle(view);
 
     const grid = view.shadowRoot!.querySelector("lib-grid")!;
-    const buttons = () => [
-      ...grid.shadowRoot!.querySelectorAll<HTMLElement>(".fail af-button"),
-    ];
-    expect(grid.shadowRoot!.querySelector(".fail .msg")!.textContent).toBe(
-      "Album gelöscht",
-    );
+    const buttons = () => [...grid.shadowRoot!.querySelectorAll<HTMLElement>(".fail af-button")];
+    expect(grid.shadowRoot!.querySelector(".fail .msg")!.textContent).toBe("Album gelöscht");
     // the file without a body is final: the notice above the grid names it, it has no tile
-    expect(buttons().map((b) => b.textContent?.trim())).toEqual([
-      "Ohne Album",
-      "Entfernen",
-    ]);
+    expect(buttons().map((b) => b.textContent?.trim())).toEqual(["Ohne Album", "Entfernen"]);
 
     const before = store.state.toasts.length;
     buttons()[0]!.click();
     await settle(view);
     expect(albums).toEqual(["album-urlaub", null]);
     expect(buttons()).toEqual([]);
-    expect(
-      store.state.toasts.slice(before).map((t) => [t.text, t.tone]),
-    ).toEqual([["„Sommer“ ist jetzt in der Bibliothek", "green"]]);
+    expect(store.state.toasts.slice(before).map((t) => [t.text, t.tone])).toEqual([["„Sommer“ ist jetzt in der Bibliothek", "green"]]);
   });
 });
 
@@ -110,8 +100,7 @@ describe("the summary toast after a run of uploads", () => {
     return { store, view };
   }
   const png = (name: string) => new File(["x"], `${name}.png`, { type: "image/png" });
-  const fresh = (id: string) =>
-    ({ id, title: id, created_at: new Date().toISOString(), albums: [] }) as unknown as ImageEntry;
+  const fresh = (id: string) => ({ id, title: id, created_at: new Date().toISOString(), albums: [] }) as unknown as ImageEntry;
 
   it.each([
     ["counts every finished upload", ["a", "b"], [["2 Bilder hochgeladen", "green"]]],

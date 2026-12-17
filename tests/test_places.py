@@ -12,18 +12,11 @@ from homeassistant.exceptions import ServiceValidationError
 import pytest
 
 from custom_components.artframe_studio.frame_specs import outer_mm
-from custom_components.artframe_studio.models import (
-    Capability,
-    FrameInfo,
-    Placement,
-    Support,
-    log_id,
-)
+from custom_components.artframe_studio.models import Capability, FrameInfo, Support, log_id
+from custom_components.artframe_studio.models_places import Placement
 from custom_components.artframe_studio.places import (
     MANIFEST,
     Places,
-    _at_wall_scale,
-    _default_placements,
 )
 from custom_components.artframe_studio.places_geometry import (
     GAP,
@@ -32,6 +25,7 @@ from custom_components.artframe_studio.places_geometry import (
     _areas,
     _free_spot,
 )
+from custom_components.artframe_studio.places_layout import _at_wall_scale, _default_placements
 
 Box = tuple[float, float, float, float]
 
@@ -169,7 +163,7 @@ def test_layout_matches_the_vectors_the_panel_shares(
         ]
         return
     frames = [_info(d) for d in case["frames"]]
-    caplog.set_level("INFO", logger="custom_components.artframe_studio.places")
+    caplog.set_level("INFO", logger="custom_components.artframe_studio.places_layout")
     if case["kind"] == "default":
         placed = _default_placements(frames, case["slots"], case["wall_mm"], areas)
     else:
@@ -326,7 +320,7 @@ def test_default_layout_hangs_frames_at_true_size_on_free_wall(
         _frame(f"F{i}", *sizes[i % len(sizes)][::2], sizes[i % len(sizes)][1]) for i in range(count)
     ]
     wall_mm = SHIPPED_WIDTHS[background]
-    caplog.set_level("INFO", logger="custom_components.artframe_studio.places")
+    caplog.set_level("INFO", logger="custom_components.artframe_studio.places_layout")
     placed = _default_placements(
         frames, entry["default_slots"], wall_mm, _areas(entry["free_areas"])
     )
@@ -531,7 +525,7 @@ async def test_a_resized_frame_moves_to_the_nearest_free_wall_beside_its_neighbo
     ]
     await places.set_placements(place.id, row)
     frames = [_frame("F0", 2), _frame("F1", 2, 0, "31.5"), _frame("F2", 2)]
-    caplog.set_level("INFO", logger="custom_components.artframe_studio.places")
+    caplog.set_level("INFO", logger="custom_components.artframe_studio.places_layout")
     await places.refit(frames)
     (after,) = await places.list()
     assert after.placements[0] == row[0]
@@ -549,7 +543,7 @@ async def test_a_frame_without_free_wall_is_reported(
 ) -> None:
     """Four 31.5 in on the 2 m dining room photo: no free area holds one, each is reported."""
     places = await _places(hass, tmp_path)
-    caplog.set_level("INFO", logger="custom_components.artframe_studio.places")
+    caplog.set_level("INFO", logger="custom_components.artframe_studio.places_layout")
     frames = [_frame(f"F{i}", 1, 270, "31.5") for i in range(2)]
     entry = next(b for b in places.backgrounds() if b["id"] == "wand-regal")
     placed = _default_placements(frames, entry["default_slots"], 2000, _areas(entry["free_areas"]))

@@ -19,18 +19,24 @@ from homeassistant.components.media_source import (
     MediaSourceItem,
     PlayMedia,
     Unresolvable,
-    async_resolve_media,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, MAX_UPLOAD_BYTES, NAME
-from .decode_gate import pixel_count, run_gated
-from .imaging import InvalidImageError, fit_intake
-from .importing import intake_error, too_large_error
-from .library import Library, LibraryError
+from .imaging import InvalidImageError
+from .importing import (
+    async_media_still,
+    async_read_local_file,
+    async_resolve_image,
+    intake_error,
+    too_large_error,
+)
+from .library import Library
+from .library_errors import AlbumNotFoundError, LibraryError
+from .library_upload import UploadResult
 from .runtime import async_get_runtime
 from .texts import async_load_texts, server_text
 from .wire import current_image
@@ -309,19 +315,7 @@ class ArtFrameSource(MediaSource):
 async def _fetch(hass: HomeAssistant, play: PlayMedia) -> bytes:
     """Read the bytes of a resolved media item, capped at the upload limit."""
     if play.path is not None:
-        path = play.path
-
-        def read() -> bytes:
-            if (size := path.stat().st_size) > MAX_UPLOAD_BYTES:
-                raise too_large_error(size)
-            return path.read_bytes()
-
-        try:
-            return await hass.async_add_executor_job(read)
-        except OSError as err:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="file_unreadable"
-            ) from err
+        return await async_read_local_file(hass, play.path)
     url = async_process_play_media_url(hass, play.url)
     if not url.startswith(("http://", "https://")):
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_url")
@@ -331,7 +325,11 @@ async def _fetch(hass: HomeAssistant, play: PlayMedia) -> bytes:
         async with async_get_clientsession(hass).get(
             url, allow_redirects=False, timeout=ClientTimeout(total=FETCH_TIMEOUT)
         ) as reply:
-            reply.raise_for_status()
+            if reply.status != 200:
+                # A redirect is refused above, so its empty body must not read as a picture.
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="download_failed"
+                )
             async for chunk in reply.content.iter_chunked(CHUNK):
                 data += chunk
                 if len(data) > MAX_UPLOAD_BYTES:
@@ -350,23 +348,20 @@ async def async_import_media(
     *,
     title: str | None = None,
     albums: list[str] | None = None,
-) -> tuple[LibraryImage, tuple[int, int] | None]:
+) -> UploadResult:
     """Copy an image from any media source into the library after the intake check.
 
-    Returns the image and its new size when the intake scaled it.
+    Returns the upload result: the stored image and what the answer says about it.
     """
+    unknown_album = ServiceValidationError(
+        translation_domain=DOMAIN, translation_key="unknown_album"
+    )
+    if albums and not set(albums) <= {a.id for a in await library.albums()}:
+        raise unknown_album
+    if (data := await async_media_still(hass, media_content_id)) is None:
+        data = await _fetch(hass, await async_resolve_image(hass, media_content_id))
     try:
-        play = await async_resolve_media(hass, media_content_id, None)
-    except (Unresolvable, HomeAssistantError) as err:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key="media_unresolvable"
-        ) from err
-    if not play.mime_type.startswith("image/"):
-        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_an_image")
-    data = await _fetch(hass, play)
-    try:
-        data, scaled = await run_gated(hass, pixel_count(data), fit_intake, data)
-        image = await library.add(
+        return await library.add_upload(
             data,
             title=title,
             source="media_source",
@@ -374,8 +369,10 @@ async def async_import_media(
             # "media-source://media_source/local/Urlaub/a.jpg" is kept as "local/Urlaub/a.jpg"
             original_name=media_content_id.removeprefix("media-source://").partition("/")[2],
         )
+    except AlbumNotFoundError as err:
+        # The album was deleted while the picture was loading.
+        raise unknown_album from err
     except (InvalidImageError, LibraryError) as err:
         raise intake_error(err) or ServiceValidationError(
             translation_domain=DOMAIN, translation_key="invalid_image"
         ) from err
-    return image, scaled

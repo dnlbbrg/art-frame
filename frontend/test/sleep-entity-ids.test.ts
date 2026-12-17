@@ -4,8 +4,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { FrameEntry, SleepEntityIds, SleepPlan } from "../src/api/contract";
 import { buildFixture } from "../src/data/fixtures";
 import { setLanguage } from "../src/i18n";
-import "../src/views/schedules/sleep-editor";
-import type { AfSleepAutomation } from "../src/views/schedules/sleep-editor";
+import "../src/views/schedules/sleep-automation";
+import type { AfSleepAutomation } from "../src/views/schedules/sleep-automation";
 
 beforeAll(() => setLanguage("de", "24"));
 

@@ -16,16 +16,16 @@ from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.artframe_studio.api.app import token_key
 from custom_components.artframe_studio.api.errors import ApiAuthError
-from custom_components.artframe_studio.const import (
-    CONF_APP_EMAIL,
-    CONF_APP_PASSWORD,
-    DOMAIN,
-)
-from custom_components.artframe_studio.runtime import (
+from custom_components.artframe_studio.app_tokens import (
     app_token_store,
     async_app_login,
     async_remove_app_tokens,
     async_save_app_tokens,
+)
+from custom_components.artframe_studio.const import (
+    CONF_APP_EMAIL,
+    CONF_APP_PASSWORD,
+    DOMAIN,
 )
 from tests.module_fakes import (
     Spy,

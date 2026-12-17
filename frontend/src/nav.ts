@@ -40,6 +40,12 @@ export function parseRoute(path: string | undefined | null): ParsedRoute {
   return { section: head as RouteId, params: parts.slice(1).map(decodeURIComponent), path: `/${parts.join("/")}`, query };
 }
 
+/** True when both routes name the same page with the same query (the order of the parameters does not matter). */
+export function sameRoute(a: ParsedRoute, b: ParsedRoute): boolean {
+  const keys = Object.keys(a.query);
+  return a.path === b.path && keys.length === Object.keys(b.query).length && keys.every((k) => a.query[k] === b.query[k]);
+}
+
 /** The integration's page in Home Assistant, where its reauth flow starts: the one target of every "Neu anmelden" action. */
 export const REAUTH_HREF = "/config/integrations/integration/artframe_studio";
 
@@ -71,6 +77,12 @@ export function neighbours(route: ParsedRoute): RouteId[] {
 function depthOf(route: ParsedRoute): number {
   return route.section === "frames" && route.params[0] ? 1 : 0;
 }
+
+/**
+ * Pages that keep the delivery dock clear themselves and run their ground under it (see the main
+ * styles): the wall and a frame's detail page. Every other page ends above the dock strip.
+ */
+export const ownsDock = (route: ParsedRoute): boolean => route.section === "wall" || (route.section === "frames" && !!route.params[0]);
 
 /** The image editor route (`library/<id>/studio`): one layout for every size, a focused mode without the shell chrome. */
 export function isEditorRoute(route: ParsedRoute): boolean {

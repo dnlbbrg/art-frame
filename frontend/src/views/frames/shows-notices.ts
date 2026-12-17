@@ -2,11 +2,14 @@
  * Pure logic of the notices under the section row of "what a frame shows". No DOM in here.
  * Re-exported by `shows-logic.ts`.
  */
-import type { Album, FrameEntry, FrameSleep } from "../../api/contract";
+import type { Album, FrameEntry, FrameSleep, RotationStatus } from "../../api/contract";
 import { formatClock, t } from "../../i18n";
 import { whenPhrase } from "../schedules/describe";
+import { brokenConditions } from "../schedules/row-when";
 import { slideshowConflict } from "./logic";
 import { albumIdsOf, effectiveRotation, missingAlbumIds, quote, sourcePool, type Shows } from "./shows-logic";
+import "./nobody-home-strings";
+import "../schedules/rules-strings";
 import "./shows-strings";
 
 /** "bis 18:00" today, "bis morgen um 7:00" later: the clock time of an end. */
@@ -15,7 +18,7 @@ function untilText(at: Date, now: Date): string {
   return same ? formatClock(at) : whenPhrase(at, now).replace(/^um /, "");
 }
 
-type NoticeKind = "deletedAll" | "deletedSome" | "empty" | "never" | "budget" | "asleep" | "off" | "offline" | "slideshow";
+type NoticeKind = "deletedAll" | "deletedSome" | "empty" | "broken" | "ended" | "never" | "budget" | "asleep" | "nobodyHome" | "off" | "offline" | "slideshow";
 
 export interface ShowsNotice {
   kind: NoticeKind;
@@ -24,7 +27,7 @@ export interface ShowsNotice {
   /** One small action at most: "resume", "change", "add" (pictures), "sleep" (the sleep times). */
   action: "resume" | "change" | "add" | "sleep" | null;
   /** Help topic shown next to the text, when there is one. */
-  help?: "help.frame.gen1Rotation" | "help.frame.slideshow";
+  help?: "help.frame.gen1Rotation" | "help.frame.slideshow" | "help.schedules.when";
 }
 
 export interface NoticeInput {
@@ -38,6 +41,8 @@ export interface NoticeInput {
   now: Date;
   libraryTotal: number | null;
   frameAlbumCount: number | null;
+  /** Which conditions of the slideshow hold or are lost, as the store keeps it. */
+  status?: RotationStatus | undefined;
 }
 
 const MOST = 2;
@@ -64,9 +69,15 @@ export function showsNotices(i: NoticeInput): ShowsNotice[] {
   if (r && r.mode === "rotate" && r.source === "library" && i.libraryTotal === 0) out.push({ kind: "empty", tone: "warning", text: t("shows.state.emptyLibrary"), action: i.isAdmin ? "add" : null });
   if (r && r.mode === "rotate" && r.source === "frame" && i.frameAlbumCount !== null && i.frameAlbumCount < 2)
     out.push({ kind: "empty", tone: "warning", text: t("shows.state.emptyFrame"), action: null });
+  // the Diashows list says the same under its row: a lost entity, times that are all over
+  const lost = runs ? brokenConditions(i.status, r)[0] : undefined;
+  if (lost) out.push({ kind: "broken", tone: "warning", text: t("row.brokenNote", { entity: lost.entity_id ?? "" }), action: i.isAdmin ? "change" : null, help: "help.schedules.when" });
+  else if (runs && r.ended) out.push({ kind: "ended", tone: "neutral", text: t("row.endedNote"), action: i.isAdmin ? "change" : null, help: "help.schedules.when" });
   if (runs && i.sleep?.dead_rotation_ids.includes(r.id)) out.push({ kind: "never", tone: "warning", text: t("shows.state.never"), action: i.isAdmin ? "sleep" : null });
   if (runs && i.budgetExhausted) out.push({ kind: "budget", tone: "warning", text: t("shows.state.budget", { exhausted: t("term.budgetExhausted") }), action: null });
-  if (runs && i.sleep?.asleep) {
+  // nobody home has no end of its own, so it is told before the sleep time that would otherwise promise a wake
+  if (runs && i.sleep?.reasons.includes("nobody_home")) out.push({ kind: "nobodyHome", tone: "neutral", text: t("nobody.state"), action: null });
+  else if (runs && i.sleep?.asleep) {
     out.push({ kind: "asleep", tone: "neutral", text: i.sleep.until ? t("shows.state.asleep", { when: untilText(new Date(i.sleep.until), i.now) }) : t("shows.state.asleepOpen"), action: null });
   }
   // a manual pause is noticed by the frame page itself (schedule_paused), not repeated here

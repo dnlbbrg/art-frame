@@ -1,5 +1,5 @@
 /** Pure helpers of the store (delivery ordering, place naming, dismissed ids), split from store.ts. */
-import { FINAL_PHASES, type DeliveryEntry, type DeliveryPhase, type Place } from "../api/contract";
+import { FINAL_PHASES, type AppConnectionState, type DeliveryEntry, type DeliveryPhase, type LiveEvent, type Place } from "../api/contract";
 import { currentLanguage, t, type Params } from "../i18n";
 import { ApiError } from "./transport";
 
@@ -59,6 +59,15 @@ export function renameIsNoop(place: Place, name: string): boolean {
 
 export function ingestPlaces(places: Place[]): Place[] {
   return places.map(localisePlace).sort((a, b) => a.order - b.order);
+}
+
+/**
+ * What an `app_auth` or `app_connection` event changes. One source: a lost login is `needs_login` whichever event
+ * reports it, a restored one is `ok`.
+ */
+export function appConnectionPatch(event: Extract<LiveEvent, { type: "app_auth" | "app_connection" }>, current: AppConnectionState): { appAuthFailed: boolean; appConnection: AppConnectionState } {
+  if (event.type === "app_connection") return { appConnection: event.state, appAuthFailed: event.state === "needs_login" };
+  return { appAuthFailed: event.failed, appConnection: event.failed ? "needs_login" : current === "needs_login" ? "ok" : current };
 }
 
 export function loadDismissed(): string[] {

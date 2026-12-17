@@ -90,22 +90,38 @@ describe("af-empty tiers and slots", () => {
     expect(cssOf(AfEmpty)).toMatch(/align-content: safe center; justify-content: safe center/);
   });
 
+  it("stands the object above the centred statement, never beside it", () => {
+    const css = cssOf(AfEmpty);
+    expect(css).toMatch(/\.group \{ display: flex; flex-direction: column;/);
+    expect(css).toMatch(/:host\(:not\(\[tier="section"\], \[size="narrow"\], \[start\]\)\) \.group \{ align-items: center; text-align: center/);
+  });
+
+  it("keeps a statement on the left edge when the page asks for start, and the default carries no align attribute", async () => {
+    const e = await empty({ headline: "H" });
+    // a plain align attribute is a presentational text-align the browser applies to the shadow content
+    expect(e.hasAttribute("align")).toBe(false);
+    expect(e.hasAttribute("start")).toBe(false);
+    e.setAttribute("start", "");
+    expect((e as unknown as { start: boolean }).start).toBe(true);
+    expect(cssOf(AfEmpty)).not.toMatch(/\[start\]\) \.group \{ align-items: center/);
+  });
+
   it("S3.1: narrow reads headline, text, object, causes, actions and stacks the actions at 44 px", async () => {
     const e = await empty({ headline: "H" }, "narrow");
     expect(e.getAttribute("size")).toBe("narrow");
     const css = cssOf(AfEmpty);
     const order = (n: number): RegExp => new RegExp(`\\{ order: ${n};`);
-    expect(css).toMatch(/:host\(\[size="narrow"\]\) \.text \{ order: 1;/);
+    expect(css).toMatch(/:host\(\[size="narrow"\]\) :is\(h2, \.lead, \.text\) \{ order: 1;/);
     for (const n of [2, 3, 4, 5]) expect(css).toMatch(order(n));
     expect(css).toMatch(/\.object \{ order: 2;/);
-    expect(css).toMatch(/\.hint \{ order: 3;/);
+    expect(css).toMatch(/:is\(ol, \.closing, \.hint\) \{ order: 3;/);
     expect(css).toMatch(/\.actions \{ order: 4; flex-direction: column/);
     expect(css).toMatch(/\.actions ::slotted\(\*\) \{[^}]*width: 100%; min-height: var\(--af-target-min\)/);
   });
 
   it("S3.2: the statement column is capped by the token and the object gap is a token", () => {
     expect(cssOf(AfEmpty)).toMatch(/max-width: var\(--af-statement-max\)/);
-    expect(cssOf(AfEmpty)).toMatch(/gap: var\(--af-object-gap\)/);
+    expect(cssOf(AfEmpty)).toMatch(/margin-block: var\(--af-object-gap\)/);
     expect(tokens).toMatch(/--af-statement-max: 520px;/);
     expect(tokens).toMatch(/--af-object-gap: var\(--af-space-16\);/);
     expect(tokens).toMatch(/:host\(\[size="medium"\]\) \{[^}]*--af-object-gap: var\(--af-space-10\);/);

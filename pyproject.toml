@@ -1,6 +1,6 @@
 [project]
-name = "artframe-studio"
-version = "0.1.7"
+name = "art-frame-studio"
+version = "0.2.0"
 requires-python = ">=3.14"
 
 [tool.pytest.ini_options]
@@ -8,6 +8,13 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = ["ignore::DeprecationWarning"]
 testpaths = ["tests"]
+# Plain `pytest` runs everything. The commit gate deselects `exhaustive`, the push gate runs it.
+markers = [
+  "exhaustive: full products and random state machines, minutes of work; deselected by the commit gate",
+]
+addopts = "--strict-markers"
+# A test that stands still prints its stack instead of hanging the gate without a word.
+faulthandler_timeout = 300
 
 [tool.ruff]
 target-version = "py314"
@@ -42,8 +49,8 @@ max-complexity = 10
 "custom_components/artframe_studio/serializable.py" = ["C901"]       # _decode: type shapes
 "custom_components/artframe_studio/places.py" = ["C901"]            # _free_spot, update_background
 "custom_components/artframe_studio/places_geometry.py" = ["C901"]    # _free_spot: candidate search
-"custom_components/artframe_studio/scheduler.py" = ["C901"]         # _pick: rotation order modes
-"custom_components/artframe_studio/websocket.py" = ["C901"]         # ws_subscribe, _push_collection
+"custom_components/artframe_studio/scheduler_picking.py" = ["C901"] # _pick: rotation order modes
+"custom_components/artframe_studio/websocket_subscribe.py" = ["C901"]  # ws_subscribe, _push_collection
 
 [tool.ruff.lint.isort]
 force-sort-within-sections = true
@@ -54,4 +61,4 @@ combine-as-imports = true
 python_version = "3.14"
 strict = true
 ignore_missing_imports = true
-packages = ["custom_components.artframe_studio"]
+files = ["custom_components/artframe_studio"]

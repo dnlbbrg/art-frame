@@ -11,7 +11,19 @@ beforeAll(async () => {
 });
 afterEach(() => document.body.replaceChildren());
 
-const image = { id: "img-1", title: "Lichtung auf Endor", albums: [], focal: [0.5, 0.5], width: 1200, height: 1600, created_at: "2026-12-01T10:00:00Z", image_url: "", thumb_url: "", avg_color: "#ccc", protected: false } as unknown as ImageEntry;
+const image = {
+  id: "img-1",
+  title: "Lichtung auf Endor",
+  albums: [],
+  focal: [0.5, 0.5],
+  width: 1200,
+  height: 1600,
+  created_at: "2026-12-01T10:00:00Z",
+  image_url: "",
+  thumb_url: "",
+  avg_color: "#ccc",
+  protected: false,
+} as unknown as ImageEntry;
 
 async function mount(): Promise<LibViewer> {
   const viewer = document.createElement("lib-viewer") as LibViewer;
@@ -45,7 +57,14 @@ describe("lib-viewer on narrow", () => {
 
 describe("lib-viewer: what the frames show", () => {
   const frame = (name: string, mounting: number) => ({ info: { device_id: name, name, mounting } }) as unknown as FrameEntry;
-  const captions = (viewer: LibViewer): string[] => [...viewer.shadowRoot!.querySelectorAll(".crops figcaption")].map((c) => [...c.childNodes].filter((n) => n.nodeType !== Node.COMMENT_NODE).map((n) => n.textContent!.trim()).filter(Boolean).join(" / "));
+  const captions = (viewer: LibViewer): string[] =>
+    [...viewer.shadowRoot!.querySelectorAll(".crops figcaption")].map((c) =>
+      [...c.childNodes]
+        .filter((n) => n.nodeType !== Node.COMMENT_NODE)
+        .map((n) => n.textContent!.trim())
+        .filter(Boolean)
+        .join(" / "),
+    );
 
   it("names the frames of each orientation with whether they crop the picture, and offers the editor", async () => {
     const viewer = await mount();
@@ -136,7 +155,10 @@ describe("lib-viewer crops", () => {
     const figures = [...viewer.shadowRoot!.querySelectorAll(".crops figure")];
     expect(figures.map((f) => f.querySelector("figcaption")?.textContent)).toEqual(["Hoch", "Quer"]);
     const box = (f: Element): { aspect: string | undefined; img: string | null } => ({
-      aspect: f.querySelector(".crop")!.getAttribute("style")!.match(/aspect-ratio:([\d.]+)/)?.[1],
+      aspect: f
+        .querySelector(".crop")!
+        .getAttribute("style")!
+        .match(/aspect-ratio:([\d.]+)/)?.[1],
       img: f.querySelector("img")!.getAttribute("style"),
     });
     // a 4:3 photo in a 3:4 frame: the frame shows 0.5625 of its width, from the focal point clamped to the right edge
@@ -160,8 +182,7 @@ describe("lib-viewer info sheet peek", () => {
 
 describe("lib-viewer send action: the tile's words", () => {
   const frame = (name: string, upload = "supported") => ({ info: { device_id: name, name, mounting: 0, capabilities: { upload } } }) as unknown as FrameEntry;
-  const labels = (viewer: LibViewer): string[] =>
-    [...viewer.shadowRoot!.querySelectorAll<HTMLElement>('af-button[icon="send"]')].map((b) => b.textContent!.trim());
+  const labels = (viewer: LibViewer): string[] => [...viewer.shadowRoot!.querySelectorAll<HTMLElement>('af-button[icon="send"]')].map((b) => b.textContent!.trim());
 
   it("names the one frame, asks with several, and keeps the dialog's words without one", async () => {
     const viewer = await mount();

@@ -135,9 +135,7 @@ export class AfTooltip extends AfElement {
   };
 
   override render(): TemplateResult {
-    return html`<slot></slot>${this.shown
-        ? html`<span class="tip" popover="manual" role="presentation">${this.text}${this.shortcut ? html`<kbd>${this.shortcut}</kbd>` : nothing}</span>`
-        : nothing}`;
+    return html`<slot></slot>${this.shown ? html`<span class="tip" popover="manual" role="presentation">${this.text}${this.shortcut ? html`<kbd>${this.shortcut}</kbd>` : nothing}</span>` : nothing}`;
   }
 }
 

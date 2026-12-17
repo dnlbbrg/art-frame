@@ -8,11 +8,9 @@ from typing import Any
 from homeassistant.helpers import config_validation as cv, selector
 import probatio
 
-from .const import MAX_TEMPORARY_SECONDS, TITLE_MAX
+from .const import MAX_TEMPORARY_SECONDS, ROTATION_MAX_MINUTES, ROTATION_MIN_MINUTES, TITLE_MAX
 
 MAX_TEMPORARY = timedelta(seconds=MAX_TEMPORARY_SECONDS)
-ROTATION_MIN_MINUTES = 15
-ROTATION_MAX_MINUTES = 1440
 
 TARGET = {**cv.TARGET_FIELDS, probatio.Optional("place_id"): str}
 IMAGE_KEYS = ("image_id", "media_content_id", "url")

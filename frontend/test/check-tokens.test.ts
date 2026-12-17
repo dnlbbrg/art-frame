@@ -109,7 +109,7 @@ describe("check-tokens: every exception passes", () => {
 
 describe("check-tokens: nested templates", () => {
   it("finds a length inside a nested css block and the z-index after it", () => {
-    const rules = rulesOf(css("${on ? css`gap: 4px` : \"\"} z-index: 3;"));
+    const rules = rulesOf(css('${on ? css`gap: 4px` : ""} z-index: 3;'));
     expect(rules).toContain("length");
     expect(rules).toContain("z");
   });
@@ -125,7 +125,7 @@ describe("check-tokens: nested templates", () => {
   });
 
   it("a division and a regular expression do not confuse the tokenizer", () => {
-    const source = 'const r = a / b; const q = /["\'`]/g; const t = html`<button></button>`;';
+    const source = "const r = a / b; const q = /[\"'`]/g; const t = html`<button></button>`;";
     expect(rulesOf(source)).toEqual(["control"]);
   });
 });

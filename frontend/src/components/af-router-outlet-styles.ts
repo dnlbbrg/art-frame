@@ -16,7 +16,7 @@ export const outletStyles = css`
   }
   .layer {
     position: absolute;
-    inset: 0;
+    inset: 0 0 var(--af-dock-reserve, 0px);
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -28,6 +28,16 @@ export const outletStyles = css`
     /* the docked side sheet and the collapsed dock bar never cover a page */
     padding-right: var(--af-dock-inset, 0px);
     padding-bottom: var(--af-dock-h, 0px);
+  }
+  /* a bottom bar (the library's selection bar) lifts the dock, so the page in view ends above the lifted dock too.
+     Without a dock the strip is 0 and stays 0: the bar alone floats over the page. Only the page in view is resized */
+  .layer[data-state="active"]:not(.own-dock) {
+    bottom: min(99 * var(--af-dock-reserve, 0px), var(--af-dock-reserve, 0px) + var(--af-selbar-lift, 0px));
+  }
+  /* a page that runs under the dock (ownsDock) keeps the full height and clears the strip itself */
+  .layer.own-dock {
+    bottom: 0;
+    --af-dock-h: var(--af-dock-reserve, 0px);
   }
   /* a page that slides or fades over another one still showing covers it (outlet-engine.ts solid) */
   .layer[data-solid] {

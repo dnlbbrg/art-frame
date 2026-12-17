@@ -1,14 +1,15 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { property, query, state } from "lit/decorators.js";
 import { wallPickerGridStyles } from "./wall-picker-grid-styles";
+import { wallPickerStripStyles } from "./wall-picker-strip-styles";
 import { customElement } from "../../define";
 import type { ImageEntry } from "../../api/contract";
 import { uploadErrorText } from "../../data/upload-errors";
 import { StoreController, errorMessage, type LibraryQuery } from "../../data/store";
 import { uploadable } from "../frames/frame-picker";
 import { TickController } from "../../data/ticker";
-import { t } from "../../i18n";
-import { AfElement, baseStyles, emit, shimmerStyles } from "../../styles/base";
+import { budgetExhaustedText, t } from "../../i18n";
+import { AfElement, baseStyles, emit, FrameRead, shimmerStyles } from "../../styles/base";
 import { SIZE } from "../../styles/sizes";
 import type { MenuItem } from "../../components/af-menu";
 import "../../components/af-button";
@@ -23,7 +24,8 @@ import "../../components/af-sheet";
 import "../../components/af-thumb";
 import { beginDrag, pictureOf, rectOf, type DragSession, type DropHit } from "../../components/af-drag-ghost";
 import "./strings";
-import { naturalRatio, untilMidnight, visibleRuns } from "./model";
+import { scrollArrow, scrollArrowStyles } from "./scroll-arrow";
+import { naturalRatio, visibleRuns } from "./model";
 
 const ALL = "__all";
 /** Strip tiles: 72 px tall, 8 px apart. Widths per orientation, for the virtual window. */
@@ -49,6 +51,7 @@ export class AfWallPicker extends AfElement {
   static override styles = [
     baseStyles,
     shimmerStyles,
+    scrollArrowStyles,
     css`
       :host {
         display: block;
@@ -61,7 +64,9 @@ export class AfWallPicker extends AfElement {
          always keeps room for tiles (WALL-1, WALL-2). */
       .tray {
         display: grid;
-        grid-template-columns: minmax(var(--af-tile-min), var(--af-tile-max)) minmax(var(--af-tile-max), 1fr) auto;
+        /* the "Für" column takes a quarter of the tray between its two limits, so on a tight tray the strip gets the room
+           the send column does not need, and not the "Für" column */
+        grid-template-columns: clamp(var(--af-tile-min), 26%, var(--af-tile-max)) minmax(var(--af-tile-max), 1fr) auto;
         align-items: center;
         gap: var(--af-space-6);
         height: calc(var(--af-thumb-lg) + var(--af-space-2));
@@ -115,65 +120,6 @@ export class AfWallPicker extends AfElement {
       .tools af-field {
         flex: 1;
         min-width: 0;
-      }
-      .strip-wrap {
-        position: relative;
-        min-width: 0;
-        height: 100%;
-        display: flex;
-        align-items: center;
-      }
-      .strip {
-        display: flex;
-        gap: var(--af-space-2);
-        width: 100%;
-        padding: var(--af-space-1) 0;
-        overflow-x: auto;
-        overflow-y: hidden;
-        scroll-snap-type: x proximity;
-        scrollbar-width: none;
-        -webkit-mask-image: linear-gradient(to right, transparent 0, var(--af-mask) var(--af-fade-edge), var(--af-mask) calc(100% - var(--af-fade-edge)), transparent 100%);
-        mask-image: linear-gradient(to right, transparent 0, var(--af-mask) var(--af-fade-edge), var(--af-mask) calc(100% - var(--af-fade-edge)), transparent 100%);
-      }
-      .strip.at-start {
-        -webkit-mask-image: linear-gradient(to right, var(--af-mask) 0, var(--af-mask) calc(100% - var(--af-fade-edge)), transparent 100%);
-        mask-image: linear-gradient(to right, var(--af-mask) 0, var(--af-mask) calc(100% - var(--af-fade-edge)), transparent 100%);
-      }
-      .strip.at-end {
-        -webkit-mask-image: linear-gradient(to right, transparent 0, var(--af-mask) var(--af-fade-edge), var(--af-mask) 100%);
-        mask-image: linear-gradient(to right, transparent 0, var(--af-mask) var(--af-fade-edge), var(--af-mask) 100%);
-      }
-      .strip.at-start.at-end {
-        -webkit-mask-image: none;
-        mask-image: none;
-      }
-      .strip::-webkit-scrollbar {
-        display: none;
-      }
-      .chev {
-        position: absolute;
-        top: 50%;
-        z-index: var(--af-z-local-2);
-        transform: translateY(-50%);
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity var(--af-dur-fast) var(--af-ease-std);
-      }
-      .chev.back {
-        left: 0;
-      }
-      .chev.fwd {
-        right: 0;
-      }
-      .strip-wrap:hover .chev.on,
-      .chev.on:focus-within {
-        opacity: 1;
-        pointer-events: auto;
-      }
-      @media (hover: none) {
-        .chev {
-          display: none;
-        }
       }
       .tile {
         flex: none;
@@ -229,11 +175,18 @@ export class AfWallPicker extends AfElement {
         align-items: flex-end;
         gap: var(--af-space-2);
         min-width: 0;
+        /* room for two lines of reason under the button in every state, so the button keeps its place when the hint gives way to a notice */
+        min-height: calc(var(--af-control-h) + var(--af-space-2) + var(--af-space-10) + var(--af-space-1));
       }
       /* the reason a disabled send waits for, or how else to send: a disabled control says why */
       /* wraps instead of clamping: the reason is always readable in full */
       .send af-send-button {
         max-width: 100%;
+      }
+      /* a lost connection: the sentence wraps under the button at the hint's width, so the strip and the button keep their place */
+      .send af-notice {
+        max-width: var(--af-tooltip-max);
+        padding: 0;
       }
       .why {
         max-width: var(--af-tooltip-max);
@@ -246,6 +199,7 @@ export class AfWallPicker extends AfElement {
         color: var(--af-danger-text);
       }
     `,
+    wallPickerStripStyles,
     wallPickerGridStyles,
   ];
 
@@ -333,9 +287,8 @@ export class AfWallPicker extends AfElement {
       );
       this.observer.observe(sentinel);
     }
-    // every render can change the strip's content (skeletons, then tiles, a filter): the fade edges
-    // and the tile window follow it, not only a scroll
-    this.syncEdge();
+    // every render can change the strip's content (skeletons, tiles, a filter): the edges and the tile window follow it
+    this.edgeRead.request();
   }
 
   /* ---------------------------------------------------------------- selection and sending */
@@ -348,7 +301,7 @@ export class AfWallPicker extends AfElement {
   private blocked(): { text: string; alert: boolean } | null {
     const store = this.store.value;
     if (!store.state.connected) return { text: t("wall.sendDisabledLost"), alert: true };
-    if (store.budgetExhausted()) return { text: t("wall.sendDisabledBudget", { time: untilMidnight(this.tick.now) }), alert: true };
+    if (store.budgetExhausted()) return { text: budgetExhaustedText(new Date(this.tick.now)), alert: true };
     // without a chosen frame a picked picture still sends: the button asks for the frames in the library's dialog
     if (!this.picked) return { text: t(this.frameId ? "wall.sendDisabledImage" : "wall.sendDisabledFrame"), alert: false };
     return null;
@@ -452,6 +405,7 @@ export class AfWallPicker extends AfElement {
 
   /* ---------------------------------------------------------------- strip scrolling */
 
+  private readonly edgeRead = new FrameRead(this, () => this.syncEdge());
   private syncEdge = (): void => {
     const el = this.stripEl;
     if (!el) return;
@@ -530,7 +484,7 @@ export class AfWallPicker extends AfElement {
     const hit = this.dropAt?.(x, y) ?? null;
     if (!hit) return null;
     const store = this.store.value;
-    const blocked = !store.state.connected ? t("wall.sendDisabledLost") : store.budgetExhausted() ? t("wall.sendDisabledBudget", { time: untilMidnight(this.tick.now) }) : "";
+    const blocked = !store.state.connected ? t("wall.sendDisabledLost") : store.budgetExhausted() ? budgetExhaustedText(new Date(this.tick.now)) : "";
     return blocked ? { ...hit, accepts: false, reason: blocked } : hit;
   }
 
@@ -542,10 +496,7 @@ export class AfWallPicker extends AfElement {
   /* ---------------------------------------------------------------- render parts */
 
   private albumItems(): MenuItem[] {
-    return [
-      { id: ALL, label: t("wall.allImages"), checked: this.album === ALL },
-      ...this.store.value.state.albums.map((a) => ({ id: a.id, label: a.name, checked: this.album === a.id })),
-    ];
+    return [{ id: ALL, label: t("wall.allImages"), checked: this.album === ALL }, ...this.store.value.state.albums.map((a) => ({ id: a.id, label: a.name, checked: this.album === a.id }))];
   }
 
   private albumLabel(): string {
@@ -566,15 +517,15 @@ export class AfWallPicker extends AfElement {
       @click=${() => (this.searchOpen ? this.closeSearch(true) : void this.openSearch())}
     ></af-icon-button>`;
     const search = html`<af-field
-          variant="search"
-          placeholder=${t("wall.searchImages")}
-          label=${t("wall.searchImages")}
-          .value=${this.query}
-          @af-input=${(e: CustomEvent<string>) => {
-            window.clearTimeout(this.searchTimer);
-            this.searchTimer = window.setTimeout(() => (this.query = e.detail), 220);
-          }}
-        ></af-field>`;
+      variant="search"
+      placeholder=${t("wall.searchImages")}
+      label=${t("wall.searchImages")}
+      .value=${this.query}
+      @af-input=${(e: CustomEvent<string>) => {
+        window.clearTimeout(this.searchTimer);
+        this.searchTimer = window.setTimeout(() => (this.query = e.detail), 220);
+      }}
+    ></af-field>`;
     return html`${this.searchOpen ? search : albumMenu}${toggle}`;
   }
 
@@ -649,11 +600,7 @@ export class AfWallPicker extends AfElement {
       const tier = grid ? "page" : "section";
       if (this.query) {
         return html`<af-empty tier=${tier} headline=${t("wall.noMatch", { query: this.query })} text=${t("wall.noMatchText")}>
-          <af-button
-            icon="close"
-            @click=${() => this.closeSearch(true)}
-            >${t("wall.clearSearch")}</af-button
-          >
+          <af-button icon="close" @click=${() => this.closeSearch(true)}>${t("wall.clearSearch")}</af-button>
         </af-empty>`;
       }
       // an album without images while the library has some: the empty-library state is only for an empty library
@@ -669,9 +616,13 @@ export class AfWallPicker extends AfElement {
       const admin = store.state.isAdmin;
       if (albumName && (whole?.images.length ?? 0) > 0) {
         return html`<af-empty tier=${tier} headline=${t("wall.albumEmpty", { name: albumName })} text=${admin ? t("wall.albumEmptyText") : ""}>
-          ${admin
-            ? html`<af-button variant="primary" icon="upload" ?loading=${this.uploading} loading-label=${t("wall.uploading")} @click=${() => this.fileInput?.click()}>${t("wall.uploadImages")}</af-button>`
-            : nothing}
+          ${
+            admin
+              ? html`<af-button variant="primary" icon="upload" ?loading=${this.uploading} loading-label=${t("wall.uploading")} @click=${() => this.fileInput?.click()}
+                  >${t("wall.uploadImages")}</af-button
+                >`
+              : nothing
+          }
           <af-button @click=${() => (this.album = ALL)}>${t("wall.showAllImages")}</af-button>
           ${admin ? this.uploadInput() : nothing}
         </af-empty>`;
@@ -684,26 +635,34 @@ export class AfWallPicker extends AfElement {
       </af-empty>`;
     }
     const ratios = images.map((img) => this.tileRatio(img));
-    const win = grid ? { start: 0, end: images.length, before: 0, after: 0 } : visibleRuns(this.viewport.left, this.viewport.width, ratios.map((r) => TILE_H * r), TILE_GAP, 3);
+    const win = grid
+      ? { start: 0, end: images.length, before: 0, after: 0 }
+      : visibleRuns(
+          this.viewport.left,
+          this.viewport.width,
+          ratios.map((r) => TILE_H * r),
+          TILE_GAP,
+          3,
+        );
     return html`${win.before ? html`<span style=${`flex:none;width:${win.before - TILE_GAP}px`} aria-hidden="true"></span>` : nothing}${images.slice(win.start, win.end).map(
-        (img, i) => html`<af-thumb
-          class="tile"
-          pressed
-          style=${`aspect-ratio:${ratios[win.start + i]!}`}
-          ratio=${String(ratios[win.start + i]!)}
-          .image=${img}
-          ?selected=${this.picked === img.id}
-          label=${img.title ?? t("common.untitled")}
-          @click=${() => this.pick(img.id)}
-          @dblclick=${() => {
-            this.picked = img.id;
-            this.sendPicked();
-          }}
-          @keydown=${(e: KeyboardEvent) => this.onTileKey(e, img.id)}
-          @pointerdown=${(e: PointerEvent) => this.onTileDown(e, img.id)}
-        ></af-thumb>`,
-      )}${win.after ? html`<span style=${`flex:none;width:${win.after - TILE_GAP}px`} aria-hidden="true"></span>` : nothing}
-      <span class="sentinel" aria-hidden="true"></span>`;
+        (img, i) =>
+          html`<af-thumb
+            class="tile"
+            pressed
+            style=${`aspect-ratio:${ratios[win.start + i]!}`}
+            ratio=${String(ratios[win.start + i]!)}
+            .image=${img}
+            ?selected=${this.picked === img.id}
+            label=${img.title ?? t("common.untitled")}
+            @click=${() => this.pick(img.id)}
+            @dblclick=${() => {
+              this.picked = img.id;
+              this.sendPicked();
+            }}
+            @keydown=${(e: KeyboardEvent) => this.onTileKey(e, img.id)}
+            @pointerdown=${(e: PointerEvent) => this.onTileDown(e, img.id)}
+          ></af-thumb>`,
+      )}${win.after ? html`<span style=${`flex:none;width:${win.after - TILE_GAP}px`} aria-hidden="true"></span>` : nothing} <span class="sentinel" aria-hidden="true"></span>`;
   }
 
   private renderSend(): TemplateResult {
@@ -769,43 +728,48 @@ export class AfWallPicker extends AfElement {
       const entry = this.frameId ? this.store.value.frame(this.frameId) : undefined;
       // the picker owns its sheet, so the send control sits in the sheet's footer slot like every other sheet's action
       return html`<af-sheet
-        heading=${t("wall.pickTitle")}
-        detent="full"
-        ?open=${this.open}
-        ?aside=${this.aside}
-        @af-close=${(e: Event) => {
-          // only the sheet's own close: a menu inside it closing must not close the sheet
-          if (e.target === e.currentTarget) emit(this, "wall-close");
-        }}
-      >
-        ${this.open
-          ? html`<div class="head">
-                <div class="for-line">${entry ? html`${t("wall.for")} <strong>${entry.info.name}</strong>` : html`<strong>${t(this.noWall ? "wall.chooseFrameRow" : "wall.chooseFrame")}</strong>`}</div>
-                ${this.renderTools()}
-              </div>
-              <div class="grid" role="group" aria-label=${t("wall.imagesFor", { frame: entry?.info.name ?? "" })}>${this.renderTiles(true)}</div>
-              ${this.renderSend()}`
-          : nothing}
-      </af-sheet>${this.renderSendDialog()}`;
+          heading=${t("wall.pickTitle")}
+          detent="full"
+          ?open=${this.open}
+          ?aside=${this.aside}
+          @af-close=${(e: Event) => {
+            // only the sheet's own close: a menu inside it closing must not close the sheet
+            if (e.target === e.currentTarget) emit(this, "wall-close");
+          }}
+        >
+          ${
+            this.open
+              ? html`<div class="head">
+                    <div class="for-line">
+                      ${entry ? html`${t("wall.for")} <strong>${entry.info.name}</strong>` : html`<strong>${t(this.noWall ? "wall.chooseFrameRow" : "wall.chooseFrame")}</strong>`}
+                    </div>
+                    ${this.renderTools()}
+                  </div>
+                  <div class="grid" role="group" aria-label=${t("wall.imagesFor", { frame: entry?.info.name ?? "" })}>${this.renderTiles(true)}</div>
+                  ${this.renderSend()}`
+              : nothing
+          } </af-sheet
+        >${this.renderSendDialog()}`;
     }
     const e = this.edge;
     return html`<div class="tray">
-      ${this.renderFor()}
-      <div class="strip-wrap">
-        <af-icon-button class="chev back ${e.start ? "" : "on"}" icon="previous" size="sm" tone="on-image" label=${t("wall.scrollBack")} @click=${() => this.page(-1)}></af-icon-button>
-        <div
-          class="strip ${e.start ? "at-start" : ""} ${e.end ? "at-end" : ""}"
-          role="group"
-          aria-label=${t("wall.imagesFor", { frame: this.frameId ? this.store.value.frameName(this.frameId) : "" })}
-          @scroll=${this.syncEdge}
-          @wheel=${{ handleEvent: (ev: WheelEvent) => this.onWheel(ev), passive: false }}
-        >
-          ${this.renderTiles(false)}
+        ${this.renderFor()}
+        <div class="strip-wrap">
+          ${scrollArrow("back", e.start, (n) => this.page(n))}
+          <div
+            class="strip ${e.start ? "at-start" : ""} ${e.end ? "at-end" : ""}"
+            role="group"
+            aria-label=${t("wall.imagesFor", { frame: this.frameId ? this.store.value.frameName(this.frameId) : "" })}
+            @scroll=${this.syncEdge}
+            @wheel=${{ handleEvent: (ev: WheelEvent) => this.onWheel(ev), passive: false }}
+          >
+            ${this.renderTiles(false)}
+          </div>
+          ${scrollArrow("fwd", e.end, (n) => this.page(n))}
         </div>
-        <af-icon-button class="chev fwd ${e.end ? "" : "on"}" icon="next" size="sm" tone="on-image" label=${t("wall.scrollForward")} @click=${() => this.page(1)}></af-icon-button>
+        ${this.renderSend()}
       </div>
-      ${this.renderSend()}
-    </div>${this.renderSendDialog()}`;
+      ${this.renderSendDialog()}`;
   }
 }
 

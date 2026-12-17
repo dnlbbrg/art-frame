@@ -66,7 +66,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => {
   await browser?.close();
-});
+}, 60_000);
 
 interface Line {
   kind: string;

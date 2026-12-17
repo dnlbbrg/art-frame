@@ -78,13 +78,19 @@ describe("stage labels", () => {
     const stage = await mount("one.jpg");
     store = (stage as unknown as { store: { value: Store } }).store.value;
     const seen = new Set<string>();
-    const placements = store.state.places.flatMap((p) => p.placements).filter((p) => !seen.has(p.device_id) && seen.add(p.device_id)).slice(0, 4);
+    const placements = store.state.places
+      .flatMap((p) => p.placements)
+      .filter((p) => !seen.has(p.device_id) && seen.add(p.device_id))
+      .slice(0, 4);
     stage.placements = placements;
     await stage.updateComplete;
     return { stage, ids: placements.map((p) => p.device_id) };
   }
   const labels = (stage: AfWallStage): HTMLElement[] => [...stage.shadowRoot!.querySelectorAll<HTMLElement>("af-wall-label")];
-  const shown = (stage: AfWallStage): string[] => labels(stage).filter((l) => l.classList.contains("on")).map((l) => l.dataset.id ?? "");
+  const shown = (stage: AfWallStage): string[] =>
+    labels(stage)
+      .filter((l) => l.classList.contains("on"))
+      .map((l) => l.dataset.id ?? "");
   const hover = (stage: AfWallStage, id: string, type = "pointerenter", pointerType = "mouse"): void => {
     const e = new Event(type) as Event & { pointerType: string };
     e.pointerType = pointerType;

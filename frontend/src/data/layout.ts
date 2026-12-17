@@ -12,17 +12,38 @@ export function sizeForWidth(width: number): PanelSize {
 
 export const sizeContext = createContext<PanelSize>(Symbol.for("artframe-studio-size"));
 
-/** Reads the panel size from context; `wide` outside a panel. */
+/** A phone held sideways: wide enough for the wide layout, too short to give it a tray and a dock bar. */
+export const SHORT_VIEWPORT = "(height < 500px) and (width < 1000px)";
+
+/**
+ * Reads the panel size from context; `wide` outside a panel. A view that cannot spend a permanent strip at the
+ * bottom passes `{ shortIsNarrow: true }`: on a short viewport it then reads `narrow` and flows and scrolls.
+ */
 export class SizeController implements ReactiveController {
   private readonly consumer: ContextConsumer<typeof sizeContext, ReactiveControllerHost & HTMLElement>;
-  constructor(host: ReactiveControllerHost & HTMLElement) {
+  private readonly short?: MediaQueryList;
+  constructor(
+    private readonly host: ReactiveControllerHost & HTMLElement,
+    options: { shortIsNarrow?: boolean } = {},
+  ) {
     host.addController(this);
     this.consumer = new ContextConsumer(host, { context: sizeContext, subscribe: true });
+    if (options.shortIsNarrow) this.short = globalThis.matchMedia?.(SHORT_VIEWPORT);
   }
   get value(): PanelSize {
+    return this.short?.matches ? "narrow" : this.panel;
+  }
+  /** The size the panel itself has, whatever the viewport height: the shell shows its narrow toolbar by this, never by `value`. */
+  get panel(): PanelSize {
     return this.consumer.value ?? "wide";
   }
-  hostConnected(): void {}
+  private readonly onShort = (): void => this.host.requestUpdate();
+  hostConnected(): void {
+    this.short?.addEventListener("change", this.onShort);
+  }
+  hostDisconnected(): void {
+    this.short?.removeEventListener("change", this.onShort);
+  }
 }
 
 /** Fired by modal layers so the shell can lock background scroll (detail: +1 open, -1 closed). */

@@ -127,7 +127,10 @@ export class AfObJourney extends AfElement {
         color: var(--af-text-3);
         font: var(--af-type-meta);
         font-variant-numeric: tabular-nums;
-        transition: background-color var(--af-dur-base) var(--af-ease-std), border-color var(--af-dur-base) var(--af-ease-std), color var(--af-dur-base) var(--af-ease-std);
+        transition:
+          background-color var(--af-dur-base) var(--af-ease-std),
+          border-color var(--af-dur-base) var(--af-ease-std),
+          color var(--af-dur-base) var(--af-ease-std);
       }
       li.active .mark {
         border-color: var(--af-text);
@@ -261,14 +264,15 @@ export class AfObJourney extends AfElement {
               step === "arrived" ? (outcome === "shown" ? t("ob.image.step.arrivedText", { frame: name, time: shownAt }) : "") : active || waiting || failedHere ? t(`ob.image.step.${step}Text`) : "";
             return html`<li class=${state} aria-current=${active ? "step" : nothing}>
               <span class="mark">${this.mark(state, i)}</span>
-              <div><div class="line">${t(`ob.image.step.${step}`)}</div>${text ? html`<p class="text">${text}</p>` : nothing}</div>
+              <div>
+                <div class="line">${t(`ob.image.step.${step}`)}</div>
+                ${text ? html`<p class="text">${text}</p>` : nothing}
+              </div>
             </li>`;
           })}
         </ol>
         ${outcome === "unconfirmed" ? html`<af-notice tone="warning" text=${t("ob.image.unconfirmed")}></af-notice>` : nothing}
-        ${outcome === "failed"
-          ? html`<af-notice tone="danger" text=${failureReason(d.error, name)}></af-notice>`
-          : nothing}
+        ${outcome === "failed" ? html`<af-notice tone="danger" text=${failureReason(d.error, name)}></af-notice>` : nothing}
         ${outcome !== "running" ? html`<div class="actions"><slot></slot></div>` : nothing}
       </div>`;
   }

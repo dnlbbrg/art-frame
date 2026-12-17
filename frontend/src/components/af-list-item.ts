@@ -8,10 +8,14 @@ import { radioStops, rovingNext } from "./roving";
 /**
  * The one list row. Slots: `leading` (picture or icon), the default slot (title),
  * `meta` (second line), `trailing` (value, switch, chip, chevron) and `detail` (shown when expanded).
- * Renders a link with `href`, a button otherwise, and nothing interactive with `static`.
+ * Renders a link with `href`, a button otherwise, and nothing interactive with `static` (an `expandable` static row
+ * keeps its detail open by `expanded`, with no chevron and no button that does nothing).
  * Selected is one indicator, the red rule on the leading edge: an always present pseudo-element that
  * only changes opacity, so the row never shifts and nothing is painted behind it.
  * `radio` rows inside a `role="radiogroup"` rove: one tab stop, the arrow keys move and choose.
+ * `external` opens the link in a new tab (put an `external` icon in `trailing`); `label` is then its accessible name,
+ * which says where it goes.
+ * `wrap` lets the title wrap instead of ending in an ellipsis (a sentence the person must read whole).
  */
 @customElement("af-list-item")
 export class AfListItem extends AfElement {
@@ -87,6 +91,12 @@ export class AfListItem extends AfElement {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+      }
+      :host([wrap]) .title {
+        overflow: visible;
+        text-overflow: clip;
+        white-space: normal;
+        overflow-wrap: break-word;
       }
       .meta {
         color: var(--af-text-2);
@@ -165,6 +175,10 @@ export class AfListItem extends AfElement {
 
   /** A link row. */
   @property() href = "";
+  /** A link row that opens a new tab. */
+  @property({ type: Boolean }) external = false;
+  /** The accessible name of a link row whose words alone do not say where it goes. */
+  @property() label = "";
   /** No interaction: an info row. */
   @property({ type: Boolean }) static = false;
   @property({ type: Boolean }) checkable = false;
@@ -177,6 +191,8 @@ export class AfListItem extends AfElement {
   @property({ type: Boolean, reflect: true }) expanded = false;
   @property({ type: Boolean, reflect: true }) selected = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
+  /** The title wraps without an ellipsis and the row grows. */
+  @property({ type: Boolean, reflect: true }) wrap = false;
   @property({ reflect: true }) density: "default" | "compact" = "default";
   /** The tab stop of a radiogroup (set by the group, see `syncStops`). */
   @state() private stop = true;
@@ -239,9 +255,13 @@ export class AfListItem extends AfElement {
   private content(): TemplateResult {
     return html`${this.checkable && !this.rule ? html`<span class="check">${this.checked ? html`<af-icon name="check"></af-icon>` : nothing}</span>` : nothing}
       <slot name="leading"></slot>
-      <span class="body"><span class="title"><slot></slot></span><span class="meta"><slot name="meta"></slot></span></span>
-      <span class="tail" ?hidden=${!this.expandable && !this.trailing && !this.querySelector(":scope > [slot='trailing']")}
-        ><slot name="trailing" @slotchange=${(e: Event) => (this.trailing = (e.target as HTMLSlotElement).assignedNodes().length > 0)}></slot>${this.expandable ? html`<af-icon class="chevron" name="chevron-down"></af-icon>` : nothing}</span>`;
+      <span class="body"
+        ><span class="title"><slot></slot></span><span class="meta"><slot name="meta"></slot></span
+      ></span>
+      <span class="tail" ?hidden=${!(this.expandable && !this.static) && !this.trailing && !this.querySelector(":scope > [slot='trailing']")}
+        ><slot name="trailing" @slotchange=${(e: Event) => (this.trailing = (e.target as HTMLSlotElement).assignedNodes().length > 0)}></slot
+        >${this.expandable && !this.static ? html`<af-icon class="chevron" name="chevron-down"></af-icon>` : nothing}</span
+      >`;
   }
 
   override render(): TemplateResult {
@@ -249,7 +269,16 @@ export class AfListItem extends AfElement {
     const row = this.static
       ? html`<div class="row">${this.content()}</div>`
       : this.href && !inert
-        ? html`<a class="row" href=${this.href} aria-current=${this.selected ? "true" : nothing} @click=${this.onClick}>${this.content()}</a>`
+        ? html`<a
+            class="row"
+            href=${this.href}
+            target=${this.external ? "_blank" : nothing}
+            rel=${this.external ? "noopener noreferrer" : nothing}
+            aria-label=${this.label || nothing}
+            aria-current=${this.selected ? "true" : nothing}
+            @click=${this.onClick}
+            >${this.content()}</a
+          >`
         : html`<button
             class="row"
             type="button"
@@ -263,9 +292,13 @@ export class AfListItem extends AfElement {
           >
             ${this.content()}
           </button>`;
-    return html`${row}${this.expandable
-      ? html`<div class="panel" ?inert=${!this.expanded}><div class="inner"><slot name="detail"></slot></div></div>`
-      : nothing}`;
+    return html`${row}${
+      this.expandable
+        ? html`<div class="panel" ?inert=${!this.expanded}>
+            <div class="inner"><slot name="detail"></slot></div>
+          </div>`
+        : nothing
+    }`;
   }
 }
 

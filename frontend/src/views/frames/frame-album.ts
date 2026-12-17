@@ -17,6 +17,7 @@ import "../../components/af-progress-line";
 import "../../components/af-skeleton";
 import "../../components/af-tooltip";
 import { REAUTH_HREF } from "../../nav";
+import { withFrom } from "../../return-path";
 import { imageHref } from "../library/logic";
 import { albumFill } from "./logic";
 import { navClick } from "./ui";
@@ -26,10 +27,7 @@ registerStrings({
   "load.album.title": ["Rahmen wird nach seinem Album gefragt", "Asking the frame for its album"],
 });
 
-export type AlbumLoad =
-  | { status: "loading" }
-  | { status: "ready"; entries: FrameAlbum["entries"]; capacity: number }
-  | { status: "error"; code: string };
+export type AlbumLoad = { status: "loading" } | { status: "ready"; entries: FrameAlbum["entries"]; capacity: number } | { status: "error"; code: string };
 
 /**
  * "Auf dem Rahmen": the frame's own album from the SwitchBot app, as a strip of thumbnails (design
@@ -164,7 +162,7 @@ export class AfFrameAlbum extends AfElement {
       af-skeleton-gate {
         margin-top: var(--af-info-flow);
       }
-      af-notice {
+      :is(af-notice, af-inline-error) {
         padding-block: 0;
       }
       .sec-head + * {
@@ -182,6 +180,8 @@ export class AfFrameAlbum extends AfElement {
   @property({ attribute: "settings-href" }) settingsHref = "";
   /** The panel's base path: a picture with a library copy links to it there. */
   @property({ attribute: "base-path" }) basePath = "";
+  /** The frame page's own address, the way back of a picture opened from here. */
+  @property() from = "";
   private readonly store = new StoreController(this);
 
   /**
@@ -196,11 +196,24 @@ export class AfFrameAlbum extends AfElement {
     }
   }
 
+  /**
+   * The entry as the library holds its copy now. The list was fetched when the page opened; a copy trashed, restored
+   * or deleted since then (from its own page, its toast or another browser) shows without asking the cloud again.
+   */
+  private current(e: FrameAlbum["entries"][number]): FrameAlbum["entries"][number] {
+    let fate: string | undefined;
+    try {
+      fate = e.image_id ? this.store.state.fates[e.image_id] : undefined;
+    } catch {
+      return e;
+    }
+    if (!fate) return e;
+    return { ...e, image_id: fate === "deleted" ? null : e.image_id, in_trash: fate === "trashed" };
+  }
+
   /** The one small action of a notice: a link to `href`, for admins only. */
   private action(label: string, href: string, icon?: string): TemplateResult | typeof nothing {
-    return this.admin
-      ? html`<af-button size="sm" href=${href} icon=${icon ?? nothing} @click=${(e: MouseEvent) => navClick(e, this, href)}>${label}</af-button>`
-      : nothing;
+    return this.admin ? html`<af-button size="sm" href=${href} icon=${icon ?? nothing} @click=${(e: MouseEvent) => navClick(e, this, href)}>${label}</af-button>` : nothing;
   }
 
   private head(count: string, fill: "ok" | "almost" | "full" | null): TemplateResult {
@@ -229,27 +242,24 @@ export class AfFrameAlbum extends AfElement {
       // signed out and never connected: a notice in the section, the action only for those who can use it
       return load.code === "app_auth_failed"
         ? html`${this.head("", null)}<af-notice tone="warning" text=${t("frames.album.lost.title")} detail=${t("frames.album.lost.text")}
-            >${this.action(t("frames.album.lost.action"), REAUTH_HREF, "external")}</af-notice
-          >`
-        : html`${this.head("", null)}<af-notice tone="neutral" text=${t("frames.album.connect.text")}
-            >${this.action(t("frames.album.connect.action"), this.settingsHref)}</af-notice
-          >`;
+              >${this.action(t("frames.album.lost.action"), REAUTH_HREF, "external")}</af-notice
+            >`
+        : html`${this.head("", null)}<af-notice tone="neutral" text=${t("frames.album.connect.text")}>${this.action(t("frames.album.connect.action"), this.settingsHref)}</af-notice>`;
     }
     if (load.status === "error") {
       // the inline error's own af-retry bubbles out to the detail
       return html`${this.head("", null)}<af-inline-error
-        headline=${t("frames.album.unavailable")}
-        message=${t("frames.album.unavailable.text")}
-        retry-label=${t("frames.album.unavailable.action")}
-      ></af-inline-error>`;
+          headline=${t("frames.album.unavailable")}
+          message=${t("frames.album.unavailable.text")}
+          retry-label=${t("frames.album.unavailable.action")}
+        ></af-inline-error>`;
     }
     if (load.status === "loading") {
       // the line only after 150 ms, then for at least 300 ms
-      return html`${this.head("", null)}<af-skeleton-gate loading
-        ><af-progress-line slot="skeleton" text=${t("load.album.title")}></af-progress-line
-      ></af-skeleton-gate>`;
+      return html`${this.head("", null)}<af-skeleton-gate loading><af-progress-line slot="skeleton" text=${t("load.album.title")}></af-progress-line></af-skeleton-gate>`;
     }
-    const { entries, capacity } = load;
+    const { capacity } = load;
+    const entries = load.entries.map((e) => this.current(e));
     const fill = albumFill(entries.length, capacity);
     const count = t("frames.album.count", { n: formatNumber(entries.length), max: formatNumber(capacity) });
     return html`${this.head(count, fill === "ok" ? null : fill)}
@@ -265,18 +275,16 @@ export class AfFrameAlbum extends AfElement {
           </div>`;
           // the tooltip is the list item: a list owns its items directly
           if (!e.image_id) return html`<af-tooltip role="listitem" text=${tip}><div class=${cls} tabindex="0" aria-label=${tip}>${thumb}</div></af-tooltip>`;
-          const href = imageHref(this.basePath, e.image_id);
-          return html`<af-tooltip role="listitem" text=${tip}
-            ><a class=${cls} href=${href} aria-label=${tip} @click=${(ev: MouseEvent) => navClick(ev, this, href)}>${thumb}</a></af-tooltip
-          >`;
+          const href = withFrom(imageHref(this.basePath, e.image_id), this.from);
+          return html`<af-tooltip role="listitem" text=${tip}><a class=${cls} href=${href} aria-label=${tip} @click=${(ev: MouseEvent) => navClick(ev, this, href)}>${thumb}</a></af-tooltip>`;
         })}
       </div>
       ${this.trashNotice(entries)}
-      ${fill === "full" && this.noApp()
-        ? html`<af-notice tone="warning" text=${t("frames.album.full.title")} detail=${t("frames.album.full.text")}
-            >${this.action(t("frames.album.full.action"), this.settingsHref)}</af-notice
-          >`
-        : nothing}
+      ${
+        fill === "full" && this.noApp()
+          ? html`<af-notice tone="warning" text=${t("frames.album.full.title")} detail=${t("frames.album.full.text")}>${this.action(t("frames.album.full.action"), this.settingsHref)}</af-notice>`
+          : nothing
+      }
       ${this.gen1 ? html`<af-notice tone="neutral" text=${t("frames.album.gen1")} help="help.frame.gen1Rotation"></af-notice>` : nothing}`;
   }
 }

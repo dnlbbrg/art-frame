@@ -101,8 +101,26 @@ export class AfBudgetMeter extends AfElement {
     void this.updateComplete.then(() => {
       const tick = this.renderRoot.querySelector<HTMLElement>(".tick");
       const batch = this.renderRoot.querySelector<HTMLElement>(".batch");
-      if (tick) void animate(tick, [{ opacity: 1, transform: "translateX(-100%)" }, { opacity: 0, transform: "translateX(0)" }], { duration: DUR.sweep, easing: EASE.out, fill: "backwards" });
-      if (batch) void animate(batch, [{ opacity: 0, transform: `translate(-50%, ${SHIFT.menu}px)` }, { opacity: 1, transform: "translate(-50%, 0)", offset: 0.25 }, { opacity: 1, transform: "translate(-50%, 0)", offset: 0.7 }, { opacity: 0, transform: `translate(-50%, -${SHIFT.menu}px)` }], { duration: DUR.sweep * 2, easing: EASE.std, fill: "backwards" });
+      if (tick)
+        void animate(
+          tick,
+          [
+            { opacity: 1, transform: "translateX(-100%)" },
+            { opacity: 0, transform: "translateX(0)" },
+          ],
+          { duration: DUR.sweep, easing: EASE.out, fill: "backwards" },
+        );
+      if (batch)
+        void animate(
+          batch,
+          [
+            { opacity: 0, transform: `translate(-50%, ${SHIFT.menu}px)` },
+            { opacity: 1, transform: "translate(-50%, 0)", offset: 0.25 },
+            { opacity: 1, transform: "translate(-50%, 0)", offset: 0.7 },
+            { opacity: 0, transform: `translate(-50%, -${SHIFT.menu}px)` },
+          ],
+          { duration: DUR.sweep * 2, easing: EASE.std, fill: "backwards" },
+        );
     });
   }
 
@@ -188,31 +206,39 @@ export class AfBudgetMeter extends AfElement {
     return html`<div class="meter">
         ${label ? html`<div class="top" style="--p:${p}"><i></i><span class="plabel ${this.projectionOver ? "over" : ""}">${this.projectionLabel}</span><i></i></div>` : this.compact ? nothing : html`<div class="top"></div>`}
         <div class="rule" role="group" aria-label=${t("budget.aria", { used: formatNumber(this.used), share: formatNumber(this.share) })}>
-          ${reservePct > 0
-            ? html`<div class="reserve" style="width:${reservePct}%">
-                ${this.readout ? this.reservePart() : html`<af-tooltip
-                  text=${this.tip("reserve", this.reserve, "budget.reserve")}
-                  @pointerenter=${() => this.read("reserve")}
-                  @pointerdown=${() => this.read("reserve")}
-                  @pointerleave=${(e: PointerEvent) => e.pointerType === "mouse" && this.read(null)}
-                  @focusin=${() => this.read("reserve")}
-                  @focusout=${() => this.read(null)}
-                  ><span tabindex="0" role="img" aria-label=${this.tip("reserve", this.reserve, "budget.reserve")}></span
-                ></af-tooltip>`}
-              </div>`
-            : nothing}
+          ${
+            reservePct > 0
+              ? html`<div class="reserve" style="width:${reservePct}%">
+                  ${
+                    this.readout
+                      ? this.reservePart()
+                      : html`<af-tooltip
+                          text=${this.tip("reserve", this.reserve, "budget.reserve")}
+                          @pointerenter=${() => this.read("reserve")}
+                          @pointerdown=${() => this.read("reserve")}
+                          @pointerleave=${(e: PointerEvent) => e.pointerType === "mouse" && this.read(null)}
+                          @focusin=${() => this.read("reserve")}
+                          @focusout=${() => this.read(null)}
+                          ><span tabindex="0" role="img" aria-label=${this.tip("reserve", this.reserve, "budget.reserve")}></span
+                        ></af-tooltip>`
+                  }
+                </div>`
+              : nothing
+          }
           <div class="fills">${usedSegments}${extra}</div>
           <div class="tick" style="left:${used}%"></div>
           ${this.batch > 0 && !this.compact ? html`<span class="batch" style="left:${used}%" aria-hidden="true">+${formatNumber(this.batch)}</span>` : nothing}
         </div>
         ${p !== null ? html`<div class="mark ${this.projectionOver ? "over" : ""}" style="left:${Math.round(p * 10000) / 100}%"></div>` : nothing}
       </div>
-      ${this.scale
-        ? html`<div class="scale" aria-hidden="true">
-            ${minor.map((v) => html`<i style="left:${this.pct(v)}%"></i>`)}
-            ${major.map((v, i) => html`<i class="major" style="left:${this.pct(v)}%"></i><span class=${i === 0 ? "first" : i === major.length - 1 && v >= this.share ? "last" : ""} style="left:${this.pct(v)}%">${formatNumber(v)}</span>`)}
-          </div>`
-        : nothing}`;
+      ${
+        this.scale
+          ? html`<div class="scale" aria-hidden="true">
+              ${minor.map((v) => html`<i style="left:${this.pct(v)}%"></i>`)}
+              ${major.map((v, i) => html`<i class="major" style="left:${this.pct(v)}%"></i><span class=${i === 0 ? "first" : i === major.length - 1 && v >= this.share ? "last" : ""} style="left:${this.pct(v)}%">${formatNumber(v)}</span>`)}
+            </div>`
+          : nothing
+      }`;
   }
 }
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 from datetime import timedelta
 import time
@@ -10,14 +11,16 @@ from unittest.mock import patch
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.util import dt as dt_util
+import pytest
 
 from custom_components.artframe_studio import wire
+from custom_components.artframe_studio.api.errors import ApiNotSentError
 from custom_components.artframe_studio.capabilities import capabilities_for
 from custom_components.artframe_studio.const import (
     CONFIRM_DEADLINE_SECONDS,
     WAKE_WAIT_CAP_SECONDS,
 )
-from custom_components.artframe_studio.models import Capability, DeliveryPhase, Support
+from custom_components.artframe_studio.models import Capability, Delivery, DeliveryPhase, Support
 
 from .delivery_support import (
     Env,
@@ -26,7 +29,7 @@ from .delivery_support import (
 )
 from .fakes import frame_info, pattern
 
-DELIVERY = "custom_components.artframe_studio.delivery"
+DELIVERY = "custom_components.artframe_studio.delivery_confirm"
 ACTIVE_POLLS = 8
 
 
@@ -223,3 +226,103 @@ async def test_gen1_at_mounting_90_resumes_a_parked_delivery_after_a_restart(
     await env.settle()
     assert env.phase(delivery) is DeliveryPhase.SHOWN
     assert env.frame.upload_calls == 1
+
+
+# ---- one foreign report is one poll, however often a parked delivery wakes
+
+
+def _count_compares(env: Env) -> list[bool | None]:
+    """Record the outcome of every comparison of a reported picture from now on."""
+    seen: list[bool | None] = []
+    original = env.queue._compare_reported
+
+    async def spy(*args: object) -> bool | None:
+        outcome = await original(*args)  # type: ignore[arg-type]
+        seen.append(outcome)
+        return outcome
+
+    env.queue._compare_reported = spy  # type: ignore[method-assign]
+    return seen
+
+
+async def _foreign_report(env: Env, seen: list[bool | None], *, count: int) -> None:
+    """The frame shows other content and the coordinator refreshes; wait until it was judged."""
+    env.frame.show(pattern(900 + count))
+    await env.coordinator.async_refresh()
+    for _ in range(500):
+        if len(seen) == count:
+            return
+        await env.hass.async_add_executor_job(time.sleep, 0.01)
+    raise AssertionError("the parked delivery never judged the report")
+
+
+async def _park_after_foreign_report(
+    env: Env, *, in_last_active_poll: bool
+) -> tuple[Delivery, list[bool | None]]:
+    """Park a Gen 1 delivery that has seen exactly one report of other content."""
+    env.frame.show(pattern(5))
+    await env.coordinator.async_refresh()
+    _gen1(env)
+    env.frame.upload_delay_polls = 99
+    if in_last_active_poll:
+        env.frame.pending.append([ACTIVE_POLLS, env.frame.add(pattern(998))])
+    delivery = await env.send(1)
+    await _parked(env)
+    seen = _count_compares(env)
+    if not in_last_active_poll:
+        await _foreign_report(env, seen, count=1)
+        assert seen == [False]
+    return delivery, seen
+
+
+@pytest.mark.parametrize("in_last_active_poll", [False, True])
+async def test_one_foreign_report_is_not_counted_twice_when_a_newer_delivery_wakes_the_wait(
+    env: Env, in_last_active_poll: bool
+) -> None:
+    delivery, _ = await _park_after_foreign_report(env, in_last_active_poll=in_last_active_poll)
+    await env.send(2)
+    await env.wait_phase(delivery, DeliveryPhase.UNCONFIRMED)
+    await env.queue.async_unload()
+
+
+@pytest.mark.parametrize("in_last_active_poll", [False, True])
+async def test_one_foreign_report_is_not_counted_twice_when_the_album_view_wakes_the_wait(
+    env: Env, in_last_active_poll: bool
+) -> None:
+    delivery, seen = await _park_after_foreign_report(env, in_last_active_poll=in_last_active_poll)
+    env.coordinator.set_album([])
+    for _ in range(5):
+        await asyncio.sleep(0)
+    assert env.phase(delivery) is DeliveryPhase.CONFIRMING
+    assert len(seen) == (0 if in_last_active_poll else 1)
+    await env.send(2)
+    await env.wait_phase(delivery, DeliveryPhase.UNCONFIRMED)
+    await env.queue.async_unload()
+
+
+async def test_two_separate_foreign_reports_while_parked_end_replaced(env: Env) -> None:
+    delivery, seen = await _park_after_foreign_report(env, in_last_active_poll=False)
+    await _foreign_report(env, seen, count=2)
+    await env.send(2)
+    await env.wait_phase(delivery, DeliveryPhase.REPLACED)
+    await env.queue.async_unload()
+
+
+# ---- an upload that never left the house is not confirmed
+
+
+@pytest.mark.parametrize("generation", [1, 2])
+async def test_upload_without_a_connection_fails_at_once_instead_of_confirming(
+    env: Env, generation: int
+) -> None:
+    if generation == 1:
+        _gen1(env)
+    env.frame.upload_error = ApiNotSentError("no connection was made")
+    delivery = await env.send(1)
+    await env.settle()
+    done = env.get(delivery)
+    assert (done.phase, done.error) == (DeliveryPhase.FAILED, "unreachable")
+    assert env.frame.upload_calls == 1
+    # no confirm poll, no wait for a wake
+    assert env.frame.status_calls == 1
+    assert not env.queue._ctx[delivery.id].get("upload_sent")

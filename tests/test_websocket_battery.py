@@ -12,6 +12,7 @@ import pytest
 from custom_components.artframe_studio.battery_store import BatteryReadings
 from tests.battery_synthetic import simulate
 from tests.panel_support import FakeRuntime, setup_panel
+from tests.rule_support import times
 from tests.test_websocket import call
 
 
@@ -58,7 +59,7 @@ async def test_preview_usage_includes_battery_per_interval(
         "target_id": "F1",
         "album_id": album.id,
         "interval_minutes": 60,
-        "windows": [],
+        **times(),
         "order": "shuffle",
         "enabled": True,
     }
@@ -90,7 +91,7 @@ async def test_preview_usage_leaves_out_intervals_faster_than_the_dwell(
         "target_id": "F1",
         "album_id": album.id,
         "interval_minutes": 60,
-        "windows": [],
+        **times(),
         "order": "shuffle",
         "enabled": True,
     }

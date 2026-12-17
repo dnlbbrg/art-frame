@@ -47,7 +47,7 @@ def deploy(
 def test_deploy_dry_run_passes_with_the_mounted_dev_config(
     repo: Path, fake_docker: Path, tmp_path: Path
 ) -> None:
-    config = tmp_path / "artframe-studio-dev" / "config"
+    config = tmp_path / "art-frame-studio-dev" / "config"
     config.mkdir(parents=True)
     result = deploy(repo, fake_docker, config, config)
     assert result.returncode == 0, result.stderr
@@ -61,13 +61,13 @@ def test_deploy_refuses_a_config_dir_with_another_name(
     config.mkdir(parents=True)
     result = deploy(repo, fake_docker, config, config)
     assert result.returncode == 1
-    assert "does not end in artframe-studio-dev/config" in result.stderr
+    assert "does not end in art-frame-studio-dev/config" in result.stderr
 
 
 def test_deploy_refuses_a_container_without_the_mount(
     repo: Path, fake_docker: Path, tmp_path: Path
 ) -> None:
-    config = tmp_path / "artframe-studio-dev" / "config"
+    config = tmp_path / "art-frame-studio-dev" / "config"
     config.mkdir(parents=True)
     result = deploy(repo, fake_docker, config, tmp_path / "elsewhere")
     assert result.returncode == 1
@@ -77,7 +77,7 @@ def test_deploy_refuses_a_container_without_the_mount(
 def test_deploy_refuses_a_dirty_tree_unless_worktree(
     repo: Path, fake_docker: Path, tmp_path: Path
 ) -> None:
-    config = tmp_path / "artframe-studio-dev" / "config"
+    config = tmp_path / "art-frame-studio-dev" / "config"
     config.mkdir(parents=True)
     integration = repo / "custom_components" / "artframe_studio"
     integration.mkdir(parents=True)
@@ -143,7 +143,7 @@ def test_verify_release_checks_the_tag(release_repo: Path) -> None:
 def test_deploy_refuses_a_bundle_over_its_budget(
     repo: Path, fake_docker: Path, tmp_path: Path
 ) -> None:
-    config = tmp_path / "artframe-studio-dev" / "config"
+    config = tmp_path / "art-frame-studio-dev" / "config"
     config.mkdir(parents=True)
     check = repo / "frontend" / "scripts" / "check-bundle.mjs"
     check.parent.mkdir(parents=True)

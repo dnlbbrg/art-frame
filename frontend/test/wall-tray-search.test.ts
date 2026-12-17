@@ -111,7 +111,9 @@ describe("wall tray search", () => {
     const { view } = await mount();
     const tray = trayOf(view);
     await openSearch(tray);
-    toggleOf(tray).shadowRoot!.querySelector("button")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
+    toggleOf(tray)
+      .shadowRoot!.querySelector("button")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
     await settle(tray);
     expect(isOpen(tray)).toBe(false);
   });

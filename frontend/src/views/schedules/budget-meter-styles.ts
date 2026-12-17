@@ -126,6 +126,14 @@ export const budgetMeterStyles = [
     :host([highlight="reserve"]) .reserve {
       opacity: 1;
     }
+    /* Keyboard focus on a part: the bar clips an outside ring, and an ink part (the confirmations, white in dark)
+         hides an ink ring. The ring sits inside the part with a gap in the card colour under it, so it shows on
+         every part colour and against its dimmed neighbours. */
+    .seg > span:focus-visible,
+    .reserve span:focus-visible {
+      outline-offset: calc(-1 * var(--af-rule-w));
+      box-shadow: inset 0 0 0 calc(2 * var(--af-rule-w)) var(--af-surface-raised);
+    }
     .mark {
       position: absolute;
       top: var(--af-space-4);

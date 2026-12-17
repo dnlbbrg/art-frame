@@ -8,7 +8,10 @@ const weight = (selector: string) => (selector.match(/[.[:]/g) ?? []).length;
 
 const rules = (styles: unknown) => {
   const list = [styles].flat(Infinity) as { cssText: string }[];
-  const css = list.map((s) => s.cssText).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = list
+    .map((s) => s.cssText)
+    .join("\n")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
   return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel = "", body = ""]) => ({
     selectors: sel.split(",").map((s) => s.trim()),
     body,
@@ -32,7 +35,10 @@ describe.each([
       .flatMap((r) => r.selectors)
       .filter((s) => /\.column$/.test(s));
     expect(padded.length).toBeGreaterThan(0);
-    const reset = all.filter((r) => /padding:\s*0\s*;/.test(r.body)).flatMap((r) => r.selectors).filter((s) => /\.column\.bleed$/.test(s));
+    const reset = all
+      .filter((r) => /padding:\s*0\s*;/.test(r.body))
+      .flatMap((r) => r.selectors)
+      .filter((s) => /\.column\.bleed$/.test(s));
     const best = Math.max(...reset.map(weight));
     for (const s of padded) expect(best, s).toBeGreaterThan(weight(s));
   });
@@ -51,7 +57,9 @@ describe("app shell main", () => {
   });
 
   it("takes the drop overlay from the scrim and drop border tokens", () => {
-    const css = rules(ArtframeStudioPanel.styles).map((r) => r.body).join("\n");
+    const css = rules(ArtframeStudioPanel.styles)
+      .map((r) => r.body)
+      .join("\n");
     expect(css).toContain("var(--af-scrim-soft)");
     expect(css).toContain("var(--af-border-drop)");
   });

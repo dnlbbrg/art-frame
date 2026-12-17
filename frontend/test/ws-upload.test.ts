@@ -40,7 +40,9 @@ const sized = (bytes: number, name = "a.png"): File => {
 const OK = { images: [{ id: "i1" }] };
 
 const upload = (): Promise<unknown> =>
-  createWsTransport(() => ({}) as HassLike).upload(new File(["x"], "a.jpg")).catch((e: unknown) => e);
+  createWsTransport(() => ({}) as HassLike)
+    .upload(new File(["x"], "a.jpg"))
+    .catch((e: unknown) => e);
 
 describe("ws upload errors", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -85,7 +87,9 @@ describe("ws upload scaling", () => {
   it("does not retry a second time and keeps the numbers", async () => {
     const tooMany = { images: [], errors: [{ filename: "a.png", error: "too_many_pixels", megapixels: 120 }] };
     const sent = fakeXhr(415, tooMany);
-    const err = await transport().upload(sized(1000)).catch((e: unknown) => e);
+    const err = await transport()
+      .upload(sized(1000))
+      .catch((e: unknown) => e);
     expect(err).toMatchObject({ code: "too_many_pixels", details: { megapixels: 120 } });
     expect(sent).toHaveLength(2);
   });
@@ -101,7 +105,6 @@ describe("ws upload scaling", () => {
     expect(sent.map((f) => f.name)).toEqual(["a.jpg"]);
   });
 });
-
 
 describe("ws upload formats", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -138,5 +141,70 @@ describe("ws upload formats", () => {
     fakeXhr(200, OK);
     const entry = await transport().upload(file("IMG_1.heic", "image/heic"));
     expect(entry.scaled).toEqual([4618, 3464]);
+  });
+});
+
+describe("ws upload cancelling", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const tooMany = { images: [], errors: [{ filename: "a.png", error: "too_many_pixels", megapixels: 120 }] };
+
+  /** Decodes only once the test lets it, so a cancel can come in the middle of the conversion. */
+  function gatedShrink(): { deps: ShrinkDeps; release: () => void } {
+    let release = (): void => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const deps: ShrinkDeps = {
+      decode: async (): Promise<Decoded> => {
+        await gate;
+        return { width: 8000, height: 6000 };
+      },
+      encode: async (): Promise<Blob> => new Blob([new Uint8Array(1000)]),
+    };
+    return { deps, release };
+  }
+
+  const kinds: [string, (t: ReturnType<typeof createWsTransport>, f: File, signal: AbortSignal) => Promise<unknown>][] = [
+    ["upload", (t, f, signal) => t.upload(f, { signal })],
+    ["uploadBackground", (t, f, signal) => t.uploadBackground(f, "Flur", { signal })],
+  ];
+
+  it.each(kinds)("%s sends nothing when cancelled during the conversion", async (_name, run) => {
+    const sent = fakeXhr(200, OK);
+    const { deps, release } = gatedShrink();
+    const ctrl = new AbortController();
+    const pending = run(
+      createWsTransport(() => ({}) as HassLike, deps),
+      sized(40_000_001),
+      ctrl.signal,
+    ).catch((e: unknown) => e);
+    ctrl.abort();
+    release();
+    expect(await pending).toMatchObject({ code: "aborted" });
+    expect(sent).toHaveLength(0);
+  });
+
+  it.each(kinds)("%s sends no second copy when cancelled after too_many_pixels", async (_name, run) => {
+    const ctrl = new AbortController();
+    let sends = 0;
+    class Xhr {
+      status = 415;
+      responseText = JSON.stringify(tooMany);
+      upload = {};
+      onload?: () => void;
+      open(): void {}
+      setRequestHeader(): void {}
+      abort(): void {}
+      send(): void {
+        sends++;
+        // the answer arrives and the user cancels before the retry starts
+        queueMicrotask(() => {
+          ctrl.abort();
+          this.onload?.();
+        });
+      }
+    }
+    vi.stubGlobal("XMLHttpRequest", Xhr);
+    const pending = run(transport(), sized(1000), ctrl.signal).catch((e: unknown) => e);
+    expect(await pending).toMatchObject({ code: "aborted" });
+    expect(sends).toBe(1);
   });
 });

@@ -26,11 +26,11 @@ async function mount(): Promise<LibRail> {
 const field = (rail: LibRail): HTMLElement & { value: string } => rail.shadowRoot!.querySelector("af-field.edit") as never;
 const events = (rail: LibRail): { name: string; detail: unknown }[] => {
   const out: { name: string; detail: unknown }[] = [];
-  for (const name of ["lib-album-rename", "lib-album-new"]) rail.addEventListener(name, (e) => out.push({ name, detail: (e as CustomEvent).detail }));
+  for (const name of ["lib-album-new"]) rail.addEventListener(name, (e) => out.push({ name, detail: (e as CustomEvent).detail }));
   return out;
 };
 
-describe("lib-rail rows, inline rename and the new album row", () => {
+describe("lib-rail rows and the new album row", () => {
   it("draws every row as a compact list item and marks the current one selected", async () => {
     const rail = await mount();
     const items = [...rail.shadowRoot!.querySelectorAll("af-list-item")];
@@ -43,10 +43,18 @@ describe("lib-rail rows, inline rename and the new album row", () => {
     const rail = await mount();
     const icons = (): HTMLElement[] => [...rail.shadowRoot!.querySelectorAll<HTMLElement>("af-list-item af-icon[slot=leading]")];
     expect(icons().filter((i) => i.hasAttribute("filled"))).toHaveLength(1);
-    expect(icons().find((i) => i.hasAttribute("filled"))!.getAttribute("name")).toBe("album");
+    expect(
+      icons()
+        .find((i) => i.hasAttribute("filled"))!
+        .getAttribute("name"),
+    ).toBe("album");
     rail.current = "all";
     await rail.updateComplete;
-    expect(icons().find((i) => i.hasAttribute("filled"))!.getAttribute("name")).toBe("library");
+    expect(
+      icons()
+        .find((i) => i.hasAttribute("filled"))!
+        .getAttribute("name"),
+    ).toBe("library");
   });
 
   it("gives every row its own icon: all, album, new album, upload, media, download and trash", async () => {
@@ -63,41 +71,6 @@ describe("lib-rail rows, inline rename and the new album row", () => {
     rail.addEventListener("lib-go", (e) => seen.push((e as CustomEvent).detail));
     rail.shadowRoot!.querySelectorAll("af-list-item")[0]!.dispatchEvent(new CustomEvent("af-activate", { bubbles: true, composed: true }));
     expect(seen).toEqual(["all"]);
-  });
-
-  it("renames an album when the field loses focus with a new name, and not when nothing changed", async () => {
-    const rail = await mount();
-    const seen = events(rail);
-    rail.startRename("a1");
-    await rail.updateComplete;
-    field(rail).value = "Reise 2026";
-    field(rail).dispatchEvent(new FocusEvent("blur"));
-    await rail.updateComplete;
-    expect(seen).toEqual([{ name: "lib-album-rename", detail: { id: "a1", name: "Reise 2026" } }]);
-    expect(field(rail)).toBeNull();
-    seen.length = 0;
-    rail.startRename("a1");
-    await rail.updateComplete;
-    field(rail).value = "Reise";
-    field(rail).dispatchEvent(new FocusEvent("blur"));
-    await rail.updateComplete;
-    expect(seen).toEqual([]);
-  });
-
-  it("says a name another album has is taken and keeps the old name, as the new album dialog does", async () => {
-    const rail = await mount();
-    rail.albums = [album, { id: "a2", name: "Familie", image_ids: [] } as unknown as Album];
-    const seen = events(rail);
-    rail.startRename("a1");
-    await rail.updateComplete;
-    field(rail).value = "familie ";
-    field(rail).dispatchEvent(new CustomEvent("af-input", { detail: "familie " }));
-    await rail.updateComplete;
-    expect(field(rail).hasAttribute("error")).toBe(true);
-    expect((field(rail) as unknown as { helper: string }).helper).toBe("Ein Album mit diesem Namen gibt es schon.");
-    field(rail).dispatchEvent(new FocusEvent("blur"));
-    await rail.updateComplete;
-    expect(seen).toEqual([]);
   });
 
   it("asks the view for the new album dialog and keeps the row in place, without an inline field", async () => {

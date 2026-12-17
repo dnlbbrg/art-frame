@@ -271,11 +271,7 @@ export function exitDuration(entrance: number): number {
  * `mutate` runs synchronously and must change layout (for example reorder state and await a Lit
  * update inside `afterMutate`). Under reduced motion elements simply jump.
  */
-export async function flip(
-  elements: Iterable<HTMLElement>,
-  mutate: () => void | Promise<void>,
-  duration: number = DUR.slow,
-): Promise<void> {
+export async function flip(elements: Iterable<HTMLElement>, mutate: () => void | Promise<void>, duration: number = DUR.slow): Promise<void> {
   const list = [...elements];
   const first = new Map(list.map((el) => [el, el.getBoundingClientRect()]));
   await mutate();

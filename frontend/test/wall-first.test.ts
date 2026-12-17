@@ -82,9 +82,7 @@ describe("first wall", () => {
     group.dispatchEvent(new CustomEvent("af-change", { detail: other.id }));
     await el.updateComplete;
     expect(stage(el).background).toBe(other.url);
-    expect(el.shadowRoot!.querySelector(".caption")!.textContent).toBe(
-      `Vorschau. Deine 4 Rahmen auf „${localName(other.name)}“, jeder mit dem Bild, das er gerade zeigt.`,
-    );
+    expect(el.shadowRoot!.querySelector(".caption")!.textContent).toBe(`Vorschau. Deine 4 Rahmen auf „${localName(other.name)}“, jeder mit dem Bild, das er gerade zeigt.`);
   });
 
   it("creates the place with the chosen photo and hangs the frames as previewed", async () => {
@@ -96,9 +94,23 @@ describe("first wall", () => {
     actions.setPlacements = (...a) => (calls.push(["place", ...a]), setPlacements!.apply(actions, a));
     (el.shadowRoot!.querySelector("af-button.go") as HTMLElement).click();
     for (let i = 0; i < 6; i += 1) await new Promise((ok) => setTimeout(ok, 0));
-    expect(calls[0]).toEqual(["create", "Meine Wand", "wand-sideboard"]);
-    expect(calls[1]![2]).toEqual(stage(el).placements);
+    // one request: the wall comes with its frames or not at all
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toEqual(["create", "Meine Wand", "wand-sideboard", stage(el).placements]);
     expect(store.state.places).toHaveLength(1);
+  });
+
+  it("leaves the first-run screen as it is and says why when the wall cannot be created", async () => {
+    const { el, store } = await first("wallNone");
+    const toasts: string[] = [];
+    store.toast = (text: string) => toasts.push(text);
+    const transport = (store as unknown as { transport: { call: (type: string, payload: unknown) => Promise<unknown> } }).transport;
+    const call = transport.call.bind(transport);
+    transport.call = (type, payload) => (type === "artframe_studio/place/create" ? Promise.reject(new Error("Zeitüberschreitung")) : call(type, payload));
+    (el.shadowRoot!.querySelector("af-button.go") as HTMLElement).click();
+    for (let i = 0; i < 6; i += 1) await new Promise((ok) => setTimeout(ok, 0));
+    expect(toasts).toEqual(["Das hat nicht geklappt: Zeitüberschreitung"]);
+    expect(store.state.places).toEqual([]);
   });
 
   it("names the new wall in the current language", async () => {
@@ -124,5 +136,50 @@ describe("first wall", () => {
     const member = await first("wallNoneNonAdmin");
     expect(member.el.shadowRoot!.querySelector("af-wall-backgrounds")?.hasAttribute("manage")).toBe(false);
     expect(member.el.shadowRoot!.querySelector("af-button.go")).toBeNull();
+  });
+});
+
+describe("first wall on a desktop screen", () => {
+  const css = (el: AfWallFirst): string =>
+    [(el.constructor as typeof AfWallFirst).styles]
+      .flat(Infinity)
+      .map((s) => (s as { cssText?: string }).cssText ?? "")
+      .join(" ")
+      .replace(/\s+/g, " ");
+
+  it("offers the photos three to a row, so the choice and the one button stay on a 800 px screen", async () => {
+    const { el } = await first("wallNone");
+    const group = el.shadowRoot!.querySelector("af-wall-backgrounds")!;
+    expect(group.hasAttribute("compact")).toBe(true);
+    const source = [(group.constructor as unknown as { styles: unknown }).styles]
+      .flat(Infinity)
+      .map((x) => (x as { cssText?: string }).cssText ?? "")
+      .join(" ")
+      .replace(/\s+/g, " ");
+    expect(source).toMatch(/:host\(\[compact\]\) \.grid \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  });
+
+  it("keeps the two columns under the heading, the photo choice and the preview starting on one line", async () => {
+    const { el } = await first("wallNone");
+    expect(el.shadowRoot!.querySelector(".head h2")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector(".pick .head"), "the heading is above both columns").toBeNull();
+    expect(css(el)).toMatch(/grid-template-areas: "head head" "pick preview"/);
+    expect(css(el)).toMatch(/\.first \{[^}]*align-items: start/);
+    expect(css(el), "the preview is not centred against the tall column").not.toMatch(/\.preview \{[^}]*align-self: center/);
+  });
+
+  it("stacks preview, heading and choice on a narrower panel, where the tiles stay two to a row", async () => {
+    const store = new Store();
+    await store.start(createMockTransport({ delayScale: 0, fixture: "wallNone" as never }));
+    const host = document.createElement("div");
+    new ContextProvider(host, { context: storeContext, initialValue: store });
+    new ContextProvider(host, { context: sizeContext, initialValue: "narrow" });
+    const el = document.createElement("af-wall-first") as AfWallFirst;
+    host.append(el);
+    document.body.append(host);
+    hosts.push(host);
+    for (let i = 0; i < 4; i += 1) await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("af-wall-backgrounds")!.hasAttribute("compact")).toBe(false);
+    expect(css(el)).toMatch(/\[size="narrow"\]\) \.first \{[^}]*grid-template-areas: "preview" "head" "pick"/);
   });
 });

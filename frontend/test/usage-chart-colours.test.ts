@@ -23,8 +23,7 @@ const light = tokens.slice(tokens.indexOf(":host {"), tokens.indexOf(":host([dar
 const dark = tokens.slice(tokens.indexOf(":host([dark])"), tokens.indexOf(':host([size="narrow"])'));
 const decl = (block: string, name: string): string | undefined => new RegExp(`${name}:\\s*([^;]+);`).exec(block)?.[1]?.trim();
 
-const cssOf = (tag: string): string =>
-  ((document.createElement(tag).constructor as typeof LitElement).elementStyles ?? []).map((x) => (x as { cssText: string }).cssText).join("\n");
+const cssOf = (tag: string): string => ((document.createElement(tag).constructor as typeof LitElement).elementStyles ?? []).map((x) => (x as { cssText: string }).cssText).join("\n");
 
 function luminance(hex: string): number {
   const lin = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -46,7 +45,10 @@ describe("usage chart colours", () => {
     for (const token of Object.values(KIND_COLOUR)) expect(decl(light, token), token).toBeDefined();
     expect(decl(light, "--af-chart-confirm")).toBe("var(--af-sending)");
     const cards = { light: "#ffffff", dark: decl(dark, "--af-surface-raised")! };
-    for (const [theme, block] of [["light", light], ["dark", dark]] as const) {
+    for (const [theme, block] of [
+      ["light", light],
+      ["dark", dark],
+    ] as const) {
       for (const token of ["--af-chart-status", "--af-chart-command"]) {
         const value = decl(block, token)!;
         expect(value, `${token} in ${theme} is a colour literal`).toMatch(/^#[0-9a-f]{6}$/i);

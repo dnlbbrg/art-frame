@@ -1,6 +1,7 @@
 """Errors a person can see carry a translation key, never an English sentence.
 
-A new ``ServiceValidationError("...")`` or ``HomeAssistantError(f"...")`` with a positional
+A new ``ServiceValidationError("...")``, ``HomeAssistantError(f"...")`` or
+``ConfigEntryNotReady("...")`` (the retry notice of the integrations page) with a positional
 text fails here. The allowlist holds the programmer guards: checks behind a schema that
 already refused the input, so the panel and the actions never show their text.
 """
@@ -12,11 +13,11 @@ from collections import Counter
 import json
 from pathlib import Path
 
-from custom_components.artframe_studio.library import UNTITLED_LABELS
+from custom_components.artframe_studio.library_text import UNTITLED_LABELS
 
 ROOT = Path(__file__).parents[1]
 PACKAGE = ROOT / "custom_components" / "artframe_studio"
-NAMES = {"ServiceValidationError", "HomeAssistantError"}
+NAMES = {"ServiceValidationError", "HomeAssistantError", "ConfigEntryNotReady"}
 
 # (file, start of the text) -> how many raises may use it.
 PROGRAMMER_GUARDS: Counter[tuple[str, str]] = Counter(
@@ -25,7 +26,7 @@ PROGRAMMER_GUARDS: Counter[tuple[str, str]] = Counter(
         ("house.py", "Frame {} has no device in Home Assistant"): 1,
         ("house.py", "Unknown area {}"): 1,
         # The view is only registered with an app connection.
-        ("http.py", "The app connection is not configured"): 1,
+        ("http_album.py", "The app connection is not configured"): 1,
         # Shapes the websocket schema already checked.
         ("places.py", "{} needs x, y, w and h"): 1,
         ("places.py", "A measure needs x1, y1, x2, y2 and mm"): 1,
@@ -33,11 +34,8 @@ PROGRAMMER_GUARDS: Counter[tuple[str, str]] = Counter(
         ("places.py", "rotation must be one of {}"): 1,
         ("runtime.py", "frame_color {} does not exist for {}"): 1,
         ("runtime.py", "size_class {} does not exist for {}"): 1,
-        ("scheduler_windows.py", "A window needs days, start and end"): 1,
         ("scheduler_windows.py", "Invalid time {}, expected HH:MM"): 2,
         ("scheduler.py", "Rotation {} not found"): 1,
-        ("scheduler_windows.py", "The interval must be at least one minute"): 1,
-        ("scheduler_windows.py", "Window days must be 0 (Monday) to 6 (Sun"): 1,
         ("sleep.py", "A {} plan needs a target id"): 1,
         ("sleep_windows.py", "A window needs days, start and end"): 1,
         ("sleep.py", "Sleep plan {} not found"): 1,

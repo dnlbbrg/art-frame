@@ -7,6 +7,8 @@ import type { FrameEntry, ImageEntry } from "../../api/contract";
 import { dictionaries, t } from "../../i18n";
 
 const STRINGS: Record<string, [de: string, en: string]> = {
+  "lib.trashDaysShort.one": ["{n} Tag", "{n} day"],
+  "lib.trashDaysShort.other": ["{n} Tage", "{n} days"],
   "lib.chip.stored": ["auf {frame}", "on {frame}"],
   "lib.chip.storedHint": ["Liegt im Album von {list}", "In the album of {list}"],
   "lib.trash.noteCopies": [
@@ -38,6 +40,13 @@ const STRINGS: Record<string, [de: string, en: string]> = {
 for (const [key, [de, en]] of Object.entries(STRINGS)) {
   dictionaries.de[key] = de;
   dictionaries.en[key] = en;
+}
+
+/** A tile chip: its text, a shorter one for a slim tile and, for the accessible name, what it means. */
+export interface TileChip {
+  text: string;
+  short?: string;
+  hint?: string;
 }
 
 /**

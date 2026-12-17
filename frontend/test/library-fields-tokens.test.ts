@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import "../src/components/af-fields";
 import type { AfField } from "../src/components/af-fields";
+import { readAreaSource } from "./support/css-text";
 
 const src = (p: string): string => readFileSync(join(__dirname, "../src", p), "utf8");
 const tokens = src("styles/tokens.css");
@@ -13,7 +14,7 @@ describe("library fields and tokens", () => {
     const f = document.createElement("af-field") as AfField;
     f.setAttribute("variant", "inline");
     f.setAttribute("maxlength", "60");
-    f.setAttribute("aria-name", "Rename");
+    f.setAttribute("accessible-name", "Rename");
     document.body.append(f);
     await f.updateComplete;
     const input = f.shadowRoot!.querySelector("input")!;
@@ -23,14 +24,13 @@ describe("library fields and tokens", () => {
   });
 
   it("the two album name fields keep the 60 character limit and a name", () => {
-    const rail = src("views/library/lib-rail.ts");
-    const view = src("views/library/library-view.ts");
-    expect(rail.match(/<af-field class="edit"[^>]*maxlength="60"[^>]*aria-name=|<af-field class="edit"[^>]*aria-name=[^>]*maxlength="60"/g)).toHaveLength(1);
-    expect(view).toMatch(/<af-field\s+autofocus\s+label=\$\{t\("lib\.album\.newName"\)\}[^>]*maxlength="60"/);
+    // the whole library area, so the fields may move between its modules
+    const area = readAreaSource(join(__dirname, "../src/views/library"));
+    expect(area.match(/<af-field\s+autofocus\s+label=\$\{t\("lib\.album\.newName"\)\}[^>]*maxlength="60"/g)).toHaveLength(2);
   });
 
   it("the viewer title rename field keeps its accessible name", () => {
-    expect(src("views/library/lib-viewer.ts")).toMatch(/<af-field\s+class="title"[^>]*aria-name=\$\{t\("lib\.viewer\.rename"\)\}/);
+    expect(src("views/library/lib-viewer.ts")).toMatch(/<af-field\s+class="title"[^>]*accessible-name=\$\{t\("lib\.viewer\.rename"\)\}/);
   });
 
   it("the selection bar keeps the 6, 12 and 24 percent layers by meaning, not the toast tokens", () => {

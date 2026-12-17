@@ -5,6 +5,9 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import de from "./de.json";
 import en from "./en.json";
+import { dateFormat, numberFormat as sharedNumberFormat, pluralRules } from "./intl";
+
+export { dateFormat, listFormat } from "./intl";
 
 export type Lang = "de" | "en";
 export type Params = Record<string, string | number>;
@@ -32,8 +35,23 @@ export function term(lang: Lang, key: `term.${string}`): string {
 }
 
 let current: Lang = "en";
-let timeFormat: "12" | "24" | "auto" = "auto";
+let timeFormat: "12" | "24" | "system" | "auto" = "auto";
+/** The language tag Home Assistant sent ("de-AT", "en-GB"), kept for dates and numbers; `current` only picks the words. */
+let tag = "en";
+let numberFormat: NumberSetting = "language";
+let weekStart = "language";
 const listeners = new Set<() => void>();
+
+/** Home Assistant's `number_format` profile setting. */
+type NumberSetting = "language" | "system" | "comma_decimal" | "decimal_comma" | "space_comma" | "none";
+const NUMBER_SETTINGS: readonly string[] = ["language", "system", "comma_decimal", "decimal_comma", "space_comma", "none"];
+/** The slice of Home Assistant's `hass.locale` that formats numbers, times and weeks. */
+export interface LocaleSettings {
+  time_format?: string;
+  number_format?: string;
+  first_weekday?: string;
+}
+const WEEKDAY_NAMES = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
 export function resolveLanguage(code: string | undefined | null): Lang {
   return code && code.toLowerCase().startsWith("de") ? "de" : "en";
@@ -43,14 +61,76 @@ export function currentLanguage(): Lang {
   return current;
 }
 
-export function setLanguage(code: string | undefined | null, hourFormat?: string): void {
+export function setLanguage(code: string | undefined | null, hourFormat?: string, more: LocaleSettings = {}): void {
   const next = resolveLanguage(code);
-  const nextFormat = hourFormat === "12" || hourFormat === "24" ? hourFormat : "auto";
-  if (next === current && nextFormat === timeFormat) return;
+  const nextFormat = hourFormat === "12" || hourFormat === "24" || hourFormat === "system" ? hourFormat : "auto";
+  const nextTag = validTag(code);
+  const nextNumbers = NUMBER_SETTINGS.includes(more.number_format ?? "") ? (more.number_format as NumberSetting) : "language";
+  const nextWeek = more.first_weekday && WEEKDAY_NAMES.includes(more.first_weekday) ? more.first_weekday : "language";
+  if (next === current && nextFormat === timeFormat && nextTag === tag && nextNumbers === numberFormat && nextWeek === weekStart) return;
   const changed = next !== current;
   current = next;
   timeFormat = nextFormat;
+  tag = nextTag;
+  numberFormat = nextNumbers;
+  weekStart = nextWeek;
   if (changed || listeners.size) for (const fn of [...listeners]) fn();
+}
+
+function validTag(code: string | undefined | null): string {
+  try {
+    return code ? (Intl.getCanonicalLocales(code)[0] ?? "en") : "en";
+  } catch {
+    return "en";
+  }
+}
+
+/**
+ * The locale every date, weekday, month and list word is written in: the region Home Assistant sent ("de-AT",
+ * "en-US"), else German or British English ("19 December", "a, b and c"), the one English the panel reads in.
+ */
+export function dateLocale(): string {
+  if (tag.includes("-") && tag.split("-")[0] === current) return tag;
+  return current === "de" ? "de" : "en-GB";
+}
+
+/** The locale clock times follow: the region Home Assistant sent, else the bare language ("en" writes 4:00 PM and 12 h, "de" 24 h). */
+function clockLocale(): string {
+  return tag.split("-")[0] === current ? tag : current;
+}
+
+/** The locale numbers are written in, after Home Assistant's `number_format` (language, system, 1,234.5, 1.234,5, 1 234,5, 1234.5). */
+function numberLocale(): string {
+  switch (numberFormat) {
+    case "system":
+      return globalThis.navigator?.language || dateLocale();
+    case "comma_decimal":
+    case "none":
+      return "en-US";
+    case "decimal_comma":
+      return "de-DE";
+    case "space_comma":
+      return "fr-FR";
+    default:
+      return dateLocale();
+  }
+}
+
+/** True when clock times are written with AM and PM: Home Assistant's `time_format`, else what the language does ("system": the browser). */
+export function uses12HourClock(): boolean {
+  if (timeFormat === "12" || timeFormat === "24") return timeFormat === "12";
+  const locale = timeFormat === "system" ? globalThis.navigator?.language || clockLocale() : clockLocale();
+  return dateFormat(locale, { hour: "numeric" }).resolvedOptions().hour12 === true;
+}
+
+/** The day a week starts on, 0 for Monday to 6 for Sunday: Home Assistant's `first_weekday`, else the language's calendar. */
+export function firstWeekday(): number {
+  const named = WEEKDAY_NAMES.indexOf(weekStart);
+  if (named >= 0) return named;
+  const locale = new Intl.Locale(dateLocale()) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
+  const day = (locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay;
+  // shortcut: without week data (older Firefox) only the regions that start on Sunday are named, add a region when a report says so
+  return day ? day - 1 : ["US", "CA", "MX", "JP", "BR", "IL"].includes(locale.region ?? "") ? 6 : 0;
 }
 
 export function onLanguageChange(fn: () => void): () => void {
@@ -58,9 +138,14 @@ export function onLanguageChange(fn: () => void): () => void {
   return () => listeners.delete(fn);
 }
 
+/** A count (`n`, `count`) is written the way the locale groups thousands ("1.840 Bilder"), every other value as it is. */
+function shown(key: string, value: string | number): string {
+  return typeof value === "number" && (key === "n" || key === "count") ? formatNumber(value) : String(value);
+}
+
 function interpolate(template: string, params?: Params): string {
   if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m));
+  return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? shown(k, params[k]!) : m));
 }
 
 /**
@@ -70,7 +155,7 @@ function interpolate(template: string, params?: Params): string {
 export function t(key: string, params?: Params): string {
   let k = key;
   if (typeof params?.n === "number") {
-    const form = new Intl.PluralRules(current).select(params.n);
+    const form = pluralRules(current).select(params.n);
     const plural = `${key}.${form === "one" ? "one" : "other"}`;
     if (plural in dictionaries[current] || plural in dictionaries.en) k = plural;
   }
@@ -98,8 +183,9 @@ export class LocalizeController implements ReactiveController {
  * Locale number. German groups thousands with a no-break space ("1 840") instead of the Intl period, which reads like a decimal point next to times and sizes.
  */
 export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {
-  const parts = new Intl.NumberFormat(current, options).formatToParts(value);
-  return parts.map((p) => (p.type === "group" && current === "de" ? GROUP : p.value)).join("");
+  const parts = sharedNumberFormat(numberLocale(), numberFormat === "none" ? { ...options, useGrouping: false } : options).formatToParts(value);
+  // a space as the group is always the visible no-break one; the German period only for the language's own style
+  return parts.map((p) => (p.type === "group" && (/\s/.test(p.value) || (current === "de" && numberFormat === "language")) ? GROUP : p.value)).join("");
 }
 
 /** German `52 %` with a no-break space (DIN 5008), English `52%` without one. */
@@ -112,22 +198,37 @@ export function formatSeconds(seconds: number): string {
   return `${formatNumber(Math.round(seconds))}${UNIT_GAP}s`;
 }
 
-/** Clock time, 24 h for German unless HA says otherwise. */
+/** Clock time as Home Assistant's `time_format` says: 24 h for German and 12 h for English unless it is set. */
 export function formatClock(date: Date | string | number): string {
   const d = date instanceof Date ? date : new Date(date);
-  const hour12 = timeFormat === "auto" ? current === "en" : timeFormat === "12";
-  return new Intl.DateTimeFormat(current, { hour: "numeric", minute: "2-digit", hour12 }).format(d);
+  // "9:19 AM" never breaks between the time and AM or PM
+  return dateFormat(clockLocale(), { hour: "numeric", minute: "2-digit", hour12: uses12HourClock() })
+    .format(d)
+    .replace(/[\s\u202f]+(?=[AaPp]\.?[Mm])/, UNIT_GAP);
 }
 
-/** Time left until local midnight as `9:41` (hours and minutes), the countdown to a new request budget day. */
-export function untilMidnight(now: Date = new Date()): string {
+/** A whole hour as an axis label: "06" on a 24 hour clock, "6 AM" on a 12 hour one. */
+export function formatHour(hour: number): string {
+  if (!uses12HourClock()) return String(hour).padStart(2, "0");
+  return dateFormat(clockLocale(), { hour: "numeric", hour12: true })
+    .format(new Date(2000, 0, 1, hour))
+    .replace(/[\s\u202f]+(?=[AaPp]\.?[Mm])/, UNIT_GAP);
+}
+
+/** Hours and minutes until local midnight, spelled out ("9 Stunden und 28 Minuten"): when the request budget starts over. */
+export function countdownText(now: Date = new Date()): string {
   const left = 1440 - (now.getHours() * 60 + now.getMinutes());
-  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  const hours = Math.floor(left / 60);
+  const minutes = left % 60;
+  const h = t("countdown.hours", { n: hours });
+  const m = t("countdown.minutes", { n: minutes });
+  if (!hours) return m;
+  return minutes ? t("countdown.and", { a: h, b: m }) : h;
 }
 
-/** The one reason line for a used-up budget, with its live countdown. */
+/** The one reason line for a used-up budget, with its live countdown in the same words as the banner. */
 export function budgetExhaustedText(now: Date = new Date()): string {
-  return t("banner.exhausted", { time: untilMidnight(now) });
+  return t("banner.exhausted", { time: countdownText(now) });
 }
 
 /** Age text such as `47 Min.`, `3 Std.`, `2 Tg.`. */

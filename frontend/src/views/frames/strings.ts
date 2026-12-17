@@ -264,7 +264,6 @@ export const DE: Record<string, string> = {
   "frames.bat.untilAt": "etwa bis {when}",
   "frames.bat.untilLeast": "mindestens bis {when}",
   "frames.bat.rise": "Anstieg",
-  "frames.bat.basisRule": "Grundlage {n}\u00a0Tage",
   "frames.bat.today": "Heute",
   "frames.bat.t7": "1 Woche",
   "frames.bat.t30": "1 Monat",
@@ -290,7 +289,8 @@ export const DE: Record<string, string> = {
   "frames.empty.searching": "Sucht …",
   "frames.empty.nonAdmin": "Ein Home-Assistant-Admin kann erneut suchen.",
   "frames.allOffline.title": "Kein Rahmen erreichbar",
-  "frames.allOffline.text": "Seit {time} meldet sich keiner deiner {count}\u00a0Rahmen bei der SwitchBot-Cloud. Neue Bilder gehen trotzdem raus und erscheinen, sobald sich ein Rahmen meldet. Prüfe Strom und WLAN der Rahmen.",
+  "frames.allOffline.text":
+    "Seit {time} meldet sich keiner deiner {count}\u00a0Rahmen bei der SwitchBot-Cloud. Neue Bilder gehen trotzdem raus und erscheinen, sobald sich ein Rahmen meldet. Prüfe Strom und WLAN der Rahmen.",
   "frames.allOffline.action": "Erneut prüfen",
   "frames.notice.offline.action": "Erneut prüfen",
   "frames.noImage.title": "Noch kein Bild gemeldet",
@@ -344,7 +344,8 @@ export const DE: Record<string, string> = {
   "frames.bat.whatIf.title": "Bei einem anderen Wechsel",
   "frames.bat.whatIf.now": "jetzt",
   "frames.bat.whatIf.set": "eingestellt",
-  "frames.bat.whatIf.bounds": "{name} wechselt jeden Tag gleich oft. Darum lässt sich der Verbrauch im Ruhezustand nicht vom Verbrauch je Bildwechsel trennen. Sicher ist nur: Seltener wechseln verkürzt die Laufzeit nicht, öfter wechseln kann sie im gleichen Verhältnis verkürzen.",
+  "frames.bat.whatIf.bounds":
+    "{name} wechselt jeden Tag gleich oft. Darum lässt sich der Verbrauch im Ruhezustand nicht vom Verbrauch je Bildwechsel trennen. Sicher ist nur: Seltener wechseln verkürzt die Laufzeit nicht, öfter wechseln kann sie im gleichen Verhältnis verkürzen.",
   "frames.bat.whatIf.boundsShort": "Seltener wechseln verkürzt die Laufzeit nicht. Wie viel es bringt, zeigt sich, sobald der Rahmen an manchen Tagen öfter und an anderen seltener wechselt.",
 };
 
@@ -529,7 +530,7 @@ export const EN: Record<string, string> = {
   "frames.mat.gen1": "White, opening {w}\u00a0×\u00a0{h}\u00a0cm. Comes with the size.",
   "frames.mat.gen2": "None. The picture runs to the frame.",
   "frames.mat.other": "Unknown, it belongs to the other frame. Only the opening is drawn, {w}\u00a0×\u00a0{h}\u00a0cm.",
-  "frames.mat.digital": "The white border in the picture is not a mat. Art Frame Studio adds it to the picture when sending (setting \u201cWhite border\u201d, {percent}\u00a0%).",
+  "frames.mat.digital": "The white border in the picture is not a mat. Art Frame Studio adds it to the picture when sending (setting \u201cWhite border\u201d, {percent}%).",
   "frames.mat.faceEstimated": "The frame profile is drawn {face}\u00a0mm wide, estimated from vendor photos. Measuring it changes how much mat you see.",
   "frames.physical.summary": "{model}, {size}",
   "frames.physical.title": "Size and frame",
@@ -552,8 +553,8 @@ export const EN: Record<string, string> = {
   "frames.bat.hLower": "Lasts at least until {when}.",
   "frames.bat.hLowerCap": "Lasts at least until {when}. SwitchBot states no more than {cap}.",
   "frames.bat.hCapped": "Lasts up to {cap}, the most SwitchBot states.",
-  "frames.bat.hRising": "Level rising since {time}, from {from}\u00a0% to {to}\u00a0%. The forecast starts over once it falls again.",
-  "frames.bat.hRisingTo": "Level rising since {time} and now at {to}\u00a0%. The forecast starts over once it falls again.",
+  "frames.bat.hRising": "Level rising since {time}, from {from}% to {to}%. The forecast starts over once it falls again.",
+  "frames.bat.hRisingTo": "Level rising since {time} and now at {to}%. The forecast starts over once it falls again.",
   "frames.bat.hCollecting": "Not enough data for a forecast yet. Still missing {missing}.",
   "frames.bat.hFirstBound": "A first lower bound comes on {day} at the earliest.",
   "frames.bat.hFlat": "No measurable use for {days}, so there is no forecast yet.",
@@ -586,9 +587,9 @@ export const EN: Record<string, string> = {
   "frames.bat.rFew": "A range needs {n}\u00a0percentage points.",
   "frames.bat.rWide": "No more can be said yet, the range would be too wide.",
   "frames.bat.rSchedule": "The slideshow now changes at a different pace than before, so only the cautious end is shown.",
-  "frames.bat.step": "The frame reports the battery in steps of {n}\u00a0%.",
+  "frames.bat.step": "The frame reports the battery in steps of {n}%.",
   "frames.bat.capNote": "Capped at the vendor figure.",
-  "frames.bat.chargeNote": "On {day} the level rose from {from}\u00a0% to {to}\u00a0%.",
+  "frames.bat.chargeNote": "On {day} the level rose from {from}% to {to}%.",
   "frames.bat.title": "Batteries",
   "frames.bat.detail": "Battery",
   "frames.bat.more": "Vendor figure and trigger",
@@ -605,7 +606,6 @@ export const EN: Record<string, string> = {
   "frames.bat.untilAt": "until about {when}",
   "frames.bat.untilLeast": "at least until {when}",
   "frames.bat.rise": "Rise",
-  "frames.bat.basisRule": "Based on {n}\u00a0days",
   "frames.bat.today": "Today",
   "frames.bat.t7": "1 week",
   "frames.bat.t30": "1 month",
@@ -631,7 +631,8 @@ export const EN: Record<string, string> = {
   "frames.empty.searching": "Searching …",
   "frames.empty.nonAdmin": "A Home Assistant admin can search again.",
   "frames.allOffline.title": "No frame reachable",
-  "frames.allOffline.text": "None of your {count}\u00a0frames has checked in with the SwitchBot cloud since {time}. New images still go out and appear as soon as a frame checks in. Check the frames' power and Wi-Fi.",
+  "frames.allOffline.text":
+    "None of your {count}\u00a0frames has checked in with the SwitchBot cloud since {time}. New images still go out and appear as soon as a frame checks in. Check the frames' power and Wi-Fi.",
   "frames.allOffline.action": "Check again",
   "frames.notice.offline.action": "Check again",
   "frames.noImage.title": "No image reported yet",
@@ -685,7 +686,8 @@ export const EN: Record<string, string> = {
   "frames.bat.whatIf.title": "With a different interval",
   "frames.bat.whatIf.now": "now",
   "frames.bat.whatIf.set": "set",
-  "frames.bat.whatIf.bounds": "{name} changes equally often every day, so idle use cannot be told apart from the cost of one change. Only this is certain: changing less often does not shorten the runtime, changing more often can shorten it in proportion.",
+  "frames.bat.whatIf.bounds":
+    "{name} changes equally often every day, so idle use cannot be told apart from the cost of one change. Only this is certain: changing less often does not shorten the runtime, changing more often can shorten it in proportion.",
   "frames.bat.whatIf.boundsShort": "Changing less often does not shorten the runtime. How much it gains shows once the frame changes more often on some days and less often on others.",
 };
 

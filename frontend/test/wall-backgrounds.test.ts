@@ -44,14 +44,20 @@ describe("wall background choice on the shared option tile (af-thumb radio)", ()
   });
 
   it("draws no ring, check or hover layer of its own: the tile brings them", async () => {
-    const css = ([] as unknown[]).concat(AfWallBackgrounds.styles).map((s) => (s as { cssText?: string }).cssText ?? "").join("");
+    const css = ([] as unknown[])
+      .concat(AfWallBackgrounds.styles)
+      .map((s) => (s as { cssText?: string }).cssText ?? "")
+      .join("");
     expect(css).not.toMatch(/\.thumb\b|\.tick/);
   });
 });
 
 describe("AfWallBackgrounds upload tile face", () => {
   it("is a raised face with a tonal rule and primary text, so it reads in dark mode", () => {
-    const css = ([] as unknown[]).concat(AfWallBackgrounds.styles).map((s) => (s as { cssText?: string }).cssText ?? "").join("");
+    const css = ([] as unknown[])
+      .concat(AfWallBackgrounds.styles)
+      .map((s) => (s as { cssText?: string }).cssText ?? "")
+      .join("");
     const face = css.match(/\.add-face\s*\{[^}]*\}/)?.[0] ?? "";
     expect(face).toContain("background: var(--af-surface-raised)");
     expect(face).toContain("var(--af-line-strong)");

@@ -28,7 +28,10 @@ describe("af-image fade (only a real load fades in)", () => {
     await first.el.updateComplete;
     const again = await image("/b.jpg");
     expect(again.img().className).toBe("loaded known");
-    const css = [AfImage.styles].flat(Infinity).map((s) => (s as { cssText: string }).cssText).join("\n");
+    const css = [AfImage.styles]
+      .flat(Infinity)
+      .map((s) => (s as { cssText: string }).cssText)
+      .join("\n");
     expect(css).toMatch(/img\.known\s*\{\s*transition:\s*none/);
   });
 
@@ -62,7 +65,10 @@ describe("af-image fade (only a real load fades in)", () => {
 describe("af-image size variant", () => {
   it("a size attribute draws a square on one thumbnail token, none leaves the size to the parent", async () => {
     const { el } = await image("/s.jpg");
-    const css = [AfImage.styles].flat(Infinity).map((s) => (s as { cssText: string }).cssText).join("\n");
+    const css = [AfImage.styles]
+      .flat(Infinity)
+      .map((s) => (s as { cssText: string }).cssText)
+      .join("\n");
     for (const step of ["xs", "sm", "md", "lg"]) {
       expect(css).toMatch(new RegExp(`:host\\(\\[size="${step}"\\]\\)\\s*\\{\\s*width:\\s*var\\(--af-thumb-${step}\\);\\s*height:\\s*var\\(--af-thumb-${step}\\);`));
     }

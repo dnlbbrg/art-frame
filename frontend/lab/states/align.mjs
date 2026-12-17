@@ -37,7 +37,7 @@ export default [
   { name: "library-format-menu", fixture: "default", route: "library", act: openMenu("^Format$", "wide") },
   { name: "library-scope-menu", fixture: "default", route: "library", act: openMenu("^Alben$", "narrow") },
   { name: "wall", fixture: "default", route: "wall" },
-  { name: "wall-more-menu", fixture: "default", route: "wall", act: openMenu("^Mehr zu diesem Ort$", "wide") },
+  { name: "wall-more-menu", fixture: "default", route: "wall", act: openMenu("^Mehr zu dieser Wand$", "wide") },
   { name: "frames", fixture: "default", route: "frames" },
   { name: "frame-detail", fixture: "default", route: "frames/AA0000000001" },
   { name: "frame-detail-menu", fixture: "default", route: "frames/AA0000000001", act: openMenu("^Mehr$") },

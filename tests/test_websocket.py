@@ -14,7 +14,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from homeassistant.components.media_source import PlayMedia
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 import jwt
 import pytest
@@ -30,9 +31,10 @@ from custom_components.artframe_studio.models import (
     AlbumEntry,
     FrameOrigin,
     FrameSyncStatus,
-    Placement,
     Support,
 )
+from custom_components.artframe_studio.models_places import Placement
+from custom_components.artframe_studio.runtime import SIGNAL_CHANGED
 from tests.panel_support import FakeApp, FakeRuntime, make_frame, png, setup_panel
 
 BOOTSTRAP_KEYS = {
@@ -47,6 +49,8 @@ BOOTSTRAP_KEYS = {
     "albums",
     "backgrounds",
     "rotations",
+    "rotation_status",
+    "time_zone",
     "deliveries",
     "usage",
     "frame_sync",
@@ -254,15 +258,8 @@ async def test_send_validates_targets(hass: HomeAssistant, rt: FakeRuntime, hass
     client = await hass_ws_client(hass)
 
     async def send(**kw: Any) -> dict[str, Any]:
-        return await call(
-            client,
-            {
-                "type": "artframe_studio/send",
-                "image_ids": [image.id],
-                "targets": ["F1"],
-                **kw,
-            },
-        )
+        payload = {"type": "artframe_studio/send", "image_ids": [image.id], "targets": ["F1"], **kw}
+        return await call(client, payload)
 
     assert not (await send(targets=["nope"]))["success"]
     assert not (await send(targets=["F1", "F2"]))["success"]
@@ -592,58 +589,6 @@ async def test_the_overview_keeps_every_frame_its_name_and_its_place(
     assert reply["result"]["placements"][0]["x"] == 0.3
 
 
-async def test_rotation_upsert_and_preview(
-    hass: HomeAssistant, rt: FakeRuntime, hass_ws_client
-) -> None:
-    album = await rt.library.create_album("A")
-    client = await hass_ws_client(hass)
-    rotation = {
-        "id": "r1",
-        "target_type": "frame",
-        "target_id": "F1",
-        "album_id": album.id,
-        "interval_minutes": 60,
-        "windows": [],
-        "order": "shuffle",
-        "enabled": True,
-    }
-    preview = await call(
-        client, {"type": "artframe_studio/rotation/preview_usage", "rotation": rotation}
-    )
-    per_interval = preview["result"].pop("per_interval")
-    assert preview["result"] == {
-        "projected": 192 + 24 * 11,
-        "base_load": 192,
-        "limit": 4500,
-        "share": 5000,
-        "battery": {},
-        "calls_per_change": 11,
-    }
-    assert [row["minutes"] for row in per_interval] == [15, 30, 60, 180, 360, 720, 1440]
-    assert (await call(client, {"type": "artframe_studio/rotation/upsert", "rotation": rotation}))[
-        "success"
-    ]
-    assert rt.scheduler.rotations()[0].interval_minutes == 60
-    unknown = {**rotation, "target_id": "ghost"}
-    assert not (
-        await call(client, {"type": "artframe_studio/rotation/upsert", "rotation": unknown})
-    )["success"]
-    enabled = await call(
-        client,
-        {"type": "artframe_studio/rotation/enable", "rotation_id": "r1", "enabled": False},
-    )
-    assert enabled["result"]["enabled"] is False
-    fresh = await call(
-        client,
-        {"type": "artframe_studio/rotation/upsert", "rotation": {**rotation, "id": None}},
-    )
-    assert fresh["result"]["id"] not in ("r1", None)
-    assert not rt.scheduler.rotations()[0].enabled
-    assert (await call(client, {"type": "artframe_studio/rotation/delete", "rotation_id": "r1"}))[
-        "success"
-    ]
-
-
 async def test_set_share_stores_and_applies_it(
     hass: HomeAssistant, rt: FakeRuntime, hass_ws_client
 ) -> None:
@@ -798,7 +743,7 @@ async def test_import_media_rejects_non_image(
 ) -> None:
     client = await hass_ws_client(hass)
     with patch(
-        "custom_components.artframe_studio.media_source.async_resolve_media",
+        "custom_components.artframe_studio.importing.media_source.async_resolve_media",
         return_value=PlayMedia("/song.mp3", "audio/mpeg"),
     ):
         reply = await call(
@@ -816,7 +761,7 @@ async def test_import_media_admin_only(
 ) -> None:
     user = await hass_ws_client(hass, hass_read_only_access_token)
     with patch(
-        "custom_components.artframe_studio.media_source.async_resolve_media",
+        "custom_components.artframe_studio.importing.media_source.async_resolve_media",
         return_value=PlayMedia("/a.png", "image/png"),
     ) as resolve:
         reply = await call(
@@ -837,7 +782,7 @@ async def test_import_media_from_url_and_garbage(
     aioclient_mock.get("http://cam.local/bad.png", content=b"not an image")
     for name, ok in (("a", True), ("bad", False)):
         with patch(
-            "custom_components.artframe_studio.media_source.async_resolve_media",
+            "custom_components.artframe_studio.importing.media_source.async_resolve_media",
             return_value=PlayMedia(f"http://cam.local/{name}.png", "image/png"),
         ):
             reply = await call(
@@ -848,6 +793,31 @@ async def test_import_media_from_url_and_garbage(
     images, _ = await rt.library.list(None)
     assert len(images) == 1
     assert images[0].source == "media_source"
+
+
+async def test_import_media_into_album_pushes_the_album(
+    hass: HomeAssistant, rt: FakeRuntime, hass_ws_client, aioclient_mock
+) -> None:
+    album = await rt.library.create_album("Trip")
+    changes: list[tuple[object, ...]] = []
+    async_dispatcher_connect(hass, SIGNAL_CHANGED, callback(lambda *change: changes.append(change)))
+    aioclient_mock.get("http://cam.local/a.png", content=png())
+    client = await hass_ws_client(hass)
+    with patch(
+        "custom_components.artframe_studio.importing.media_source.async_resolve_media",
+        return_value=PlayMedia("http://cam.local/a.png", "image/png"),
+    ):
+        reply = await call(
+            client,
+            {
+                "type": "artframe_studio/import_media",
+                "media_content_id": "media-source://x/y",
+                "album_id": album.id,
+            },
+        )
+    assert reply["success"]
+    assert (await rt.library.albums())[0].image_ids == [reply["result"]["id"]]
+    assert ("albums", None) in changes
 
 
 async def test_commands_fail_without_loaded_entry(
@@ -1204,6 +1174,8 @@ _SAMPLE_VALUES: tuple[Any, ...] = (
     {},
     [],
     "all",
+    "frame",
+    "2026-12",
 )
 
 

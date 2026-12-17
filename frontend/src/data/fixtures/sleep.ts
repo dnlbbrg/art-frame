@@ -82,7 +82,15 @@ const awake = (skipped: number, plans: string[] = [], dead: string[] = []): Figu
 /** The default fixture's frames with no plan: nothing is skipped, nothing sleeps. */
 export const sleepleer = (_nowMs: number, base: () => MockData): MockData => {
   const data = base();
-  return withSleep(data, { plans: [], holds: [], frames: framesOf(data, () => awake(0), (id, skipped) => (PLANNED[id] ?? 0) - skipped) });
+  return withSleep(data, {
+    plans: [],
+    holds: [],
+    frames: framesOf(
+      data,
+      () => awake(0),
+      (id, skipped) => (PLANNED[id] ?? 0) - skipped,
+    ),
+  });
 };
 
 /** One nightly plan for the whole home, Friday afternoon: awake now, 84 of 280 planned changes skipped a week. */
@@ -91,7 +99,11 @@ export const sleepnacht = (_nowMs: number, base: () => MockData): MockData => {
   return withSleep(data, {
     plans: [NIGHT],
     holds: [],
-    frames: framesOf(data, (id) => awake(NIGHT_SKIPPED[id] ?? 0, ["night"]), (id, skipped) => (PLANNED[id] ?? 0) - skipped),
+    frames: framesOf(
+      data,
+      (id) => awake(NIGHT_SKIPPED[id] ?? 0, ["night"]),
+      (id, skipped) => (PLANNED[id] ?? 0) - skipped,
+    ),
   });
 };
 

@@ -13,7 +13,9 @@ describe("fixture modules", () => {
   });
 
   it("throws on a name two modules define", () => {
-    expect(() => mergeFixtureModules({ "./fixtures/a.ts": { same: fx }, "./fixtures/b.ts": { same: fx } }, [])).toThrow(/duplicate fixture "same" in \.\/fixtures\/b\.ts \(already in \.\/fixtures\/a\.ts\)/);
+    expect(() => mergeFixtureModules({ "./fixtures/a.ts": { same: fx }, "./fixtures/b.ts": { same: fx } }, [])).toThrow(
+      /duplicate fixture "same" in \.\/fixtures\/b\.ts \(already in \.\/fixtures\/a\.ts\)/,
+    );
   });
 
   it("throws on a module name that the core table owns", () => {
@@ -37,6 +39,10 @@ describe("fixture modules", () => {
     const old = JSON.parse(readFileSync(new URL("./fixtures/fixtures-5632597.hashes.json", import.meta.url), "utf8")) as Record<string, string>;
     // every fixture of the split is still there, unchanged; modules added later are not pinned here.
     // Rehashed once on purpose (8f0e2327): usage.by_device leaves the device-list calls without a frame.
+    // Rehashed a second time on purpose: the reported frame record no longer carries the vendor's signed url (21 of 22 fixtures;
+    // the hashes of both states agree once url is ignored, so nothing else moved).
+    // Rehashed a third time on purpose: rotations carry `rules`, `outside` and `conditions` instead of `windows` (every window is the
+    // weekly rule of the migration; with the windows put back from the rules the old hashes come out again, so nothing else moved).
     expect(FIXTURE_NAMES).toEqual(expect.arrayContaining(Object.keys(old)));
     // offline_since joined the status after the split (0.1.2); the hashes keep proving the split changed nothing else
     const later = new Set(["offline_since"]);
@@ -52,7 +58,9 @@ describe("fixture modules", () => {
             )
           : v;
     for (const [name, expected] of Object.entries(old)) {
-      const actual = createHash("sha256").update(JSON.stringify(canonical(JSON.parse(JSON.stringify(buildFixture(name, NOW)))))).digest("hex");
+      const actual = createHash("sha256")
+        .update(JSON.stringify(canonical(JSON.parse(JSON.stringify(buildFixture(name, NOW))))))
+        .digest("hex");
       expect(actual, name).toBe(expected);
     }
   });
@@ -60,7 +68,13 @@ describe("fixture modules", () => {
   it("only references fixture names that exist", () => {
     const root = new URL("../", import.meta.url);
     const labDir = new URL("lab/", root);
-    const files = [new URL("src/app-shell.ts", root), new URL("src/data/mock.ts", root), ...readdirSync(labDir).filter((f) => f.endsWith(".mjs")).map((f) => new URL(f, labDir))];
+    const files = [
+      new URL("src/app-shell.ts", root),
+      new URL("src/data/mock.ts", root),
+      ...readdirSync(labDir)
+        .filter((f) => f.endsWith(".mjs"))
+        .map((f) => new URL(f, labDir)),
+    ];
     // shapes: `fixture: "x"`, `fixture=x` in a URL, `buildFixture("x"`
     const shapes = [/\bfixture:\s*"(\w+)"/g, /\bfixture=(\w+)/g, /\bbuildFixture\(\s*"(\w+)"/g];
     const used = new Set<string>();

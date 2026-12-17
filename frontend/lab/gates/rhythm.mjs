@@ -69,10 +69,21 @@ export function collect(doc) {
       const r = el.getBoundingClientRect();
       const cs = getComputedStyle(el);
       const text = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-      const replaced = REPLACED.has(el.localName) || (el.localName === "a" && el.hasAttribute("href"));
+      // a help mark is its glyph: the 28 px hit box of its link hangs past the line it stands in and is no ink
+      const helpHit = el.getRootNode()?.host?.localName === "af-help";
+      const replaced = !helpHit && (REPLACED.has(el.localName) || (el.localName === "a" && el.hasAttribute("href")));
       const filled = kids(el).length === 0 && (!transparent(cs.backgroundColor) || (cs.backgroundImage && cs.backgroundImage !== "none"));
-      if ((text || replaced || filled) && r.height > 0 && r.width > 0) spans.push([r.top, r.bottom]);
-      for (const [side, edge] of [["Top", r.top], ["Bottom", r.bottom]]) {
+      // an inline element (a headline that runs into its sentence) stands in its lines: the line box, not the content area that is shorter by the leading, is its extent
+      const lh = parseFloat(cs.lineHeight);
+      const lines = cs.display === "inline" && Number.isFinite(lh) ? [...el.getClientRects()].filter((q) => q.width > 0 && q.height > 0) : [];
+      if ((text || replaced || filled) && r.height > 0 && r.width > 0) {
+        if (lines.length) for (const q of lines) spans.push([q.top - Math.max(0, lh - q.height) / 2, q.bottom + Math.max(0, lh - q.height) / 2]);
+        else spans.push([r.top, r.bottom]);
+      }
+      for (const [side, edge] of [
+        ["Top", r.top],
+        ["Bottom", r.bottom],
+      ]) {
         const w = parseFloat(cs[`border${side}Width`]) || 0;
         if (w > 0 && cs[`border${side}Style`] !== "none" && !transparent(cs[`border${side}Color`]) && r.width > 0) spans.push(side === "Top" ? [edge, edge + w] : [edge - w, edge]);
       }
@@ -113,13 +124,22 @@ export function collect(doc) {
     const spans = ink(sec);
     let edge = top;
     for (const [a, b] of spans) {
-      if (Number.isFinite(gapToken) && a - edge > gapToken + TOL) out.runs.push(`section "${name}": ${px(a - edge)} px empty between y ${px(edge)} and ${px(a)}, more than the section gap ${px(gapToken)} px`);
+      if (Number.isFinite(gapToken) && a - edge > gapToken + TOL)
+        out.runs.push(`section "${name}": ${px(a - edge)} px empty between y ${px(edge)} and ${px(a)}, more than the section gap ${px(gapToken)} px`);
       edge = Math.max(edge, b);
     }
 
     const parent = sec.parentElement ?? sec.getRootNode().host ?? null;
     if (!byParent.has(parent)) byParent.set(parent, []);
-    byParent.get(parent).push({ sec, top, name, end: spans.length ? Math.max(...spans.map((s) => s[1])) : null, head: heading ? heading.getBoundingClientRect().top - top : null, firstInk: spans.length ? spans[0][0] - top : null, heading });
+    byParent.get(parent).push({
+      sec,
+      top,
+      name,
+      end: spans.length ? Math.max(...spans.map((s) => s[1])) : null,
+      head: heading ? heading.getBoundingClientRect().top - top : null,
+      firstInk: spans.length ? spans[0][0] - top : null,
+      heading,
+    });
   }
 
   // b. the gaps between consecutive sections of one column
@@ -137,14 +157,19 @@ export function collect(doc) {
       before.push({ v: b.top - (parseFloat(getComputedStyle(b.sec).borderTopWidth) || 0) - a.end, what: `"${a.name}" to the divider of "${b.name}"` });
     }
     const heads = list.filter((s) => s.head !== null && s.firstInk !== null && Math.abs(s.firstInk - s.head) <= TOL).map((s) => ({ v: s.head, what: `divider to "${s.name}"` }));
-    for (const [kind, vals] of [["last content to divider", before], ["divider to heading", heads]]) {
+    for (const [kind, vals] of [
+      ["last content to divider", before],
+      ["divider to heading", heads],
+    ]) {
       if (vals.length < 2) continue;
       const vs = vals.map((x) => x.v);
       if (Math.max(...vs) - Math.min(...vs) <= TOL) continue;
       const common = vs.map((x) => vs.filter((y) => Math.abs(y - x) <= TOL).length);
       const base = vs[common.indexOf(Math.max(...common))];
       const off = vals.filter((x) => Math.abs(x.v - base) > TOL).map((x) => `${x.what} ${px(x.v)} px`);
-      const where = parent ? `${parent.getRootNode().host?.localName ?? ""} ${parent.localName}${typeof parent.className === "string" && parent.className.trim() ? "." + parent.className.trim().split(/\s+/)[0] : ""}`.trim() : "page";
+      const where = parent
+        ? `${parent.getRootNode().host?.localName ?? ""} ${parent.localName}${typeof parent.className === "string" && parent.className.trim() ? "." + parent.className.trim().split(/\s+/)[0] : ""}`.trim()
+        : "page";
       out.gaps.push(`${where}: ${kind} is ${px(base)} px, but ${off.join(", ")}`);
     }
   }

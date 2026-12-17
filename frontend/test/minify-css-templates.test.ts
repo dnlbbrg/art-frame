@@ -8,8 +8,8 @@ describe("minifyCssTemplates", () => {
   });
 
   it("leaves interpolations and quoted strings as written", () => {
-    const src = "css`\n  a { content: \"x   y\"; }\n  ${unsafeCSS(\"  keep   this \")}\n  b { top: 0 }\n`";
-    expect(minifyCssTemplates(src)).toBe("css`a{content: \"x   y\";}${unsafeCSS(\"  keep   this \")} b{top: 0}`");
+    const src = 'css`\n  a { content: "x   y"; }\n  ${unsafeCSS("  keep   this ")}\n  b { top: 0 }\n`';
+    expect(minifyCssTemplates(src)).toBe('css`a{content: "x   y";}${unsafeCSS("  keep   this ")} b{top: 0}`');
   });
 
   it("leaves a template with a nested template literal as written", () => {

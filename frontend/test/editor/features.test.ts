@@ -36,7 +36,8 @@ describe("the editor header", () => {
     expect(document.querySelector("#btnDone, #btnTarget, .c-target, .c-done")).toBeNull();
     for (const lang of ["de", "en"] as const) {
       const d = dictionaries[lang];
-      for (const k of ["studio.done", "studio.doneTip", "studio.withoutSend", "studio.for", "studio.targetLabel", "studio.sendTo2", "studio.unsaved", "k.done"]) expect(d[k], `${lang} ${k}`).toBeUndefined();
+      for (const k of ["studio.done", "studio.doneTip", "studio.withoutSend", "studio.for", "studio.targetLabel", "studio.sendTo2", "studio.unsaved", "k.done"])
+        expect(d[k], `${lang} ${k}`).toBeUndefined();
     }
     expect(css).not.toMatch(/tbtn|c-target|c-done|has-sub/);
   });

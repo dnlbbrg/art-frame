@@ -14,7 +14,7 @@ from custom_components.artframe_studio.const import (
     PRIORITY_MANUAL,
     WAKE_WAIT_CAP_SECONDS,
 )
-from custom_components.artframe_studio.delivery import wake_wait_end
+from custom_components.artframe_studio.delivery_confirm import wake_wait_end
 from custom_components.artframe_studio.models import Delivery, DeliveryPhase
 
 from .delivery_support import (

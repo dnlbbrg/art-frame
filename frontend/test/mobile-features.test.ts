@@ -11,7 +11,11 @@ import { AfMActions } from "../src/views/mobile/m-actions";
 afterEach(() => document.body.replaceChildren());
 
 const cssOf = (styles: unknown): string =>
-  [styles].flat(Infinity).map((x) => (x as { cssText?: string }).cssText ?? "").join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  [styles]
+    .flat(Infinity)
+    .map((x) => (x as { cssText?: string }).cssText ?? "")
+    .join("\n")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
 
 /**
  * The value a custom property resolves to on an element whose `size` attribute is `size`: every plain
@@ -29,7 +33,7 @@ function resolveToken(css: string, size: string, name: string): string | undefin
 }
 
 describe("Mehr sheet action rows keep a 44 px touch target on a phone", () => {
-  const tokens = cssOf(unsafeCSS((readFileSync(join(__dirname, "../src/styles/tokens.css"), "utf8") + readFileSync(join(__dirname, "../src/styles/tokens-features.css"), "utf8"))));
+  const tokens = cssOf(unsafeCSS(readFileSync(join(__dirname, "../src/styles/tokens.css"), "utf8") + readFileSync(join(__dirname, "../src/styles/tokens-features.css"), "utf8")));
   const rowCss = cssOf(AfListItem.styles);
 
   async function shellAt(width: number): Promise<ArtframeStudioPanel> {
@@ -88,7 +92,9 @@ describe("mobile views use the shared button ranks", () => {
     // @ts-expect-error plain ESM script without types
     const { scanTree } = await import("../scripts/check-tokens.mjs");
     const dir = join(__dirname, "../src/views/mobile");
-    const files = readdirSync(dir).filter((f) => f.endsWith(".ts")).map((f) => ({ path: `src/views/mobile/${f}`, source: readFileSync(join(dir, f), "utf8") }));
+    const files = readdirSync(dir)
+      .filter((f) => f.endsWith(".ts"))
+      .map((f) => ({ path: `src/views/mobile/${f}`, source: readFileSync(join(dir, f), "utf8") }));
     expect(scanTree(files).findings).toEqual([]);
   });
 });

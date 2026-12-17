@@ -9,7 +9,7 @@ import { AfElement, baseStyles, emit } from "../../styles/base";
 import "../../components/af-button";
 import "../../components/af-notice";
 import "../../components/af-help";
-import "../../components/af-fields";
+import "../../components/af-checkbox";
 import "../frames/strings";
 import { houseOf, plainName } from "../../data/house";
 import "../../components/af-segmented";
@@ -71,7 +71,7 @@ export class LibSend extends AfElement {
       .stage {
         --_h: calc(var(--af-thumb-lg) * 3);
         display: grid;
-        justify-items: center;
+        justify-items: start;
         gap: var(--af-space-2);
       }
       .stage.narrow {
@@ -306,8 +306,7 @@ export class LibSend extends AfElement {
     const meta = this.rowMeta(f, image);
     return html`<af-list-item checkable ?checked=${this.picked.includes(id)} data-id=${id} @af-toggle=${(e: CustomEvent<{ checked: boolean }>) => this.toggle(id, e.detail.checked)}>
       <span slot="leading" class="lead">${image ? cropBox(image, innerAspect(orientation, f.info.mat_percent), { fit: this.fit }) : nothing}</span>
-      ${plainName(f)}
-      ${meta ? html`<span slot="meta">${meta}</span>` : nothing}
+      ${plainName(f)} ${meta ? html`<span slot="meta">${meta}</span>` : nothing}
     </af-list-item>`;
   }
 
@@ -336,7 +335,9 @@ export class LibSend extends AfElement {
         ? html`<ul class="pairs" aria-label=${t("lib.send.pairs")}>
             ${plan.pairs.map((p) => {
               const image = this.images.find((i) => i.id === p.imageId);
-              return html`<li>${image ? cropBox(image, 1) : nothing}<span><b>${title(image)}</b> ${t("lib.send.pairTo", { frame: this.store.value.frameName(p.deviceId) })}</span></li>`;
+              return html`<li>
+                ${image ? cropBox(image, 1) : nothing}<span><b>${title(image)}</b> ${t("lib.send.pairTo", { frame: this.store.value.frameName(p.deviceId) })}</span>
+              </li>`;
             })}
           </ul>`
         : html`<div class="thumbs">${this.images.map((i) => cropBox(i, 1, { label: title(i) }))}</div>`;
@@ -415,28 +416,37 @@ export class LibSend extends AfElement {
       ${assumed ? html`<p class="assumed">${t(this.store.value.state.isAdmin ? "frames.assumed" : "frames.assumedViewer", { n: assumed })}</p>` : nothing}
     </div>`;
     const temporary = html`<div class="block">
-      <af-switch label=${t("term.temporary")} description=${t("lib.send.temporaryNote")} ?checked=${this.temporary} @af-change=${(e: CustomEvent<boolean>) => (this.temporary = e.detail)}></af-switch>
-      ${this.temporary
-        ? html`<div class="reveal">
-            <af-segmented
-              label=${t("term.temporary")}
-              .options=${DURATIONS.map((d) => ({ id: d.id, label: t(d.label) }))}
-              value=${this.duration}
-              @af-change=${(e: CustomEvent<string>) => (this.duration = e.detail)}
-            ></af-segmented>
-          </div>`
-        : nothing}
+      <af-checkbox description=${t("lib.send.temporaryNote")} ?checked=${this.temporary} @af-change=${(e: CustomEvent<boolean>) => (this.temporary = e.detail)}>${t("term.temporary")}</af-checkbox>
+      ${
+        this.temporary
+          ? html`<div class="reveal">
+              <af-segmented
+                label=${t("term.temporary")}
+                .options=${DURATIONS.map((d) => ({ id: d.id, label: t(d.label) }))}
+                value=${this.duration}
+                @af-change=${(e: CustomEvent<string>) => (this.duration = e.detail)}
+              ></af-segmented>
+            </div>`
+          : nothing
+      }
     </div>`;
     return html`<af-dialog size="lg" detent=${allOffline || frames.length === 0 ? "fit" : ""} ?open=${this.open} heading=${t("lib.send.title")} sub=${sub} @af-close=${() => emit(this, "lib-close")}>
       <af-help slot="header-actions" topic="help.send" about=${t("lib.send.title")}></af-help>
-      ${frames.length === 0
-        ? html`<p class="empty">${t("lib.send.noFrames")}</p>`
-        : html`${allOffline ? this.renderAllOffline(frames) : nothing}
-            <div class="cols ${narrow ? "narrow" : ""}">${picture}<div class="col">${list}${temporary}</div></div>`}
+      ${
+        frames.length === 0
+          ? html`<p class="empty">${t("lib.send.noFrames")}</p>`
+          : html`${allOffline ? this.renderAllOffline(frames) : nothing}
+              <div class="cols ${narrow ? "narrow" : ""}">
+                ${picture}
+                <div class="col">${list}${temporary}</div>
+              </div>`
+      }
       ${helper ? html`<div slot="footer" class="grow ${narrow ? "alone" : ""}">${helper}</div>` : nothing}
       <af-button slot="footer" variant="quiet" @click=${() => emit(this, "lib-close")}>${t("action.cancel")}</af-button>
       <span slot="footer" class="send ${narrow ? "narrow" : ""}">
-        <af-button class="submit" variant="primary" ?loading=${this.busy} loading-label=${busyLabel} ?disabled=${!plan.ok} disabled-reason=${plan.ok ? "" : reason} @click=${() => void this.submit()}>${label}</af-button>
+        <af-button class="submit" variant="primary" ?loading=${this.busy} loading-label=${busyLabel} ?disabled=${!plan.ok} disabled-reason=${plan.ok ? "" : reason} @click=${() => void this.submit()}
+          >${label}</af-button
+        >
       </span>
     </af-dialog>`;
   }

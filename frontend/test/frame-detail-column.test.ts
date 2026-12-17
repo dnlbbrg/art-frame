@@ -61,7 +61,10 @@ describe("frame detail meta in one column", () => {
   });
 
   it("keeps the one column class and the compact header in step at the breakpoint", async () => {
-    for (const [width, one] of [[899, true], [900, false]] as const) {
+    for (const [width, one] of [
+      [899, true],
+      [900, false],
+    ] as const) {
       const root = await open(width);
       expect(!!root.querySelector(".detail.one"), `${width} px`).toBe(one);
       expect(!!root.querySelector(".dev .about"), `${width} px`).toBe(one);

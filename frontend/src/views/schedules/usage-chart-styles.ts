@@ -200,6 +200,7 @@ export const dayCurveStyles = [
     .axis span {
       position: absolute;
       top: var(--af-space-0);
+      white-space: nowrap;
       transform: translateX(-50%);
     }
     .axis span:first-child {
@@ -247,14 +248,17 @@ export const weekStripStyles = [
       font: var(--af-type-meta);
       color: var(--af-text-2);
       font-variant-numeric: tabular-nums;
-      transition: opacity var(--af-dur-fast) var(--af-ease-std);
+      transition: color var(--af-dur-fast) var(--af-ease-std);
     }
     .d.today {
       color: var(--af-text);
       font-weight: var(--af-weight-strong);
     }
-    /* While one day is read out the others step back. */
+    /* While one day is read out the others step back: their bar fades and their words rest in the quiet text colour, which stays readable. */
     .reading .d:not(.on) {
+      color: var(--af-text-3);
+    }
+    .reading .d:not(.on) .bar {
       opacity: var(--af-chart-dim);
     }
     .d.on {
@@ -264,6 +268,7 @@ export const weekStripStyles = [
       height: var(--af-mark);
       background: var(--af-line);
       overflow: hidden;
+      transition: opacity var(--af-dur-fast) var(--af-ease-std);
     }
     .bar i {
       display: block;

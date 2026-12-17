@@ -9,7 +9,9 @@ export default {
   // page: a Playwright page, or null when the gate runs from the command line without a browser
   // ctx: { shotsDir: string | null, srcDir: string }
   // return a list of failure strings, nothing when it passes. A throw counts as a failure.
-  async run(page, ctx) { return []; },
+  async run(page, ctx) {
+    return [];
+  },
 };
 ```
 

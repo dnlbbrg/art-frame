@@ -54,7 +54,7 @@ describe("empty schedules", () => {
 
   it("narrow af-empty keeps the statement rhythm: no object gap between headline and text", () => {
     const css = cssOf(AfEmpty);
-    expect(css).toMatch(/:host\(\[size="narrow"\]\) \.group \{\s*gap: 0;/);
+    expect(css).toMatch(/:host\(\[size="narrow"\]\) \.group \{\s*align-items: stretch;\s*gap: 0;/);
     expect(css).toMatch(/:host\(\[size="narrow"\]\) \.object \{[^}]*margin-block: var\(--af-object-gap\)/);
   });
 

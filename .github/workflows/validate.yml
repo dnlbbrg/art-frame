@@ -1,4 +1,4 @@
-# HACS and hassfest validation for the public repository dnlbbrg/art-frame.
+# HACS and hassfest validation for the public repository dnlbbrg/art-frame-studio.
 # Runs on pull requests, on pushes to main (the HACS submission links a green run of the default branch),
 # on published releases, weekly and on demand. Actions minutes are free for public repositories.
 # No test suite here: tests, lint and types run in the local git hooks (.githooks, scripts/gate-*.sh).

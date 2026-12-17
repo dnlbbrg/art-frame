@@ -29,10 +29,11 @@ export const CUE_KINDS = ["fill", "layer", "colour", "underline", "outline", "bo
  * the element itself and not on a control nested in it. Self-contained: the lab passes its source to the browser.
  */
 export function findTargets(doc) {
-  const HOSTS = new Set(["af-button", "af-icon-button", "af-send-button", "af-list-item", "af-tool-item", "af-field", "af-switch"]);
+  const HOSTS = new Set(["af-button", "af-icon-button", "af-send-button", "af-list-item", "af-tool-item", "af-field", "af-switch", "af-checkbox"]);
   // pictures, handles and dials have their own cue (the picture mask, the knob), not this contract
   const SKIP = new Set(["af-thumb", "af-image", "af-frame", "af-resize-handle", "canvas", "af-kit-view", "af-wall-label"]);
-  const NATIVE = 'a[href], button, summary, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="tab"], [role="radio"], [role="switch"], [role="link"], [role="button"]';
+  const NATIVE =
+    'a[href], button, summary, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="tab"], [role="radio"], [role="switch"], [role="link"], [role="button"]';
   const all = [];
   const walk = (root) => {
     for (const el of root.querySelectorAll("*")) {
@@ -55,13 +56,16 @@ export function findTargets(doc) {
     return r.width > 2 && r.height > 2;
   };
   const hostOf = (el) => el.getRootNode()?.host ?? null;
-  const units = all.filter((el) => {
-    if (HOSTS.has(el.localName)) return el.localName !== "af-list-item" || !!el.shadowRoot?.querySelector("a.row, button.row");
-    if (!el.matches(NATIVE)) return false;
-    // the button inside af-button is that af-button
-    const host = hostOf(el);
-    return !(host && HOSTS.has(host.localName));
-  }).filter(shown);
+  const units = all
+    .filter((el) => {
+      if (HOSTS.has(el.localName)) return el.localName !== "af-list-item" || !!el.shadowRoot?.querySelector("a.row, button.row");
+      // the skip link shows only while the keyboard is on it: no mouse ever meets it at rest
+      if (!el.matches(NATIVE) || el.matches("a.skip")) return false;
+      // the button inside af-button is that af-button
+      const host = hostOf(el);
+      return !(host && HOSTS.has(host.localName));
+    })
+    .filter(shown);
   const unitSet = new Set(units);
   /** The unit a node belongs to: the closest unit on its composed ancestor path. */
   const unitOf = (n) => {
@@ -77,11 +81,13 @@ export function findTargets(doc) {
     }
     return el;
   };
-  const main = (el) => (HOSTS.has(el.localName) ? el.shadowRoot?.querySelector("button, a, [role], .box, .row") ?? el : el);
+  const main = (el) => (HOSTS.has(el.localName) ? (el.shadowRoot?.querySelector("button, a, [role], .box, .row") ?? el) : el);
   const attr = (el, name) => el.getAttribute(name) ?? main(el)?.getAttribute?.(name) ?? null;
   const state = (el) => {
     if (el.hasAttribute("disabled") || attr(el, "aria-disabled") === "true" || main(el)?.disabled) return "disabled";
     const cur = attr(el, "aria-current");
+    // a field someone types in already wears its focus ink: the mouse over it adds nothing
+    if (el.localName === "af-field" && el.matches(":focus-within")) return "chosen";
     if ((cur && cur !== "false") || ["aria-selected", "aria-checked", "aria-pressed"].some((a) => attr(el, a) === "true") || el.hasAttribute("selected")) return "chosen";
     return "rest";
   };
@@ -108,7 +114,9 @@ export function findTargets(doc) {
       [r.right - Math.min(6, r.width / 4), r.top + r.height / 2],
       [r.left + r.width / 2, r.top + Math.min(4, r.height / 4)],
     ].filter(([x, y]) => x >= 0 && y >= 0 && x < vw && y < vh);
-    const points = cands.filter(([x, y]) => unitOf(deepHit(x, y)) === el);
+    // an expanded row is tall: its detail below the row button is no part of the row's hover
+    const rowBox = el.localName === "af-list-item" ? el.shadowRoot?.querySelector("a.row, button.row")?.getBoundingClientRect() : null;
+    const points = cands.filter(([x, y]) => unitOf(deepHit(x, y)) === el && (!rowBox || (x >= rowBox.left && x <= rowBox.right && y >= rowBox.top && y <= rowBox.bottom)));
     if (!points.length) continue;
     seen.set(sig, (seen.get(sig) ?? 0) + 1);
     out.push({ i: globalThis.__afHover.length, label: label(el), where: where(el), state: st, points: points.slice(0, 1) });
@@ -134,8 +142,9 @@ export function findTargets(doc) {
  */
 export function snapshot(i) {
   const el = globalThis.__afHover?.[i];
-  if (!el) return null;
-  const HOSTS = new Set(["af-button", "af-icon-button", "af-send-button", "af-list-item", "af-tool-item", "af-field", "af-switch"]);
+  // a tile's buttons leave the page when the mouse goes to another tile: what is gone has no paint to read
+  if (!el?.isConnected) return null;
+  const HOSTS = new Set(["af-button", "af-icon-button", "af-send-button", "af-list-item", "af-tool-item", "af-field", "af-switch", "af-checkbox"]);
   const units = new Set(globalThis.__afHover);
   const nodes = [];
   const add = (n) => {
@@ -166,23 +175,47 @@ export function snapshot(i) {
     if (!cs.content || cs.content === "none" || cs.content === "normal") return "";
     return `${cs.backgroundColor}|${cs.opacity}|${cs.transform}|${parseFloat(cs.borderBottomWidth) > 0 ? cs.borderBottomColor : "-"}`;
   };
-  return nodes.map((n) => {
+  const records = nodes.map((n) => {
     const cs = getComputedStyle(n);
-    const deco = !cs.textDecorationLine || cs.textDecorationLine === "none" || cs.textDecorationColor === "rgba(0, 0, 0, 0)" ? "none" : `${cs.textDecorationLine} ${cs.textDecorationStyle} ${cs.textDecorationColor}`;
+    const deco =
+      !cs.textDecorationLine || cs.textDecorationLine === "none" || cs.textDecorationColor === "rgba(0, 0, 0, 0)"
+        ? "none"
+        : `${cs.textDecorationLine} ${cs.textDecorationStyle} ${cs.textDecorationColor}`;
     const outline = !cs.outlineStyle || cs.outlineStyle === "none" || parseFloat(cs.outlineWidth) === 0 ? "none" : `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}`;
     const border = ["Top", "Right", "Bottom", "Left"].map((s) => (parseFloat(cs[`border${s}Width`]) > 0 && cs[`border${s}Style`] !== "none" ? cs[`border${s}Color`] : "-")).join(" ");
     const fill = `${cs.backgroundColor} ${cs.backgroundImage}`;
     return [fill, `${pseudo(n, "::before")}/${pseudo(n, "::after")}`, cs.color, deco, outline, border, cs.boxShadow];
   });
+  // a row's hover layer is a ::before of the row, not of the link in it: what lights up behind an element is its cue when it has none of its own
+  for (let n = el.parentElement; n; n = n.parentElement) {
+    // its layer fades in a transition of its own: finish it, or the reading is the middle of a fade
+    if (pseudo(n, "::before") || pseudo(n, "::after")) live(n);
+    if (pseudo(n, "::before") || pseudo(n, "::after")) records.push(["", `${pseudo(n, "::before")}/${pseudo(n, "::after")}`, "", "none", "none", "", "", "row"]);
+  }
+  return records;
+}
+
+/**
+ * `hover` with every value that also moved while the mouse was away put back to its rest value (pure): what changes by
+ * itself (a progress bar that grows, a shimmer) is no hover cue.
+ */
+export function steady(rest, hover, away) {
+  if (!rest || !hover || !away) return hover;
+  return hover.map((rec, n) => rec.map((v, k) => (rest[n] && away[n] && rest[n][k] !== away[n][k] ? rest[n][k] : v)));
 }
 
 /** The cue kinds that differ between two snapshots of one element (pure, exported for the unit test). */
-export function cueDiff(rest, hover) {
+export function cueDiff(rest, hover, ownOnly = false) {
   const kinds = new Set();
   if (!rest || !hover) return kinds;
-  for (let n = 0; n < Math.min(rest.length, hover.length); n++) {
-    for (let k = 0; k < CUE_KINDS.length; k++) if (rest[n][k] !== hover[n][k]) kinds.add(CUE_KINDS[k]);
-  }
+  const diff = (own) => {
+    for (let n = 0; n < Math.min(rest.length, hover.length); n++) {
+      if ((rest[n][7] === "row") !== !own) continue;
+      for (let k = 0; k < CUE_KINDS.length; k++) if (rest[n][k] !== hover[n][k]) kinds.add(CUE_KINDS[k]);
+    }
+  };
+  diff(true);
+  if (!kinds.size && !ownOnly) diff(false);
   return kinds;
 }
 
@@ -225,19 +258,35 @@ const fn = (f, ...args) => `(${f.toString()})(${args.map((a) => JSON.stringify(a
 export async function hoverRun(page, driver = { move: (x, y) => page.mouse.move(x, y), evaluate: (src) => page.evaluate(src) }) {
   const fine = await driver.evaluate(`matchMedia("(hover: hover) and (pointer: fine)").matches`);
   if (!fine) return { fails: [], measured: 0 };
-  const { targets, park } = await driver.evaluate(`(${findTargets.toString()})(document)`);
   const accents = await driver.evaluate(`(${accentInks.toString()})(document)`);
-  const fails = [];
-  for (const t of targets) {
+  /** Hovers every target of a fresh find (only those named in `only`, when given) and answers the findings with their targets. */
+  const pass = async (only) => {
+    const { targets, park } = await driver.evaluate(`(${findTargets.toString()})(document)`);
+    const found = [];
+    for (const t of targets) {
+      if (only && !only.has(`${t.where}|${t.label}`)) continue;
+      if (park) await driver.move(park[0], park[1]);
+      const rest = await driver.evaluate(fn(snapshot, t.i));
+      await driver.move(t.points[0][0], t.points[0][1]);
+      const moved = await driver.evaluate(fn(snapshot, t.i));
+      if (park) await driver.move(park[0], park[1]);
+      const hover = steady(rest, moved, await driver.evaluate(fn(snapshot, t.i)));
+      if (!rest || !moved) continue;
+      const f = judge(t, cueDiff(rest, hover, t.state === "disabled"), rest, hover, accents);
+      if (f) found.push({ f, t });
+    }
     if (park) await driver.move(park[0], park[1]);
-    const rest = await driver.evaluate(fn(snapshot, t.i));
-    await driver.move(t.points[0][0], t.points[0][1]);
-    const hover = await driver.evaluate(fn(snapshot, t.i));
-    const f = judge(t, cueDiff(rest, hover), rest, hover, accents);
-    if (f) fails.push(f);
-  }
-  if (park) await driver.move(park[0], park[1]);
-  return { fails, measured: targets.length };
+    return { found, measured: targets.length };
+  };
+  const first = await pass();
+  // A cue that is missing is measured once more on a page that has settled: a machine under load lays a view out
+  // after the gate has placed the mouse, and the mouse then hovers something else. A control that has no cue still has none.
+  const missing = first.found.filter(({ f }) => / shows no hover cue$/.test(f));
+  if (!missing.length) return { fails: first.found.map(({ f }) => f), measured: first.measured };
+  await driver.evaluate(`new Promise((done) => setTimeout(done, 400))`);
+  const again = await pass(new Set(missing.map(({ t }) => `${t.where}|${t.label}`)));
+  const still = new Set(again.found.map(({ f }) => f));
+  return { fails: first.found.filter(({ f }) => !missing.some((m) => m.f === f) || still.has(f)).map(({ f }) => f), measured: first.measured };
 }
 
 /** The findings of one page, for the lab runners. */
@@ -291,7 +340,11 @@ export function checkSource(ctx) {
   const fails = [];
   for (const r of hoverRules(ctx)) if (r.kinds.size > 1) fails.push(`${r.file}: "${r.selector}" sets ${[...r.kinds].join(" and ")} on hover, one cue only`);
   const rules = (path) => cssRules(join(srcDir(ctx), path));
-  const hov = (path, re) => rules(path).filter((r) => /:hover/.test(r.selector) && re.test(r.selector)).map((r) => r.body).join(";");
+  const hov = (path, re) =>
+    rules(path)
+      .filter((r) => /:hover/.test(r.selector) && re.test(r.selector))
+      .map((r) => r.body)
+      .join(";");
   if (!/background-color: var\(--af-layer-hover\)/.test(hov("components/af-menu.ts", /\.item/))) fails.push("af-menu: an item does not take the hover layer");
   if (!/text-decoration-color: currentColor/.test(hov("components/af-button.ts", /variant="link"/))) fails.push("af-button: a text link is not underlined on hover");
   // an icon button takes the hover layer and keeps its ink: fill plus ink were two cues (owner 2026-12-14, the wall tray's magnifier)

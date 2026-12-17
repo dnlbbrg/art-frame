@@ -4,7 +4,7 @@
 node lab/live-ha.mjs --out <dir> [--engine chromium|webkit] [--views wall,frames,...] [--lang de|en]
 ```
 
-- Login comes from `~/.config/artframe-studio/dev_ha_login` (`url=`, `user=`, `password=`, optional `token=`). It is never
+- Login comes from `~/.config/art-frame-studio/dev_ha_login` (`url=`, `user=`, `password=`, optional `token=`). It is never
   printed or written: every string the script prints or puts into `report.json` goes through `redact`.
 - `--engine chromium` (default): every view at 1440 and 390, light and dark.
 - `--engine webkit`: the Playwright devices iPhone 15, iPhone SE, iPad (gen 7) portrait and landscape, light and dark.

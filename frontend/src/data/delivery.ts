@@ -202,7 +202,7 @@ export function nextWakeMs(stats: ConfirmStats | null, fromMs: number): number |
 }
 
 /**
- * When the backend gives up waiting for a sleeping frame (delivery.py `wake_wait_end`): the first wake after the
+ * When the backend gives up waiting for a sleeping frame (delivery_confirm.py `wake_wait_end`): the first wake after the
  * job's start plus one rhythm, never later than the cap after the start. Without a rhythm it is the cap.
  */
 export function waitEndMs(d: DeliveryEntry, stats: ConfirmStats | null): number {
@@ -256,7 +256,7 @@ export interface PhaseContext {
 }
 
 /** Reasons the server gives for a failure it found itself, before or without asking the cloud. */
-const LOCAL_FAILURES: ReadonlySet<string> = new Set(["variant_too_large", "disk_full"]);
+const LOCAL_FAILURES: ReadonlySet<string> = new Set(["variant_too_large", "disk_full", "unreachable"]);
 
 /**
  * The backend's machine reasons (delivery.py `_process_once`): an exact code, or a prefix before
@@ -287,7 +287,7 @@ export function phaseText(d: DeliveryEntry, c: PhaseContext): string {
   const stats = c.stats ?? DEFAULT_STATS;
   if (d.phase === "failed" && failureKey(d.error)) return failureReason(d.error, frame);
   // the scheduler takes back a waiting job when its frame falls asleep (scheduler `_cancel_queued`)
-  if (d.phase === "cancelled" && d.error === "asleep") return t("phase.cancelled.asleep", { frame });
+  if (d.phase === "cancelled" && (d.error === "asleep" || d.error === "not_active")) return t(`phase.cancelled.${d.error}`, { frame });
   // a Gen 1 upload joined the frame's album but was never put on display (delivery.py `_landed`)
   if (d.phase === "unconfirmed" && d.error === "landed") {
     // the "pick it in the app" advice fits only a frame that fetches on wake (Gen 1); a known frame without wake figures is Gen 2

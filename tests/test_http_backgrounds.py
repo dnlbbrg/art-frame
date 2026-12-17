@@ -18,6 +18,7 @@ from tests.panel_support import (
     panel_rt,  # noqa: F401
     png,
 )
+from tests.sizes_support import _free
 
 BASE = "/api/artframe_studio"
 
@@ -34,6 +35,7 @@ async def test_zip_streams_album(
     assert reply.status == 200
     assert reply.content_type == "application/zip"
     assert 'filename="My_Album_.zip"' in reply.headers["Content-Disposition"]
+    assert reply.headers["Cache-Control"] == "private, no-store"
     archive = zipfile.ZipFile(io.BytesIO(await reply.read()))
     assert archive.namelist() == ["001-Sunset.png", "002-Sea_Shore.png"]
     assert archive.read("001-Sunset.png") == png((1, 1, 1))
@@ -41,6 +43,38 @@ async def test_zip_streams_album(
 
     reader = await hass_client(hass_read_only_access_token)
     assert (await reader.get(f"{BASE}/album/{album.id}.zip")).status == 401
+
+
+async def test_zip_leaves_out_pictures_in_the_trash(
+    hass: HomeAssistant, rt: FakeRuntime, hass_client
+) -> None:
+    a = await rt.library.add(png((1, 1, 1)), title="A", source="test")
+    b = await rt.library.add(png((2, 2, 2)), title="B", source="test")
+    c = await rt.library.add(png((3, 3, 3)), title="C", source="test")
+    album = await rt.library.create_album("Holiday")
+    await rt.library.set_album_images(album.id, [a.id, b.id, c.id])
+    await rt.library.trash(b.id)
+    client = await hass_client()
+    reply = await client.get(f"{BASE}/album/{album.id}.zip")
+    assert zipfile.ZipFile(io.BytesIO(await reply.read())).namelist() == ["001-A.png", "002-C.png"]
+
+    await rt.library.restore(b.id)  # the stored membership kept it
+    reply = await client.get(f"{BASE}/album/{album.id}.zip")
+    names = zipfile.ZipFile(io.BytesIO(await reply.read())).namelist()
+    assert names == ["001-A.png", "002-B.png", "003-C.png"]
+
+
+async def test_zip_names_a_bmp_member_bmp(
+    hass: HomeAssistant, rt: FakeRuntime, hass_client
+) -> None:
+    raw = io.BytesIO()
+    Image.new("RGB", (8, 8), "red").save(raw, "BMP")
+    image = await rt.library.add(raw.getvalue(), title="Flat", source="test")
+    album = await rt.library.create_album("Bitmaps")
+    await rt.library.set_album_images(album.id, [image.id])
+    client = await hass_client()
+    reply = await client.get(f"{BASE}/album/{album.id}.zip")
+    assert zipfile.ZipFile(io.BytesIO(await reply.read())).namelist() == ["001-Flat.bmp"]
 
 
 async def test_background_view(hass: HomeAssistant, rt: FakeRuntime, hass_client) -> None:
@@ -132,3 +166,20 @@ async def test_background_name_over_the_limit_is_refused(
         assert reply.status == 400
         assert (await reply.json())["code"] == "too_long"
         assert all(b["shipped"] for b in rt.places.backgrounds())
+
+
+async def test_background_upload_on_a_full_disk_answers_507(
+    hass: HomeAssistant, rt: FakeRuntime, hass_client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = await hass_client()
+    background_id = await rt.places.add_background(png(size=(300, 100)), "Flur")
+    before = rt.places.backgrounds()
+    _free(monkeypatch, 0)
+    for fields in ({}, {"background_id": background_id}):
+        body = FormData()
+        for key, value in fields.items():
+            body.add_field(key, value)
+        body.add_field("file", png(size=(200, 200)), filename="b.png", content_type="image/png")
+        reply = await client.post(f"{BASE}/background", data=body)
+        assert (reply.status, (await reply.json())["code"]) == (507, "disk_full")
+    assert rt.places.backgrounds() == before

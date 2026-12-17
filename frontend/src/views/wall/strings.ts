@@ -41,8 +41,7 @@ const de: Record<string, string> = {
   "wall.searchOpen": "Suchen",
   "wall.sendDisabledFrame": "Erst einen Rahmen auf der Wand oder ein Bild wählen",
   "wall.sendDisabledImage": "Erst ein Bild wählen",
-  "wall.sendDisabledLost": "Keine Verbindung zu Home Assistant. Senden geht wieder, sobald sie steht.",
-  "wall.sendDisabledBudget": "Abrufbudget aufgebraucht. Senden geht ab 0:00 wieder (in {time} Std.)",
+  "wall.sendDisabledLost": "Keine Verbindung. Senden geht wieder, sobald sie steht.",
   "wall.sendFailed": "Senden fehlgeschlagen: {reason}",
   "wall.noImages": "Noch keine Bilder",
   "wall.noImagesText": "Lade ein Bild hoch, dann sendest du es hier an {frame}.",
@@ -95,6 +94,12 @@ const de: Record<string, string> = {
   "wall.renameTitle": "Wand umbenennen",
   "wall.deleteTitle": "{name} löschen?",
   "wall.deleteText": "Die Wand verschwindet. Deine Rahmen und Bilder bleiben erhalten.",
+  "wall.deleteTextWith": "Die Wand verschwindet. Deine Rahmen und Bilder bleiben erhalten. Gelöscht wird auch: {what}.",
+  "wall.deleteShows.one": "{n}\u00a0Diashow",
+  "wall.deleteShows.other": "{n}\u00a0Diashows",
+  "wall.deleteSleeps.one": "{n}\u00a0Ruhezeit",
+  "wall.deleteSleeps.other": "{n}\u00a0Ruhezeiten",
+  "wall.deleteBoth": "{a} und {b}",
   "wall.reorderTitle": "Reihenfolge der Wände",
   "wall.moveUp": "{name} nach oben",
   "wall.moveDown": "{name} nach unten",
@@ -108,6 +113,7 @@ const de: Record<string, string> = {
   "wall.noRoom": "Für {frame} ist an dieser Wand kein freier Platz. Zieh den Rahmen an seine Stelle.",
   "wall.saveError": "Die Wand konnte nicht gespeichert werden: {reason}",
   "wall.placeError": "Das hat nicht geklappt: {reason}",
+  "wall.rebased": "Diese Wand wurde anderswo geändert. Deine letzten Änderungen daran wurden nicht übernommen.",
   "wall.frameOptions": "Optionen für {frame}",
   "wall.resizeHandle": "Größe von {frame} ändern",
   "wall.rotateFrame": "{frame} drehen",
@@ -139,7 +145,6 @@ const de: Record<string, string> = {
   "wall.dragHintHold": "Oder ein Bild halten und auf einen Rahmen ziehen",
   "wall.setupHelp": "Anleitung zur Einrichtung",
   "wall.checkIntegration": "Integration öffnen",
-  "wall.photo.upload": "Eigenes Foto hochladen",
   "wall.photo.uploadTile": "Eigenes Foto",
   "wall.photo.uploadHint": "Hochladen oder hierher ziehen",
   "wall.photo.drop": "Foto hier ablegen",
@@ -157,28 +162,22 @@ const de: Record<string, string> = {
   "wall.photo.stepCrop": "Ausschnitt",
   "wall.photo.stepScale": "Maßstab",
   "wall.photo.stepFree": "Freie Wand",
-  "wall.photo.cropHelp":
-    "Die Wand wird im Format 3 : 2 gezeigt. Schieb den Rahmen auf den Teil des Fotos, der deine Wand zeigt.",
+  "wall.photo.cropHelp": "Die Wand wird im Format 3 : 2 gezeigt. Schieb den Rahmen auf den Teil des Fotos, der deine Wand zeigt.",
   "wall.photo.cropBox": "Ausschnitt verschieben",
   "wall.photo.cropHandle": "Ausschnitt vergrößern oder verkleinern",
-  "wall.photo.scaleHelp":
-    "Damit deine Rahmen in echter Größe hängen, braucht das Foto einen Maßstab.",
+  "wall.photo.scaleHelp": "Damit deine Rahmen in echter Größe hängen, braucht das Foto einen Maßstab.",
   "wall.photo.scaleMode": "So gibst du den Maßstab an",
   "wall.photo.modeWidth": "Wandbreite",
   "wall.photo.modeLine": "Strecke messen",
   "wall.photo.widthLabel": "Breite der Wand im Foto",
-  "wall.photo.widthHelp":
-    "Von Rand zu Rand des Fotos gemessen. Ohne Angabe nehmen wir 3\u00a0m an.",
+  "wall.photo.widthHelp": "Von Rand zu Rand des Fotos gemessen. Ohne Angabe nehmen wir 3\u00a0m an.",
   "wall.photo.lineLabel": "Länge der Linie",
-  "wall.photo.lineHelp":
-    "Zieh die beiden Punkte an die Enden von etwas, dessen Länge du kennst: eine Tür ist meist 86\u00a0cm breit, eine Steckdose 8\u00a0cm, ein Bett 140 bis 200\u00a0cm.",
+  "wall.photo.lineHelp": "Zieh die beiden Punkte an die Enden von etwas, dessen Länge du kennst: eine Tür ist meist 86\u00a0cm breit, eine Steckdose 8\u00a0cm, ein Bett 140 bis 200\u00a0cm.",
   "wall.photo.lineStart": "Anfang der Linie",
   "wall.photo.lineEnd": "Ende der Linie",
   "wall.photo.result": "Das Foto zeigt damit etwa {m}\u00a0m Wand.",
-  "wall.photo.resultBad":
-    "Das ergibt keine Wand zwischen 0,5 und 20\u00a0m. Prüf die Länge oder zieh die Punkte weiter auseinander.",
-  "wall.photo.freeHelp":
-    "Markiere die freie Wand. Neue Rahmen hängen sich dort hin. Ohne Markierung ist das ganze Foto frei.",
+  "wall.photo.resultBad": "Das ergibt keine Wand zwischen 0,5 und 20\u00a0m. Prüf die Länge oder zieh die Punkte weiter auseinander.",
+  "wall.photo.freeHelp": "Markiere die freie Wand. Neue Rahmen hängen sich dort hin. Ohne Markierung ist das ganze Foto frei.",
   "wall.photo.freeMark": "Freie Wand markieren",
   "wall.photo.freeAll": "Ganzes Foto ist frei",
   "wall.photo.freeBox": "Freie Wand verschieben",
@@ -190,16 +189,12 @@ const de: Record<string, string> = {
   "wall.photo.error": "Das Wandfoto ließ sich nicht speichern: {reason}",
   "wall.photo.deleteTitle": "Wandfoto „{name}“ löschen?",
   "wall.photo.deleteUnused": "Das Foto wird entfernt. Kein Ort nutzt es.",
-  "wall.photo.deleteUsedOne":
-    "{places} zeigt danach die Wand „{fallback}“. Deine Rahmen rücken dort auf freie Wand.",
-  "wall.photo.deleteUsedMany":
-    "{places} zeigen danach die Wand „{fallback}“. Deine Rahmen rücken dort auf freie Wand.",
+  "wall.photo.deleteUsedOne": "{places} zeigt danach die Wand „{fallback}“. Deine Rahmen rücken dort auf freie Wand.",
+  "wall.photo.deleteUsedMany": "{places} zeigen danach die Wand „{fallback}“. Deine Rahmen rücken dort auf freie Wand.",
   "wall.photo.deleteConfirm": "Wandfoto löschen",
   "wall.photo.deleted": "Wandfoto „{name}“ gelöscht.",
-  "wall.photo.deletedOne":
-    "Wandfoto „{name}“ gelöscht. {places} zeigt jetzt die Wand „{fallback}“.",
-  "wall.photo.deletedMany":
-    "Wandfoto „{name}“ gelöscht. {places} zeigen jetzt die Wand „{fallback}“.",
+  "wall.photo.deletedOne": "Wandfoto „{name}“ gelöscht. {places} zeigt jetzt die Wand „{fallback}“.",
+  "wall.photo.deletedMany": "Wandfoto „{name}“ gelöscht. {places} zeigen jetzt die Wand „{fallback}“.",
 };
 
 Object.assign(dictionaries.de, de);

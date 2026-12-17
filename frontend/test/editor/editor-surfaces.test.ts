@@ -1,18 +1,13 @@
 // @vitest-environment happy-dom
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../../src/i18n";
 import { studioMarkup } from "../../src/editor/engine";
 import { Popups, type Env } from "../../src/editor/controls";
+import { cssRule, readFlatCss } from "../support/css-text";
 
-const css = readFileSync(join(__dirname, "../../src/editor/studio.css"), "utf8");
-/** The body of the first rule whose selector list is exactly `sel`. */
-const rule = (sel: string): string => {
-  const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const m = new RegExp(`(?:^|\\n|\\})\\s*${esc}\\s*\\{([^}]*)\\}`).exec(css);
-  return m?.[1] ?? "";
-};
+const css = readFlatCss(join(__dirname, "../../src/editor"), "studio.css");
+const rule = (sel: string): string => cssRule(css, sel);
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -113,7 +108,9 @@ describe("I2 never stacks on another state", () => {
     el.image = { id: "img-elsewhere", width: 400, height: 300 };
     await tick();
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("af-empty:not(.stage-err)")).toBeNull();
+    // the mock has no stored edit for it, so the load error stands there, never the "gone" statement
+    const shown = el.shadowRoot!.querySelector("af-empty:not(.stage-err)") as HTMLElement | null;
+    expect(shown?.getAttribute("headline")).not.toBe("Das Original fehlt");
   });
 });
 

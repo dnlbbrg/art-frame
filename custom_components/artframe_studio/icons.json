@@ -77,7 +77,8 @@
         "default": "mdi:gauge-low",
         "state": {
           "warning": "mdi:gauge",
-          "exhausted": "mdi:gauge-full"
+          "exhausted": "mdi:gauge-full",
+          "blocked": "mdi:cloud-off-outline"
         }
       },
       "library_images": {
@@ -126,6 +127,9 @@
     },
     "delete_from_frame": {
       "service": "mdi:image-remove"
+    },
+    "tidy_library": {
+      "service": "mdi:image-auto-adjust"
     }
   }
 }

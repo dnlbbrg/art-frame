@@ -1,6 +1,5 @@
 /**
- * Bildstudio renderer: one WebGL pass for geometry and tone, the Spectra 6 proof
- * and the photo analysis behind the helpers.
+ * Bildstudio renderer: one WebGL pass for geometry and tone and the photo analysis behind the helpers.
  */
 import { A, clamp, type Affine, type Rect, type Vec } from "./geometry";
 import type { Levels } from "./recipe";
@@ -81,6 +80,32 @@ export class Renderer {
   private fboSize: Vec = [0, 0];
   private sat = 1;
   private sharp = 0;
+  /** The uploaded picture, kept so a restored context can upload it again. */
+  private img: TexImageSource | null = null;
+  private lost = false;
+  /** Told when the browser takes the context away (true) and when it is back with the picture uploaded (false). */
+  onContextLost: ((lost: boolean) => void) | null = null;
+  private readonly onLost = (e: Event): void => {
+    // without preventDefault the browser never restores the context
+    e.preventDefault();
+    this.lost = true;
+    this.onContextLost?.(true);
+  };
+  private readonly onRestored = (): void => {
+    const gl = this.gl;
+    if (!gl) return;
+    this.tex = this.lutTex = this.fbo = this.fboTex = null;
+    this.fboSize = [0, 0];
+    try {
+      this.init(gl);
+      if (this.img) this.upload(this.img);
+    } catch {
+      // lost again while rebuilding: stay lost, the next restore tries once more
+      return;
+    }
+    this.lost = false;
+    this.onContextLost?.(false);
+  };
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const opts = { premultipliedAlpha: true, alpha: true, preserveDrawingBuffer: true, antialias: false };
@@ -88,6 +113,8 @@ export class Renderer {
     this.isGL2 = !!gl2;
     this.gl = gl2 ?? (canvas.getContext("webgl", opts) as WebGLRenderingContext | null);
     if (this.gl) this.init(this.gl);
+    canvas.addEventListener("webglcontextlost", this.onLost);
+    canvas.addEventListener("webglcontextrestored", this.onRestored);
   }
 
   private init(gl: WebGLRenderingContext): void {
@@ -114,10 +141,11 @@ export class Renderer {
   }
 
   get ready(): boolean {
-    return !!this.gl && !!this.tex;
+    return !!this.gl && !!this.tex && !this.lost;
   }
 
   upload(img: TexImageSource): void {
+    this.img = img;
     const gl = this.gl;
     if (!gl) return;
     if (this.tex) gl.deleteTexture(this.tex);
@@ -232,148 +260,16 @@ export class Renderer {
   }
 
   dispose(): void {
+    // before loseContext, which would otherwise call the handler of a closed editor
+    this.canvas.removeEventListener("webglcontextlost", this.onLost);
+    this.canvas.removeEventListener("webglcontextrestored", this.onRestored);
+    this.img = null;
     const gl = this.gl;
     if (!gl) return;
     for (const t of [this.tex, this.lutTex, this.fboTex]) if (t) gl.deleteTexture(t);
     if (this.fbo) gl.deleteFramebuffer(this.fbo);
     gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
-}
-
-/** Approximate Spectra 6 inks, the same palette the server quantizes to. */
-export const SPECTRA6: readonly (readonly [number, number, number])[] = [
-  [0, 0, 0],
-  [255, 255, 255],
-  [178, 19, 24],
-  [239, 222, 68],
-  [5, 64, 158],
-  [35, 106, 66],
-];
-
-/**
- * Exact area average (box filter, fractional edges) of an RGBA buffer down to w x h. The proof is dithered at frame
- * resolution but shown smaller; the eye blends the dots on the panel, so the screen must average them too (canvas
- * drawImage smoothing is bilinear and still aliases beyond 2x, nearest-neighbour keeps one dot in N).
- */
-export function boxDownsample(src: Uint8Array | Uint8ClampedArray, W: number, H: number, w: number, h: number): Uint8ClampedArray {
-  const spans = (n: number, m: number): { a: number; b: number; wt: Float32Array }[] =>
-    Array.from({ length: m }, (_, i) => {
-      const lo = (i * n) / m;
-      const hi = ((i + 1) * n) / m;
-      const a = Math.floor(lo);
-      const b = Math.min(n, Math.ceil(hi));
-      const wt = new Float32Array(b - a);
-      for (let j = a; j < b; j += 1) wt[j - a] = (Math.min(hi, j + 1) - Math.max(lo, j)) / (hi - lo);
-      return { a, b, wt };
-    });
-  const xs = spans(W, w);
-  const ys = spans(H, h);
-  const tmp = new Float32Array(w * H * 3);
-  for (let y = 0; y < H; y += 1) {
-    for (let x = 0; x < w; x += 1) {
-      const { a, b, wt } = xs[x]!;
-      let r = 0;
-      let g = 0;
-      let bl = 0;
-      for (let j = a; j < b; j += 1) {
-        const k = (y * W + j) * 4;
-        const f = wt[j - a]!;
-        r += src[k]! * f;
-        g += src[k + 1]! * f;
-        bl += src[k + 2]! * f;
-      }
-      const o = (y * w + x) * 3;
-      tmp[o] = r;
-      tmp[o + 1] = g;
-      tmp[o + 2] = bl;
-    }
-  }
-  const out = new Uint8ClampedArray(w * h * 4);
-  for (let y = 0; y < h; y += 1) {
-    const { a, b, wt } = ys[y]!;
-    for (let x = 0; x < w; x += 1) {
-      let r = 0;
-      let g = 0;
-      let bl = 0;
-      for (let j = a; j < b; j += 1) {
-        const k = (j * w + x) * 3;
-        const f = wt[j - a]!;
-        r += tmp[k]! * f;
-        g += tmp[k + 1]! * f;
-        bl += tmp[k + 2]! * f;
-      }
-      const o = (y * w + x) * 4;
-      out[o] = r;
-      out[o + 1] = g;
-      out[o + 2] = bl;
-      out[o + 3] = 255;
-    }
-  }
-  return out;
-}
-
-/** Floyd-Steinberg onto the six inks, left to right like Pillow's quantizer. */
-export function dither(px: Uint8Array | Uint8ClampedArray, W: number, H: number): Uint8ClampedArray {
-  const n = W * H;
-  const e = new Float32Array(n * 3);
-  for (let i = 0; i < n; i += 1) {
-    e[i * 3] = px[i * 4]!;
-    e[i * 3 + 1] = px[i * 4 + 1]!;
-    e[i * 3 + 2] = px[i * 4 + 2]!;
-  }
-  const out = new Uint8ClampedArray(n * 4);
-  for (let y = 0; y < H; y += 1) {
-    for (let x = 0; x < W; x += 1) {
-      const i = y * W + x;
-      const j = i * 3;
-      const r = e[j]!;
-      const g = e[j + 1]!;
-      const b = e[j + 2]!;
-      let best = 0;
-      let bd = 1e12;
-      for (let k = 0; k < 6; k += 1) {
-        const p = SPECTRA6[k]!;
-        const dr = r - p[0];
-        const dg = g - p[1];
-        const db = b - p[2];
-        const dd = dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11;
-        if (dd < bd) {
-          bd = dd;
-          best = k;
-        }
-      }
-      const p = SPECTRA6[best]!;
-      const er = r - p[0];
-      const eg = g - p[1];
-      const eb = b - p[2];
-      out[i * 4] = p[0];
-      out[i * 4 + 1] = p[1];
-      out[i * 4 + 2] = p[2];
-      out[i * 4 + 3] = 255;
-      if (x + 1 < W) {
-        e[j + 3]! += (er * 7) / 16;
-        e[j + 4]! += (eg * 7) / 16;
-        e[j + 5]! += (eb * 7) / 16;
-      }
-      if (y + 1 < H) {
-        const k = j + W * 3;
-        if (x > 0) {
-          e[k - 3]! += (er * 3) / 16;
-          e[k - 2]! += (eg * 3) / 16;
-          e[k - 1]! += (eb * 3) / 16;
-        }
-        e[k]! += (er * 5) / 16;
-        e[k + 1]! += (eg * 5) / 16;
-        e[k + 2]! += (eb * 5) / 16;
-        if (x + 1 < W) {
-          e[k + 3]! += er / 16;
-          e[k + 4]! += eg / 16;
-          e[k + 5]! += eb / 16;
-        }
-      }
-    }
-  }
-  return out;
 }
 
 /** Luminance of the photo at most `maxSide` px on its long edge. */

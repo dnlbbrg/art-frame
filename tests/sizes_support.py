@@ -11,11 +11,11 @@ from homeassistant.core import HomeAssistant
 from PIL import Image
 import pytest
 
-from custom_components.artframe_studio import library as library_mod
+from custom_components.artframe_studio import library_index
 from custom_components.artframe_studio.library import Library
 
 BASE = "/api/artframe_studio"
-RESOLVE = "custom_components.artframe_studio.media_source.async_resolve_media"
+RESOLVE = "custom_components.artframe_studio.importing.media_source.async_resolve_media"
 Usage = namedtuple("Usage", "total used free")
 
 
@@ -32,7 +32,7 @@ def _png(size: tuple[int, int] = (400, 300)) -> bytes:
 
 
 def _free(monkeypatch: pytest.MonkeyPatch, free: int) -> None:
-    monkeypatch.setattr(library_mod.shutil, "disk_usage", lambda _: Usage(0, 0, free))
+    monkeypatch.setattr(library_index.shutil, "disk_usage", lambda _: Usage(0, 0, free))
 
 
 @pytest.fixture

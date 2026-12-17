@@ -13,7 +13,6 @@ import type { MenuItem } from "../../components/af-menu";
 import "../../components/af-icon";
 import "../../components/af-list-item";
 import "../../components/af-sheet";
-import "../../components/af-empty";
 import "../../components/af-progress-line";
 import { deliversImages, isFolder, isImage, signThumb, type Browse, type BrowseNode } from "./media-browse";
 import { fitTitles } from "./fit-title";
@@ -81,8 +80,9 @@ export class LibImport extends AfElement {
           transform: translateY(var(--af-space-1));
         }
       }
+      /* the action stands under the sentence, past the error's marker and its gap, like the retry of an inline error */
       .other {
-        margin-bottom: var(--af-space-3);
+        margin: 0 0 var(--af-space-3) calc(var(--af-mark) + var(--af-space-3));
       }
       .glyph {
         display: grid;
@@ -124,8 +124,7 @@ export class LibImport extends AfElement {
         height: 100%;
         object-fit: cover;
       }
-      /* picture titles wrap to two lines like the library grid; words break at syllables.
-         A longer title ends on its last whole word plus an ellipsis (fitTitles), never cut inside one. */
+      /* two lines like the library grid; a longer title ends on its last whole word plus an ellipsis (fitTitles) */
       .cap {
         display: block;
         height: 2lh;
@@ -133,6 +132,7 @@ export class LibImport extends AfElement {
         overflow: hidden;
         overflow-wrap: normal;
         hyphens: auto;
+        hyphenate-limit-chars: 14 4 4; /* a shorter word moves to the next line whole */
       }
       .target {
         display: flex;
@@ -197,8 +197,6 @@ export class LibImport extends AfElement {
   override connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("resize", this.onResize);
-    // titles fitted before the UI face loaded were measured in the fallback font
-    void document.fonts?.ready.then(() => fitTitles(this.renderRoot, true));
   }
 
   override disconnectedCallback(): void {
@@ -230,7 +228,12 @@ export class LibImport extends AfElement {
       const node = await this.browse?.(id);
       if (run !== this.token || !node) return;
       const thumbs = new Map<string, string>();
-      await Promise.all((node.children ?? []).filter((c) => c.thumbnail).slice(0, 150).map(async (c) => thumbs.set(c.media_content_id, await signThumb(this.hass, c.thumbnail))));
+      await Promise.all(
+        (node.children ?? [])
+          .filter((c) => c.thumbnail)
+          .slice(0, 150)
+          .map(async (c) => thumbs.set(c.media_content_id, await signThumb(this.hass, c.thumbnail))),
+      );
       if (run !== this.token) return;
       this.thumbs = thumbs;
       this.node = node;
@@ -273,8 +276,14 @@ export class LibImport extends AfElement {
     const shift = this.shiftDown;
     this.shiftDown = false;
     if (shift && this.anchor) {
-      const ids = idRange(this.images().map((i) => i.media_content_id), this.anchor, id);
-      const add = this.images().filter((i) => ids.includes(i.media_content_id) && !this.isPicked(i.media_content_id)).map((i) => this.pick(i));
+      const ids = idRange(
+        this.images().map((i) => i.media_content_id),
+        this.anchor,
+        id,
+      );
+      const add = this.images()
+        .filter((i) => ids.includes(i.media_content_id) && !this.isPicked(i.media_content_id))
+        .map((i) => this.pick(i));
       this.picked = [...this.picked, ...add];
     } else {
       this.picked = this.isPicked(id) ? this.picked.filter((p) => p.id !== id) : [...this.picked, this.pick(n)];
@@ -308,7 +317,9 @@ export class LibImport extends AfElement {
     if (this.loading) return html`<div class="pane"><af-progress-line text=${t("load.library")}></af-progress-line></div>`;
     // the technical message stays out of the copy
     if (this.error) {
-      return html`<div class="pane"><af-inline-error message=${t("lib.import.error")} detail=${t("lib.import.errorText")} @af-retry=${() => void this.load(this.stack[this.stack.length - 1]?.id)}></af-inline-error></div>`;
+      return html`<div class="pane">
+        <af-inline-error message=${t("lib.import.error")} detail=${t("lib.import.errorText")} @af-retry=${() => void this.load(this.stack[this.stack.length - 1]?.id)}></af-inline-error>
+      </div>`;
     }
     const children = this.node?.children ?? [];
     const folders = children.filter(isFolder);
@@ -317,13 +328,17 @@ export class LibImport extends AfElement {
       const here = this.stack[this.stack.length - 1]?.title ?? "";
       // Not one media source exists. This folder holds no pictures.
       return this.stack.length <= 1
-        ? html`<div class="pane"><af-empty headline=${t("lib.import.empty")} text=${t("lib.import.emptyText")}>
-            <af-button variant="primary" trailing-icon="external" href="/media-browser">${t("lib.import.emptyAction")}</af-button>
-            <af-help slot="help" text topic="help.library.mediaSource"></af-help>
-          </af-empty></div>`
-        : html`<div class="pane"><af-empty headline=${t("lib.import.folderEmpty", { folder: here })} text=${t("lib.import.folderEmptyText")}>
-            <af-button icon="chevron-up" @click=${() => this.goto(this.stack.length - 2)}>${t("lib.import.folderEmptyAction")}</af-button>
-          </af-empty></div>`;
+        ? html`<div class="pane">
+            <af-empty headline=${t("lib.import.empty")} text=${t("lib.import.emptyText")}>
+              <af-button variant="primary" trailing-icon="external" href="/media-browser">${t("lib.import.emptyAction")}</af-button>
+              <af-help slot="help" text topic="help.library.mediaSource"></af-help>
+            </af-empty>
+          </div>`
+        : html`<div class="pane">
+            <af-empty headline=${t("lib.import.folderEmpty", { folder: here })} text=${t("lib.import.folderEmptyText")}>
+              <af-button icon="chevron-up" @click=${() => this.goto(this.stack.length - 2)}>${t("lib.import.folderEmptyAction")}</af-button>
+            </af-empty>
+          </div>`;
     }
     // The sources listed here hand out no image files. Below the root the action goes back to the sources; at the root it lists them again.
     const noBytes = !images.length && folders.every((f) => !deliversImages(f));
@@ -338,28 +353,34 @@ export class LibImport extends AfElement {
         const thumb = this.thumbs.get(f.media_content_id);
         return html`<af-list-item ?disabled=${!ok} @af-activate=${() => ok && this.enter(f)}>
           <span slot="leading" class="glyph">${thumb ? html`<img src=${thumb} alt="" />` : html`<af-icon name="album"></af-icon>`}</span>
-          ${f.title}
-          ${ok ? html`<af-icon slot="trailing" name="next"></af-icon>` : noBytes ? nothing : html`<span slot="trailing">${t("lib.import.noBytes")}</span>`}
+          ${f.title} ${ok ? html`<af-icon slot="trailing" name="next"></af-icon>` : noBytes ? nothing : html`<span slot="trailing">${t("lib.import.noBytes")}</span>`}
         </af-list-item>`;
       })}
-      ${images.length
-        ? html`<div class="grid" role="group" @keydown=${{ handleEvent: (e: KeyboardEvent) => (this.shiftDown = e.shiftKey && (e.key === "Enter" || e.key === " ")), capture: true }}>
-            ${images.map((n) => {
-              const on = this.isPicked(n.media_content_id);
-              return html`<af-thumb
-                selectable
-                selecting
-                ?selected=${on}
-                label=${n.title}
-                title=${n.title}
-                data-id=${n.media_content_id}
-                @pointerdown=${(e: PointerEvent) => (this.shiftDown = e.shiftKey)}
-                @af-toggle=${() => this.onThumb(n)}
-                ><img slot="media" src=${this.thumbs.get(n.media_content_id) ?? ""} alt="" loading="lazy" decoding="async" /><span slot="caption" class="cap" aria-hidden="true" data-title=${pictureTitle(n.title)}></span
-              ></af-thumb>`;
-            })}
-          </div>`
-        : nothing}
+      ${
+        images.length
+          ? html`<div class="grid" role="group" @keydown=${{ handleEvent: (e: KeyboardEvent) => (this.shiftDown = e.shiftKey && (e.key === "Enter" || e.key === " ")), capture: true }}>
+              ${images.map((n) => {
+                const on = this.isPicked(n.media_content_id);
+                return html`<af-thumb
+                  selectable
+                  selecting
+                  ?selected=${on}
+                  label=${n.title}
+                  title=${n.title}
+                  data-id=${n.media_content_id}
+                  @pointerdown=${(e: PointerEvent) => (this.shiftDown = e.shiftKey)}
+                  @af-toggle=${() => this.onThumb(n)}
+                  ><img slot="media" src=${this.thumbs.get(n.media_content_id) ?? ""} alt="" loading="lazy" decoding="async" /><span
+                    slot="caption"
+                    class="cap"
+                    aria-hidden="true"
+                    data-title=${pictureTitle(n.title)}
+                  ></span
+                ></af-thumb>`;
+              })}
+            </div>`
+          : nothing
+      }
     </div>`;
   }
 
@@ -371,24 +392,39 @@ export class LibImport extends AfElement {
     const target = this.albums.find((a) => a.id === this.target);
     return html`<af-dialog size=${statement ? "lg" : "xl"} detent=${statement ? "fit" : ""} ?open=${this.open} heading=${t("lib.import.title")} @af-close=${() => emit(this, "lib-close")}>
       <af-help slot="header-actions" topic="help.library.import" about=${t("lib.import.title")}></af-help>
-      ${statement && this.stack.length <= 1 && !this.node?.children?.length ? nothing : html`<nav class="crumbs" aria-label=${t("lib.import.path")}>
-        ${this.stack.map((c, i) => {
-          const last = i === this.stack.length - 1;
-          return html`${i ? html`<span class="sep" aria-hidden="true">/</span>` : nothing}${last ? html`<span class="here" aria-current="page">${c.title}</span>` : html`<af-button variant="link" @click=${() => this.goto(i)}>${c.title}</af-button>`}`;
-        })}
-        ${images.length ? html`<af-button class="all" variant="quiet" size="sm" @click=${() => this.toggleAll()}>${allOn ? t("lib.import.noneInFolder") : t("lib.import.allInFolder")}</af-button>` : nothing}
-      </nav>`}
+      ${
+        statement && this.stack.length <= 1 && !this.node?.children?.length
+          ? nothing
+          : html`<nav class="crumbs" aria-label=${t("lib.import.path")}>
+              ${this.stack.map((c, i) => {
+                const last = i === this.stack.length - 1;
+                return html`${i ? html`<span class="sep" aria-hidden="true">/</span>` : nothing}${last ? html`<span class="here" aria-current="page">${c.title}</span>` : html`<af-button variant="link" @click=${() => this.goto(i)}>${c.title}</af-button>`}`;
+              })}
+              ${images.length ? html`<af-button class="all" variant="quiet" size="sm" @click=${() => this.toggleAll()}>${allOn ? t("lib.import.noneInFolder") : t("lib.import.allInFolder")}</af-button>` : nothing}
+            </nav>`
+      }
       ${this.renderBody()}
-      ${statement ? nothing : html`<div slot="footer" class="target">
-        <span>${t("lib.import.into")}</span>
-        <af-menu .items=${this.albumItems()} label=${t("lib.import.into")} @af-select=${(e: CustomEvent<{ id: string }>) => (this.target = e.detail.id)}>
-          <af-button slot="trigger" variant="quiet" icon="album" trailing-icon="chevron-down">${target?.name ?? t("lib.import.noAlbum")}</af-button>
-        </af-menu>
-      </div>
-      ${this.picked.length ? nothing : html`<span slot="footer" class="pick-hint">${t("lib.import.pickHint")}</span>`}
-      <af-button slot="footer" class="confirm" variant="primary" ?disabled=${this.picked.length === 0} disabled-reason=${t("lib.import.pickHint")} @click=${() => emit(this, "lib-import", { items: this.picked, albumId: this.target || null })}>
-        ${this.picked.length ? t("lib.import.confirm", { n: this.picked.length }) : t("lib.import.confirmNone")}
-      </af-button>`}
+      ${
+        statement
+          ? nothing
+          : html`<div slot="footer" class="target">
+                <span>${t("lib.import.into")}</span>
+                <af-menu .items=${this.albumItems()} label=${t("lib.import.into")} @af-select=${(e: CustomEvent<{ id: string }>) => (this.target = e.detail.id)}>
+                  <af-button slot="trigger" variant="quiet" icon="album" trailing-icon="chevron-down">${target?.name ?? t("lib.import.noAlbum")}</af-button>
+                </af-menu>
+              </div>
+              ${this.picked.length ? nothing : html`<span slot="footer" class="pick-hint">${t("lib.import.pickHint")}</span>`}
+              <af-button
+                slot="footer"
+                class="confirm"
+                variant="primary"
+                ?disabled=${this.picked.length === 0}
+                disabled-reason=${t("lib.import.pickHint")}
+                @click=${() => emit(this, "lib-import", { items: this.picked, albumId: this.target || null })}
+              >
+                ${this.picked.length ? t("lib.import.confirm", { n: this.picked.length }) : t("lib.import.confirmNone")}
+              </af-button>`
+      }
     </af-dialog>`;
   }
 }

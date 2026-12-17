@@ -15,10 +15,11 @@ from homeassistant.core import HomeAssistant
 from PIL import Image
 import pytest
 
-from custom_components.artframe_studio import library as library_mod
+from custom_components.artframe_studio import library_io
 from custom_components.artframe_studio.const import FRAME_IMPORT_SOURCE
-from custom_components.artframe_studio.imaging import variant_geometry
-from custom_components.artframe_studio.library import Library, LibraryError
+from custom_components.artframe_studio.imaging_variant import variant_geometry
+from custom_components.artframe_studio.library import Library
+from custom_components.artframe_studio.library_errors import LibraryError
 from custom_components.artframe_studio.models import (
     Capability,
     FrameInfo,
@@ -197,7 +198,7 @@ async def test_variant_cached_by_key(lib: Library, monkeypatch: pytest.MonkeyPat
     def fake_key(sha: str, target: Any, mounting: int, *rest: Any) -> str:
         return f"{sha[:8]}-{target[0]}-{mounting}"
 
-    fake = types.ModuleType("custom_components.artframe_studio.imaging")
+    fake = types.ModuleType("custom_components.artframe_studio.imaging_variant")
     fake.prepare_variant = fake_prepare  # type: ignore[attr-defined]
     fake.variant_key = fake_key  # type: ignore[attr-defined]
     fake.variant_geometry = variant_geometry  # type: ignore[attr-defined]
@@ -214,7 +215,7 @@ async def test_variant_cached_by_key(lib: Library, monkeypatch: pytest.MonkeyPat
 async def test_disk_full_leaves_no_partial_files(lib: Library, tmp_path: Path) -> None:
     """ENOSPC during add leaves neither files nor index entries."""
     with (
-        patch.object(library_mod.os, "fsync", side_effect=OSError(errno.ENOSPC, "full")),
+        patch.object(library_io.os, "fsync", side_effect=OSError(errno.ENOSPC, "full")),
         pytest.raises(OSError, match="full"),
     ):
         await lib.add(png((6, 6, 6)), title=None, source="u")
@@ -272,7 +273,7 @@ async def test_landscape_variant_is_sent_upright_at_90_and_270(lib: Library) -> 
 
 async def test_save_edit_counts_revisions_and_refuses_stale_saves(lib: Library) -> None:
     """Every save increments rev; a save from an older rev is an edit conflict."""
-    from custom_components.artframe_studio.library import EditConflictError  # noqa: PLC0415
+    from custom_components.artframe_studio.library_errors import EditConflictError  # noqa: PLC0415
 
     image = await lib.add(png((9, 9, 9)), title=None, source="u")
     recipe: dict[str, Any] = {"geometry": {"rot90": 1}}

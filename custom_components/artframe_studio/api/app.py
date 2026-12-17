@@ -8,7 +8,8 @@ integration works without it, only the album view needs it.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 import hashlib
 import logging
 import re
@@ -58,6 +59,15 @@ def token_key(email: str) -> str:
     return hashlib.sha256(email.strip().lower().encode()).hexdigest()
 
 
+@contextmanager
+def _reading(path: str) -> Iterator[None]:
+    """Turn a reply of an unexpected shape into an ApiError; this API can change unannounced."""
+    try:
+        yield
+    except (KeyError, TypeError, AttributeError, ValueError) as err:
+        raise ApiError(f"{path}: unexpected reply") from err
+
+
 def _describe(err: BaseException) -> str:
     """Text of an error, never its repr (aiohttp reprs can carry the token)."""
     return str(err) or type(err).__name__
@@ -100,10 +110,14 @@ class AppClient:
         json: dict[str, Any] | None = None,
         form: dict[str, Any] | None = None,
         auth: bool = True,
+        token: str | None = None,
     ) -> tuple[int, Any]:
-        """One budgeted HTTP POST. Returns (status, parsed JSON)."""
+        """One budgeted HTTP POST. Returns (status, parsed JSON).
+
+        ``token`` is the access token the caller judged; without it the current one is sent.
+        """
         await self._limiter.acquire("app")
-        token = self._tokens.get(ACCESS_TOKEN)
+        token = token or self._tokens.get(ACCESS_TOKEN)
         headers = {"authorization": token} if auth and token else {}
         try:
             async with self._session.post(
@@ -116,6 +130,9 @@ class AppClient:
                 status = resp.status
                 if status in (401, 403):
                     # The app account's own token; the caller refreshes it or logs in again.
+                    return status, None
+                if status == 400 and form is not None:
+                    # The token endpoint's answer to a revoked refresh token (RFC 6749, 5.2).
                     return status, None
                 if status >= 500 or status == 429:
                     self._limiter.note_app_refusal(status)
@@ -162,9 +179,11 @@ class AppClient:
         if not token or time.time() > self._tokens.get(EXPIRES_AT, 0) - REFRESH_MARGIN:
             await self._refresh(token)
         url = f"https://{host}.{API}/{path}"
-        status, body = await self._request(url, json=data)
+        # The token this call sends: a refresh another call finished meanwhile is not stale.
+        sent = self._tokens.get(ACCESS_TOKEN)
+        status, body = await self._request(url, json=data, token=sent)
         if status in (401, 403):
-            await self._refresh(self._tokens.get(ACCESS_TOKEN))
+            await self._refresh(sent)
             status, body = await self._request(url, json=data)
             if status in (401, 403):
                 raise ApiAuthError(f"{path}: HTTP {status}")
@@ -226,7 +245,8 @@ class AppClient:
     async def _load_region(self) -> None:
         """Read the account's region and keep it with the tokens, so a restart can refresh."""
         info = await self._post("account", USERINFO_PATH, {})
-        region = str((info or {}).get("botRegion") or "us").lower()
+        with _reading(USERINFO_PATH):
+            region = str((info or {}).get("botRegion") or "us").lower()
         # The region becomes part of a host name: never let a reply steer it elsewhere.
         if not re.fullmatch(r"[a-z]{2,8}", region):
             raise ApiError("SwitchBot sent an unexpected account region")
@@ -241,29 +261,32 @@ class AppClient:
             else:
                 await self._load_region()
         data = await self._post(f"wonderlabs.{self.region}", DEVICES_PATH, {"required_type": "All"})
-        items = (data or {}).get("Items") or []
-        for item in items:
-            mac = str(item.get("device_mac", "")).upper()
-            if mac and item.get("groupID"):
-                self._groups[mac] = item["groupID"]
-        return list(items)
+        with _reading(DEVICES_PATH):
+            items = (data or {}).get("Items") or []
+            for item in items:
+                mac = str(item.get("device_mac", "")).upper()
+                if mac and item.get("groupID"):
+                    self._groups[mac] = item["groupID"]
+            return list(items)
 
     async def device_meta(self) -> dict[str, dict[str, Any]]:
         """Per MAC: name, device_type, screen_size and firmware versions."""
         meta: dict[str, dict[str, Any]] = {}
-        for item in await self._devices():
-            mac = str(item.get("device_mac", "")).upper()
-            if not mac:
-                continue
-            detail = item.get("device_detail") or {}
-            meta[mac] = {
-                "name": item.get("device_name"),
-                "device_type": detail.get("device_type"),
-                "screen_size": detail.get("screen_size"),
-                "hardware_version": item.get("hardware_version"),
-                "wifi_version": item.get("wifi_version"),
-                "ble_version": item.get("ble_version"),
-            }
+        items = await self._devices()
+        with _reading(DEVICES_PATH):
+            for item in items:
+                mac = str(item.get("device_mac", "")).upper()
+                if not mac:
+                    continue
+                detail = item.get("device_detail") or {}
+                meta[mac] = {
+                    "name": item.get("device_name"),
+                    "device_type": detail.get("device_type"),
+                    "screen_size": detail.get("screen_size"),
+                    "hardware_version": item.get("hardware_version"),
+                    "wifi_version": item.get("wifi_version"),
+                    "ble_version": item.get("ble_version"),
+                }
         return meta
 
     async def list_album(self, device_id: str) -> list[AlbumEntry]:
@@ -272,26 +295,27 @@ class AppClient:
         if mac not in self._groups:
             await self._devices()
         if mac not in self._groups:
-            raise ApiError(f"Frame {mac} is not in this SwitchBot account")
+            raise ApiError("This frame is not in the SwitchBot account")
         data = await self._post(
             f"wonderlabs.{self.region}",
             IMAGES_LIST_PATH,
             {"deviceID": mac, "groupID": self._groups[mac]},
         )
-        images = sorted(
-            (data or {}).get("images") or [], key=lambda i: i.get("id", 0), reverse=True
-        )
-        return [
-            AlbumEntry(
-                album_id=img["id"],
-                image_index=img["imageIndex"],
-                angle=img.get("angle") or 0,
-                on_frame=img.get("status") == STATUS_SYNCED,
-                thumb_url=img.get("thumbnailImageUrl") or "",
-                main_url=img.get("mainImageUrl") or "",
-                title=img.get("fileTitle") or None,
-                description=img.get("fileDesc") or None,
-                created_by_api=(img.get("metaData") or {}).get("createMethod") == "openapi",
+        with _reading(IMAGES_LIST_PATH):
+            images = sorted(
+                (data or {}).get("images") or [], key=lambda i: i.get("id", 0), reverse=True
             )
-            for img in images
-        ]
+            return [
+                AlbumEntry(
+                    album_id=img["id"],
+                    image_index=img["imageIndex"],
+                    angle=img.get("angle") or 0,
+                    on_frame=img.get("status") == STATUS_SYNCED,
+                    thumb_url=img.get("thumbnailImageUrl") or "",
+                    main_url=img.get("mainImageUrl") or "",
+                    title=img.get("fileTitle") or None,
+                    description=img.get("fileDesc") or None,
+                    created_by_api=(img.get("metaData") or {}).get("createMethod") == "openapi",
+                )
+                for img in images
+            ]

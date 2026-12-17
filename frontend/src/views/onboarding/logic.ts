@@ -173,11 +173,7 @@ export function turnDegrees(from: number, to: number): number {
  * The wall a new place starts on: the preferred one, or the first shipped wall with a free slot for
  * every frame, so no frame lands on furniture (same rule as places.default_background).
  */
-export function defaultBackground<T extends { id: string; shipped: boolean; default_slots: readonly unknown[] }>(
-  backgrounds: readonly T[],
-  preferredId: string,
-  count: number,
-): T | undefined {
+export function defaultBackground<T extends { id: string; shipped: boolean; default_slots: readonly unknown[] }>(backgrounds: readonly T[], preferredId: string, count: number): T | undefined {
   const preferred = backgrounds.find((b) => b.id === preferredId);
   if (preferred && count <= preferred.default_slots.length) return preferred;
   return backgrounds.find((b) => b.shipped && b.default_slots.length >= count) ?? preferred ?? backgrounds[0];
@@ -219,13 +215,7 @@ function looseBlock(count: number): Slot[] {
  * means the whole photo) and clear of the frames before it; it is never shrunk. A photo without slots gets a centred
  * block. Same rule as places._default_placements.
  */
-export function slotPlacements(
-  deviceIds: readonly string[],
-  slots: Slot[],
-  shapeOf: (id: string) => Shape | undefined,
-  wallWidthMm: number,
-  areas: readonly Rect[] = [],
-): Placement[] {
+export function slotPlacements(deviceIds: readonly string[], slots: Slot[], shapeOf: (id: string) => Shape | undefined, wallWidthMm: number, areas: readonly Rect[] = []): Placement[] {
   if (!deviceIds.length) return [];
   const cells: Slot[] = slots.length ? slots : looseBlock(deviceIds.length);
   const sizes = deviceIds.map((id) => {
@@ -240,15 +230,20 @@ export function slotPlacements(
     const slotH = heightFor(cell.width, DEFAULT_SHAPE);
     boxes[i] = { x: cell.x + cell.width / 2 - w / 2, y: cell.y + slotH / 2 - h / 2, w, h };
   });
-  const settled = settle(boxes, boxes.map(() => true), areas);
+  const settled = settle(
+    boxes,
+    boxes.map(() => true),
+    areas,
+  );
   return deviceIds.map((device_id, i) => ({ device_id, ...roundSlot({ x: settled[i]!.x, y: settled[i]!.y, width: settled[i]!.w }), rotation: 0 }));
 }
 
 /** Which plain sentence explains a failed wall photo upload, from the transport error code. */
-export function wallPhotoProblem(err: unknown): "size" | "heic" | "unreadable" | "network" | "aborted" | "other" {
+export function wallPhotoProblem(err: unknown): "size" | "heic" | "diskFull" | "unreadable" | "network" | "aborted" | "other" {
   const code = (err as { code?: string } | null)?.code;
   if (code === "too_large" || code === "size" || code === "413") return "size";
   if (code === "heic") return "heic";
+  if (code === "disk_full" || code === "507") return "diskFull";
   if (code === "unreadable" || code === "too_many_pixels" || code === "invalid_image" || code === "415") return "unreadable";
   if (code === "network") return "network";
   if (code === "aborted") return "aborted";
@@ -295,8 +290,8 @@ export function imageOutcome(phase: DeliveryPhase): ImageOutcome {
 
 export const QUICK_HOURS = [6, 7, 8] as const;
 
-/** "Every morning at 7 a new image from the album": one change a day in a short window. */
-export function dailyRotation(albumId: string, target: { type: Rotation["target_type"]; id: string }, hour: number): Omit<Rotation, "id"> {
+/** "Every morning at 7 a new image from the album": one change a day in a short daily rule that starts on `today` (Home Assistant's date). */
+export function dailyRotation(albumId: string, target: { type: Rotation["target_type"]; id: string }, hour: number, today: string): Omit<Rotation, "id"> {
   const pad = (n: number): string => String(n).padStart(2, "0");
   return {
     target_type: target.type,
@@ -307,7 +302,27 @@ export function dailyRotation(albumId: string, target: { type: Rotation["target_
     mode: "rotate",
     replaces_place: false,
     interval_minutes: 60,
-    windows: [{ days: [0, 1, 2, 3, 4, 5, 6], start: `${pad(hour)}:00`, end: `${pad(hour)}:30`, album_id: albumId }],
+    rules: [
+      {
+        id: "first",
+        repeat: "daily",
+        every: 1,
+        weekdays: [],
+        month_day: null,
+        month_week: null,
+        month_weekday: null,
+        start_date: today,
+        end_date: null,
+        start: `${pad(hour)}:00`,
+        end: `${pad(hour)}:30`,
+        end_day: 0,
+        skip: [],
+        add: [],
+        album_id: "",
+      },
+    ],
+    outside: "hold",
+    conditions: [],
     order: "shuffle",
     quiet_hours: null,
     enabled: true,

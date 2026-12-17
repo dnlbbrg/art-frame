@@ -1,14 +1,15 @@
 import type { PropertyValues } from "lit";
 import { property, state } from "lit/decorators.js";
-import type { Album, ImageEntry, Rotation, RotationDraft, RotationPreview, RotationWindow } from "../../api/contract";
+import type { Album, ImageEntry, Rotation, RotationDraft, RotationPreview } from "../../api/contract";
 import { errorMessage, StoreController } from "../../data/store";
 import { t } from "../../i18n";
 import { AfElement, emit } from "../../styles/base";
-import { minIntervalMinutes, overlappingWindows, parseClock, WEEK } from "../schedules/logic";
-import { albumIdsOf, DEFAULT_WINDOW, normalizeRotation, PRESET_INTERVALS, showsFor, type Shows } from "./shows-logic";
+import type { ConditionNames } from "../schedules/conditions-logic";
+import { intervalProblem, normalizeRotation, PRESET_INTERVALS, showsFor, type Shows } from "./shows-logic";
 import "./shows-strings";
+import { loadNames, NO_NAMES } from "./shows-when";
 
-/** The backend's largest library page (`MAX_PAGE` in websocket.py). */
+/** The backend's largest library page (`MAX_PAGE` in websocket_library.py). */
 export const MAX_PAGE = 200;
 /** How long the line that says the mode switched stays (ms). */
 const SWITCHED_MS = 4000;
@@ -33,15 +34,20 @@ export class AfShowsEditorDraft extends AfElement {
 
   protected readonly store = new StoreController(this);
   @state() protected draft: Draft = blank();
+  /** The frame the draft began for: payload, save and heading stay on it, whatever `deviceId` turns into meanwhile. */
+  protected draftDevice = "";
+  /** What the sentence's conditions are called, once Home Assistant has said. */
+  @state() protected names: ConditionNames = NO_NAMES;
+  /** Where the link to the slideshow editor goes once the discard question is answered. */
+  protected pendingHref = "";
   /** The draft as it was when the editor opened: what Abbrechen compares with. */
   protected baseline = "";
   /** The record the draft starts from and what saving replaces. */
-  protected origin: { shows: Shows; ownId: string | undefined; replaceIds: string[]; before: Rotation[]; windowsLocked: boolean } = {
+  protected origin: { shows: Shows; ownId: string | undefined; replaceIds: string[]; before: Rotation[] } = {
     shows: { kind: "none" },
     ownId: undefined,
     replaceIds: [],
     before: [],
-    windowsLocked: false,
   };
   @state() protected preview: RotationPreview | null = null;
   @state() protected previewing = false;
@@ -60,6 +66,16 @@ export class AfShowsEditorDraft extends AfElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("open") && this.open) this.begin();
+    else if (changed.has("open")) this.draftDevice = "";
+    else if (changed.has("deviceId") && this.open && this.draftDevice && this.deviceId !== this.draftDevice) this.followSwitch();
+  }
+
+  /** The frame page switched to another frame while the editor is open: a clean draft starts again, a changed one is dropped and says so. */
+  private followSwitch(): void {
+    if (!this.dirty()) return this.begin();
+    const store = this.store.value;
+    store.toast(t("shows.ed.droppedOnSwitch", { frame: store.frameName(this.draftDevice) }), { tone: "neutral" });
+    this.close();
   }
 
   override disconnectedCallback(): void {
@@ -95,10 +111,10 @@ export class AfShowsEditorDraft extends AfElement {
       draft = { ...blank(), album_id: first?.id ?? "", album_ids: first ? [first.id] : [], mode: "static" };
     }
     draft = { ...draft, ...normalizeRotation(draft), target_type: "frame", target_id: this.deviceId, replaces_place: true, enabled: true } as Draft;
-    // a window that holds an album of its own (outside the source) is the schedules editor's business
-    const ids = albumIdsOf(draft);
-    const windowsLocked = draft.windows.length > 1 || (draft.source === "albums" && draft.windows.some((w) => !!w.album_id && !ids.includes(w.album_id)));
-    this.origin = { shows, ownId, replaceIds, before, windowsLocked };
+    // a setting that does not exist yet starts without times: it is not the wall's, and the "Wann" row says so
+    if (!ownId) draft = { ...draft, rules: [], outside: "hold", conditions: [] };
+    this.origin = { shows, ownId, replaceIds, before };
+    this.draftDevice = this.deviceId;
     this.draft = draft;
     this.baseline = this.signature(draft);
     this.custom = !(PRESET_INTERVALS as readonly number[]).includes(draft.interval_minutes);
@@ -109,6 +125,14 @@ export class AfShowsEditorDraft extends AfElement {
     this.discardOpen = false;
     this.pickerOpen = false;
     this.switched = false;
+    this.pendingHref = "";
+    this.names = NO_NAMES;
+    const device = this.deviceId;
+    void loadNames(this.store.value, draft.conditions)
+      .then((names) => {
+        if (this.draftDevice === device) this.names = names;
+      })
+      .catch(() => undefined);
     this.queuePreview(true);
     void this.ensureLibrary();
   }
@@ -187,16 +211,6 @@ export class AfShowsEditorDraft extends AfElement {
     this.patch({ album_ids: ids, album_id: ids[0] ?? "" });
   }
 
-  protected setTime(between: boolean): void {
-    if (this.origin.windowsLocked) return;
-    if (!between) this.patch({ windows: [] });
-    else if (this.draft.windows.length === 0) this.patch({ windows: [{ days: [...WEEK], ...DEFAULT_WINDOW, album_id: this.draft.album_ids[0] ?? "" }] });
-  }
-
-  protected setWindow(change: Partial<RotationWindow>): void {
-    this.patch({ windows: this.draft.windows.map((w, i) => (i === 0 ? { ...w, ...change } : w)) });
-  }
-
   protected setUnit(unit: "min" | "h"): void {
     this.unit = unit;
     const min = this.draft.interval_minutes;
@@ -214,14 +228,13 @@ export class AfShowsEditorDraft extends AfElement {
     const albums = this.albums();
     const known = new Set(albums.map((a) => a.id));
     const ids = this.draft.album_ids.filter((id) => known.has(id));
-    const w = this.draft.windows;
-    // a single window that spans the whole source follows the first album, so a changed source never narrows it
-    const windows = this.origin.windowsLocked ? w : w.map((x) => ({ ...x, album_id: ids[0] ?? "" }));
+    // the times are edited elsewhere and go back as they are; a frame's own pictures cannot be swapped for an album
+    const rules = this.draft.source === "frame" ? this.draft.rules.map((r) => ({ ...r, album_id: "" })) : this.draft.rules;
     const own = this.origin.before.find((r) => r.id === this.origin.ownId);
     return {
       ...(this.origin.ownId ? { id: this.origin.ownId } : {}),
       target_type: "frame",
-      target_id: this.deviceId,
+      target_id: this.draftDevice,
       replaces_place: true,
       mode: this.draft.mode,
       source: this.draft.source,
@@ -229,7 +242,9 @@ export class AfShowsEditorDraft extends AfElement {
       album_id: ids[0] ?? "",
       order: this.draft.source === "frame" ? "sequential" : this.draft.order,
       interval_minutes: this.draft.interval_minutes,
-      windows,
+      rules,
+      outside: this.draft.outside,
+      conditions: this.draft.conditions ?? [],
       enabled: true,
       ...(own?.name ? { name: own.name } : {}),
     };
@@ -263,15 +278,22 @@ export class AfShowsEditorDraft extends AfElement {
     const d = this.draft;
     if (d.mode === "static") return "";
     if (d.source === "albums" && this.draft.album_ids.filter((id) => this.albums().some((a) => a.id === id)).length === 0) return t("shows.source.albumsNone");
-    if (!(d.interval_minutes >= minIntervalMinutes(1))) return t("sched.ed.block.interval");
-    if (d.windows.some((w) => w.days.length === 0)) return t("sched.ed.noDays");
-    if (d.windows.some((w) => Number.isNaN(parseClock(w.start)) || Number.isNaN(parseClock(w.end)) || w.start === w.end) || overlappingWindows(d.windows).size > 0) return t("sched.ed.block.window");
+    const problem = intervalProblem(d.interval_minutes);
+    if (problem) return t(`often.${problem}`);
     if (this.costOf()?.fits === false) return t("sched.ed.block.budget");
     return "";
   }
 
   protected close(): void {
     emit(this, "af-close");
+  }
+
+  /** Leave for another page of the panel; a changed draft asks first and the answer decides. */
+  protected leaveTo(href: string): void {
+    if (this.dirty()) {
+      this.pendingHref = href;
+      this.discardOpen = true;
+    } else emit(this, "af-navigate", href);
   }
 
   protected cancel(): void {
@@ -287,12 +309,13 @@ export class AfShowsEditorDraft extends AfElement {
     if (this.draft.mode === "static" && this.origin.shows.kind === "none") return this.close();
     this.saving = true;
     this.error = "";
+    const device = this.draftDevice;
     try {
-      const saved = await store.actions.saveFrameShows(this.deviceId, this.payload(), this.origin.replaceIds);
+      const saved = await store.actions.saveFrameShows(device, this.payload(), this.origin.replaceIds);
       const undo = this.origin.replaceIds.length > 0 ? { label: t("shows.ed.undo"), run: () => void this.restore(this.origin.before) } : undefined;
       store.toast(t("term.saved"), { tone: "green", ...(undo ? { action: undo } : {}) });
       void saved;
-      this.close();
+      if (this.draftDevice === device) this.close();
     } catch (e) {
       this.error = e instanceof Error && e.message ? t("sched.ed.saveFailedWhy", { reason: e.message }) : t("sched.ed.saveFailed");
       this.saving = false;
@@ -318,7 +341,7 @@ export class AfShowsEditorDraft extends AfElement {
     this.saving = true;
     try {
       for (const r of own) await store.actions.deleteRotation(r.id);
-      store.toast(t("shows.ed.backToWallDone", { frame: store.frameName(this.deviceId), wall: walls.map((p) => p.name).join(", ") }), {
+      store.toast(t("shows.ed.backToWallDone", { frame: store.frameName(this.draftDevice), wall: walls.map((p) => p.name).join(", ") }), {
         tone: "green",
         action: { label: t("shows.ed.undo"), run: () => void this.restore(own) },
       });
@@ -340,7 +363,8 @@ function blank(): Draft {
     mode: "rotate",
     replaces_place: true,
     interval_minutes: 180,
-    windows: [],
+    rules: [],
+    outside: "hold",
     order: "shuffle",
     enabled: true,
   };

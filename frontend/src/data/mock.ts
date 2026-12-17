@@ -18,10 +18,16 @@ import {
   type SleepHold,
   type SleepState,
 } from "../api/contract";
-import { imageEntryFromFile, refigureSleep } from "./mock-sleep";
-import { foldText } from "../views/library/logic";
+import { mockConditions } from "./mock-conditions";
+import { previewRules, wireRotation } from "./mock-rules-serve";
+import { previewUsage } from "./mock-usage";
+import { refigureSleep } from "./mock-sleep";
+import { newPlace, reorderPlaces, withoutPlaceTargets } from "./mock-walls";
+import { delay, mockTidy } from "./mock-tidy";
+import { mockUpload } from "./mock-upload";
+import { searchHit } from "../views/library/search-text";
 import { makeArt } from "./art";
-import { measuredWidth, OWN_PHOTO_MM, wallScale } from "../views/wall/geometry";
+import { measuredWidth, wallScale } from "../views/wall/geometry";
 import { canCancel } from "./delivery";
 import { EMPTY_HOME } from "./house";
 import { frameOnly } from "./frame-copies";
@@ -29,9 +35,7 @@ import { colorsFor, SIZE_CLASSES } from "./frame-specs";
 import { BATTERY } from "./fixtures/battery";
 import { SLEEP } from "./fixtures/sleep";
 import { buildFixture, type FixtureName, type MockData } from "./fixtures";
-import { callsPerDay, isRunning, plannedChanges, targetFrameIds, WEEK } from "../views/schedules/logic";
-import { normalizeRotation, PRESET_INTERVALS } from "../views/frames/shows-logic";
-import { planSpansOn } from "../views/schedules/sleep-logic";
+import { normalizeRotation } from "../views/frames/shows-logic";
 import { ApiError, type Transport, type UploadOptions } from "./transport";
 
 type Handlers = { [K in CommandName]: (req: CommandMap[K]["req"]) => CommandMap[K]["res"] | Promise<CommandMap[K]["res"]> };
@@ -50,8 +54,6 @@ export interface MockTransport extends Transport {
   readonly handled: readonly string[];
 }
 
-const delay = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-
 export function createMockTransport(options: MockOptions = {}): MockTransport {
   const now = options.now ?? Date.now;
   const scale = options.delayScale ?? 1;
@@ -61,7 +63,9 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
   let frames: FrameEntry[] = structuredClone(data.bootstrap.frames);
   let places: Place[] = structuredClone(data.bootstrap.places);
   let albums: Album[] = structuredClone(data.albums);
-  let rotations = structuredClone(data.bootstrap.rotations);
+  // like the backend: every rotation goes out with the spans its rules give from now on
+  const wire = (r: Rotation): Rotation => wireRotation(r, now(), data.bootstrap.time_zone);
+  let rotations = structuredClone(data.bootstrap.rotations).map(wire);
   // A fixture without sleep has no plan and no frame asleep.
   let sleep: SleepState = structuredClone(data.bootstrap.sleep ?? SLEEP.empty(data.bootstrap.frames.map((f) => f.info.device_id)));
   let images: ImageEntry[] = structuredClone(data.images);
@@ -72,7 +76,7 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
   // Home Assistant's per-user frontend data; one mock is one user, in memory like everything else
   const userData = new Map<string, unknown>();
   // Only the battery fixture has readings; every other fixture is a frame without history.
-  const series = options.fixture === "qaSyncWake" || options.fixture === "qaSyncWakeLate" ? "jitter" : options.fixture === "qaSyncCharge" ? "charge" : null;
+  const series = options.fixture === "deliveryCoverageSyncWake" || options.fixture === "deliveryCoverageSyncWakeLate" ? "jitter" : options.fixture === "deliveryCoverageSyncCharge" ? "charge" : null;
   const batteryReply = (deviceId: string) => BATTERY.reply(options.fixture === "battery" || series ? now() : null, deviceId, series);
 
   const emit = (e: LiveEvent): void => handlers.forEach((h) => h(e));
@@ -120,7 +124,7 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
         status: frame.status && {
           ...frame.status,
           observed_at: observed,
-          reported: { object_key: `${frame.info.device_id}/main/${image.id}.jpg`, url: image.thumb_url, observed_at: observed, shown_since: observed },
+          reported: { object_key: `${frame.info.device_id}/main/${image.id}.jpg`, observed_at: observed, shown_since: observed },
         },
       };
       frames = frames.map((f) => (f.info.device_id === updated.info.device_id ? updated : f));
@@ -135,6 +139,13 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
     return image;
   };
 
+  /** Like the backend: a new picture filed into an album pushes the albums, so their counts follow. */
+  const fileInto = (albumId: string | null | undefined, imageId: string): void => {
+    if (!albumId) return;
+    albums = albums.map((a) => (a.id === albumId ? { ...a, image_ids: [...a.image_ids, imageId] } : a));
+    emit({ type: "albums", albums });
+  };
+
   const handle: Handlers = {
     "artframe_studio/bootstrap": () => ({
       ...structuredClone(data.bootstrap),
@@ -143,6 +154,8 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
       places: structuredClone(places),
       albums: structuredClone(albums),
       rotations: structuredClone(rotations),
+      time_zone: data.bootstrap.time_zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+      rotation_status: structuredClone(data.bootstrap.rotation_status ?? {}),
       sleep: structuredClone(sleep),
       deliveries: structuredClone(deliveries),
       backgrounds: structuredClone(backgrounds),
@@ -152,28 +165,17 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
 
     "artframe_studio/library/list": ({ cursor, limit = 60, album, query, view = "all", frame }) => {
       if (frame && view !== "imports") throw new ApiError("frame needs the imports view", "invalid_format");
-      const words = foldText(query ?? "").split(/\s+/).filter(Boolean);
       let list = images.filter((i) => (view === "trash" ? i.trashed_at !== null : i.trashed_at === null));
       if (view === "imports") list = list.filter((i) => frameOnly(i, frame));
       if (album) list = list.filter((i) => i.albums.includes(album));
-      // like the backend's search: shown title, description, tags, album names, credit, frame names
-      const text = (i: ImageEntry): string =>
-        foldText(
-          [
-            i.title || "Bild ohne Titel\nUntitled image",
-            i.description ?? "",
-            ...i.tags,
-            ...albums.filter((a) => i.albums.includes(a.id)).map((a) => a.name),
-            i.credit ? `Foto: ${i.credit.name} auf ${i.credit.site}\nPhoto: ${i.credit.name} on ${i.credit.site}` : "",
-            ...i.origins.map((o) => frames.find((f) => f.info.device_id === o.device_id)?.info.name ?? ""),
-          ].join("\n"),
-        );
-      if (words.length) list = list.filter((i) => words.every((w) => text(i).includes(w)));
+      if (query?.trim()) list = list.filter((i) => searchHit(i, query, albums, frames));
       const start = cursor ? Number(cursor) : 0;
       const page = list.slice(start, start + limit);
       const end = start + page.length;
       return { images: structuredClone(page), next_cursor: end < list.length ? String(end) : null, total: list.length };
     },
+
+    "artframe_studio/library/get": ({ image_id }) => structuredClone(requireImage(image_id)),
 
     "artframe_studio/library/update": ({ image_id, ...patch }) => {
       const current = requireImage(image_id);
@@ -183,9 +185,7 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
       const member = patch.albums;
       if (member) {
         albums = albums.map((a) =>
-          a.image_ids.includes(image_id) === member.includes(a.id)
-            ? a
-            : { ...a, image_ids: member.includes(a.id) ? [...a.image_ids, image_id] : a.image_ids.filter((id) => id !== image_id) },
+          a.image_ids.includes(image_id) === member.includes(a.id) ? a : { ...a, image_ids: member.includes(a.id) ? [...a.image_ids, image_id] : a.image_ids.filter((id) => id !== image_id) },
         );
         emit({ type: "albums", albums });
       }
@@ -210,8 +210,11 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
     },
     "artframe_studio/library/trash": ({ image_ids }) => {
       const stamp = iso();
-      images = images.map((i) => (image_ids.includes(i.id) && (!i.protected || i.source === "frame_import") ? { ...i, trashed_at: stamp } : i));
-      return { trashed: image_ids };
+      // like the backend: a protected picture that is not a frame copy stays, and the answer lists only what moved
+      const moves = (i: (typeof images)[number]): boolean => image_ids.includes(i.id) && (!i.protected || i.source === "frame_import");
+      const trashed = images.filter(moves).map((i) => i.id);
+      images = images.map((i) => (moves(i) ? { ...i, trashed_at: stamp } : i));
+      return { trashed };
     },
     "artframe_studio/library/restore": ({ image_ids }) => {
       images = images.map((i) => (image_ids.includes(i.id) ? { ...i, trashed_at: null } : i));
@@ -222,6 +225,7 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
       images = images.filter((i) => !(i.trashed_at && (image_ids === "all" ? !i.protected : image_ids.includes(i.id))));
       return { purged: before - images.length };
     },
+    ...mockTidy({ images: () => images, setImages: (next) => (images = next), emit, now, scale }, data.tidy),
 
     "artframe_studio/album/create": ({ name, image_ids = [] }) => {
       const album: Album = { id: `album-${nextId++}`, name, cover_image_id: image_ids[0] ?? null, image_ids, created_at: iso() };
@@ -319,7 +323,7 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
       info.orientation = info.mounting % 180 === 0 ? "portrait" : "landscape";
       const next: FrameEntry = { ...current, info };
       frames = frames.map((f) => (f.info.device_id === device_id ? next : f));
-      return next;
+      return { ...next, turn_resend: current.current_image_id && current.info.mounting % 180 !== info.mounting % 180 ? info.orientation : null }; // delivery_turn
     },
     "artframe_studio/frame/album": ({ device_id }) => {
       const frame = frames.find((f) => f.info.device_id === device_id);
@@ -341,7 +345,7 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
           proxied_thumb_url: art.url,
           // each picture has its library copy; the third one's copy lies in the trash, the picture stays on the frame
           image_id: images[i]?.id ?? null,
-          in_trash: i === 2,
+          in_trash: i === 2 || !!images[i]?.trashed_at,
         };
       });
       return { entries, capacity: 10 };
@@ -359,9 +363,8 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
       return { frame_sync: structuredClone(frameSync) };
     },
 
-    "artframe_studio/place/create": ({ name, background_id }) => {
-      // like the backend: every new wall has its one scale from the start (an own photo's and the plain wall's too)
-      const place: Place = { id: `place-${nextId++}`, name, background_id, placements: [], order: places.length, wall_width_mm: wallScale({ background_id }, backgrounds.find((b) => b.id === background_id)) ?? OWN_PHOTO_MM };
+    "artframe_studio/place/create": ({ name, background_id, placements }) => {
+      const place = newPlace({ id: `place-${nextId++}`, name, background_id, order: places.length, placements }, backgrounds);
       places = [...places, place];
       return place;
     },
@@ -372,7 +375,13 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
       if (current.default_name && patch.name !== undefined) throw new ApiError("The overview keeps its name", "home_assistant_error");
       const photo = patch.background_id !== undefined && patch.background_id !== current.background_id;
       // a photo without a width of its own (an unmeasured own photo, the plain wall) keeps the scale the wall had
-      const width = photo ? (backgrounds.find((b) => b.id === patch.background_id)?.width_mm ?? wallScale(current, backgrounds.find((b) => b.id === current.background_id))) : undefined;
+      const width = photo
+        ? (backgrounds.find((b) => b.id === patch.background_id)?.width_mm ??
+          wallScale(
+            current,
+            backgrounds.find((b) => b.id === current.background_id),
+          ))
+        : undefined;
       const next = { ...current, ...patch, ...(photo ? { wall_width_set: false, ...(width ? { wall_width_mm: width } : {}) } : {}) };
       places = places.map((p) => (p.id === place_id ? next : p));
       return next;
@@ -408,7 +417,15 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
     "artframe_studio/place/delete": ({ place_id }) => {
       if (places.some((p) => p.id === place_id && p.default_name)) throw new ApiError("The overview cannot be deleted", "home_assistant_error");
       places = places.filter((p) => p.id !== place_id);
-      return {};
+      // like the backend: what aims at the wall goes with it
+      const gone = withoutPlaceTargets(place_id, rotations, sleep);
+      rotations = gone.rotations;
+      pushSleep(refigureSleep(gone.sleep, rotations, places));
+      return gone.counts;
+    },
+    "artframe_studio/place/reorder": ({ place_ids }) => {
+      places = reorderPlaces(places, place_ids);
+      return { places: structuredClone(places) };
     },
     "artframe_studio/place/placements": ({ place_id, placements, wall_width_mm }) => {
       const current = places.find((p) => p.id === place_id);
@@ -426,7 +443,16 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
     },
 
     "artframe_studio/rotation/upsert": ({ rotation }) => {
-      const saved = { ...normalizeRotation(rotation), id: rotation.id ?? `rot-${nextId++}` };
+      const id = rotation.id ?? `rot-${nextId++}`;
+      const stored = rotations.find((r) => r.id === id);
+      // like the backend: what the draft leaves out keeps its stored value
+      const saved = wire({
+        ...normalizeRotation(rotation),
+        id,
+        rules: rotation.rules ?? stored?.rules ?? [],
+        outside: rotation.outside ?? stored?.outside ?? "hold",
+        conditions: rotation.conditions ?? stored?.conditions ?? [],
+      });
       rotations = rotations.some((r) => r.id === saved.id) ? rotations.map((r) => (r.id === saved.id ? saved : r)) : [...rotations, saved];
       refigure();
       return saved;
@@ -439,7 +465,7 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
     "artframe_studio/rotation/enable": ({ rotation_id, enabled }) => {
       const current = rotations.find((r) => r.id === rotation_id);
       if (!current) throw new ApiError("Unknown rotation", "not_found");
-      const next = { ...current, enabled };
+      const next = wire({ ...current, enabled });
       rotations = rotations.map((r) => (r.id === rotation_id ? next : r));
       refigure();
       return next;
@@ -447,33 +473,13 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
     "artframe_studio/rotation/preview_usage": ({ rotation }) => {
       // a fixture can hold the answer back to show the loading state
       if (data.previewPending) return new Promise<never>(() => undefined);
-      const draft = normalizeRotation(rotation);
       const battery = Object.fromEntries(
-        data.bootstrap.frames
-          .map((f) => [f.info.device_id, BATTERY.editorRows(options.fixture === "battery" ? now() : null, f.info.device_id)] as const)
-          .filter(([, rows]) => rows.length > 0),
+        data.bootstrap.frames.map((f) => [f.info.device_id, BATTERY.editorRows(options.fixture === "battery" ? now() : null, f.info.device_id)] as const).filter(([, rows]) => rows.length > 0),
       );
-      const usage = data.bootstrap.usage;
-      const others = rotations.filter((r) => isRunning(r) && r.id !== rotation.id);
-      const base = usage.projected ?? usage.used_today;
-      const othersLoad = others.reduce((sum, r) => sum + callsPerDay(r, Math.max(1, targetFrameIds(r, places, rotations).length)), 0);
-      const calls = draft.mode === "static" ? 0 : draft.source === "frame" ? 2 : 11;
-      const ids = targetFrameIds(draft, places, rotations.filter((r) => r.id !== rotation.id));
-      const limit = usage.share - usage.reserve;
-      const minutes = [...new Set([...PRESET_INTERVALS, draft.interval_minutes])].sort((x, y) => x - y);
-      const per_interval = draft.mode === "static" ? [] : minutes.map((m) => {
-        const sample = { ...draft, interval_minutes: m, id: "preview" } as Rotation;
-        const changes_per_day = Object.fromEntries(
-          ids.map((id) => [id, WEEK.reduce<number>((sum, d) => sum + plannedChanges(sample, d, planSpansOn(sleep.plans, id, places, d)).length, 0) / 7] as const),
-        );
-        const requests_per_day = Math.ceil(Object.values(changes_per_day).reduce((a, b) => a + b, 0)) * calls;
-        const projected = base + othersLoad + requests_per_day;
-        const dwell_minutes = Object.fromEntries(ids.map((id) => [id, (frames.find((f) => f.info.device_id === id)?.status?.battery ?? 100) < 30 ? 30 : 15] as const));
-        return { minutes: m, changes_per_day, requests_per_day, projected, fits: projected <= limit, dwell_minutes };
-      });
-      const mine = per_interval.find((c) => c.minutes === draft.interval_minutes)?.requests_per_day ?? 0;
-      return { projected: base + othersLoad + mine, base_load: base, limit, share: usage.share, battery, calls_per_change: calls, per_interval };
+      return previewUsage(rotation, { usage: data.bootstrap.usage, rotations, places, sleep, frames, battery, nowMs: now(), timeZone: data.bootstrap.time_zone });
     },
+    "artframe_studio/rotation/preview_rules": ({ rules, month, count = 5, outside = "hold" }) => previewRules(rules, month, count, now(), data.bootstrap.time_zone, outside),
+    ...mockConditions({ admin: () => data.bootstrap.is_admin, sleep: () => sleep, push: pushSleep }),
     // like the backend: admin only, the options flow's bounds, applied at once
     "artframe_studio/usage/set_share": ({ share }) => {
       if (!data.bootstrap.is_admin) throw new ApiError("Unauthorized", "unauthorized");
@@ -538,9 +544,10 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
       userData.set(key, structuredClone(value));
       return null;
     },
-    "artframe_studio/import_media": ({ media_content_id }) => {
-      const image = { ...(images[0] ?? ({} as ImageEntry)), id: `img-${nextId++}`, title: media_content_id.split("/").pop() ?? null };
+    "artframe_studio/import_media": ({ media_content_id, album_id }) => {
+      const image = { ...(images[0] ?? ({} as ImageEntry)), id: `img-${nextId++}`, title: media_content_id.split("/").pop() ?? null, albums: album_id ? [album_id] : [] };
       images = [image, ...images];
+      fileInto(album_id, image.id);
       return image;
     },
   };
@@ -572,14 +579,10 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
       }
       if (opts.signal?.aborted) throw new ApiError("Upload cancelled", "aborted");
       const url = typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : makeArt(images.length).url;
-      const image: ImageEntry = {
-        ...imageEntryFromFile(file, images.length, iso()),
-        thumb_url: url,
-        image_url: url,
-        albums: opts.albumId ? [opts.albumId] : [],
-      };
-      images = [image, ...images];
-      return image;
+      const up = mockUpload(file, images, opts.albumId, iso(), url);
+      images = up.fresh ? [up.image, ...images] : images.map((i) => (i.id === up.image.id ? up.image : i));
+      if (up.filed) fileInto(opts.albumId, up.image.id);
+      return up.answer;
     },
 
     async uploadBackground(file: File, name: string, opts: UploadOptions & { replace?: string } = {}) {
@@ -590,7 +593,7 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
       }
       // the server decodes the photo; a file that is no image comes back as unreadable
       if (!file.type.startsWith("image/")) throw new ApiError("unreadable", "unreadable");
-      const url = typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : backgrounds[0]?.url ?? "";
+      const url = typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : (backgrounds[0]?.url ?? "");
       // the server stores the largest centred 3 : 2 cut; the mock does not know the photo's size, the editor fills it in
       const crop = null;
       const replaced = opts.replace ? backgrounds.find((b) => b.id === opts.replace && !b.shipped) : undefined;

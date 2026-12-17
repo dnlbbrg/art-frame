@@ -289,7 +289,13 @@ export class AfScheduleSuggestion extends AfElement {
       <span class="line quiet q1"></span>
       <span class="line day"></span>
       <span class="line quiet q2"></span>
-      ${lane.slots.map((s) => html`<div class="slot ${s.at < nowMin ? "past" : ""}" style=${at(s.at)}><div class="th">${this.slotImage(lane, s)}</div><span>${clock(s.at)}</span></div>`)}
+      ${lane.slots.map(
+        (s) =>
+          html`<div class="slot ${s.at < nowMin ? "past" : ""}" style=${at(s.at)}>
+            <div class="th">${this.slotImage(lane, s)}</div>
+            <span>${clock(s.at)}</span>
+          </div>`,
+      )}
       <i class="stem" style=${at(nowMin)}></i>
     </div>`;
   }
@@ -302,7 +308,13 @@ export class AfScheduleSuggestion extends AfElement {
     const frac = Math.min(1, Math.max(0, (nowMin - lane.slots[k]!.at) / SUGGEST_EVERY));
     const p = nowMin <= first ? 0 : nowMin >= last ? 100 : ((k + 0.5 + frac) / lane.slots.length) * 100;
     return html`<div class="strip">
-      ${lane.slots.map((s) => html`<div class="cell ${s.at < nowMin ? "past" : ""}"><div class="th">${this.slotImage(lane, s)}</div><span>${clock(s.at)}</span></div>`)}
+      ${lane.slots.map(
+        (s) =>
+          html`<div class="cell ${s.at < nowMin ? "past" : ""}">
+            <div class="th">${this.slotImage(lane, s)}</div>
+            <span>${clock(s.at)}</span>
+          </div>`,
+      )}
       <i class="stem" style=${`--p:${p}`}></i>
     </div>`;
   }
@@ -320,10 +332,12 @@ export class AfScheduleSuggestion extends AfElement {
           const name = this.names[lane.deviceId] ?? "";
           const shape = `--_a:${lane.aspect};--_wf:${scales[i]!.w}`;
           return html`<div class="lane" role="group" aria-label=${name} style=${shape}>
-            ${strips
-              ? html`<div class="head-row">${this.nowTile(lane)}${this.who(lane, name, nowMin)}</div>
-                  ${this.strip(lane, nowMin)}`
-              : html`${this.nowTile(lane)}${this.who(lane, name, nowMin)}${this.track(lane, nowMin)}`}
+            ${
+              strips
+                ? html`<div class="head-row">${this.nowTile(lane)}${this.who(lane, name, nowMin)}</div>
+                    ${this.strip(lane, nowMin)}`
+                : html`${this.nowTile(lane)}${this.who(lane, name, nowMin)}${this.track(lane, nowMin)}`
+            }
           </div>`;
         })}
       </div>

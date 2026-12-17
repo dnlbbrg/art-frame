@@ -14,7 +14,7 @@ from homeassistant.helpers import issue_registry as ir
 from PIL import Image
 import pytest
 
-from custom_components.artframe_studio import imaging
+from custom_components.artframe_studio import imaging, imaging_variant
 from custom_components.artframe_studio.const import (
     BACKUP_WARN_BYTES,
     DISK_RESERVE_BYTES,
@@ -23,14 +23,14 @@ from custom_components.artframe_studio.const import (
     MAX_VARIANT_BYTES,
     STORAGE_WARN_FREE_BYTES,
 )
-from custom_components.artframe_studio.imaging import (
-    InvalidImageError,
+from custom_components.artframe_studio.imaging import InvalidImageError, fit_intake
+from custom_components.artframe_studio.imaging_variant import (
     VariantTooLargeError,
     _encode_within_budget,
-    fit_intake,
     prepare_variant,
 )
-from custom_components.artframe_studio.library import DiskFullError, Library
+from custom_components.artframe_studio.library import Library
+from custom_components.artframe_studio.library_errors import DiskFullError
 from tests.sizes_support import _free, _jpeg, _png, lib
 
 __all__ = ["lib"]
@@ -153,9 +153,9 @@ def _q92(canvas: Image.Image) -> bytes:
 def test_encode_within_budget_exactly_budget_keeps_q92(monkeypatch: pytest.MonkeyPatch) -> None:
     canvas = Image.linear_gradient("L").resize((1200, 1600)).convert("RGB")
     best = _q92(canvas)
-    monkeypatch.setattr(imaging, "MAX_VARIANT_BYTES", len(best))
+    monkeypatch.setattr(imaging_variant, "MAX_VARIANT_BYTES", len(best))
     assert _encode_within_budget(canvas) == best
-    monkeypatch.setattr(imaging, "MAX_VARIANT_BYTES", len(best) - 1)
+    monkeypatch.setattr(imaging_variant, "MAX_VARIANT_BYTES", len(best) - 1)
     lower = _encode_within_budget(canvas)
     assert len(lower) <= len(best) - 1
     assert lower != best
@@ -176,7 +176,7 @@ def test_encode_within_budget_smooths_at_the_floor(monkeypatch: pytest.MonkeyPat
         )
     )
     assert smooth < raw
-    monkeypatch.setattr(imaging, "MAX_VARIANT_BYTES", (smooth + raw) // 2)
+    monkeypatch.setattr(imaging_variant, "MAX_VARIANT_BYTES", (smooth + raw) // 2)
     data = _encode_within_budget(canvas)
     assert len(data) <= (smooth + raw) // 2
     with Image.open(BytesIO(data)) as out:
@@ -184,7 +184,7 @@ def test_encode_within_budget_smooths_at_the_floor(monkeypatch: pytest.MonkeyPat
 
 
 def test_encode_within_budget_refuses_when_nothing_fits(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(imaging, "MAX_VARIANT_BYTES", 1000)
+    monkeypatch.setattr(imaging_variant, "MAX_VARIANT_BYTES", 1000)
     with pytest.raises(VariantTooLargeError) as err:
         _encode_within_budget(_noise((1200, 1600)))
     assert err.value.code == "variant_too_large"

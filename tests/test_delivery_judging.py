@@ -10,9 +10,8 @@ from homeassistant.core import HomeAssistant
 import pytest
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.artframe_studio.const import PRIORITY_MANUAL
-from custom_components.artframe_studio.delivery import CONFIRM_SCHEDULE
-from custom_components.artframe_studio.models import DeliveryPhase
+from custom_components.artframe_studio.const import CONFIRM_SCHEDULE, PRIORITY_MANUAL
+from custom_components.artframe_studio.models import DeliveryPhase, log_id
 
 from .delivery_support import (
     Env,
@@ -54,6 +53,9 @@ async def test_confirm_accepts_a_picture_turned_against_the_configured_mounting(
     assert len(warnings) == 1
     assert str(configured) in warnings[0].getMessage()
     assert str(measured) in warnings[0].getMessage()
+    assert log_id(env.info.device_id) in warnings[0].getMessage()
+    assert env.info.name not in warnings[0].getMessage()
+    assert env.info.device_id not in warnings[0].getMessage()
 
 
 async def test_turn_warning_is_rate_limited_per_frame(

@@ -86,7 +86,7 @@ const entries = [
   { name: "shows-frame-gen1", fixture: "sourceFrameGen1", route: "frames/AA0000000001?shows=edit", act: editor },
   { name: "shows-library", fixture: "sourceLibrary", route: detail, act: section },
   { name: "shows-empty", fixture: "sourceEmpty", route: detail, act: section },
-  { name: "shows-deleted", fixture: "sourceDeleted", route: edit, act: partOf("af-disclosure") },
+  { name: "shows-deleted", fixture: "sourceDeleted", route: edit, act: partOf(".albums .helper") },
   { name: "shows-budget", fixture: "sourceBudget", route: edit, act: partOf("af-budget-meter") },
   { name: "shows-asleep", fixture: "sourceAsleep", route: detail, act: section },
   { name: "shows-paused", fixture: "sourcePaused", route: detail, act: section },

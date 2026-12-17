@@ -1,17 +1,25 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { AfField, AfSwitch } from "../src/components/af-fields";
+import { AfField } from "../src/components/af-fields";
 
 describe("af-field selection", () => {
   it("paints selected text in the panel's wash, never the browser's blue", () => {
-    const css = AfField.styles.flat().map((s) => ("cssText" in s ? s.cssText : "")).join("\n").replace(/\s+/g, " ");
+    const css = AfField.styles
+      .flat()
+      .map((s) => ("cssText" in s ? s.cssText : ""))
+      .join("\n")
+      .replace(/\s+/g, " ");
     expect(css).toMatch(/input::selection \{[^}]*background: var\(--af-selected-wash\);/);
   });
 });
 
 describe("af-field search", () => {
   it("hides the browser's own search cancel button, so only the field's clear button shows", () => {
-    const css = AfField.styles.flat().map((s) => ("cssText" in s ? s.cssText : "")).join("\n").replace(/\s+/g, " ");
+    const css = AfField.styles
+      .flat()
+      .map((s) => ("cssText" in s ? s.cssText : ""))
+      .join("\n")
+      .replace(/\s+/g, " ");
     expect(css).toMatch(/input\[type="search"\]::-webkit-search-cancel-button \{[^}]*display: none;/);
   });
 });
@@ -23,6 +31,20 @@ async function field(set: Partial<AfField>): Promise<AfField> {
   await el.updateComplete;
   return el;
 }
+
+describe("af-field helper", () => {
+  it("is the description of the input and an alert only while the field is in error", async () => {
+    const el = await field({ label: "Ab", helper: "Wähle ein früheres Datum." });
+    const helper = (): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>(".helper")!;
+    const input = el.shadowRoot!.querySelector("input")!;
+    expect(input.getAttribute("aria-describedby")).toBe(helper().id);
+    expect(helper().hasAttribute("role")).toBe(false);
+    el.error = true;
+    await el.updateComplete;
+    expect(helper().getAttribute("role")).toBe("alert");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+  });
+});
 
 describe("af-field inline", () => {
   it("commits on Enter and reverts on Escape", async () => {
@@ -57,53 +79,6 @@ describe("af-field number stepper", () => {
     minus!.click();
     expect(el.value).toBe("15");
     el.remove();
-  });
-});
-
-describe("af-switch description", () => {
-  it("shows a second line under the label", async () => {
-    const el = document.createElement("af-switch") as AfSwitch;
-    el.label = "Aktiv";
-    el.description = "Mehr dazu";
-    document.body.append(el);
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector(".desc")!.textContent).toBe("Mehr dazu");
-    // the description is its own grid row, so the track centres on the label's first line
-    expect(el.shadowRoot!.querySelector(".text .desc")).toBeNull();
-    el.remove();
-  });
-});
-
-describe("af-switch look", () => {
-  const css = AfSwitch.styles.flat().map((s) => ("cssText" in s ? s.cssText : "")).join("\n").replace(/\s+/g, " ");
-  const rule = (sel: string): string => css.match(new RegExp(`(?:^|[};]) ?${sel.replace(/[[\]".*()]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
-
-  it("draws a square-cornered filled track from the switch tokens, never a pill, at the row's right edge", () => {
-    const track = rule(".track");
-    expect(track).toContain("width: var(--af-switch-w)");
-    expect(track).toContain("height: var(--af-switch-h)");
-    expect(track).toContain("border-radius: var(--af-radius-md)");
-    expect(track).toContain("background-color: var(--af-switch-off)");
-    expect(track).toContain("justify-self: end");
-    expect(track).not.toContain("box-shadow");
-    expect(rule('button[aria-checked="true"] .track')).toContain("background-color: var(--af-switch-on)");
-  });
-
-  it("uses one round white thumb in both states, moving by transform only", () => {
-    const thumb = rule(".thumb");
-    expect(thumb).toContain("border-radius: var(--af-radius-round)");
-    expect(thumb).toContain("background-color: var(--af-switch-thumb)");
-    expect(thumb).toContain("box-shadow: var(--af-shadow-switch-thumb)");
-    expect(thumb).not.toContain("scale");
-    expect(thumb).toContain("transform var(--af-dur-base) var(--af-ease-out)");
-    expect(thumb).not.toMatch(/\b(left|width) var/);
-    const on = rule('button[aria-checked="true"] .thumb');
-    expect(on).toContain("transform: translateX(calc(var(--af-switch-w) - var(--af-switch-h)))");
-    expect(on).not.toContain("background-color");
-  });
-
-  it("gives the row a 44 px target under a coarse pointer", () => {
-    expect(css).toMatch(/@media \(pointer: coarse\) \{ button \{ min-height: var\(--af-target-min\); \}/);
   });
 });
 

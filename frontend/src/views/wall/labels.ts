@@ -72,9 +72,7 @@ export function placeWallLabel(frame: Box, size: { w: number; h: number }, bound
     const start = along ? inner.x : inner.y;
     const end = along ? inner.x + inner.w - w : inner.y + inner.h - h;
     for (let v = start; v <= end; v += SLIDE_STEP) {
-      const spot: LabelPlacement = along
-        ? { side, x: v, y: side === "below" ? bottom + gap : frame.y - gap - h }
-        : { side, y: v, x: side === "right" ? right + gap : frame.x - gap - w };
+      const spot: LabelPlacement = along ? { side, x: v, y: side === "below" ? bottom + gap : frame.y - gap - h } : { side, y: v, x: side === "right" ? right + gap : frame.x - gap - w };
       const shared = along ? Math.min(v + w, right) - Math.max(v, frame.x) : Math.min(v + h, bottom) - Math.max(v, frame.y);
       if (lo(shared) >= Math.min(along ? w : h, along ? frame.w : frame.h) / 2 && free(spot)) return spot;
     }
@@ -126,7 +124,7 @@ export function sampleWall(grid: WallGrid, box: Box, bounds: { w: number; h: num
   if (!cells.length) return { tone: "ink", mixed: false };
   const mean = cells.reduce((a, b) => a + b, 0) / cells.length;
   const tone = mean > WALL_SPLIT ? "ink" : "paper";
-  const other = cells.filter((l) => (l > WALL_SPLIT) !== (tone === "ink")).length;
+  const other = cells.filter((l) => l > WALL_SPLIT !== (tone === "ink")).length;
   return { tone, mixed: other / cells.length >= MIXED_SHARE };
 }
 

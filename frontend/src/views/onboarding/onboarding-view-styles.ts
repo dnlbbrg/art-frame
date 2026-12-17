@@ -151,9 +151,9 @@ export const onboardingViewStyles = css`
   }
   .cards {
     display: grid;
-    /* a card holds the three size choices of a frame on one line; the cards share the whole row (auto-fit), so the
-       last one ends on the right page edge */
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--af-popover-max)), 1fr));
+    /* a card holds the three size choices of a frame on one line; the columns stay when a row has fewer cards
+       (auto-fill), so a lone frame keeps the width of a card in every room instead of stretching over the page */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--af-popover-max)), 1fr));
     gap: var(--af-space-6);
   }
   :host([narrow]) .cards {
@@ -201,11 +201,11 @@ export const onboardingViewStyles = css`
     display: grid;
     gap: var(--af-space-6);
   }
-  .switches {
+  .checks {
     display: grid;
     border-top: var(--af-border);
   }
-  .switches af-switch {
+  .checks af-checkbox {
     border-bottom: var(--af-border);
     padding: var(--af-space-1) 0;
   }

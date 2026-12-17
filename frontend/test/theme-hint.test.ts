@@ -62,14 +62,21 @@ describe("theme hint steps (code chips)", () => {
     return host;
   };
 
-  for (const [lang, dict] of [["de", de], ["en", en]] as const) {
+  for (const [lang, dict] of [
+    ["de", de],
+    ["en", en],
+  ] as const) {
     it(`keeps the period after the last chip with the chip (${lang})`, () => {
       const host = snippets(dict["theme.stepFile"]);
       const chips = [...host.querySelectorAll(".snip")];
       const last = chips.at(-1);
       expect(last?.querySelector("code")?.textContent).toMatch(/^themes: !include_dir_merge_named themes$|^frontend:$/);
       // the sentence ends inside a chip box: no lone "." can wrap onto its own line
-      const tail = [...host.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? "").join("").trimEnd();
+      const tail = [...host.childNodes]
+        .filter((n) => n.nodeType === 3)
+        .map((n) => n.textContent ?? "")
+        .join("")
+        .trimEnd();
       expect(tail.endsWith(".")).toBe(false);
       expect(host.textContent?.trimEnd().endsWith(".")).toBe(true);
       expect(host.textContent).not.toContain("`");
@@ -89,7 +96,10 @@ describe("theme hint steps (code chips)", () => {
   });
 
   it("sets the chip box inline-block and lets the code inside wrap", () => {
-    const css = [AfThemeHint.styles].flat(Infinity).map((x) => (x as { cssText?: string }).cssText ?? "").join("\n");
+    const css = [AfThemeHint.styles]
+      .flat(Infinity)
+      .map((x) => (x as { cssText?: string }).cssText ?? "")
+      .join("\n");
     expect(css).toMatch(/\.snip \{[^}]*display: inline-block[^}]*max-width: 100%/);
     expect(css).toMatch(/code \{[^}]*overflow-wrap: anywhere/);
   });

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import base64
+from datetime import datetime
 import hashlib
 import hmac
 import json
 from typing import Any
+from unittest.mock import MagicMock
 
 import aiohttp
 from homeassistant.core import HomeAssistant
@@ -18,6 +20,7 @@ from custom_components.artframe_studio.api.errors import (
     ApiAuthError,
     ApiClockSkewError,
     ApiCommandError,
+    ApiNotSentError,
     ApiPayloadTooLargeError,
     ApiUnavailableError,
     FrameFullError,
@@ -52,7 +55,7 @@ class FakeLimiter:
         self.r401 += 1
         return ApiAuthError("rejected")
 
-    def record_success(self, account: str | None = None) -> None:
+    def record_success(self, account: str | None = None, sent_at: datetime | None = None) -> None:
         self.successes += 1
 
     def note_upstream_refusal(self, kind: str, retry_after: float | None) -> float:
@@ -253,6 +256,25 @@ async def test_network_error_raises_unavailable(
     aioclient_mock.get(f"{BASE_URL}/devices", **kwargs)
     with pytest.raises(ApiUnavailableError):
         await client.list_frames()
+
+
+@pytest.mark.parametrize(
+    ("exc", "never_sent"),
+    [
+        (aiohttp.ClientConnectorError(MagicMock(), OSError("refused")), True),
+        (aiohttp.ConnectionTimeoutError(), True),
+        (aiohttp.ServerDisconnectedError(), False),
+        (aiohttp.SocketTimeoutError(), False),
+        (TimeoutError(), False),
+    ],
+)
+async def test_only_a_failure_before_the_connection_is_marked_as_not_sent(
+    client: OpenApiClient, aioclient_mock: AiohttpClientMocker, exc: Exception, never_sent: bool
+) -> None:
+    aioclient_mock.post(f"{BASE_URL}/devices/AA1/commands", exc=exc)
+    with pytest.raises(ApiUnavailableError) as raised:
+        await client.upload("AA1", b"jpeg")
+    assert isinstance(raised.value, ApiNotSentError) is never_sent
 
 
 async def test_401_reports_to_limiter_and_raises_auth(

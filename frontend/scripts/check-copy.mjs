@@ -41,7 +41,9 @@ const UMLAUT_OK = [
 ];
 /** Function words and UI words of English that never stand in German copy. */
 const ENGLISH = new Set(
-  "the and with your you please click tap failed loading error of to is are this that from for on settings save cancel delete done retry back next frame frames picture pictures image images schedule schedules library wall".split(" "),
+  "the and with your you please click tap failed loading error of to is are this that from for on settings save cancel delete done retry back next frame frames picture pictures image images schedule schedules library wall".split(
+    " ",
+  ),
 );
 /** Names that stay as they are in German copy. */
 const NAMES = /SwitchBot AI Art Frames?|Art Frame Studio|Art Frames?|Home Assistant|SwitchBot|Spectra 6|E-Ink/g;
@@ -140,7 +142,9 @@ export function germanStrings() {
 }
 
 export function checkCopy(strings) {
-  return strings.flatMap((s) => [...problems(s.text), ...(s.file.startsWith("frontend/src/") || s.file === "planted.json" ? synonyms(s.text) : [])].map((p) => `${s.file} ${s.key}: ${p}: ${JSON.stringify(s.text)}`));
+  return strings.flatMap((s) =>
+    [...problems(s.text), ...(s.file.startsWith("frontend/src/") || s.file === "planted.json" ? synonyms(s.text) : [])].map((p) => `${s.file} ${s.key}: ${p}: ${JSON.stringify(s.text)}`),
+  );
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

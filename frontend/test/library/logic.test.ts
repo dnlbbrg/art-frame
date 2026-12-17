@@ -39,8 +39,7 @@ import {
   visibleWindow,
 } from "../../src/views/library/logic";
 
-const img = (id: string, created: string, title: string | null): ImageEntry =>
-  ({ id, created_at: created, title }) as ImageEntry;
+const img = (id: string, created: string, title: string | null): ImageEntry => ({ id, created_at: created, title }) as ImageEntry;
 
 describe("library routes", () => {
   it("parses scopes and image routes", () => {
@@ -357,7 +356,7 @@ describe("crop", () => {
   it("centres on the focal point and stays inside the image", () => {
     const c = coverCrop(4000, 3000, 3 / 4, [0.5, 0.5]);
     expect(c.h).toBe(1);
-    expect(c.w).toBeCloseTo((3 / 4) / (4 / 3));
+    expect(c.w).toBeCloseTo(3 / 4 / (4 / 3));
     expect(c.x + c.w / 2).toBeCloseTo(0.5);
     const edge = coverCrop(4000, 3000, 3 / 4, [0, 0.5]);
     expect(edge.x).toBe(0);
@@ -417,7 +416,13 @@ describe("send replace warning", () => {
 
 describe("crop and focal point maths", () => {
   it("never leaves the image for any focal point and zoom", () => {
-    for (const focal of [[0, 0], [1, 1], [0.5, 0.5], [0.1, 0.9], [-1, 2]] as const) {
+    for (const focal of [
+      [0, 0],
+      [1, 1],
+      [0.5, 0.5],
+      [0.1, 0.9],
+      [-1, 2],
+    ] as const) {
       for (const zoom of [1, 1.5, 3, 0.2, 10]) {
         const c = coverCrop(4000, 3000, 3 / 4, focal, zoom);
         expect(c.x).toBeGreaterThanOrEqual(0);

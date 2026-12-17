@@ -11,6 +11,7 @@
  */
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { DUR, EASE, play, prefersReducedMotion } from "../styles/motion";
+import { whenFontsLoad } from "../styles/fonts";
 
 export interface IndicatorOptions {
   /** Positioning box of the indicator. */
@@ -69,6 +70,7 @@ export class IndicatorController implements ReactiveController {
   private ro?: ResizeObserver;
   private observed: Element[] = [];
   private queued = false;
+  private fontWait = false;
 
   constructor(
     private readonly host: ReactiveControllerHost & HTMLElement,
@@ -79,8 +81,6 @@ export class IndicatorController implements ReactiveController {
 
   hostConnected(): void {
     if (typeof ResizeObserver === "function") this.ro = new ResizeObserver(() => this.sync(false));
-    // web fonts change label widths after the first layout
-    void document.fonts?.ready.then(() => this.sync(false));
   }
 
   hostDisconnected(): void {
@@ -130,6 +130,8 @@ export class IndicatorController implements ReactiveController {
     }
     const a = box.getBoundingClientRect();
     const b = cur.getBoundingClientRect();
+    // web fonts change label widths after the first layout
+    if (!this.fontWait) this.fontWait = whenFontsLoad(() => ((this.fontWait = false), this.sync(false)));
     if (b.width === 0 && a.width === 0) return; // not laid out yet
     // a scrolling container (the register row) carries the rule in its scrolled content
     const next = indicatorTransform({ left: a.left - (box.scrollLeft || 0) }, b, this.opts.mode, rule.offsetWidth || 1);

@@ -8,7 +8,7 @@
 // --history  every commit reachable from any ref (git log --all -p), one count per commit
 //
 // Patterns: one case-insensitive regex per line, # starts a comment. They come from --patterns, else
-// $ARTFRAME_PRIVATE_PATTERNS, else ~/.config/artframe-studio/private-patterns.txt. That file holds the private
+// $ARTFRAME_PRIVATE_PATTERNS, else ~/.config/art-frame-studio/private-patterns.txt. That file holds the private
 // literals and never enters the repository. A missing pattern file is a warning (exit 0): the gate stays fail-open
 // on a machine without it. File paths are scanned too, so a private image name in a file name is found.
 //
@@ -32,7 +32,7 @@ const optIndex = args.indexOf("--patterns");
 const patternFile =
   (optIndex >= 0 ? args[optIndex + 1] : null) ||
   process.env.ARTFRAME_PRIVATE_PATTERNS ||
-  join(homedir(), ".config", "artframe-studio", "private-patterns.txt");
+  join(homedir(), ".config", "art-frame-studio", "private-patterns.txt");
 
 if (!existsSync(patternFile)) {
   console.warn(`private-scan: WARNING no pattern file at ${patternFile}; private data is not checked`);
@@ -65,8 +65,12 @@ const git = (...a) => execFileSync("git", a, { env, maxBuffer: 1 << 30 });
 
 const isBinary = (buf) => buf.subarray(0, 8000).includes(0);
 const hits = [];
+// The export gate and its test spell out what they refuse. Each such line carries the marker; elsewhere it counts for nothing.
+const EXAMPLE_FILES = new Set(["scripts/export-public.sh", "tests/test_export_public.py"]);
+const EXAMPLE = "# private-scan: example";
 const scanLines = (label, text) => {
   text.split("\n").forEach((line, i) => {
+    if (EXAMPLE_FILES.has(label) && line.trimEnd().endsWith(EXAMPLE)) return;
     for (const p of patterns) if (p.re.test(line)) hits.push(`${mask(label)}:${i + 1}: pattern ${p.n}`);
   });
 };

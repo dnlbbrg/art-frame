@@ -4,7 +4,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { customElement } from "../../define";
 import type { ImageEntry } from "../../api/contract";
 import { StoreController, type LibraryQuery } from "../../data/store";
-import { budgetExhaustedText, t } from "../../i18n";
+import { t } from "../../i18n";
 import { AfElement, baseStyles, emit } from "../../styles/base";
 import { beginDrag, pictureOf, rectOf, type DragSession, type DropHit } from "../../components/af-drag-ghost";
 import { sendAction } from "../library/logic";
@@ -19,9 +19,7 @@ import "./strings";
 import { trayStyles } from "./frames-tray-styles";
 import "../../components/af-tray-preview";
 import { trayFailed, trayRegister, trayLoading, traySendDialog, trayTile, trayUpload } from "./tray-parts";
-
-/** The inner control of an `af-icon-button` host, which is what takes focus. */
-const control = (host: Element | null): HTMLElement | null => host?.shadowRoot?.querySelector("button") ?? null;
+import { control, TrayRoving } from "./tray-roving";
 
 export { RECENT, trayRatio, addedLine, trayLine, framesShowing, type TraySend } from "./tray-logic";
 import { previewItem, RECENT, trayRatio, type PreviewItem, type TraySend } from "./tray-logic";
@@ -70,6 +68,7 @@ export class AfFramesTray extends AfElement {
   @query(".search-toggle") private searchToggle?: HTMLElement;
   @query("input[type=file]") private fileInput?: HTMLInputElement;
   private readonly store = new StoreController(this);
+  private readonly roving = new TrayRoving(this);
   private observer?: IntersectionObserver;
   private searchTimer = 0;
   private lastKey = "";
@@ -114,7 +113,7 @@ export class AfFramesTray extends AfElement {
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
     const key = JSON.stringify(this.libraryQuery);
-    if (key !== this.lastKey) {
+    if (key !== this.lastKey || this.store.value.libraryDropped(this.libraryQuery)) {
       this.lastKey = key;
       void this.store.value.loadLibrary(this.libraryQuery);
     }
@@ -355,6 +354,7 @@ export class AfFramesTray extends AfElement {
               now,
               store,
               armed: this.armedId === im.id,
+              stop: this.roving.isStop(im.id, images),
               onDown: (e) => this.onTileDown(e, im, ratio.value),
               onKey: (e) => this.onTileKey(e, im),
               onArm: () => emit(this, "tray-arm", this.armedId === im.id ? null : im),
@@ -402,7 +402,7 @@ export class AfFramesTray extends AfElement {
     const href = `${this.basePath}/library`;
     // nothing in the whole library: no register, no search and no link, the upload is the content
     const libraryEmpty = this.album === RECENT && !this.query && !!cache && !cache.loading && !cache.error && images.length === 0;
-    const hint = budget ? budgetExhaustedText() : t("frames.tray.hint");
+    const hint = t(budget ? "banner.exhausted.short" : "frames.tray.hint");
     return html`<section class="panel" aria-label=${t("nav.library")} data-drop=${this.fileOver ? "over" : ""} @dragover=${this.onFileOver} @dragleave=${this.onFileLeave} @drop=${this.onFileDrop}>
       <header class="head">
         <div class="title-row">

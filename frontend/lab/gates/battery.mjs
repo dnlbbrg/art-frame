@@ -82,10 +82,16 @@ export const inPage = `() => {
     const name = (r) => (r.querySelector(".nm")?.textContent ?? "").trim();
     out.overview = {
       rows: rows.length,
-      overflow: rows.filter((r) => r.getBoundingClientRect().right > box.right + 1 || r.scrollWidth > r.clientWidth + 1).map(name),
+      // a row hangs by the row inset (its hover layer reaches past the section), so its content is measured, not its box
+      overflow: rows
+        .filter((r) => {
+          const ink = (r.querySelector(".row, .axis") || r).getBoundingClientRect();
+          return ink.right > box.right + 1 || ink.left < box.left - 1 || r.scrollWidth > r.clientWidth + 1;
+        })
+        .map(name),
       clipped: rows.filter((r) => { const c = r.querySelector(".cap"); return c && c.scrollWidth > c.clientWidth + 1; }).map(name),
       axisOverlap: overlap([...root.querySelectorAll(".axis .ax")]),
-      filled: rows.filter((r) => { const bg = getComputedStyle(r.querySelector(".row")).backgroundColor; return bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent"; }).map(name),
+      filled: rows.filter((r) => { const bg = getComputedStyle((r.shadowRoot && r.shadowRoot.querySelector(".row")) || r).backgroundColor; return bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent"; }).map(name),
       soonRows: rows.filter((r) => r.querySelector(".cap.soon")).length,
       soonSquares: rows.filter((r) => r.querySelector(".cap.soon .sq")).length,
       scrollsSideways: sideways,

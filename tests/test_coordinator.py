@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from email.utils import format_datetime
+from typing import Any
 from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
@@ -13,9 +14,11 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
+from custom_components.artframe_studio.api.app import AppClient
 from custom_components.artframe_studio.api.errors import (
     ApiAuthError,
     ApiBudgetError,
+    ApiCommandError,
     ApiUnavailableError,
 )
 from custom_components.artframe_studio.api.limiter import RequestLimiter
@@ -159,6 +162,27 @@ async def test_budget_error_marks_update_failed(
     coordinator._openapi.status = boom  # type: ignore[method-assign]
     assert await coordinator.poll() is None
     assert not coordinator.last_update_success
+
+
+async def test_vendor_error_code_logs_one_line_and_no_traceback(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    coordinator = _coordinator(hass, FakeFrame(aioclient_mock))
+
+    async def refused(device_id: str, kind: str = "status") -> None:
+        raise ApiCommandError(190, "upstream error")
+
+    coordinator._openapi.status = refused  # type: ignore[method-assign]
+    await coordinator.async_refresh()
+    await coordinator.async_refresh()
+    assert not coordinator.last_update_success
+    assert "190: upstream error" in str(coordinator.last_exception)
+    errors = [r for r in caplog.records if r.levelname == "ERROR"]
+    assert len(errors) == 1
+    assert errors[0].exc_info is None
+    assert "Unexpected error" not in caplog.text
 
 
 async def test_auth_error_is_not_swallowed(
@@ -326,3 +350,43 @@ async def test_new_object_records_refresh(
     await coordinator.async_refresh()
     await coordinator.async_refresh()
     assert len(readings.refreshes(DEVICE)) == 1
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"statusCode": 100, "body": {"images": [{"id": 1}]}},
+        {"statusCode": 100, "body": [1, 2]},
+    ],
+)
+async def test_an_album_reply_of_another_shape_keeps_the_status_update_good(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, reply: dict[str, Any]
+) -> None:
+    frame = FakeFrame(aioclient_mock)
+    frame.show(pattern(1))
+    base = "https://wonderlabs.eu.api.switchbot.net"
+    aioclient_mock.post(
+        f"{base}/wonder/device/v3/getdevice",
+        json={"statusCode": 100, "body": {"Items": [{"device_mac": DEVICE, "groupID": "G1"}]}},
+    )
+    aioclient_mock.post(f"{base}/device/artframe/api/v1/images/list", json=reply)
+    app = AppClient(
+        async_get_clientsession(hass),
+        "me@example.com",
+        None,
+        RequestLimiter(hass, 5000),
+        lambda _tokens: None,
+        {"access_token": "a", "refresh_token": "r", "expires_at": 4_000_000_000, "region": "eu"},
+    )
+    coordinator = FrameCoordinator(
+        hass,
+        None,
+        frame_info(),
+        FakeOpenApi(frame),  # type: ignore[arg-type]
+        FakeLimiter(),  # type: ignore[arg-type]
+        app=app,
+    )
+    await coordinator.async_refresh()
+    assert coordinator.last_update_success
+    assert coordinator.data is not None
+    assert coordinator.album is None

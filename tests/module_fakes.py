@@ -20,7 +20,6 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry, mock_component
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.artframe_studio import scheduler as real_scheduler
 from custom_components.artframe_studio.const import (
     CONF_SECRET,
     CONF_TOKEN,
@@ -42,12 +41,19 @@ class Spy:
     started: int = 0
     stopped: int = 0
     domain_setups: dict[str, int] = field(default_factory=dict)
+    panel: dict[str, int] = field(default_factory=dict)
+    syncs_started: int = 0
+    syncs_stopped: int = 0
     queues: dict[str, FakeQueue] = field(default_factory=dict)
     scheduler: FakeScheduler | None = None
 
     @property
     def active(self) -> int:
         return self.started - self.stopped
+
+    @property
+    def syncs_active(self) -> int:
+        return self.syncs_started - self.syncs_stopped
 
 
 class FakeCoordinator:
@@ -122,6 +128,9 @@ class FakeQueue:
             timings={},
         )
 
+    def note_turn(self, before: int) -> None:
+        """A turn sends nothing in these tests."""
+
     async def restore(self) -> Delivery | None:
         self.restored += 1
         return None
@@ -130,6 +139,9 @@ class FakeQueue:
         self.resumed = True
 
     def current(self) -> None:
+        return None
+
+    def temporary(self) -> None:
         return None
 
     def history(self) -> list[Delivery]:
@@ -149,16 +161,22 @@ class FakePacer:
 class FakeSync:
     """Frame sync stand-in: reports a fixed state and copies nothing."""
 
+    spy: Spy
+
     def __init__(
         self, hass: Any, coordinator: Any, lib: Any, app: Any, pacer: Any, **_: Any
     ) -> None:
         self.coordinator = coordinator
         self.started = False
         self.after_turn: Any = None
+        self.spy.syncs_started += 1
 
     async def async_start(self) -> Any:
         self.started = True
         return lambda: None
+
+    async def async_stop(self) -> None:
+        self.spy.syncs_stopped += 1
 
     async def follow_mounting(self) -> bool:
         return True
@@ -195,8 +213,10 @@ class FakeScheduler:
         step: Any = None,
         album_count: Any = None,
         can_step: Any = None,
+        conditions: Any = None,
     ):
         self.sleep = sleep
+        self.conditions = conditions
         self.step = step
         self.album_count = album_count
         self.can_step = can_step
@@ -204,6 +224,7 @@ class FakeScheduler:
         self.daily_share = daily_share
         self.battery = battery
         self.orientation = orientation
+        self.queues_resumed_at_start: list[bool] = []
         self.upserted: list[Any] = []
         self.enabled: dict[str, bool] = {}
         self.spy.scheduler = self
@@ -211,6 +232,10 @@ class FakeScheduler:
 
     async def load(self) -> None:
         return None
+
+    def start(self) -> None:
+        # What the tick finds when it first runs: every queue has loaded its deliveries.
+        self.queues_resumed_at_start = [q.resumed for q in self.queues.values()]
 
     def rotations(self) -> list[Any]:
         return list(self.upserted)
@@ -227,14 +252,22 @@ class FakeScheduler:
     def async_add_listener(self, listener: Any) -> Any:
         return lambda: None
 
+    def rotation_for_frame(self, device_id: str) -> Any:
+        mine = [r for r in self.upserted if r.target_type == "frame" and r.target_id == device_id]
+        return next((r for r in mine if r.replaces_place), mine[0] if mine else None)
+
     async def upsert(self, rotation: Any) -> Any:
+        self.upserted = [r for r in self.upserted if r.id != rotation.id]
         self.upserted.append(rotation)
         return rotation
+
+    async def delete(self, rotation_id: str) -> None:
+        self.upserted = [r for r in self.upserted if r.id != rotation_id]
 
     async def set_enabled(self, rotation_id: str, enabled: bool) -> None:
         self.enabled[rotation_id] = enabled
 
-    def unload(self) -> None:
+    async def async_unload(self) -> None:
         self.spy.stopped += 1
 
 
@@ -255,7 +288,7 @@ def mock_deps(hass: HomeAssistant) -> None:
 def spy(mock_deps: None, monkeypatch: pytest.MonkeyPatch) -> Iterator[Spy]:
     """Register fake modules and return the spy that counts their use."""
     spy = Spy()
-    for cls in (FakeCoordinator, FakeQueue, FakeScheduler):
+    for cls in (FakeCoordinator, FakeQueue, FakeScheduler, FakeSync):
         cls.spy = spy
 
     def domain_setup(name: str) -> Any:
@@ -264,21 +297,25 @@ def spy(mock_deps: None, monkeypatch: pytest.MonkeyPatch) -> Iterator[Spy]:
 
         return async_setup
 
+    async def register_panel(hass: HomeAssistant) -> None:
+        spy.panel["registered"] = spy.panel.get("registered", 0) + 1
+
+    def remove_panel(hass: HomeAssistant) -> None:
+        spy.panel["removed"] = spy.panel.get("removed", 0) + 1
+
     fakes = {
         "coordinator": _module("coordinator", FrameCoordinator=FakeCoordinator),
         "delivery": _module("delivery", DeliveryQueue=FakeQueue),
         "frame_sync": _module("frame_sync", FrameSync=FakeSync, SyncPacer=FakePacer),
-        # The real sleep module reads its scan helpers from the scheduler module.
-        "scheduler": _module(
-            "scheduler",
-            RotationScheduler=FakeScheduler,
-            LOOKAHEAD=real_scheduler.LOOKAHEAD,
-            _minutes=real_scheduler._minutes,
-            _next_minute=real_scheduler._next_minute,
-        ),
+        "scheduler": _module("scheduler", RotationScheduler=FakeScheduler),
         "websocket": _module("websocket", async_setup=domain_setup("websocket")),
         "http": _module("http", async_setup=domain_setup("http")),
-        "panel": _module("panel", async_setup=domain_setup("panel")),
+        "panel": _module(
+            "panel",
+            async_setup=domain_setup("panel"),
+            async_register_panel=register_panel,
+            async_remove_panel=remove_panel,
+        ),
     }
     for name, module in fakes.items():
         monkeypatch.setitem(sys.modules, f"{PKG}.{name}", module)

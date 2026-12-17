@@ -5,11 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
-from custom_components.artframe_studio import websocket
+from custom_components.artframe_studio import websocket, websocket_subscribe
 from custom_components.artframe_studio.const import DOMAIN
 
 CONTRACT = Path(__file__).parents[1] / "frontend" / "src" / "api" / "contract.ts"
-WEBSOCKET = Path(websocket.__file__)
+SUBSCRIBE = Path(websocket_subscribe.__file__)
 
 
 def _block(source: str, start: str, end: str) -> str:
@@ -44,6 +44,6 @@ def test_every_live_event_type_is_sent() -> None:
     events = set(
         re.findall(r'\{\s*type:\s*"(\w+)"', _block(_contract(), "type LiveEvent", ";\n\n"))
     )
-    sent = set(re.findall(r'\{"type":\s*"(\w+)"', WEBSOCKET.read_text(encoding="utf-8")))
+    sent = set(re.findall(r'\{"type":\s*"(\w+)"', SUBSCRIBE.read_text(encoding="utf-8")))
     assert events, "no LiveEvent types parsed from contract.ts"
     assert events == sent

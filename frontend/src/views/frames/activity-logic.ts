@@ -4,7 +4,7 @@
  */
 import { FINAL_PHASES, type DeliveryEntry } from "../../api/contract";
 import { formatSpan, isSuperseded } from "../../data/delivery";
-import { currentLanguage, t } from "../../i18n";
+import { dateFormat, dateLocale, t } from "../../i18n";
 import "./strings";
 
 /** "active": not finished yet (waiting, uploading, the frame fetching), so every entry has exactly one option besides "all". */
@@ -61,7 +61,7 @@ function dayLabel(dayStart: number, nowMs: number): string {
   const today = startOfDay(nowMs);
   if (dayStart === today) return t("activity.today");
   if (dayStart === startOfDay(today - 1)) return t("activity.yesterday");
-  return new Intl.DateTimeFormat(currentLanguage(), { weekday: "long", day: "numeric", month: "long" }).format(dayStart);
+  return dateFormat(dateLocale(), { weekday: "long", day: "numeric", month: "long" }).format(dayStart);
 }
 
 /** Group newest-first deliveries by calendar day of their creation. */
@@ -107,6 +107,8 @@ export function sourceLabel(source: string): string {
       return t("activity.source.automation");
     case "restore":
       return t("activity.source.restore");
+    case "turn":
+      return t("activity.source.turn");
     case "action":
     case "service":
       return t("activity.source.action");

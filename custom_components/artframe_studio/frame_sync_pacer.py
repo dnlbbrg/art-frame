@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.util import dt as dt_util
 
 from .const import FRAME_SYNC_DAILY_DOWNLOADS
-from .models import stored_dict
 from .storage import VersionedStore
+from .store_data import stored_dict
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -40,10 +40,10 @@ class SyncPacer:
         """Read today's tally once."""
         if self._loaded:
             return
-        self._loaded = True
         data = stored_dict(await self._store.async_load(), self._store.key)
         self._day = str(data.get("day", ""))
         self._count = int(data.get("count", 0))
+        self._loaded = True
 
     def _roll(self) -> None:
         today = dt_util.now().date().isoformat()

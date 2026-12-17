@@ -41,5 +41,5 @@ const sourceGone = inStudio("I2", async (studio) => {
 export default [
   { name: "i1-no-image", fixture: "default", route: "library/image/img-gone/studio", gate: { dead: true } },
   { name: "i2-original-gone", fixture: "default", route: ROUTE, act: sourceGone, gate: { dead: true } },
-  { name: "i3-cannot-open", fixture: "editorBroken", route: ROUTE, gate: { dead: true } },
+  { name: "i3-cannot-open", fixture: "editorBroken", route: ROUTE, gate: { dead: true }, expectFailed: ["/not-an-image.jpg"] },
 ];

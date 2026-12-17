@@ -47,8 +47,7 @@ async function mount(path: string, fixture = "nopictures", size: PanelSize = "wi
 }
 
 const state = (view: View): AfEmpty => view.shadowRoot!.querySelector<AfEmpty>("af-empty.state")!;
-const actions = (view: View): [string, string | null][] =>
-  [...state(view).querySelectorAll(":scope > af-button")].map((b) => [(b.textContent ?? "").trim(), b.getAttribute("variant")]);
+const actions = (view: View): [string, string | null][] => [...state(view).querySelectorAll(":scope > af-button")].map((b) => [(b.textContent ?? "").trim(), b.getAttribute("variant")]);
 
 describe("library empty states use the page tier of every other view", () => {
   for (const [path, fixture] of [
@@ -79,7 +78,10 @@ describe("copy and actions follow the source", () => {
     const { view } = await mount("/library");
     expect(state(view).getAttribute("headline")).toBe("Noch keine Bilder");
     expect(state(view).getAttribute("text")).toBe("Deine Bilder liegen hier in Home Assistant, ohne die Grenze von 10 Bildern pro Rahmen.");
-    expect(actions(view)).toEqual([["Bilder hochladen", "primary"], ["Aus Medien importieren", "quiet"]]);
+    expect(actions(view)).toEqual([
+      ["Bilder hochladen", "primary"],
+      ["Aus Medien importieren", "quiet"],
+    ]);
   });
 
   it("Hochgeladen: says nothing was uploaded, upload is the one action", async () => {
@@ -93,14 +95,20 @@ describe("copy and actions follow the source", () => {
     const { view } = await mount("/library/source/media_source");
     expect(state(view).getAttribute("headline")).toBe("Noch nichts aus Medien importiert");
     expect(state(view).getAttribute("text")).toBe("Bilder aus den Medien von Home Assistant kommen als Kopie hierher. Das Original bleibt, wo es ist.");
-    expect(actions(view)).toEqual([["Aus Medien importieren", "primary"], ["Bilder hochladen", "quiet"]]);
+    expect(actions(view)).toEqual([
+      ["Aus Medien importieren", "primary"],
+      ["Bilder hochladen", "quiet"],
+    ]);
   });
 
   it("Medienquellen in English", async () => {
     setLanguage("en");
     const { view } = await mount("/library/source/media_source");
     expect(state(view).getAttribute("headline")).toBe("Nothing imported from media yet");
-    expect(actions(view)).toEqual([["Import from media", "primary"], ["Upload images", "quiet"]]);
+    expect(actions(view)).toEqual([
+      ["Import from media", "primary"],
+      ["Upload images", "quiet"],
+    ]);
   });
 
   it("Von Rahmen: pictures arrive once a frame reports what it shows", async () => {

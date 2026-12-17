@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  BOOTSTRAP_KEYS,
-  COMMANDS,
-  DELIVERY_KEYS,
-  FRAME_ENTRY_KEYS,
-  IMAGE_ENTRY_KEYS,
-  KEYS_ARE_EXHAUSTIVE,
-} from "../src/api/contract";
+import { BOOTSTRAP_KEYS, COMMANDS, DELIVERY_KEYS, FRAME_ENTRY_KEYS, IMAGE_ENTRY_KEYS, KEYS_ARE_EXHAUSTIVE } from "../src/api/contract";
 import { buildFixture, FIXTURE_NAMES } from "../src/data/fixtures";
 import { createMockTransport } from "../src/data/mock";
 
@@ -25,7 +18,9 @@ describe("mock and contract", () => {
     for (const name of FIXTURE_NAMES) {
       const data = buildFixture(name, Date.UTC(2026, 11, 10, 12));
       // `home` is optional for the fixtures that predate it (their hashes are pinned); the house fixtures carry it
-      const keys = BOOTSTRAP_KEYS.filter((k) => (k !== "home" || data.bootstrap.home !== undefined) && (k !== "entry_id" || data.bootstrap.entry_id !== undefined) && (k !== "sleep" || data.bootstrap.sleep !== undefined));
+      // `time_zone` and `rotation_status` are optional for the same reason: only the mock fills them in
+      const optional = ["home", "entry_id", "sleep", "time_zone", "rotation_status"] as const;
+      const keys = BOOTSTRAP_KEYS.filter((k) => !(optional as readonly string[]).includes(k) || data.bootstrap[k as (typeof optional)[number]] !== undefined);
       expect(sorted(data.bootstrap), name).toEqual([...keys].sort());
       if (data.bootstrap.home) {
         const { home, frames } = data.bootstrap;
@@ -77,7 +72,28 @@ describe("mock and contract", () => {
 
     // battery runtime: the four states of the akku prototype, every answer with the wire keys of BatteryRuntime
     const battery = createMockTransport({ delayScale: 0, fixture: "battery" });
-    const runtimeKeys = ["bound_from", "capped", "charge_from", "charge_to", "charged_at", "days", "drop_points", "high", "last_seen", "level", "low", "method", "missing_days", "missing_points", "reason", "rising_from", "rising_since", "status", "step", "window_days"];
+    const runtimeKeys = [
+      "bound_from",
+      "capped",
+      "charge_from",
+      "charge_to",
+      "charged_at",
+      "days",
+      "drop_points",
+      "high",
+      "last_seen",
+      "level",
+      "low",
+      "method",
+      "missing_days",
+      "missing_points",
+      "reason",
+      "rising_from",
+      "rising_since",
+      "status",
+      "step",
+      "window_days",
+    ];
     const states: string[] = [];
     for (const f of (await battery.call("artframe_studio/bootstrap", {})).frames) {
       const reply = await battery.call("artframe_studio/battery_runtime", { device_id: f.info.device_id });

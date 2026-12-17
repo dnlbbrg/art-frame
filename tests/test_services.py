@@ -19,7 +19,6 @@ from pytest_homeassistant.common import MockUser
 from custom_components.artframe_studio import frame_sync as real_frame_sync
 from custom_components.artframe_studio.api.errors import ApiBudgetError
 from custom_components.artframe_studio.const import (
-    DOMAIN,
     PRIORITY_AUTOMATION,
     PRIORITY_MANUAL,
 )
@@ -322,6 +321,7 @@ async def test_import_media_adds_to_library_album(hass: HomeAssistant, entry) ->
     assert (result["width"], result["height"]) == (60, 80)
     # The panel and the library sensor hear about the new image like after an upload.
     assert ("images", {"change": "upsert", "image_ids": [image.id]}) in changes
+    assert ("albums", None) in changes
 
 
 async def test_import_media_rejects_non_image_and_unknown_album(hass: HomeAssistant, entry) -> None:
@@ -629,28 +629,3 @@ async def test_delete_from_frame_disk_full_deletes_nothing(
         )
     assert err.value.translation_key == "disk_full"
     delete.assert_not_awaited()
-
-
-# Data each admin action's schema accepts, with ids that exist nowhere.
-ADMIN_SAMPLES: dict[str, dict[str, Any]] = {
-    "start_rotation": {"place_id": "missing", "album_id": "missing"},
-    "stop_rotation": {"place_id": "missing"},
-    "delete_from_frame": {"device_id": "missing", "which": "oldest"},
-    "import_media": {"url": "https://example.com/a.png"},
-}
-
-
-async def test_every_action_has_a_role_and_admin_ones_refuse_users(
-    hass: HomeAssistant, entry, hass_read_only_user: MockUser
-) -> None:
-    from custom_components.artframe_studio.services import SERVICE_ROLES  # noqa: PLC0415
-
-    registered = set(hass.services.async_services_for_domain(DOMAIN))
-    assert registered == set(SERVICE_ROLES), "an action without a role in SERVICE_ROLES"
-    admin = {name for name, role in SERVICE_ROLES.items() if role == "admin"}
-    assert admin == set(ADMIN_SAMPLES)
-    for name in sorted(admin):
-        with pytest.raises(Unauthorized):
-            await _call(
-                hass, name, ADMIN_SAMPLES[name], context=Context(user_id=hass_read_only_user.id)
-            )

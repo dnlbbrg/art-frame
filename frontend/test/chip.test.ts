@@ -16,7 +16,11 @@ async function chip(attrs: Record<string, string> = {}, text = "Gesperrt"): Prom
   return el;
 }
 
-const css = AfChip.styles.flat().map((s) => ("cssText" in s ? s.cssText : "")).join("\n").replace(/\s+/g, " ");
+const css = AfChip.styles
+  .flat()
+  .map((s) => ("cssText" in s ? s.cssText : ""))
+  .join("\n")
+  .replace(/\s+/g, " ");
 
 describe("af-chip", () => {
   it("has square corners, the chip height and caption type, never a pill", () => {

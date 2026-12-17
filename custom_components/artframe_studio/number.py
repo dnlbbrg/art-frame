@@ -7,6 +7,7 @@ from homeassistant.const import EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .const import ROTATION_MAX_MINUTES, ROTATION_MIN_MINUTES
 from .entity import (
     DEFAULT_INTERVAL_MINUTES,
     ArtFrameConfigEntry,
@@ -33,8 +34,8 @@ class RotationInterval(ArtFrameEntity, NumberEntity):
     _attr_device_class = NumberDeviceClass.DURATION
     _attr_entity_category = EntityCategory.CONFIG
     _attr_mode = NumberMode.BOX
-    _attr_native_min_value = 15
-    _attr_native_max_value = 1440
+    _attr_native_min_value = ROTATION_MIN_MINUTES
+    _attr_native_max_value = ROTATION_MAX_MINUTES
     _attr_native_step = 1
     _attr_native_unit_of_measurement = UnitOfTime.MINUTES
 

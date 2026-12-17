@@ -13,9 +13,7 @@ export const wallNone = (_nowMs: number, base: () => MockData): MockData => {
 /** No wall yet and no frame has shown a picture: the first `shown` frames keep their last image, the rest lose it. */
 export const wallNoneUnshown = (nowMs: number, base: () => MockData, shown = 0): MockData => {
   const data = wallNone(nowMs, base);
-  const frames: FrameEntry[] = data.bootstrap.frames.map((f, i) =>
-    i < shown ? f : { ...f, current_url: null, current_title: null, current_image_id: null, avg_color: null },
-  );
+  const frames: FrameEntry[] = data.bootstrap.frames.map((f, i) => (i < shown ? f : { ...f, current_url: null, current_title: null, current_image_id: null, avg_color: null }));
   return { ...data, bootstrap: { ...data.bootstrap, frames } };
 };
 
@@ -69,7 +67,16 @@ export const wallNoNewImage = (nowMs: number, base: () => MockData): MockData =>
   if (!sofa || !flur) return data;
   const since = new Date(nowMs - 40 * 60_000).toISOString();
   const frames: FrameEntry[] = [
-    { ...sofa, info: { ...sofa.info, name: "Sofa" }, current_url: null, current_title: null, current_image_id: null, avg_color: null, next_change: null, status: sofa.status && { ...sofa.status, online: true, reported: null } },
+    {
+      ...sofa,
+      info: { ...sofa.info, name: "Sofa" },
+      current_url: null,
+      current_title: null,
+      current_image_id: null,
+      avg_color: null,
+      next_change: null,
+      status: sofa.status && { ...sofa.status, online: true, reported: null },
+    },
     { ...flur, info: { ...flur.info, name: "Flur" }, status: flur.status && { ...flur.status, online: false, observed_at: since } },
   ];
   const places: Place[] = [

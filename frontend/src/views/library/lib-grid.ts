@@ -33,11 +33,12 @@ import {
   SLIM_CELL,
   type Cell,
   type RowLayout,
-  type TileChip,
   type Window,
 } from "./logic";
-import { trashable } from "./copies";
-import { fitTitles } from "./fit-title";
+import { trashable, type TileChip } from "./copies";
+import { reached } from "./selection-reach";
+import { fitSendButtons } from "./send-fit";
+import { changesNoTitle, fitTitles } from "./fit-title";
 import { beginDrag, pictureOf, rectOf, type DragSession, type DropHit } from "../../components/af-drag-ghost";
 import { problemText } from "../../data/upload-errors";
 import { canRetry, canSendToLibrary, type UploadJob } from "./uploads";
@@ -49,6 +50,11 @@ export type GridItem = { kind: "image"; key: string; image: ImageEntry } | { kin
 export type JobAction = "retry" | "library" | "remove" | "cancel";
 
 const LONG_PRESS_MS = 420;
+
+/** How far a chosen picture must be pulled before it lifts (px): a quick click to unchoose it slides further than a drag starts. */
+const CHOSEN_LIFT = 24;
+
+const inside = (r: DOMRect, x: number, y: number): boolean => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 const MOVE_SLOP = 8;
 
 /** Copy for an upload problem. */
@@ -70,12 +76,7 @@ const PLACEHOLDERS_MORE = 4;
 
 @customElement("lib-grid")
 export class LibGrid extends AfElement {
-  static override styles = [
-    baseStyles,
-    swatchStyles,
-    libGridStyles,
-    libGridStylesPart2,
-  ];
+  static override styles = [baseStyles, swatchStyles, libGridStyles, libGridStylesPart2];
 
   @property({ attribute: false }) items: GridItem[] = [];
   @property({ type: Boolean, reflect: true }) narrow = false;
@@ -84,6 +85,8 @@ export class LibGrid extends AfElement {
   /** Selection mode (checkboxes shown) even with nothing selected. */
   @property({ type: Boolean }) selecting = false;
   @property({ type: Boolean }) loading = false;
+  /** Pictures a direct send is waiting for: their send buttons spin and take no click. */
+  @property({ attribute: false }) sending: ReadonlySet<string> = new Set();
   @property({ type: Boolean, attribute: "has-more" }) hasMore = false;
   /** image id to short label of the frames showing it ("Auf Büro rechts"). */
   @property({ attribute: false }) chips: ReadonlyMap<string, TileChip> = new Map();
@@ -122,7 +125,7 @@ export class LibGrid extends AfElement {
   private suppressClick = false;
   private press: { id: string; x: number; y: number; timer: number; pointer: number } | null = null;
   private touchSelect: { anchorIndex: number; base: ReadonlySet<string> } | null = null;
-  private drag: { x: number; y: number; base: ReadonlySet<string>; active: boolean; pointer: number } | null = null;
+  private drag: { x: number; y: number; base: ReadonlySet<string>; active: boolean; pointer: number; from: HTMLElement | null } | null = null;
   private pointers = new Map<number, { x: number; y: number }>();
   private pinch0 = 0;
   private seen = new Set<string>();
@@ -150,14 +153,13 @@ export class LibGrid extends AfElement {
 
   protected override firstUpdated(): void {
     this.observe();
-    // titles fitted before the UI face loaded were measured in the fallback font
-    void document.fonts?.ready.then(() => fitTitles(this.renderRoot, true));
   }
 
   /**
    * Nothing is measured during a render: the first resize observation arrives after layout, finds
    * the scroller (its style is computed by then) and reads the width and the scroll position, so a
-   * cold build forces no layout and no style pass in the click task.
+   * cold build forces no layout and no style pass in the click task. The scroller is observed from the next frame:
+   * WebKit logs a loop when an observer is given a target above the one it is delivering.
    */
   private observe(): void {
     this.ro ??= new ResizeObserver(() => this.onResize());
@@ -170,7 +172,7 @@ export class LibGrid extends AfElement {
       this.scroller = findScroller(this);
       if (this.scroller) {
         this.scroller.addEventListener("scroll", this.onScroll, { passive: true });
-        this.ro?.observe(this.scroller);
+        requestAnimationFrame(() => this.isConnected && this.scroller && this.ro?.observe(this.scroller));
       }
     }
     this.width = this.surface?.clientWidth ?? 0;
@@ -191,48 +193,13 @@ export class LibGrid extends AfElement {
       if (this.scroller) this.onScroll();
     }
     if (changed.has("highlight") && this.highlight) this.scrollToId(this.highlight);
-    fitTitles(this.renderRoot);
-    this.fitSend();
+    if (!changesNoTitle(changed)) fitTitles(this.renderRoot);
+    fitSendButtons(this.renderRoot, this.sendFit);
     this.syncTiles();
   }
 
-  /**
-   * The send action shows the longest words that fit its tile: the whole words, else "Senden" with its icon, else
-   * "Senden" alone, else the icon (read after layout, one hovered or focused tile at a time). Marking the whole words
-   * cut shows "Senden", so it is measured right after; all steps run before the next paint. A tile is measured again
-   * only when its width or its words change: measuring shows the whole words for a moment, which would hide a focused
-   * "Senden" and drop the keyboard focus on every render.
-   */
+  /** The send action's words fitted to each tile (see `fitSendButtons`). */
   private readonly sendFit = new WeakMap<Element, string>();
-  private fitSend(): void {
-    type Btn = HTMLElement & { updateComplete: Promise<unknown>; icon: string };
-    const overflows = (btn: Element | null | undefined): boolean => {
-      const label = btn?.shadowRoot?.querySelector<HTMLElement>(".label");
-      return !!label && label.scrollWidth > label.clientWidth + 1;
-    };
-    for (const full of this.renderRoot.querySelectorAll<Btn>(".actions af-button.send")) {
-      const mid = full.nextElementSibling;
-      const midBtn = mid?.querySelector<Btn>("af-button");
-      void Promise.all([full.updateComplete, midBtn?.updateComplete]).then(async () => {
-        const fit = `${full.parentElement?.clientWidth ?? 0}|${full.textContent ?? ""}`;
-        if (this.sendFit.get(full) === fit) return;
-        this.sendFit.set(full, fit);
-        full.classList.remove("cut");
-        mid?.classList.remove("cut");
-        if (!midBtn) return;
-        midBtn.icon = "send";
-        await midBtn.updateComplete;
-        if (!overflows(full)) return;
-        full.classList.add("cut");
-        if (!overflows(midBtn)) return;
-        midBtn.icon = "";
-        await midBtn.updateComplete;
-        if (!overflows(midBtn)) return;
-        midBtn.icon = "send";
-        mid?.classList.add("cut");
-      });
-    }
-  }
 
   /* ---------------------------------------------------------------- geometry and scrolling */
 
@@ -320,7 +287,14 @@ export class LibGrid extends AfElement {
     const cells = this.cells().filter((c) => keys.includes(c.dataset.key ?? ""));
     const fades = cells.map((c) => {
       const before = new Set(c.getAnimations?.() ?? []);
-      const done = animate(c, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: `scale(${SCALE.select})` }], { duration: DUR.exit, easing: EASE.in });
+      const done = animate(
+        c,
+        [
+          { opacity: 1, transform: "none" },
+          { opacity: 0, transform: `scale(${SCALE.select})` },
+        ],
+        { duration: DUR.exit, easing: EASE.in },
+      );
       this.exiting.push(...(c.getAnimations?.() ?? []).filter((a) => !before.has(a)));
       return done;
     });
@@ -377,10 +351,8 @@ export class LibGrid extends AfElement {
     }
     const id = item.image.id;
     const selecting = this.selecting || this.selected.size > 0;
-    if (e.shiftKey && this.anchor) {
-      const ids = new Set([...this.selected, ...idRange(this.imageIds(), this.anchor, id)]);
-      this.select(ids);
-    } else if (e.metaKey || e.ctrlKey || selecting) {
+    if (e.shiftKey && this.anchor) this.select(reached(this.selected, this.imageIds(), this.anchor, id));
+    else if (e.metaKey || e.ctrlKey || selecting) {
       this.anchor = id;
       this.select(toggled(this.selected, id));
     } else emit(this, "lib-open", id);
@@ -397,8 +369,9 @@ export class LibGrid extends AfElement {
       // the tile (af-thumb) would also click on Space: this handler is the only one that acts
       e.preventDefault();
       e.stopImmediatePropagation();
-      this.anchor = item.image.id;
-      this.select(e.shiftKey && this.anchor ? new Set([...this.selected, ...idRange(this.imageIds(), this.anchor, item.image.id)]) : toggled(this.selected, item.image.id));
+      const reach = e.shiftKey && this.anchor;
+      this.select(reach ? reached(this.selected, this.imageIds(), this.anchor, item.image.id) : toggled(this.selected, item.image.id));
+      if (!reach) this.anchor = item.image.id;
     } else if ((e.key === "Delete" || e.key === "Backspace") && item.kind === "image" && this.canTrash) {
       e.preventDefault();
       emit(this, "lib-trash", this.selected.has(item.image.id) ? [...this.selected] : [item.image.id]);
@@ -447,7 +420,8 @@ export class LibGrid extends AfElement {
     // The pointer is captured only once the marquee really starts (onPointerMove): capturing here
     // would retarget the click to the surface, and a plain click on a tile in selection mode would
     // no longer toggle it.
-    this.drag = { x, y, base: e.shiftKey || e.metaKey || e.ctrlKey ? new Set(this.selected) : new Set(), active: false, pointer: e.pointerId };
+    // it adds to what is chosen and never replaces it: a quick click that slid a little once emptied the selection
+    this.drag = { x, y, base: new Set(this.selected), active: false, pointer: e.pointerId, from: onImage ? cell : null };
   }
 
   private longPress(id: string, pointer: number): void {
@@ -483,6 +457,8 @@ export class LibGrid extends AfElement {
     if (!d || d.pointer !== e.pointerId) return;
     const { x, y } = this.rel(e);
     if (!d.active && Math.hypot(x - d.x, y - d.y) < 6) return;
+    // pressed on a picture: as long as the pointer stays on it this is a click, however far the hand slides
+    if (!d.active && d.from && inside(d.from.getBoundingClientRect(), e.clientX, e.clientY)) return;
     if (!d.active) this.surface?.setPointerCapture(e.pointerId);
     d.active = true;
     const rect = { x: Math.min(x, d.x), y: Math.min(y, d.y), w: Math.abs(x - d.x), h: Math.abs(y - d.y) };
@@ -555,6 +531,7 @@ export class LibGrid extends AfElement {
       picture: pictureOf(image),
       stack: others,
       count: ids.length,
+      intent: (dx, dy) => (this.selected.has(image.id) && Math.hypot(dx, dy) < CHOSEN_LIFT ? null : "drag"),
       source: () => (tile?.isConnected ? rectOf(tile) : null),
       hit: (x, y) => this.dropAt?.(x, y, ids) ?? null,
       scrollers: () => this.dropScrollers?.() ?? [],
@@ -574,8 +551,8 @@ export class LibGrid extends AfElement {
 
   private menuItems(image: ImageEntry, send: string): MenuItem[] {
     const items: MenuItem[] = [
-      ...(send ? [{ id: "send", label: send, icon: "send" }] : []),
-      { id: "edit", label: t("lib.menu.edit"), icon: "edit" },
+      ...(send ? [{ id: "send", label: send, icon: "send", disabled: this.sending.has(image.id) }] : []),
+      { id: "edit", label: t("lib.menu.edit"), icon: "pencil" },
       { id: "album", label: t("lib.menu.toAlbum"), icon: "album" },
     ];
     if (this.canDownload) items.push({ id: "download", label: t("lib.menu.download"), icon: "download" });
@@ -615,17 +592,22 @@ export class LibGrid extends AfElement {
     const touch = noHover();
     if (selecting || !(hover || touch) || (this.narrow && this.narrowCols === 5)) return nothing;
     const send = sendAction(this.frames).label;
+    const sending = this.sending.has(image.id);
     return html`<div class="actions ${touch ? "always" : ""}">
-      ${send && hover && !touch
-        ? html`<af-button class="send" variant="on-image" size="sm" icon="send" @click=${() => emit(this, "lib-send", [image.id])}>${send}</af-button>
-            <af-tooltip class="send-mid" text=${send}>
-              <af-button variant="on-image" size="sm" icon="send" @click=${() => emit(this, "lib-send", [image.id])}>${t("action.send")}</af-button>
-            </af-tooltip>
-            <af-icon-button class="send-short" tone="on-image" size="sm" icon="send" label=${send} @click=${() => emit(this, "lib-send", [image.id])}></af-icon-button>`
-        : nothing}
-      ${image.protected
-        ? html`<af-icon-button class="edit" tone="on-image" size="sm" icon="edit" label=${t("lib.menu.edit")} @click=${() => emit(this, "lib-menu", { id: "edit", image })}></af-icon-button>`
-        : nothing}
+      ${
+        send && hover && !touch
+          ? html`<af-button class="send" variant="on-image" size="sm" icon="send" ?loading=${sending} @click=${() => emit(this, "lib-send", [image.id])}>${send}</af-button>
+              <af-tooltip class="send-mid" text=${send}>
+                <af-button variant="on-image" size="sm" icon="send" ?loading=${sending} @click=${() => emit(this, "lib-send", [image.id])}>${t("action.send")}</af-button>
+              </af-tooltip>
+              <af-icon-button class="send-short" tone="on-image" size="sm" icon="send" label=${send} ?disabled=${sending} @click=${() => emit(this, "lib-send", [image.id])}></af-icon-button>`
+          : nothing
+      }
+      ${
+        image.protected
+          ? html`<af-icon-button class="edit" tone="on-image" size="sm" icon="pencil" label=${t("lib.menu.edit")} @click=${() => emit(this, "lib-menu", { id: "edit", image })}></af-icon-button>`
+          : nothing
+      }
       <af-menu class="end" .items=${this.menuItems(image, send)} label=${t("action.more")} @af-select=${(e: CustomEvent<{ id: string }>) => emit(this, "lib-menu", { id: e.detail.id, image })}>
         <af-icon-button slot="trigger" tone="on-image" size="sm" icon="more" label=${t("action.more")}></af-icon-button>
       </af-menu>
@@ -659,6 +641,7 @@ export class LibGrid extends AfElement {
           .image=${image}
           ratio="${cell.w}/${cell.h}"
           label=${name}
+          sizes="${Math.ceil(cell.w)}px"
           selectable
           ?selected=${selected}
           ?selecting=${selecting}
@@ -668,17 +651,23 @@ export class LibGrid extends AfElement {
           @focus=${() => (this.focusKey = item.key)}
           @dragstart=${(e: DragEvent) => e.preventDefault()}
         ></af-thumb>
-        ${chip || hint || image.protected
-          ? html`<div class="foot">
-              <span class="words">
-                ${this.renderCropHint(hint, cell)}
-                ${chip ? html`<span class="chip frame ${this.trash && trashDaysLeft(image.trashed_at, this.now) < 7 ? "warn" : ""}" title=${chip.hint ?? nothing}>${this.miniFrame(this.chipFrames.get(image.id))}<span class="name">${chip.text}</span></span>` : nothing}
-              </span>
-              ${image.protected
-                ? html`<af-tooltip text=${t("lib.protectedHint")} @click=${(e: MouseEvent) => this.onTileClick(e, item)}><span class="chip lock" role="img" aria-label=${t("lib.protectedHint")}><af-icon name="lock"></af-icon></span></af-tooltip>`
-                : nothing}
-            </div>`
-          : nothing}
+        ${
+          chip || hint || image.protected
+            ? html`<div class="foot">
+                <span class="words">
+                  ${this.renderCropHint(hint, cell)}
+                  ${chip ? html`<span class="chip frame ${this.trash && trashDaysLeft(image.trashed_at, this.now) < 7 ? "warn" : ""}" title=${chip.hint ?? nothing}>${this.miniFrame(this.chipFrames.get(image.id))}<span class="name">${(this.narrow || cell.w < SLIM_CELL) && chip.short ? chip.short : chip.text}</span></span>` : nothing}
+                </span>
+                ${
+                  image.protected
+                    ? html`<af-tooltip text=${t("lib.protectedHint")} @click=${(e: MouseEvent) => this.onTileClick(e, item)}
+                        ><span class="chip lock" role="img" aria-label=${t("lib.protectedHint")}><af-icon name="lock"></af-icon></span
+                      ></af-tooltip>`
+                    : nothing
+                }
+              </div>`
+            : nothing
+        }
         ${this.renderActions(image, hover, selecting)}
       </div>
       <div class="caption">
@@ -707,7 +696,14 @@ export class LibGrid extends AfElement {
     const bad = job.state === "error";
     const message = bad ? problemText(job.problem) : "";
     const retryable = canRetry(job.problem);
-    return html`<div class="cell ${fresh ? "fresh" : ""} ${job.state === "queued" ? "queued" : ""} ${bad ? "errored" : ""} ${this.highlight === item.key ? "pulse" : ""}" role="gridcell" data-key=${item.key} data-index=${index} style="width:${cell.w}px" title=${bad ? `${name}: ${message}` : name}>
+    return html`<div
+      class="cell ${fresh ? "fresh" : ""} ${job.state === "queued" ? "queued" : ""} ${bad ? "errored" : ""} ${this.highlight === item.key ? "pulse" : ""}"
+      role="gridcell"
+      data-key=${item.key}
+      data-index=${index}
+      style="width:${cell.w}px"
+      title=${bad ? `${name}: ${message}` : name}
+    >
       <div class="pic" style="height:${cell.h}px">
         <af-thumb
           class="tile"
@@ -718,41 +714,74 @@ export class LibGrid extends AfElement {
           @keydown=${(e: KeyboardEvent) => this.onTileKey(e, item, index)}
         >
           <span slot="media" class="art ${bad ? "flat" : "pending"}">
-            ${src
-              ? html`<img src=${src} alt="" decoding="async" draggable="false" style="image-orientation:from-image" @load=${(e: Event) => (e.target as HTMLElement).classList.add("loaded")} />`
-              : nothing}
+            ${
+              src
+                ? html`<img src=${src} alt="" decoding="async" draggable="false" style="image-orientation:from-image" @load=${(e: Event) => (e.target as HTMLElement).classList.add("loaded")} />`
+                : nothing
+            }
             ${status ? html`<span class="scrim"></span><span class="status">${status}</span>` : nothing}
-            ${active || job.state === "done"
-              ? html`<span class="bar ${job.state === "processing" ? "processing" : job.state === "done" ? "done" : ""}" style="--p:${job.progress}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round(job.progress * 100)} aria-label=${status}><i></i></span>`
-              : nothing}
+            ${
+              active || job.state === "done"
+                ? html`<span
+                    class="bar ${job.state === "processing" ? "processing" : job.state === "done" ? "done" : ""}"
+                    style="--p:${job.progress}"
+                    role="progressbar"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow=${Math.round(job.progress * 100)}
+                    aria-label=${status}
+                    ><i></i
+                  ></span>`
+                : nothing
+            }
           </span>
         </af-thumb>
-        ${bad
-          ? html`<div class="fail" role="alert">
-              <af-icon name="alert"></af-icon>
-              ${this.narrow ? fileLabel(job.fileName ?? name) : nothing}
-              <span class="msg">${message}</span>
-              <span class="btns">
-                ${this.narrow
-                  ? // a phone tile is narrower than "Erneut versuchen": icon buttons, their names as tooltip and label
-                    html`${retryable ? html`<af-icon-button size="sm" icon="rotate" label=${t("lib.job.retry")} @click=${() => emit(this, "lib-job", { action: "retry" satisfies JobAction, id: job.id })}></af-icon-button>` : nothing}
-                      ${canSendToLibrary(job) ? html`<af-icon-button size="sm" icon="library" label=${t("lib.job.toLibrary")} @click=${() => emit(this, "lib-job", { action: "library" satisfies JobAction, id: job.id })}></af-icon-button>` : nothing}
-                      <af-icon-button size="sm" icon="close" label=${t("lib.job.remove")} @click=${() => emit(this, "lib-job", { action: "remove" satisfies JobAction, id: job.id })}></af-icon-button>`
-                  : html`${retryable ? html`<af-button size="sm" @click=${() => emit(this, "lib-job", { action: "retry" satisfies JobAction, id: job.id })}>${t("lib.job.retry")}</af-button>` : nothing}
-                      ${canSendToLibrary(job) ? html`<af-button size="sm" @click=${() => emit(this, "lib-job", { action: "library" satisfies JobAction, id: job.id })}>${t("lib.job.toLibrary")}</af-button>` : nothing}
-                      <af-button variant="quiet" size="sm" @click=${() => emit(this, "lib-job", { action: "remove" satisfies JobAction, id: job.id })}>${t("lib.job.remove")}</af-button>`}
-              </span>
-            </div>`
-          : active
-            ? html`<div class="job-actions"><af-icon-button tone="on-image" size="sm" icon="close" label=${t("lib.job.cancel")} @click=${() => emit(this, "lib-job", { action: "cancel" satisfies JobAction, id: job.id })}></af-icon-button></div>`
-            : nothing}
+        ${
+          bad
+            ? html`<div class="fail" role="alert">
+                <af-icon name="alert"></af-icon>
+                ${this.narrow ? fileLabel(job.fileName ?? name) : nothing}
+                <span class="msg">${message}</span>
+                <span class="btns">
+                  ${
+                    this.narrow
+                      ? // a phone tile is narrower than "Erneut versuchen": icon buttons, their names as tooltip and label
+                        html`${retryable ? html`<af-icon-button size="sm" icon="rotate" label=${t("lib.job.retry")} @click=${() => emit(this, "lib-job", { action: "retry" satisfies JobAction, id: job.id })}></af-icon-button>` : nothing}
+                          ${canSendToLibrary(job) ? html`<af-icon-button size="sm" icon="library" label=${t("lib.job.toLibrary")} @click=${() => emit(this, "lib-job", { action: "library" satisfies JobAction, id: job.id })}></af-icon-button>` : nothing}
+                          <af-icon-button
+                            size="sm"
+                            icon="close"
+                            label=${t("lib.job.remove")}
+                            @click=${() => emit(this, "lib-job", { action: "remove" satisfies JobAction, id: job.id })}
+                          ></af-icon-button>`
+                      : html`${retryable ? html`<af-button size="sm" @click=${() => emit(this, "lib-job", { action: "retry" satisfies JobAction, id: job.id })}>${t("lib.job.retry")}</af-button>` : nothing}
+                          ${canSendToLibrary(job) ? html`<af-button size="sm" @click=${() => emit(this, "lib-job", { action: "library" satisfies JobAction, id: job.id })}>${t("lib.job.toLibrary")}</af-button>` : nothing}
+                          <af-button variant="quiet" size="sm" @click=${() => emit(this, "lib-job", { action: "remove" satisfies JobAction, id: job.id })}>${t("lib.job.remove")}</af-button>`
+                  }
+                </span>
+              </div>`
+            : active
+              ? html`<div class="job-actions">
+                  <af-icon-button
+                    tone="on-image"
+                    size="sm"
+                    icon="close"
+                    label=${t("lib.job.cancel")}
+                    @click=${() => emit(this, "lib-job", { action: "cancel" satisfies JobAction, id: job.id })}
+                  ></af-icon-button>
+                </div>`
+              : nothing
+        }
       </div>
       <div class="caption">${bad ? html`<span class="state bad"><span class="swatch"></span>${fileLabel(job.fileName ?? name)}</span>` : html`<span class="name" data-title=${name}></span>`}</div>
     </div>`;
   }
 
   private renderSkeleton(key: string, cell: Cell): TemplateResult {
-    return html`<div class="cell" role="gridcell" aria-hidden="true" data-skeleton=${key} style="width:${cell.w}px"><div class="pic" style="height:${cell.h}px"><div class="skeleton"></div></div>${this.narrow ? nothing : html`<div class="sk-line"></div>`}</div>`;
+    return html`<div class="cell" role="gridcell" aria-hidden="true" data-skeleton=${key} style="width:${cell.w}px">
+      <div class="pic" style="height:${cell.h}px"><div class="skeleton"></div></div>
+      ${this.narrow ? nothing : html`<div class="sk-line"></div>`}
+    </div>`;
   }
 
   /** One thumb is one tab stop: af-thumb sets every tile focusable, so the roving stop and the chosen state are put back after each render. */

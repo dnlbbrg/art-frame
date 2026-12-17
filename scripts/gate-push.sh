@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Push gate, the contract of .githooks/pre-push: release consistency, private data and secrets over what leaves the
-# machine, dependency advisories, commit size. Reads the pre-push ranges from stdin
+# machine, dependency advisories, commit size, and the complete pytest suite (the `exhaustive` products and state
+# machines the commit gate skips, on 6 workers, about 3 minutes). Reads the pre-push ranges from stdin
 # ("<local ref> <local sha> <remote ref> <remote sha>" per line). Network steps are fail-open offline.
 # Usage: scripts/gate-push.sh < ranges   (without stdin: origin/main..HEAD, or HEAD when there is no origin)
 set -euo pipefail
@@ -79,3 +80,8 @@ for r in "${ranges[@]}"; do
   # shellcheck disable=SC2086 # a range may be "<sha> --not --remotes"
   scripts/commit-size.sh $r
 done
+
+# The slow step last: every case, the `exhaustive` ones included.
+[ -x .venv/bin/pytest ] || { echo "gate-push: .venv missing; run: python3.14 -m venv .venv && .venv/bin/pip install -r requirements_test.txt" >&2; exit 1; }
+step "pytest (complete)" .venv/bin/pytest -q -p no:cacheprovider -n 6
+echo "gate-push: all ok ($SECONDS s)"

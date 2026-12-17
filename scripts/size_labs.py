@@ -11,7 +11,7 @@ Real bytes (`l6`) on disk per image through `Library.add` and `Library.usage()`:
 
     python scripts/size_labs.py l6 /tmp/lib --count 200
 
-`scripts/run_size_labs.sh` runs all of it in `docker run --rm --memory 1g`. The repository is mounted read-only
+`scripts/run-size-labs.sh` runs all of it in `docker run --rm --memory 1g`. The repository is mounted read-only
 at /work. Home Assistant is replaced by a stub that only runs executor jobs, and the library index store is
 replaced by an in-memory one, so the numbers are the pipeline's and not Home Assistant's.
 """
@@ -78,10 +78,8 @@ def gen(directory: Path) -> None:
 
 
 def _one_request(data: bytes) -> dict[str, Any]:
-    from custom_components.artframe_studio.imaging import (  # noqa: PLC0415
-        fit_intake,
-        prepare_variant,
-    )
+    from custom_components.artframe_studio.imaging import fit_intake  # noqa: PLC0415
+    from custom_components.artframe_studio.imaging_variant import prepare_variant  # noqa: PLC0415
 
     started = time.perf_counter()
     stored, _ = fit_intake(data)
@@ -146,7 +144,7 @@ class _MemoryStore:
 
 async def l6(root: Path, count: int) -> None:
     from custom_components.artframe_studio import library as library_module  # noqa: PLC0415
-    from custom_components.artframe_studio.imaging import prepare_variant  # noqa: PLC0415
+    from custom_components.artframe_studio.imaging_variant import prepare_variant  # noqa: PLC0415
 
     async def no_check(_self: Any) -> None:
         """check_storage raises Repairs issues, which need a running Home Assistant."""

@@ -1,0 +1,2103 @@
+{
+ "cases": [
+  {
+   "name": "daily every 3 days counts from the start date",
+   "rule": {
+    "repeat": "daily",
+    "every": 3,
+    "weekdays": [],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "08:00",
+    "end": "09:00",
+    "end_day": 0,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "d3",
+    "start_date": "2026-12-16"
+   },
+   "first": "2026-12-10",
+   "last": "2027-01-05",
+   "occurrences": [
+    {
+     "nominal": "2026-12-16",
+     "start": "2026-12-16T08:00",
+     "end": "2026-12-16T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-19",
+     "start": "2026-12-19T08:00",
+     "end": "2026-12-19T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-22",
+     "start": "2026-12-22T08:00",
+     "end": "2026-12-22T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-25",
+     "start": "2026-12-25T08:00",
+     "end": "2026-12-25T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-28",
+     "start": "2026-12-28T08:00",
+     "end": "2026-12-28T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-31",
+     "start": "2026-12-31T08:00",
+     "end": "2026-12-31T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-03",
+     "start": "2027-01-03T08:00",
+     "end": "2027-01-03T09:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-16",
+    "start": "2026-12-16T08:00",
+    "end": "2026-12-16T09:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "daily night window before its start date is clipped",
+   "rule": {
+    "repeat": "daily",
+    "every": 1,
+    "weekdays": [],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "22:00",
+    "end": "06:00",
+    "end_day": 1,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "n",
+    "start_date": "2026-12-17"
+   },
+   "first": "2026-12-15",
+   "last": "2026-12-19",
+   "occurrences": [
+    {
+     "nominal": "2026-12-16",
+     "start": "2026-12-17T00:00",
+     "end": "2026-12-17T06:00",
+     "state": "on",
+     "clipped": true
+    },
+    {
+     "nominal": "2026-12-17",
+     "start": "2026-12-17T22:00",
+     "end": "2026-12-18T06:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-18",
+     "start": "2026-12-18T22:00",
+     "end": "2026-12-19T06:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-19",
+     "start": "2026-12-19T22:00",
+     "end": "2026-12-20T06:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-16",
+    "start": "2026-12-17T00:00",
+    "end": "2026-12-17T06:00",
+    "state": "on",
+    "clipped": true
+   }
+  },
+  {
+   "name": "weekly every 2 weeks from a saturday keeps its week as week zero (example 1)",
+   "rule": {
+    "repeat": "weekly",
+    "every": 2,
+    "weekdays": [
+     4
+    ],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "16:00",
+    "end": "18:00",
+    "end_day": 2,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "kim",
+    "start_date": "2026-12-19"
+   },
+   "first": "2026-12-10",
+   "last": "2027-02-20",
+   "occurrences": [
+    {
+     "nominal": "2026-12-18",
+     "start": "2026-12-19T00:00",
+     "end": "2026-12-20T18:00",
+     "state": "on",
+     "clipped": true
+    },
+    {
+     "nominal": "2027-01-01",
+     "start": "2027-01-01T16:00",
+     "end": "2027-01-03T18:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-15",
+     "start": "2027-01-15T16:00",
+     "end": "2027-01-17T18:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-29",
+     "start": "2027-01-29T16:00",
+     "end": "2027-01-31T18:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-02-12",
+     "start": "2027-02-12T16:00",
+     "end": "2027-02-14T18:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-18",
+    "start": "2026-12-19T00:00",
+    "end": "2026-12-20T18:00",
+    "state": "on",
+    "clipped": true
+   }
+  },
+  {
+   "name": "weekly from a friday start date keeps the whole first weekend",
+   "rule": {
+    "repeat": "weekly",
+    "every": 2,
+    "weekdays": [
+     4
+    ],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "16:00",
+    "end": "18:00",
+    "end_day": 2,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "kim",
+    "start_date": "2026-12-18"
+   },
+   "first": "2026-12-10",
+   "last": "2027-01-20",
+   "occurrences": [
+    {
+     "nominal": "2026-12-18",
+     "start": "2026-12-18T16:00",
+     "end": "2026-12-20T18:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-01",
+     "start": "2027-01-01T16:00",
+     "end": "2027-01-03T18:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-15",
+     "start": "2027-01-15T16:00",
+     "end": "2027-01-17T18:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-18",
+    "start": "2026-12-18T16:00",
+    "end": "2026-12-20T18:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "weekly every wednesday afternoon (example 1)",
+   "rule": {
+    "repeat": "weekly",
+    "every": 1,
+    "weekdays": [
+     2
+    ],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "14:00",
+    "end": "18:00",
+    "end_day": 0,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "wed",
+    "start_date": "2026-12-16"
+   },
+   "first": "2026-12-10",
+   "last": "2027-01-10",
+   "occurrences": [
+    {
+     "nominal": "2026-12-16",
+     "start": "2026-12-16T14:00",
+     "end": "2026-12-16T18:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-23",
+     "start": "2026-12-23T14:00",
+     "end": "2026-12-23T18:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-30",
+     "start": "2026-12-30T14:00",
+     "end": "2026-12-30T18:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-06",
+     "start": "2027-01-06T14:00",
+     "end": "2027-01-06T18:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-16",
+    "start": "2026-12-16T14:00",
+    "end": "2026-12-16T18:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "weekly on weekdays seven to nine (example 3)",
+   "rule": {
+    "repeat": "weekly",
+    "every": 1,
+    "weekdays": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "07:00",
+    "end": "09:00",
+    "end_day": 0,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "am",
+    "start_date": "2026-12-16"
+   },
+   "first": "2026-12-14",
+   "last": "2026-12-31",
+   "occurrences": [
+    {
+     "nominal": "2026-12-16",
+     "start": "2026-12-16T07:00",
+     "end": "2026-12-16T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-17",
+     "start": "2026-12-17T07:00",
+     "end": "2026-12-17T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-18",
+     "start": "2026-12-18T07:00",
+     "end": "2026-12-18T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-21",
+     "start": "2026-12-21T07:00",
+     "end": "2026-12-21T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-22",
+     "start": "2026-12-22T07:00",
+     "end": "2026-12-22T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-23",
+     "start": "2026-12-23T07:00",
+     "end": "2026-12-23T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-24",
+     "start": "2026-12-24T07:00",
+     "end": "2026-12-24T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-25",
+     "start": "2026-12-25T07:00",
+     "end": "2026-12-25T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-28",
+     "start": "2026-12-28T07:00",
+     "end": "2026-12-28T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-29",
+     "start": "2026-12-29T07:00",
+     "end": "2026-12-29T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-30",
+     "start": "2026-12-30T07:00",
+     "end": "2026-12-30T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-31",
+     "start": "2026-12-31T07:00",
+     "end": "2026-12-31T09:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-16",
+    "start": "2026-12-16T07:00",
+    "end": "2026-12-16T09:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "weekly every 3 weeks on two weekdays",
+   "rule": {
+    "repeat": "weekly",
+    "every": 3,
+    "weekdays": [
+     0,
+     3
+    ],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "10:00",
+    "end": "11:00",
+    "end_day": 0,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "w3",
+    "start_date": "2026-12-16"
+   },
+   "first": "2026-12-01",
+   "last": "2027-02-14",
+   "occurrences": [
+    {
+     "nominal": "2026-12-17",
+     "start": "2026-12-17T10:00",
+     "end": "2026-12-17T11:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-04",
+     "start": "2027-01-04T10:00",
+     "end": "2027-01-04T11:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-07",
+     "start": "2027-01-07T10:00",
+     "end": "2027-01-07T11:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-25",
+     "start": "2027-01-25T10:00",
+     "end": "2027-01-25T11:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-28",
+     "start": "2027-01-28T10:00",
+     "end": "2027-01-28T11:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-17",
+    "start": "2026-12-17T10:00",
+    "end": "2026-12-17T11:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "weekly one week from monday to monday every 2 weeks",
+   "rule": {
+    "repeat": "weekly",
+    "every": 2,
+    "weekdays": [
+     0
+    ],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "00:00",
+    "end": "00:00",
+    "end_day": 7,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "wk",
+    "start_date": "2026-12-14"
+   },
+   "first": "2026-12-07",
+   "last": "2027-02-01",
+   "occurrences": [
+    {
+     "nominal": "2026-12-14",
+     "start": "2026-12-14T00:00",
+     "end": "2026-12-21T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-28",
+     "start": "2026-12-28T00:00",
+     "end": "2027-01-04T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-11",
+     "start": "2027-01-11T00:00",
+     "end": "2027-01-18T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-25",
+     "start": "2027-01-25T00:00",
+     "end": "2027-02-01T00:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-14",
+    "start": "2026-12-14T00:00",
+    "end": "2026-12-21T00:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "weekly window across midnight and across days from sunday",
+   "rule": {
+    "repeat": "weekly",
+    "every": 1,
+    "weekdays": [
+     6
+    ],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "23:00",
+    "end": "01:00",
+    "end_day": 1,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "so",
+    "start_date": "2026-12-13"
+   },
+   "first": "2026-12-13",
+   "last": "2026-12-30",
+   "occurrences": [
+    {
+     "nominal": "2026-12-13",
+     "start": "2026-12-13T23:00",
+     "end": "2026-12-14T01:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-20",
+     "start": "2026-12-20T23:00",
+     "end": "2026-12-21T01:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-27",
+     "start": "2026-12-27T23:00",
+     "end": "2026-12-28T01:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-13",
+    "start": "2026-12-13T23:00",
+    "end": "2026-12-14T01:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "monthly on the 15th",
+   "rule": {
+    "repeat": "monthly",
+    "every": 1,
+    "weekdays": [],
+    "month_day": 15,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "09:00",
+    "end": "10:00",
+    "end_day": 0,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "m15",
+    "start_date": "2026-12-16"
+   },
+   "first": "2026-11-01",
+   "last": "2027-04-30",
+   "occurrences": [
+    {
+     "nominal": "2027-01-15",
+     "start": "2027-01-15T09:00",
+     "end": "2027-01-15T10:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-02-15",
+     "start": "2027-02-15T09:00",
+     "end": "2027-02-15T10:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-03-15",
+     "start": "2027-03-15T09:00",
+     "end": "2027-03-15T10:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-04-15",
+     "start": "2027-04-15T09:00",
+     "end": "2027-04-15T10:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2027-01-15",
+    "start": "2027-01-15T09:00",
+    "end": "2027-01-15T10:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "monthly on the last day every 2 months",
+   "rule": {
+    "repeat": "monthly",
+    "every": 2,
+    "weekdays": [],
+    "month_day": -1,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "00:00",
+    "end": "00:00",
+    "end_day": 1,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "ml",
+    "start_date": "2027-01-01"
+   },
+   "first": "2026-12-01",
+   "last": "2027-08-31",
+   "occurrences": [
+    {
+     "nominal": "2027-01-31",
+     "start": "2027-01-31T00:00",
+     "end": "2027-02-01T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-03-31",
+     "start": "2027-03-31T00:00",
+     "end": "2027-04-01T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-05-31",
+     "start": "2027-05-31T00:00",
+     "end": "2027-06-01T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-07-31",
+     "start": "2027-07-31T00:00",
+     "end": "2027-08-01T00:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2027-01-31",
+    "start": "2027-01-31T00:00",
+    "end": "2027-02-01T00:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "monthly on the last day in february of a leap year",
+   "rule": {
+    "repeat": "monthly",
+    "every": 1,
+    "weekdays": [],
+    "month_day": -1,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "00:00",
+    "end": "00:00",
+    "end_day": 1,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "ml",
+    "start_date": "2028-01-01"
+   },
+   "first": "2028-01-01",
+   "last": "2028-04-30",
+   "occurrences": [
+    {
+     "nominal": "2028-01-31",
+     "start": "2028-01-31T00:00",
+     "end": "2028-02-01T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2028-02-29",
+     "start": "2028-02-29T00:00",
+     "end": "2028-03-01T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2028-03-31",
+     "start": "2028-03-31T00:00",
+     "end": "2028-04-01T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2028-04-30",
+     "start": "2028-04-30T00:00",
+     "end": "2028-05-01T00:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2028-01-31",
+    "start": "2028-01-31T00:00",
+    "end": "2028-02-01T00:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "monthly on the first sunday (example 4)",
+   "rule": {
+    "repeat": "monthly",
+    "every": 1,
+    "weekdays": [],
+    "month_day": null,
+    "month_week": 1,
+    "month_weekday": 6,
+    "end_date": null,
+    "start": "00:00",
+    "end": "00:00",
+    "end_day": 1,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "sun",
+    "start_date": "2027-01-01"
+   },
+   "first": "2026-12-01",
+   "last": "2027-06-30",
+   "occurrences": [
+    {
+     "nominal": "2027-01-03",
+     "start": "2027-01-03T00:00",
+     "end": "2027-01-04T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-02-07",
+     "start": "2027-02-07T00:00",
+     "end": "2027-02-08T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-03-07",
+     "start": "2027-03-07T00:00",
+     "end": "2027-03-08T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-04-04",
+     "start": "2027-04-04T00:00",
+     "end": "2027-04-05T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-05-02",
+     "start": "2027-05-02T00:00",
+     "end": "2027-05-03T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-06-06",
+     "start": "2027-06-06T00:00",
+     "end": "2027-06-07T00:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2027-01-03",
+    "start": "2027-01-03T00:00",
+    "end": "2027-01-04T00:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "monthly on the last tuesday in february of a leap year",
+   "rule": {
+    "repeat": "monthly",
+    "every": 1,
+    "weekdays": [],
+    "month_day": null,
+    "month_week": -1,
+    "month_weekday": 1,
+    "end_date": null,
+    "start": "18:00",
+    "end": "20:00",
+    "end_day": 0,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "lt",
+    "start_date": "2028-01-01"
+   },
+   "first": "2028-01-01",
+   "last": "2028-04-30",
+   "occurrences": [
+    {
+     "nominal": "2028-01-25",
+     "start": "2028-01-25T18:00",
+     "end": "2028-01-25T20:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2028-02-29",
+     "start": "2028-02-29T18:00",
+     "end": "2028-02-29T20:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2028-03-28",
+     "start": "2028-03-28T18:00",
+     "end": "2028-03-28T20:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2028-04-25",
+     "start": "2028-04-25T18:00",
+     "end": "2028-04-25T20:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2028-01-25",
+    "start": "2028-01-25T18:00",
+    "end": "2028-01-25T20:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "monthly every 5 months counts from the start month",
+   "rule": {
+    "repeat": "monthly",
+    "every": 5,
+    "weekdays": [],
+    "month_day": 10,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "08:00",
+    "end": "09:00",
+    "end_day": 0,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "m5",
+    "start_date": "2027-02-20"
+   },
+   "first": "2026-08-01",
+   "last": "2028-01-31",
+   "occurrences": [
+    {
+     "nominal": "2027-07-10",
+     "start": "2027-07-10T08:00",
+     "end": "2027-07-10T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-12-10",
+     "start": "2027-12-10T08:00",
+     "end": "2027-12-10T09:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2027-07-10",
+    "start": "2027-07-10T08:00",
+    "end": "2027-07-10T09:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "monthly second wednesday every 3 months",
+   "rule": {
+    "repeat": "monthly",
+    "every": 3,
+    "weekdays": [],
+    "month_day": null,
+    "month_week": 2,
+    "month_weekday": 2,
+    "end_date": null,
+    "start": "08:00",
+    "end": "09:00",
+    "end_day": 0,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "m2w",
+    "start_date": "2026-12-01"
+   },
+   "first": "2026-12-01",
+   "last": "2027-12-31",
+   "occurrences": [
+    {
+     "nominal": "2026-12-09",
+     "start": "2026-12-09T08:00",
+     "end": "2026-12-09T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-03-10",
+     "start": "2027-03-10T08:00",
+     "end": "2027-03-10T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-06-09",
+     "start": "2027-06-09T08:00",
+     "end": "2027-06-09T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-09-08",
+     "start": "2027-09-08T08:00",
+     "end": "2027-09-08T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-12-08",
+     "start": "2027-12-08T08:00",
+     "end": "2027-12-08T09:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-09",
+    "start": "2026-12-09T08:00",
+    "end": "2026-12-09T09:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "a daily window that ends before the start date does not happen",
+   "rule": {
+    "repeat": "daily",
+    "every": 1,
+    "weekdays": [],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "08:00",
+    "end": "09:00",
+    "end_day": 0,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "e",
+    "start_date": "2026-12-20"
+   },
+   "first": "2026-12-17",
+   "last": "2026-12-22",
+   "occurrences": [
+    {
+     "nominal": "2026-12-20",
+     "start": "2026-12-20T08:00",
+     "end": "2026-12-20T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-21",
+     "start": "2026-12-21T08:00",
+     "end": "2026-12-21T09:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-22",
+     "start": "2026-12-22T08:00",
+     "end": "2026-12-22T09:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-20",
+    "start": "2026-12-20T08:00",
+    "end": "2026-12-20T09:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "end date limits the starts of a daily rule (example 5)",
+   "rule": {
+    "repeat": "daily",
+    "every": 1,
+    "weekdays": [],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": "2027-08-01",
+    "start": "00:00",
+    "end": "00:00",
+    "end_day": 1,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "summer",
+    "start_date": "2027-07-19"
+   },
+   "first": "2027-07-15",
+   "last": "2027-08-05",
+   "occurrences": [
+    {
+     "nominal": "2027-07-19",
+     "start": "2027-07-19T00:00",
+     "end": "2027-07-20T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-07-20",
+     "start": "2027-07-20T00:00",
+     "end": "2027-07-21T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-07-21",
+     "start": "2027-07-21T00:00",
+     "end": "2027-07-22T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-07-22",
+     "start": "2027-07-22T00:00",
+     "end": "2027-07-23T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-07-23",
+     "start": "2027-07-23T00:00",
+     "end": "2027-07-24T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-07-24",
+     "start": "2027-07-24T00:00",
+     "end": "2027-07-25T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-07-25",
+     "start": "2027-07-25T00:00",
+     "end": "2027-07-26T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-07-26",
+     "start": "2027-07-26T00:00",
+     "end": "2027-07-27T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-07-27",
+     "start": "2027-07-27T00:00",
+     "end": "2027-07-28T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-07-28",
+     "start": "2027-07-28T00:00",
+     "end": "2027-07-29T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-07-29",
+     "start": "2027-07-29T00:00",
+     "end": "2027-07-30T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-07-30",
+     "start": "2027-07-30T00:00",
+     "end": "2027-07-31T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-07-31",
+     "start": "2027-07-31T00:00",
+     "end": "2027-08-01T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-08-01",
+     "start": "2027-08-01T00:00",
+     "end": "2027-08-02T00:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2027-07-19",
+    "start": "2027-07-19T00:00",
+    "end": "2027-07-20T00:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "an occurrence started before the end date runs to its end",
+   "rule": {
+    "repeat": "daily",
+    "every": 1,
+    "weekdays": [],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": "2027-08-01",
+    "start": "22:00",
+    "end": "06:00",
+    "end_day": 1,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "night",
+    "start_date": "2027-07-19"
+   },
+   "first": "2027-07-30",
+   "last": "2027-08-04",
+   "occurrences": [
+    {
+     "nominal": "2027-07-30",
+     "start": "2027-07-30T22:00",
+     "end": "2027-07-31T06:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-07-31",
+     "start": "2027-07-31T22:00",
+     "end": "2027-08-01T06:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-08-01",
+     "start": "2027-08-01T22:00",
+     "end": "2027-08-02T06:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2027-07-18",
+    "start": "2027-07-19T00:00",
+    "end": "2027-07-19T06:00",
+    "state": "on",
+    "clipped": true
+   }
+  },
+  {
+   "name": "skip removes an occurrence and add moves the visit (moved visit)",
+   "rule": {
+    "repeat": "weekly",
+    "every": 2,
+    "weekdays": [
+     4
+    ],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "16:00",
+    "end": "18:00",
+    "end_day": 2,
+    "skip": [
+     "2027-01-15"
+    ],
+    "add": [
+     "2027-01-22"
+    ],
+    "album_id": "",
+    "id": "kim",
+    "start_date": "2026-12-19"
+   },
+   "first": "2027-01-01",
+   "last": "2027-02-14",
+   "occurrences": [
+    {
+     "nominal": "2027-01-01",
+     "start": "2027-01-01T16:00",
+     "end": "2027-01-03T18:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-15",
+     "start": "2027-01-15T16:00",
+     "end": "2027-01-17T18:00",
+     "state": "skipped",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-22",
+     "start": "2027-01-22T16:00",
+     "end": "2027-01-24T18:00",
+     "state": "added",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-29",
+     "start": "2027-01-29T16:00",
+     "end": "2027-01-31T18:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-02-12",
+     "start": "2027-02-12T16:00",
+     "end": "2027-02-14T18:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-18",
+    "start": "2026-12-19T00:00",
+    "end": "2026-12-20T18:00",
+    "state": "on",
+    "clipped": true
+   }
+  },
+  {
+   "name": "add before the start date is a full occurrence",
+   "rule": {
+    "repeat": "weekly",
+    "every": 1,
+    "weekdays": [
+     4
+    ],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "16:00",
+    "end": "18:00",
+    "end_day": 2,
+    "skip": [],
+    "add": [
+     "2026-12-25"
+    ],
+    "album_id": "",
+    "id": "fr",
+    "start_date": "2027-01-01"
+   },
+   "first": "2026-12-20",
+   "last": "2027-01-12",
+   "occurrences": [
+    {
+     "nominal": "2026-12-25",
+     "start": "2026-12-25T16:00",
+     "end": "2026-12-27T18:00",
+     "state": "added",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-01",
+     "start": "2027-01-01T16:00",
+     "end": "2027-01-03T18:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-08",
+     "start": "2027-01-08T16:00",
+     "end": "2027-01-10T18:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-25",
+    "start": "2026-12-25T16:00",
+    "end": "2026-12-27T18:00",
+    "state": "added",
+    "clipped": false
+   }
+  },
+  {
+   "name": "add after the end date and off the rhythm happens",
+   "rule": {
+    "repeat": "weekly",
+    "every": 1,
+    "weekdays": [
+     4
+    ],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": "2026-12-18",
+    "start": "16:00",
+    "end": "18:00",
+    "end_day": 0,
+    "skip": [
+     "2026-12-11"
+    ],
+    "add": [
+     "2026-12-23",
+     "2027-01-06"
+    ],
+    "album_id": "",
+    "id": "fr",
+    "start_date": "2026-12-01"
+   },
+   "first": "2026-12-01",
+   "last": "2027-01-10",
+   "occurrences": [
+    {
+     "nominal": "2026-12-04",
+     "start": "2026-12-04T16:00",
+     "end": "2026-12-04T18:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-11",
+     "start": "2026-12-11T16:00",
+     "end": "2026-12-11T18:00",
+     "state": "skipped",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-18",
+     "start": "2026-12-18T16:00",
+     "end": "2026-12-18T18:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-23",
+     "start": "2026-12-23T16:00",
+     "end": "2026-12-23T18:00",
+     "state": "added",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-06",
+     "start": "2027-01-06T16:00",
+     "end": "2027-01-06T18:00",
+     "state": "added",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-04",
+    "start": "2026-12-04T16:00",
+    "end": "2026-12-04T18:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "inert exceptions stay stored and have no effect",
+   "rule": {
+    "repeat": "weekly",
+    "every": 2,
+    "weekdays": [
+     4
+    ],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": "2027-02-14",
+    "start": "16:00",
+    "end": "18:00",
+    "end_day": 2,
+    "skip": [
+     "2026-12-11",
+     "2026-12-25",
+     "2027-01-01",
+     "2027-01-02",
+     "2027-02-26"
+    ],
+    "add": [
+     "2026-12-18",
+     "2027-01-08",
+     "2027-01-15",
+     "2027-01-22"
+    ],
+    "album_id": "",
+    "id": "kim",
+    "start_date": "2026-12-19"
+   },
+   "first": "2026-12-01",
+   "last": "2027-03-05",
+   "occurrences": [
+    {
+     "nominal": "2026-12-18",
+     "start": "2026-12-18T16:00",
+     "end": "2026-12-20T18:00",
+     "state": "added",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-01",
+     "start": "2027-01-01T16:00",
+     "end": "2027-01-03T18:00",
+     "state": "skipped",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-08",
+     "start": "2027-01-08T16:00",
+     "end": "2027-01-10T18:00",
+     "state": "added",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-15",
+     "start": "2027-01-15T16:00",
+     "end": "2027-01-17T18:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-22",
+     "start": "2027-01-22T16:00",
+     "end": "2027-01-24T18:00",
+     "state": "added",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-29",
+     "start": "2027-01-29T16:00",
+     "end": "2027-01-31T18:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-02-12",
+     "start": "2027-02-12T16:00",
+     "end": "2027-02-14T18:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [
+     "2026-12-11",
+     "2026-12-25",
+     "2027-01-02",
+     "2027-02-26"
+    ],
+    "add": [
+     "2027-01-15"
+    ]
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-18",
+    "start": "2026-12-18T16:00",
+    "end": "2026-12-20T18:00",
+    "state": "added",
+    "clipped": false
+   }
+  },
+  {
+   "name": "a daily rule every second day with an exception pair",
+   "rule": {
+    "repeat": "daily",
+    "every": 2,
+    "weekdays": [],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "10:00",
+    "end": "11:00",
+    "end_day": 0,
+    "skip": [
+     "2026-12-18"
+    ],
+    "add": [
+     "2026-12-19"
+    ],
+    "album_id": "",
+    "id": "d2",
+    "start_date": "2026-12-16"
+   },
+   "first": "2026-12-16",
+   "last": "2026-12-24",
+   "occurrences": [
+    {
+     "nominal": "2026-12-16",
+     "start": "2026-12-16T10:00",
+     "end": "2026-12-16T11:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-18",
+     "start": "2026-12-18T10:00",
+     "end": "2026-12-18T11:00",
+     "state": "skipped",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-19",
+     "start": "2026-12-19T10:00",
+     "end": "2026-12-19T11:00",
+     "state": "added",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-20",
+     "start": "2026-12-20T10:00",
+     "end": "2026-12-20T11:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-22",
+     "start": "2026-12-22T10:00",
+     "end": "2026-12-22T11:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2026-12-24",
+     "start": "2026-12-24T10:00",
+     "end": "2026-12-24T11:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-16",
+    "start": "2026-12-16T10:00",
+    "end": "2026-12-16T11:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "a rule that never occurs",
+   "rule": {
+    "repeat": "weekly",
+    "every": 1,
+    "weekdays": [
+     4
+    ],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": "2026-12-20",
+    "start": "16:00",
+    "end": "18:00",
+    "end_day": 0,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "never",
+    "start_date": "2026-12-19"
+   },
+   "first": "2026-12-12",
+   "last": "2027-01-31",
+   "occurrences": [],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": null
+  },
+  {
+   "name": "a night window across the 2027 spring switch weekend (wall clock only)",
+   "rule": {
+    "repeat": "daily",
+    "every": 1,
+    "weekdays": [],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "22:00",
+    "end": "06:00",
+    "end_day": 1,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "night",
+    "start_date": "2026-12-16"
+   },
+   "first": "2027-03-26",
+   "last": "2027-03-30",
+   "occurrences": [
+    {
+     "nominal": "2027-03-26",
+     "start": "2027-03-26T22:00",
+     "end": "2027-03-27T06:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-03-27",
+     "start": "2027-03-27T22:00",
+     "end": "2027-03-28T06:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-03-28",
+     "start": "2027-03-28T22:00",
+     "end": "2027-03-29T06:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-03-29",
+     "start": "2027-03-29T22:00",
+     "end": "2027-03-30T06:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-03-30",
+     "start": "2027-03-30T22:00",
+     "end": "2027-03-31T06:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-15",
+    "start": "2026-12-16T00:00",
+    "end": "2026-12-16T06:00",
+    "state": "on",
+    "clipped": true
+   }
+  },
+  {
+   "name": "a night window across the 2027 autumn switch weekend (wall clock only)",
+   "rule": {
+    "repeat": "daily",
+    "every": 1,
+    "weekdays": [],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "22:00",
+    "end": "02:30",
+    "end_day": 1,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "night",
+    "start_date": "2026-12-16"
+   },
+   "first": "2027-10-29",
+   "last": "2027-11-02",
+   "occurrences": [
+    {
+     "nominal": "2027-10-29",
+     "start": "2027-10-29T22:00",
+     "end": "2027-10-30T02:30",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-10-30",
+     "start": "2027-10-30T22:00",
+     "end": "2027-10-31T02:30",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-10-31",
+     "start": "2027-10-31T22:00",
+     "end": "2027-11-01T02:30",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-11-01",
+     "start": "2027-11-01T22:00",
+     "end": "2027-11-02T02:30",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-11-02",
+     "start": "2027-11-02T22:00",
+     "end": "2027-11-03T02:30",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-15",
+    "start": "2026-12-16T00:00",
+    "end": "2026-12-16T02:30",
+    "state": "on",
+    "clipped": true
+   }
+  },
+  {
+   "name": "a rule starting inside the 2027 switch hours (wall clock only)",
+   "rule": {
+    "repeat": "daily",
+    "every": 1,
+    "weekdays": [],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "02:30",
+    "end": "04:00",
+    "end_day": 0,
+    "skip": [],
+    "add": [],
+    "album_id": "",
+    "id": "early",
+    "start_date": "2026-12-16"
+   },
+   "first": "2027-03-27",
+   "last": "2027-03-29",
+   "occurrences": [
+    {
+     "nominal": "2027-03-27",
+     "start": "2027-03-27T02:30",
+     "end": "2027-03-27T04:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-03-28",
+     "start": "2027-03-28T02:30",
+     "end": "2027-03-28T04:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-03-29",
+     "start": "2027-03-29T02:30",
+     "end": "2027-03-29T04:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2026-12-16",
+    "start": "2026-12-16T02:30",
+    "end": "2026-12-16T04:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "albums take turns every 3 days, first album (example 2)",
+   "rule": {
+    "repeat": "daily",
+    "every": 6,
+    "weekdays": [],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "00:00",
+    "end": "00:00",
+    "end_day": 3,
+    "skip": [],
+    "add": [],
+    "album_id": "album-urlaub",
+    "id": "a",
+    "start_date": "2027-01-01"
+   },
+   "first": "2026-12-28",
+   "last": "2027-01-20",
+   "occurrences": [
+    {
+     "nominal": "2027-01-01",
+     "start": "2027-01-01T00:00",
+     "end": "2027-01-04T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-07",
+     "start": "2027-01-07T00:00",
+     "end": "2027-01-10T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-13",
+     "start": "2027-01-13T00:00",
+     "end": "2027-01-16T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-19",
+     "start": "2027-01-19T00:00",
+     "end": "2027-01-22T00:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2027-01-01",
+    "start": "2027-01-01T00:00",
+    "end": "2027-01-04T00:00",
+    "state": "on",
+    "clipped": false
+   }
+  },
+  {
+   "name": "albums take turns every 3 days, second album (example 2)",
+   "rule": {
+    "repeat": "daily",
+    "every": 6,
+    "weekdays": [],
+    "month_day": null,
+    "month_week": null,
+    "month_weekday": null,
+    "end_date": null,
+    "start": "00:00",
+    "end": "00:00",
+    "end_day": 3,
+    "skip": [],
+    "add": [],
+    "album_id": "album-familie",
+    "id": "b",
+    "start_date": "2027-01-04"
+   },
+   "first": "2026-12-28",
+   "last": "2027-01-20",
+   "occurrences": [
+    {
+     "nominal": "2027-01-04",
+     "start": "2027-01-04T00:00",
+     "end": "2027-01-07T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-10",
+     "start": "2027-01-10T00:00",
+     "end": "2027-01-13T00:00",
+     "state": "on",
+     "clipped": false
+    },
+    {
+     "nominal": "2027-01-16",
+     "start": "2027-01-16T00:00",
+     "end": "2027-01-19T00:00",
+     "state": "on",
+     "clipped": false
+    }
+   ],
+   "inert": {
+    "skip": [],
+    "add": []
+   },
+   "first_occurrence": {
+    "nominal": "2027-01-04",
+    "start": "2027-01-04T00:00",
+    "end": "2027-01-07T00:00",
+    "state": "on",
+    "clipped": false
+   }
+  }
+ ]
+}

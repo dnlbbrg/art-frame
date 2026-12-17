@@ -10,12 +10,12 @@ import { chromium, type Browser } from "playwright";
  * another control or link and measures that no two hit areas overlap, at 390 and 1440 px. Verdict per place (file:line
  * of the af-help in frontend/src at the time of writing):
  *  fixed: schedules/editor.ts:334 (.fix stacks the button and the link), frames/frame-detail.ts:1378 and :1379
- *         (.data-links), schedules/settings-view.ts:478 and :479 (.store-links)
+ *         (.data-links); the settings storage card's two links are list rows of their own (no af-help text link)
  *  ruled out by the measurement below: frames/frame-detail.ts:1168 (the flow gap keeps the hit area out of the ticket
  *         card), schedules/day-line.ts:175, onboarding/onboarding-view.ts:1058 and :1090
  * The other af-help text links stand alone in an af-empty slot, a card footer or a paragraph of their own.
  *
- * The device data links of the frame detail and the download links of the settings storage card, laid out in
+ * The device data links of the frame detail and the download rows of the settings storage card, laid out in
  * Chromium from the real components: the real template renders in the real element tree (af-button, af-help,
  * af-disclosure) from the mock store, so reverting the template or the stylesheet fails here. Without a Chromium the
  * suite fails on purpose (run `npx playwright install chromium`): a silent skip would leave the links unguarded.
@@ -78,7 +78,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => {
   await browser?.close();
-});
+}, 60_000);
 
 interface Box {
   top: number;
@@ -152,12 +152,75 @@ describe("text links sit one per row, a touch target tall (real components in Ch
     const boxes = await measure("af-frame-detail", ".data-links", `({ deviceId: store.state.frames[0].info.device_id })`, ".data-disclosure");
     expectRows(boxes, 3);
   });
+});
 
-  it("settings storage card: download and media browser", async () => {
-    const boxes = await measure("af-view-settings", ".store-links", `({})`);
-    expectRows(boxes, 2);
+describe("the settings storage card ends in rows, not floating text lines (real components in Chromium)", () => {
+  it("the two guide links are full rows like the row above them, edge to edge with a divider, at 320, 390 and 1440 px, the label wrapping instead of ending in an ellipsis", async () => {
+    for (const width of [320, 390, 1440]) {
+      const rows = await storageRows(width);
+      expect(rows.links, "download and media browser").toHaveLength(2);
+      for (const l of rows.links) {
+        if (width > 320) expect(Math.abs(l.height - rows.above.height), "one row height like every other row (a hairline apart)").toBeLessThanOrEqual(1);
+        expect(l.height).toBeGreaterThanOrEqual(56);
+        expect(l.wraps, 'the label wraps instead of ending in an ellipsis at a narrow width (nowrap cut it to "Bibliothek im Medienbrowser öffn…" at 320)').toBe(true);
+        expect(l.external, "opens a new tab").toBe(true);
+        expect(l.arrow, "the trailing external arrow").toBe(true);
+      }
+      expect(rows.links[0]!.top - rows.above.bottom, "no hole between the row above and the first link").toBeLessThanOrEqual(1);
+      expect(rows.links[1]!.top - rows.links[0]!.bottom, "the links follow each other").toBeLessThanOrEqual(1);
+      expect(rows.links[0]!.divider, "a hairline above the first link").toBe(true);
+      expect(rows.links[1]!.divider, "and above the second").toBe(true);
+    }
   });
 });
+
+interface LinkRow {
+  top: number;
+  bottom: number;
+  height: number;
+  external: boolean;
+  arrow: boolean;
+  divider: boolean;
+  /** The label may wrap (the default row is nowrap with an ellipsis; fonts differ between machines, so the rule is measured, not the cut). */
+  wraps: boolean;
+}
+
+/** The last two rows of the settings storage card (the guide links) and the row right above them, measured in Chromium. */
+async function storageRows(width: number): Promise<{ above: LinkRow; links: LinkRow[] }> {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  const errors: string[] = [];
+  try {
+    await page.setContent("<body></body>");
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.addScriptTag({ content: script });
+    const rows = await page.evaluate(async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the lab bundle hangs its helpers on window untyped
+      const el = await (window as any).mountView("af-view-settings", () => ({}));
+      for (let i = 0; i < 80 && !el.shadowRoot.querySelector(".side .group .rowx"); i++) await new Promise((r) => setTimeout(r, 25));
+      await new Promise((r) => setTimeout(r, 400));
+      const group = el.shadowRoot.querySelector(".side .group") as HTMLElement;
+      const kids = [...group.children] as HTMLElement[];
+      const read = (c: HTMLElement) => {
+        const r = c.getBoundingClientRect();
+        const a = c.shadowRoot?.querySelector("a");
+        return {
+          top: r.top,
+          bottom: r.bottom,
+          height: r.height,
+          external: a?.getAttribute("target") === "_blank",
+          arrow: !!c.querySelector('af-icon[slot="trailing"][name="external"]'),
+          divider: parseFloat(getComputedStyle(c).borderTopWidth) > 0,
+          wraps: ((t) => !!t && getComputedStyle(t).whiteSpace === "normal")(c.shadowRoot?.querySelector(".title")),
+        };
+      };
+      return { above: read(kids.at(-3)!), links: kids.slice(-2).map(read) };
+    });
+    expect(errors, "page script errors").toEqual([]);
+    return rows;
+  } finally {
+    await page.close();
+  }
+}
 
 /** Page side: every visible af-help[text] hit area against the hit area of every other interactive element. */
 const AUDIT = `
@@ -267,13 +330,6 @@ const scenarios: Scenario[] = [
     open: ".data-disclosure",
     topics: ["help.frame.deviceData", "help.automation.entities"],
   },
-  {
-    name: "settings storage card: download and media browser",
-    tag: "af-view-settings",
-    props: `({})`,
-    ready: ".store-links",
-    topics: ["help.library.download", "help.library.mediaBrowser"],
-  },
 ];
 
 /** Renders the scenario at the width and returns the audit and every page script error. */
@@ -284,6 +340,7 @@ async function audit(sc: Scenario, width: number): Promise<{ topics: string[]; o
   try {
     await page.route("http://localhost/", (r) => r.fulfill({ contentType: "text/html", body: "<body></body>" }));
     if (sc.progress) await page.addInitScript((p) => localStorage.setItem("artframe_studio.onboarding", JSON.stringify(p)), sc.progress);
+    await page.clock.setFixedTime(NOW); // what is left of today decides what the budget line offers
     await page.goto("http://localhost/");
     await page.addScriptTag({ content: script });
     const result = await page.evaluate(

@@ -4,7 +4,10 @@ import { AfBottomNav } from "../src/components/af-bottom-nav";
 import { SECTIONS } from "../src/nav";
 
 const rules = (styles: unknown) => {
-  const css = ([styles].flat(Infinity) as { cssText: string }[]).map((s) => s.cssText).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = ([styles].flat(Infinity) as { cssText: string }[])
+    .map((s) => s.cssText)
+    .join("\n")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
   return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel = "", body = ""]) => ({ sel: sel.trim(), body }));
 };
 const items = SECTIONS.map((s) => ({ id: s.id, icon: s.icon, label: s.id, href: `/${s.id}` }));
@@ -19,6 +22,13 @@ afterEach(() => {
 });
 
 describe("bottom navigation", () => {
+  it("an action of the selection bar answers the mouse with a line under its label", () => {
+    const hover = rules(AfBottomNav.styles).filter((r) => r.sel.includes("button:hover"));
+    expect(hover).toHaveLength(1);
+    expect(hover[0]!.sel).toContain("button:hover:not(:disabled) .label");
+    expect(hover[0]!.body).toContain("text-decoration: underline");
+  });
+
   it("paints nothing behind an item: only the host and the mark have a background", () => {
     for (const r of rules(AfBottomNav.styles)) {
       if (!/background(?!:\s*none)/.test(r.body)) continue;
@@ -30,6 +40,11 @@ describe("bottom navigation", () => {
     const all = rules(AfBottomNav.styles);
     for (const r of all.filter((x) => /:hover|:active/.test(x.sel))) expect(r.body, r.sel).not.toMatch(/background/);
     expect(all.some((r) => /\.wash|\.icon\b/.test(r.sel))).toBe(false);
+  });
+
+  it("lets a column grow to its longest word, so no label is cut at 320 px", () => {
+    const nav = rules(AfBottomNav.styles).find((r) => r.sel === "nav")!;
+    expect(nav.body).toMatch(/grid-template-columns:\s*repeat\(5, minmax\(max-content, 1fr\)\)/);
   });
 
   it("draws the red mark on the bar's top border", () => {

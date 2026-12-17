@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 version="${1:?version, e.g. 0.1.2}"
 mode="${2:-}"
-repo="${ART_FRAME_PUBLIC_REPO:-dnlbbrg/art-frame}"
+repo="${ART_FRAME_PUBLIC_REPO:-dnlbbrg/art-frame-studio}"
 notes="$(mktemp)"
 trap 'rm -f "$notes"' EXIT
 awk -v h="## [$version]" 'index($0,h)==1{f=1;next} /^## \[/{f=0} f' CHANGELOG.md | sed -e '/./,$!d' >"$notes"

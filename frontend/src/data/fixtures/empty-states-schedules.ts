@@ -11,6 +11,7 @@
  */
 import type { Rotation } from "../../api/contract";
 import type { MockData } from "../fixtures";
+import { times, window } from "../fixture-times";
 
 const withRotations = (data: MockData, rotations: Rotation[]): MockData => ({ ...data, bootstrap: { ...data.bootstrap, rotations } });
 
@@ -42,7 +43,7 @@ export const schedNoMoreToday = (_nowMs: number, base: () => MockData): MockData
     mode: "rotate",
     replaces_place: false,
     interval_minutes: 30,
-    windows: [{ days: [0, 1, 2, 3, 4, 5, 6], start: "00:00", end: "00:30", album_id: data.bootstrap.albums[0]?.id ?? "" }],
+    ...times(window([0, 1, 2, 3, 4, 5, 6], "00:00", "00:30", data.bootstrap.albums[0]?.id ?? "")),
     order: "sequential",
     enabled: true,
   };

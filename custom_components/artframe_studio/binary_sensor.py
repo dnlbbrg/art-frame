@@ -103,16 +103,10 @@ class CloudConnection(ArtFrameHubEntity, BinarySensorEntity):
         super().__init__(entry, "cloud")
 
     async def async_added_to_hass(self) -> None:
-        """Follow every frame's coordinator, also of frames found later."""
+        """Follow every frame's coordinator."""
         await super().async_added_to_hass()
-
-        @callback
-        def follow(frame_rt: FrameRuntime) -> None:
-            self.async_on_remove(frame_rt.coordinator.async_add_listener(self._handle_any))
-
         for frame_rt in self.runtime.handles():
-            follow(frame_rt)
-        self.async_on_remove(self.runtime.async_add_frame_listener(follow))
+            self.async_on_remove(frame_rt.coordinator.async_add_listener(self._handle_any))
 
     @property
     def is_on(self) -> bool | None:

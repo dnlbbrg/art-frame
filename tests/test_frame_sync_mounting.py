@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
@@ -17,13 +17,14 @@ from PIL import Image
 import pytest
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.artframe_studio import _repair_then_merge
 from custom_components.artframe_studio.frame_dedupe import merge_frame_copies
 from custom_components.artframe_studio.imaging import upright
-from custom_components.artframe_studio.library import BUFFER_NAME, Library, _write_atomic
+from custom_components.artframe_studio.library import Library
+from custom_components.artframe_studio.library_io import BUFFER_NAME, write_atomic
 from custom_components.artframe_studio.models import AlbumEntry, FrameOrigin, LibraryImage
 from custom_components.artframe_studio.runtime import SIGNAL_CHANGED, ArtFrameRuntime
 from custom_components.artframe_studio.storage import VersionedStore
+from custom_components.artframe_studio.sync_start import _repair_then_merge
 
 from .fakes import pattern
 from .frame_sync_support import (  # noqa: F401
@@ -33,6 +34,7 @@ from .frame_sync_support import (  # noqa: F401
     frame_library,
     frame_pauses,
     imports,
+    merge_runtime,
     settle,
 )
 
@@ -311,13 +313,44 @@ async def test_a_turn_equal_to_an_image_a_delivery_holds_is_skipped(
     assert library.image(before.id).sha256 == before.sha256
 
 
+async def test_a_trashed_copy_equal_to_a_trashed_image_is_skipped_quietly(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    library: Library,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    side, before = await _copy(hass, aioclient_mock, library, 0)
+    other = await library.add(upright(RAW, 90), title="mine", source="upload")
+    await library.trash(before.id)
+    await library.trash(other.id)
+    caplog.clear()
+    assert await library.turn_frame_copies(side.info.device_id, 90) == []
+    assert library.image(before.id).sha256 == before.sha256
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+
+async def test_a_live_copy_equal_to_a_trashed_image_still_warns(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    library: Library,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    side, _before = await _copy(hass, aioclient_mock, library, 0)
+    other = await library.add(upright(RAW, 90), title="mine", source="upload")
+    await library.trash(other.id)
+    caplog.clear()
+    assert await library.turn_frame_copies(side.info.device_id, 90) == []
+    warned = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert any("equals another image" in m for m in warned)
+
+
 async def test_an_album_entry_linking_a_copy_carries_that_copys_mounting(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, library: Library
 ) -> None:
     side, before = await _copy(hass, aioclient_mock, library, 0)
     side.coordinator.frame = replace(side.coordinator.frame, mounting=90)  # not turned yet
     entry = AlbumEntry(5, 0, 0, True, "https://h/k.jpg", "https://h/k.jpg", None, None, False)
-    side.sync._current["k.jpg"] = before.id
+    side.sync._map.current["k.jpg"] = before.id
     await side.sync._import_entry(entry, strict=False)
     assert [(o.album_id, o.mounting) for o in library.image(before.id).origins] == [
         (None, 0),
@@ -383,10 +416,10 @@ async def test_legacy_copies_stay_unknown_on_an_upright_frame_and_after_the_firs
     later = await _legacy(side, pattern(71), 0)
     await side.sync.follow_mounting()
     assert [o.mounting for o in library.image(later.id).origins] == [None]
-    await side.sync._save()
+    await side.sync._map.save()
     fresh = side.new_sync()
     await fresh.async_load()
-    assert fresh._mounting_repaired is True
+    assert fresh._map.mounting_repaired is True
 
 
 async def test_legacy_copies_on_two_frames_are_never_guessed(
@@ -400,12 +433,12 @@ async def test_legacy_copies_on_two_frames_are_never_guessed(
 
 
 def _fail_on(name: str):
-    """A ``_write_atomic`` that raises for the file called ``name`` and writes the rest."""
+    """A ``write_atomic`` that raises for the file called ``name`` and writes the rest."""
 
     def write(path: Path, data: bytes) -> None:
         if path.name == name:
             raise OSError("disk says no")
-        _write_atomic(path, data)
+        write_atomic(path, data)
 
     return write
 
@@ -430,7 +463,7 @@ async def test_a_failed_thumbnail_write_is_repaired_by_the_next_pass(
 ) -> None:
     side, before = await _copy(hass, aioclient_mock, library, 90)
     side.coordinator.frame = replace(side.coordinator.frame, mounting=0)
-    with patch("custom_components.artframe_studio.library._write_atomic", _fail_on("thumb.webp")):
+    with patch("custom_components.artframe_studio.library_io.write_atomic", _fail_on("thumb.webp")):
         assert await library.turn_frame_copies(side.info.device_id, 0) == []
     # raw pixels on disk, the old mounting still recorded, the buffer kept
     assert [o.mounting for o in library.image(before.id).origins] == [90]
@@ -484,8 +517,7 @@ async def _real_library_shapes(
 
 
 async def _start(hass: HomeAssistant, side: Side, library: Library) -> None:
-    runtime = SimpleNamespace(library=library, syncs={side.info.device_id: side.sync})
-    await _repair_then_merge(hass, runtime, merge_frame_copies)  # type: ignore[arg-type]
+    await _repair_then_merge(hass, merge_runtime(library, side), merge_frame_copies)
 
 
 async def _marker(hass: HomeAssistant) -> bool:
@@ -503,7 +535,10 @@ async def test_start_turns_the_wrong_copy_then_merges_it_into_its_right_twin(
     right_raw = RAW if encoding == "same bytes" else _reencoded(RAW)
     side, wrong, right = await _real_library_shapes(hass, aioclient_mock, library, right_raw)
     side.coordinator.frame = replace(side.coordinator.frame, mounting=90)
+    kinds: list[str] = []
+    async_dispatcher_connect(hass, SIGNAL_CHANGED, callback(lambda kind, _d: kinds.append(kind)))
     await _start(hass, side, library)
+    assert "albums" in kinds  # the survivor took over the other copy's album
     live = await imports(library)
     assert len(live) == 1
     (survivor,) = live

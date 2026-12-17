@@ -115,10 +115,7 @@ export function wallMm(placements: readonly Placement[], shapeOf: (id: string) =
  * stored one; the plain wall without one is OWN_PHOTO_MM wide, null for an own photo that has none yet. Never taken
  * from the frames. Same rule as Places.wall_mm.
  */
-export function wallScale(
-  place: (Pick<Place, "wall_width_mm" | "wall_width_set"> & { background_id?: string }) | undefined,
-  background: Pick<BackgroundEntry, "width_mm"> | undefined,
-): number | null {
+export function wallScale(place: (Pick<Place, "wall_width_mm" | "wall_width_set"> & { background_id?: string }) | undefined, background: Pick<BackgroundEntry, "width_mm"> | undefined): number | null {
   const shipped = background?.width_mm ?? null;
   if (shipped !== null && !place?.wall_width_set) return shipped;
   return place?.wall_width_mm || shipped || (place?.background_id === PLAIN_BACKGROUND ? OWN_PHOTO_MM : null);
@@ -303,7 +300,10 @@ function settlePass(boxes: readonly Rect[], movable: readonly boolean[], areas: 
     placed.push(...kept.map((i) => here.get(i)!));
     moving = moving.filter((i) => !kept.includes(i));
   }
-  for (const k of placeOrder(moving.map((i) => boxes[i]!), areas)) {
+  for (const k of placeOrder(
+    moving.map((i) => boxes[i]!),
+    areas,
+  )) {
     const i = moving[k]!;
     out[i] = freeSpot(boxes[i]!, placed, areas);
     placed.push(out[i]!);
@@ -318,13 +318,7 @@ function settlePass(boxes: readonly Rect[], movable: readonly boolean[], areas: 
  * the whole photo) and clear of the frames that stay, else moves to the nearest such spot, in placeOrder. A frame of
  * unknown shape stays as it is. Same rule as places._at_wall_scale.
  */
-export function atWallScale(
-  placements: readonly Placement[],
-  shapeOf: (id: string) => Shape | undefined,
-  wallWidthMm?: number | null,
-  rescaled = false,
-  areas: readonly Rect[] = [],
-): Placement[] {
+export function atWallScale(placements: readonly Placement[], shapeOf: (id: string) => Shape | undefined, wallWidthMm?: number | null, rescaled = false, areas: readonly Rect[] = []): Placement[] {
   const mm = wallWidthMm || wallMm(placements, shapeOf);
   if (!mm) return [...placements];
   const movable: boolean[] = [];
@@ -356,9 +350,7 @@ export function atScale(p: Placement, shape: Shape, mm: number): Placement {
  */
 export function rescaleWall(placements: readonly Placement[], changed: Placement, shapeOf: (id: string) => Shape | undefined): Placement[] {
   const shape = shapeOf(changed.device_id);
-  const list = placements.some((p) => p.device_id === changed.device_id)
-    ? placements.map((p) => (p.device_id === changed.device_id ? changed : p))
-    : [...placements, changed];
+  const list = placements.some((p) => p.device_id === changed.device_id) ? placements.map((p) => (p.device_id === changed.device_id ? changed : p)) : [...placements, changed];
   if (!shape) return list;
   // keep the widest frame within MAX_WIDTH and the narrowest within MIN_WIDTH. A wall whose scale is already
   // outside that band (a 7.1 in next to a 31.5 in on default slots) keeps it: a resize may not push it further
@@ -528,7 +520,10 @@ export function cropWindow(boxes: Rect[], viewportAspect: number, options: { mar
   const span = Math.max(...boxes.map((b) => b.x + b.w)) - Math.min(...boxes.map((b) => b.x));
   if (span > fit) {
     const groups = boxes.map((a) => boxes.filter((b) => b.x >= a.x && b.x + b.w <= a.x + fit));
-    const best = groups.reduce((top, g, i) => (g.length > top.length || (g.length === top.length && g.length && Math.min(...g.map((b) => b.x)) < Math.min(...top.map((b) => b.x))) ? g : top), groups[0] ?? []);
+    const best = groups.reduce(
+      (top, g, i) => (g.length > top.length || (g.length === top.length && g.length && Math.min(...g.map((b) => b.x)) < Math.min(...top.map((b) => b.x))) ? g : top),
+      groups[0] ?? [],
+    );
     if (best.length && best.length < boxes.length) return cropWindow(best, viewportAspect, options);
   }
   const left = Math.min(...boxes.map((b) => b.x));

@@ -1,9 +1,12 @@
 import { css } from "lit";
+import { dropFrameStyles } from "./drop-frame";
 
 /** The styles of the library view (af-view-library). */
 export const libraryViewStyles = css`
   :host {
     display: block;
+    /* the search bar is pinned to the top of the scroller: a key focus stops below it */
+    --af-scroll-clear-top: calc(var(--af-space-12) + var(--af-space-1));
   }
   /* The viewer and the studio are absolute layers over the scroller (the shell's main), so the host stays static. */
   .list {
@@ -74,21 +77,30 @@ export const libraryViewStyles = css`
     display: flex;
     gap: var(--af-space-2);
   }
+  /* a menu trigger inside a line box stands on a baseline of its own, a hair off a plain button's: a control high line with
+     the trigger on its top puts both on one baseline, so the header, the rail and the grid do not move between pages */
+  .actions af-menu {
+    line-height: var(--af-control-h);
+  }
+  .actions af-menu af-button {
+    vertical-align: top;
+  }
   .bar {
     position: sticky;
     top: 0;
     z-index: var(--af-z-local-5);
     display: flex;
+    flex-wrap: wrap; /* what does not fit wraps whole, the search never gives up its floor */
     align-items: center;
     gap: var(--af-space-2);
     padding: var(--af-space-2) 0;
     background: var(--af-surface-ground);
     min-height: var(--af-space-12);
   }
-  /* the shared search field: no box, a bottom rule (4.6) */
+  /* the shared search field: no box, a bottom rule (4.6); never narrower than its placeholder (the activity search's floor) */
   .search {
     flex: 1;
-    min-width: 0;
+    min-width: calc(var(--af-toolbar-field-w) * 0.75);
     max-width: var(--af-search-max);
   }
   /* narrow: album menu, count and sort in one target high row under the toolbar */
@@ -123,17 +135,19 @@ export const libraryViewStyles = css`
     padding: 0 var(--af-space-4) var(--af-space-2);
     animation: fade var(--af-dur-fast) var(--af-ease-out) both;
   }
+  /* the sentence takes the full row and its action stands under it, on the sentence's edge (a phone has no room beside it) */
   .top .note {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--af-space-3);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--af-space-2);
     padding: 0 var(--af-space-4) var(--af-space-2);
     color: var(--af-text-2);
     font: var(--af-type-meta);
   }
   .grow {
     flex: 1;
+    margin-inline-start: calc(-1 * var(--af-space-2)); /* no gap of its own: "Auswählen" fits a tablet's row */
   }
   lib-grid {
     margin-top: var(--af-space-3);
@@ -144,11 +158,14 @@ export const libraryViewStyles = css`
   :host([size="narrow"]) .state {
     padding: var(--af-space-8) var(--af-space-4);
   }
-  /* one line above the grid (a section tier state or a notice) */
+  /* one line above the grid (a section tier state or a notice). Wide: the page gutter already insets it, so it stands on
+     the content edge like the search field and its rule spans the toolbar; narrow runs edge to edge and insets itself */
   .line {
-    padding: var(--af-space-3) var(--af-space-4) 0;
+    padding: var(--af-space-3) 0 0;
   }
-  /* wide: the page gutter already insets it, so its rule spans the toolbar; narrow runs edge to edge and insets itself */
+  :host([size="narrow"]) .line {
+    padding-inline: var(--af-space-4);
+  }
   :host([size="narrow"]) .rejected {
     padding: 0 var(--af-space-4);
   }
@@ -216,21 +233,17 @@ export const libraryViewStyles = css`
   .household af-frame {
     pointer-events: none;
   }
-  /* a file drag: a 2 px outline around the grid area and one line that says what happens, no box over the page */
-  .mains.drop {
-    outline: var(--af-border-drop);
-    outline-offset: calc(-1 * var(--af-rule-w));
-  }
-  /* the refused drag draws no outline on the tiles: the dimmed grid and the danger notice say it, nothing touches the edge */
-  .mains.drop.invalid {
-    outline: none;
-  }
+  ${dropFrameStyles}
   .mains.drop.invalid lib-grid {
     opacity: var(--af-disabled-opacity);
   }
+  /* a file drag: one line that says what happens, on the content edge like the search field (wide: the page gutter insets it) */
   .drop-line {
-    padding: var(--af-space-3) var(--af-space-4) 0;
+    padding: var(--af-space-3) 0 0;
     font: var(--af-type-feature);
+  }
+  :host([size="narrow"]) .drop-line {
+    padding-inline: var(--af-space-4);
   }
   .drop-line small {
     display: block;
@@ -300,10 +313,11 @@ export const libraryViewStyles = css`
     margin: 0 var(--af-space-2);
     background: var(--af-inverse-rule);
   }
-  /* narrow: the bar takes the bottom navigation's place, icon over label (4.3.1) */
+  /* narrow: the bar takes the bottom navigation's place, icon over label (4.3.1), the full width: its actions share it */
   :host([size="narrow"]) .selbar {
     left: 0;
     right: 0;
+    width: auto;
     bottom: 0;
     translate: none;
     display: block;
@@ -346,17 +360,23 @@ export const libraryViewStyles = css`
       opacity: 0;
     }
   }
-  /* the album rows are list items like "Neues Album" under them, so both line up and take the keyboard */
+  /* the album rows are list items like "Neues Album" under them, so both line up and take the keyboard. They stand on the
+     dialog's inset where its title starts and the row fill reaches the panel's edge (a ring drawn outside would be cut) */
+  .picker,
+  .new {
+    --af-row-inset: var(--af-sheet-inset);
+    --af-focus-offset: calc(-1 * var(--af-rule-w));
+    --af-focus-ring: none;
+  }
   .picker {
     display: grid;
-    margin: 0 var(--af-space-3);
   }
   .picker .c {
     color: var(--af-text-3);
     font: var(--af-type-meta);
   }
   .new {
-    margin: var(--af-space-1) var(--af-space-3) 0;
+    margin-top: var(--af-space-1);
   }
   .new-album {
     display: flex;

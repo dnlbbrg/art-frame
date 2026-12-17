@@ -9,7 +9,7 @@ import { errorMessage, StoreController } from "../../data/store";
 import { ApiError } from "../../data/transport";
 import { currentLanguage, t } from "../../i18n";
 import { REAUTH_HREF, type ParsedRoute } from "../../nav";
-import { AfElement, baseStyles, emit } from "../../styles/base";
+import { AfElement, baseStyles, emit, FrameRead } from "../../styles/base";
 import { DUR, play, translatePx } from "../../styles/motion";
 import { dropTargetStyles, pictureRectOf, type DropHit } from "../../components/af-drag-ghost";
 import "../../components/af-button";
@@ -297,6 +297,7 @@ export class AfViewFrames extends AfElement {
   private rectsWidth = 0;
   /** The items' order and grouping at the last render: only a change of it glides. */
   private order = "";
+  private readonly glideRead = new FrameRead(this, () => this.glide());
   private mainObserver?: ResizeObserver;
   /** The battery forecast per frame (`battery_runtime`, answered from stored readings, no cloud request) and when it was read. */
   @state() private battery = new Map<string, BatteryReply>();
@@ -337,15 +338,15 @@ export class AfViewFrames extends AfElement {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    this.glide();
+    this.glideRead.request();
     if (!this.route?.params[0]) this.loadBattery();
   }
 
-  /** Read the forecast of every frame that reports a battery: once a day and whenever a level changes. */
+  /** Read the forecast of every frame that reports a battery: once a day and whenever a level or a poll changes. */
   private loadBattery(): void {
     const store = this.store.value;
     const frames = store.state.frames.filter(showsBattery);
-    const key = `${new Date().toDateString()}|${frames.map((f) => `${f.info.device_id}:${f.status?.battery}`).join(",")}`;
+    const key = `${new Date().toDateString()}|${frames.map((f) => `${f.info.device_id}:${f.status?.battery}:${f.status?.observed_at}`).join(",")}`;
     if (key === this.batteryKey) return;
     this.batteryKey = key;
     void Promise.all(
@@ -373,12 +374,11 @@ export class AfViewFrames extends AfElement {
   }
 
   /**
-   * An item whose place changed with the registry (a rename, a new room) glides there in the push time; a
-   * change of the page width only moves everything and is left alone. Reduced motion: no movement (`play`).
-   * Only a new order or grouping of the items glides: content that arrives (the battery lines, the rooms,
-   * units laid out after the first render) moves nothing, or every frame twitched on entering the page.
-   * Places are measured against the page and without the item's own glide, so the page's entering slide
-   * and a glide in flight never count as a move.
+   * An item whose place changed with the registry (a rename, a new room) glides there in the push time; a change of
+   * the page width only moves everything and is left alone. Only a new order or grouping of the items glides: content
+   * that arrives (the battery lines, the rooms, units laid out after the first render) moves nothing, or every frame
+   * twitched on entering the page. Runs in the frame after a render. Places are measured against the page and without
+   * the item's own glide, so the page's entering slide and a glide in flight never count as a move.
    */
   private glide(): void {
     const units = [...this.renderRoot.querySelectorAll<HTMLElement>("af-frame-unit")];
@@ -525,7 +525,13 @@ export class AfViewFrames extends AfElement {
   }
 
   private renderItems(frames: readonly FrameEntry[], inRoom: boolean): TemplateResult {
-    return html`<div class="items">${repeat(frames, (f) => f.info.device_id, (f) => this.renderUnit(f, inRoom))}</div>`;
+    return html`<div class="items">
+      ${repeat(
+        frames,
+        (f) => f.info.device_id,
+        (f) => this.renderUnit(f, inRoom),
+      )}
+    </div>`;
   }
 
   /** The room's picture, else its icon (HA's own `ha-icon`, only when HA registered it), else nothing: the name carries the room. */
@@ -538,8 +544,7 @@ export class AfViewFrames extends AfElement {
   private renderRoom(room: HouseRoom, noSchedule: boolean): TemplateResult {
     return html`<section class="room" aria-label=${room.area.name}>
       <h3 class="room-head">${this.roomMark(room.area)}<span>${room.area.name}</span></h3>
-      ${noSchedule ? html`<p class="room-fact">${t("frames.room.noSchedule")}</p>` : nothing}
-      ${this.renderItems(room.frames, true)}
+      ${noSchedule ? html`<p class="room-fact">${t("frames.room.noSchedule")}</p>` : nothing} ${this.renderItems(room.frames, true)}
     </section>`;
   }
 
@@ -557,20 +562,25 @@ export class AfViewFrames extends AfElement {
         </section>
       </div>`;
     }
-    return html`<div class="floor" data-kind=${section.kind}>${head}<div class="rooms">${section.rooms.map((r) => this.renderRoom(r, noSchedule))}</div></div>`;
+    return html`<div class="floor" data-kind=${section.kind}>
+      ${head}
+      <div class="rooms">${section.rooms.map((r) => this.renderRoom(r, noSchedule))}</div>
+    </div>`;
   }
 
   /** The board: sections with floor, room and frame, or one flat list when Home Assistant has no areas. */
   private renderBoard(house: House, isAdmin: boolean, noSchedule: boolean): TemplateResult {
     if (!house.hasRooms) {
       return html`<div class="floors"><div class="floor">${this.renderItems(house.flat, false)}</div></div>
-        ${isAdmin
-          ? html`<div class="note">
-              <af-icon name="info"></af-icon>
-              <strong>${t("frames.note.title")}</strong>
-              <span>${t("frames.note.text")} <af-help topic="help.frames.rooms" about=${t("frames.note.title")}></af-help></span>
-            </div>`
-          : nothing}`;
+        ${
+          isAdmin
+            ? html`<div class="note">
+                <af-icon name="info"></af-icon>
+                <strong>${t("frames.note.title")}</strong>
+                <span>${t("frames.note.text")} <af-help topic="help.frames.rooms" about=${t("frames.note.title")}></af-help></span>
+              </div>`
+            : nothing
+        }`;
     }
     return html`<div class="floors">${house.sections.map((s) => this.renderSection(s, house.floorHeadings, noSchedule))}</div>`;
   }
@@ -599,8 +609,10 @@ export class AfViewFrames extends AfElement {
     // next store change rather than the second the card does; add a TickController if that shows
     const store = this.store.value;
     const now = Date.now();
-    const head = headline(state.frames, now, (entry) =>
-      frameState({ entry, delivery: store.activeDelivery(entry.info.device_id), externalAt: state.externalChange[entry.info.device_id], nowMs: now }),
+    const head = headline(
+      state.frames,
+      now,
+      (entry) => frameState({ entry, delivery: store.activeDelivery(entry.info.device_id), externalAt: state.externalChange[entry.info.device_id], nowMs: now }),
       (entry) => store.frameName(entry.info.device_id),
     );
     // the page draws every frame at its size: say when a size is only the 13.3 in preset
@@ -620,10 +632,14 @@ export class AfViewFrames extends AfElement {
               .causes=${[1, 2, 3].map((n) => t(`frames.empty.cause${n}`))}
               hint=${admin ? "" : t("frames.empty.nonAdmin")}
             >
-              ${admin
-                ? html`<af-button variant="primary" icon="rotate" ?loading=${this.searching} loading-label=${t("frames.empty.searching")} @click=${() => void this.searchAgain()}>${t("frames.empty.action")}</af-button>
-                    <af-button variant="quiet" trailing-icon="external" @click=${() => emit(this, "af-navigate", REAUTH_HREF)}>${t("frames.empty.actionOpen")}</af-button>`
-                : nothing}
+              ${
+                admin
+                  ? html`<af-button variant="primary" icon="rotate" ?loading=${this.searching} loading-label=${t("frames.empty.searching")} @click=${() => void this.searchAgain()}
+                        >${t("frames.empty.action")}</af-button
+                      >
+                      <af-button variant="quiet" trailing-icon="external" @click=${() => emit(this, "af-navigate", REAUTH_HREF)}>${t("frames.empty.actionOpen")}</af-button>`
+                  : nothing
+              }
               <af-help slot="help" text topic=${admin ? "help.setup.noFrames" : "help.error.noFrames"}></af-help>
             </af-empty>
           </div>
@@ -635,7 +651,9 @@ export class AfViewFrames extends AfElement {
     return html`<div class="page ${this.armed ? "armed" : ""}">
       <section class="wall surround">
         <div class="col head">
-          <af-page-header heading=${t("nav.frames")} fact=${[head.title, head.fact].filter(Boolean).join(" ")} ?problem=${head.tone !== ""}>${this.narrow ? nothing : action}<af-help slot="help" topic=${head.allOffline ? "help.frame.offline" : "help.frames"} about=${t("nav.frames")}></af-help></af-page-header>
+          <af-page-header heading=${t("nav.frames")} fact=${[head.title, head.fact].filter(Boolean).join(" ")} ?problem=${head.tone !== ""}
+            >${this.narrow ? nothing : action}<af-help slot="help" topic=${head.allOffline ? "help.frame.offline" : "help.frames"} about=${t("nav.frames")}></af-help
+          ></af-page-header>
           ${this.narrow && action !== nothing ? html`<div class="head-action">${action}</div>` : nothing}
           ${assumed ? html`<p class="assumed">${t(state.isAdmin ? "frames.assumed" : "frames.assumedViewer", { n: assumed })}</p>` : nothing}
         </div>
@@ -645,13 +663,15 @@ export class AfViewFrames extends AfElement {
           <af-battery-overview .rows=${this.batteryRows()} .now=${this.batteryAt} base-path=${this.basePath}></af-battery-overview>
         </div>
       </section>
-      ${this.armed
-        ? html`<div class="armbar" role="status">
-            <af-image src=${this.armed.thumb_url} avg-color=${this.armed.avg_color} alt="" eager></af-image>
-            <span>${this.armed.title?.trim() ? t("frames.arm.prompt", { title: this.armed.title.trim() }) : t("frames.arm.promptPicture")}</span>
-            <af-button variant="quiet" @click=${() => (this.armed = null)}>${t("action.cancel")}</af-button>
-          </div>`
-        : nothing}
+      ${
+        this.armed
+          ? html`<div class="armbar" role="status">
+              <af-image src=${this.armed.thumb_url} avg-color=${this.armed.avg_color} alt="" eager></af-image>
+              <span>${this.armed.title?.trim() ? t("frames.arm.prompt", { title: this.armed.title.trim() }) : t("frames.arm.promptPicture")}</span>
+              <af-button variant="quiet" @click=${() => (this.armed = null)}>${t("action.cancel")}</af-button>
+            </div>`
+          : nothing
+      }
       <af-frame-picker device-id=${this.pickFor} ?open=${this.pickOpen} @af-close=${() => (this.pickOpen = false)}></af-frame-picker>
     </div>`;
   }

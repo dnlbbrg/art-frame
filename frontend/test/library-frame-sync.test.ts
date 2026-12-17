@@ -40,8 +40,7 @@ const status = (patch: Partial<FrameSyncStatus> = {}): FrameSyncStatus => ({
   retry_at: null,
   ...patch,
 });
-const allDone = (patch: Partial<FrameSyncStatus> = {}): Record<string, FrameSyncStatus> =>
-  Object.fromEntries(frames.map((f) => [f.info.device_id, status(patch)]));
+const allDone = (patch: Partial<FrameSyncStatus> = {}): Record<string, FrameSyncStatus> => Object.fromEntries(frames.map((f) => [f.info.device_id, status(patch)]));
 const IMPORTS: Scope = { view: "imports", album: null, source: null };
 const ALL: Scope = { view: "all", album: null, source: null };
 
@@ -161,12 +160,18 @@ describe("frame pictures in the library", () => {
       waiting: ["Die Bilder deiner Rahmen werden gleich gesichert.", "Your frames' images will be saved shortly."],
       syncing: ["Sichere Bilder von den Rahmen: 8 von 40", "Saving images from the frames: 8 of 40"],
       done: ["Alles gesichert. Zuletzt geprüft um", "Everything is saved. Last checked at"],
-      current_only: ["Ohne App-Konto kann Art Frame Studio von einem Rahmen nur das Bild holen, das er gerade zeigt. Mit deinem SwitchBot-App-Konto holt es auch alle anderen Bilder, die auf dem Rahmen gespeichert sind.", "Without the app account, Art Frame Studio can only fetch the image a frame is showing right now. With your SwitchBot app account it also fetches every other image stored on the frame."],
+      current_only: [
+        "Ohne App-Konto kann Art Frame Studio von einem Rahmen nur das Bild holen, das er gerade zeigt. Mit deinem SwitchBot-App-Konto holt es auch alle anderen Bilder, die auf dem Rahmen gespeichert sind.",
+        "Without the app account, Art Frame Studio can only fetch the image a frame is showing right now. With your SwitchBot app account it also fetches every other image stored on the frame.",
+      ],
       signed_out: ["Das SwitchBot-App-Konto ist abgemeldet.", "The SwitchBot app account is signed out."],
       failed: ["8 Bilder auf 4 Rahmen ließen sich nicht sichern. Neuer Versuch um", "8 images on 4 frames could not be saved. Trying again at"],
       budget: ["Tageslimit erreicht. Morgen geht es weiter.", "Daily limit reached. Saving continues tomorrow."],
     };
-    for (const [lang, at] of [["de", 0], ["en", 1]] as const) {
+    for (const [lang, at] of [
+      ["de", 0],
+      ["en", 1],
+    ] as const) {
       setLanguage(lang);
       for (const [state, texts] of Object.entries(expected)) {
         const line = syncLine(IMPORTS, frames, allDone({ state: state as FrameSyncStatus["state"], done: 2, total: 10, failed: 2, retry_at: "2026-12-11T09:45:00Z" }), false)!;
@@ -296,7 +301,13 @@ describe("frame pictures in the library", () => {
       title: null,
       origins: [{ device_id: frames[0]!.info.device_id, album_id: 3, object_key: null, added_at: "2026-12-01T00:00:00Z", removed_at: "2026-12-10T00:00:00Z" }],
     } as unknown as ImageEntry;
-    expect(frameChip(gone, frames.map((f) => ({ ...f, current_image_id: null })), IMPORTS)).toEqual({
+    expect(
+      frameChip(
+        gone,
+        frames.map((f) => ({ ...f, current_image_id: null })),
+        IMPORTS,
+      ),
+    ).toEqual({
       text: "Removed",
       hint: `No longer in the album of ${name}. The copy stays here.`,
     });

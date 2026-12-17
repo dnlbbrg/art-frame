@@ -19,11 +19,12 @@ def make_sleep(
     rotations_store: Store[dict[str, Any]],
     places: Any,
     frames: Callable[[], Iterable[str]] | Iterable[str] = (),
+    **kw: Any,
 ) -> SleepManager:
     """Build a SleepManager that reads the given rotation store and knows the given frames.
 
     The caller awaits `async_load()` when a test needs the quiet hours migration or stored plans;
-    the scheduler alone does not.
+    the scheduler alone does not. `is_away` and `watch_presence` wire Niemand zu Hause.
     """
     names = frames if callable(frames) else (lambda: list(frames))
     return SleepManager(
@@ -32,4 +33,5 @@ def make_sleep(
         rotations_store,
         places,
         names,
+        **kw,
     )

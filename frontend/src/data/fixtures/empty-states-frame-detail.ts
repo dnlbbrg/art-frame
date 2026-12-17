@@ -20,11 +20,9 @@ const withFrame = (data: MockData, id: string, patch: (f: FrameEntry) => FrameEn
 const withDeliveries = (data: MockData, deliveries: DeliveryEntry[]): MockData => ({ ...data, bootstrap: { ...data.bootstrap, deliveries } });
 
 /** The jobs of every other frame stay, the jobs of `id` are replaced by `own`. */
-const jobsOf = (data: MockData, id: string, own: DeliveryEntry[]): MockData =>
-  withDeliveries(data, [...data.bootstrap.deliveries.filter((d) => d.device_id !== id), ...own]);
+const jobsOf = (data: MockData, id: string, own: DeliveryEntry[]): MockData => withDeliveries(data, [...data.bootstrap.deliveries.filter((d) => d.device_id !== id), ...own]);
 
-export const detailOffline = (_nowMs: number, base: () => MockData): MockData =>
-  withFrame(base(), SOFA, (f) => ({ ...f, status: f.status ? { ...f.status, online: false } : f.status }));
+export const detailOffline = (_nowMs: number, base: () => MockData): MockData => withFrame(base(), SOFA, (f) => ({ ...f, status: f.status ? { ...f.status, online: false } : f.status }));
 
 export const detailNeverReported = (_nowMs: number, base: () => MockData): MockData => {
   const data = withFrame(base(), FLUR, (f) => ({
@@ -38,8 +36,7 @@ export const detailNeverReported = (_nowMs: number, base: () => MockData): MockD
   return jobsOf(data, FLUR, []);
 };
 
-export const detailSlideshow = (_nowMs: number, base: () => MockData): MockData =>
-  withFrame(base(), SOFA, (f) => ({ ...f, status: f.status ? { ...f.status, display_mode: 1 } : f.status }));
+export const detailSlideshow = (_nowMs: number, base: () => MockData): MockData => withFrame(base(), SOFA, (f) => ({ ...f, status: f.status ? { ...f.status, display_mode: 1 } : f.status }));
 
 export const detailEmptyHistory = (_nowMs: number, base: () => MockData): MockData => {
   const data = base();

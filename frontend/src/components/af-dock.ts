@@ -63,11 +63,7 @@ export function isOwnNewSend(d: DeliveryEntry, now: number): boolean {
  */
 @customElement("af-dock")
 export class AfDock extends AfElement {
-  static override styles = [
-    baseStyles,
-    swatchStyles,
-    dockStyles,
-  ];
+  static override styles = [baseStyles, swatchStyles, dockStyles];
 
   private readonly store = new StoreController(this);
   private readonly tick = new TickController(this);
@@ -198,7 +194,14 @@ export class AfDock extends AfElement {
       this.popVisible = false;
       return;
     }
-    void animate(pop, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateY(${SHIFT.menu}px)` }], { duration: DUR.exit, easing: EASE.in }).then(() => {
+    void animate(
+      pop,
+      [
+        { opacity: 1, transform: "none" },
+        { opacity: 0, transform: `translateY(${SHIFT.menu}px)` },
+      ],
+      { duration: DUR.exit, easing: EASE.in },
+    ).then(() => {
       if (generation !== this.generation) return;
       this.popVisible = false;
       this.dropPopAnimations();
@@ -268,18 +271,32 @@ export class AfDock extends AfElement {
       // the exit animation of an earlier close keeps its last frame (opacity 0): without this the reopened
       // popover fades in and vanishes again at once
       this.dropPopAnimations();
-      void animate(this.pop, [{ opacity: 0, transform: `translateY(${SHIFT.under}px)` }, { opacity: 1, transform: "none" }], { duration: DUR.base, easing: EASE.out, fill: "backwards" });
+      void animate(
+        this.pop,
+        [
+          { opacity: 0, transform: `translateY(${SHIFT.under}px)` },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: DUR.base, easing: EASE.out, fill: "backwards" },
+      );
     }
   }
 
-  override render(): TemplateResult | typeof nothing {
+  /**
+   * The bar sits beside a polite status line that is there before any delivery is, so a screen reader announces the
+   * top job's title and phase when it changes ("Bild: Wird gesendet"). The bar is the sighted view of the same words.
+   */
+  override render(): TemplateResult {
     const list = this.store.value.dockDeliveries(this.pinned);
-    const narrow = this.size.value === "narrow";
-    this.toggleAttribute("narrow", narrow);
+    this.toggleAttribute("narrow", this.size.value === "narrow");
     const statsOf: StatsOf = (d) => this.store.value.frame(d.device_id)?.confirm_stats ?? null;
     const summary = dockSummary(list, this.tick.now, statsOf);
-    if (!summary) return nothing;
-    const { top, count } = summary;
+    const say = summary ? `${summary.top.image_title ?? t("common.untitled")}: ${deliveryLabel(summary.top, statsOf(summary.top), this.tick.now)}` : "";
+    return html`<span class="sr-only" role="status">${say}</span>${summary ? this.renderBar(list, summary, statsOf) : nothing}`;
+  }
+
+  private renderBar(list: DeliveryEntry[], { top, count }: { top: DeliveryEntry; count: number }, statsOf: StatsOf): TemplateResult {
+    const narrow = this.size.value === "narrow";
     // only a failure is danger; "Nicht bestätigt" keeps the neutral grey the activity row gives it (phaseSwatch)
     // past the range its ticket prints, the top job reads as stuck here too, not as normal progress
     const stats = statsOf(top);
@@ -294,22 +311,36 @@ export class AfDock extends AfElement {
     </span>`;
 
     if (narrow) {
-      return html`<button class="bar" type="button" @click=${() => (this.sheetOpen = true)} aria-haspopup="dialog" aria-label=${t("delivery.dock")}>
+      return html`<button class="bar" type="button" @click=${() => (this.sheetOpen = true)} aria-haspopup="dialog">
           <af-image src=${top.image_thumb_url ?? ""} avg-color=${top.image_avg_color ?? ""} alt="" eager></af-image>
           ${text}
-          <span class="time">${formatElapsed(top, this.tick.now)}</span>
+          <span class="time">${formatElapsed(top, this.tick.now, true)}</span>
           ${line}
         </button>
         <af-sheet heading=${t("delivery.dock")} ?open=${this.sheetOpen} @af-close=${() => (this.sheetOpen = false)}>
           <div class="sheet-list">
-            ${repeat(list, (d) => d.id, (d) => html`<af-ticket narrow static .delivery=${d}></af-ticket>`)}
+            ${repeat(
+              list,
+              (d) => d.id,
+              (d) => html`<af-ticket narrow static .delivery=${d}></af-ticket>`,
+            )}
           </div>
         </af-sheet>`;
     }
 
     return html`<div role="region" aria-label=${t("delivery.dock")}>
       <div class="pop" id="dock-pop" ?hidden=${!this.popVisible}>
-        <div class="pop-list">${this.popVisible ? repeat(list, (d) => d.id, (d) => html`<af-ticket flat .delivery=${d}></af-ticket>`) : nothing}</div>
+        <div class="pop-list">
+          ${
+            this.popVisible
+              ? repeat(
+                  list,
+                  (d) => d.id,
+                  (d) => html`<af-ticket flat .delivery=${d}></af-ticket>`,
+                )
+              : nothing
+          }
+        </div>
       </div>
       <button class="summary" type="button" aria-expanded=${String(this.expanded)} aria-controls="dock-pop" @click=${() => this.setExpanded(!this.expanded)}>
         <span class="thumbs">${list.slice(0, 3).map((d) => html`<af-image src=${d.image_thumb_url ?? ""} avg-color=${d.image_avg_color ?? ""} alt="" eager></af-image>`)}</span>

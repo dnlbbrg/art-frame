@@ -252,8 +252,7 @@ describe("frame detail: where it hangs and the lag toggle", () => {
 });
 
 describe("rooms gate: the first-screen rule binds the tidy house only", () => {
-  const kinds = async (fixture: FixtureName): Promise<string[]> =>
-    q(await page(await rig(fixture)), ".floor").map((f) => f.getAttribute("data-kind") ?? "");
+  const kinds = async (fixture: FixtureName): Promise<string[]> => q(await page(await rig(fixture)), ".floor").map((f) => f.getAttribute("data-kind") ?? "");
 
   it("the page marks every section with its kind, so the gate can tell tidy from mixed", async () => {
     expect((await kinds("housetidy")).every((k) => k === "floor")).toBe(true);

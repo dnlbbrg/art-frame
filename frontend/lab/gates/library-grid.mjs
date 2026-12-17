@@ -53,7 +53,7 @@ export const inPage = `() => {
     if (!surface) continue;
     const b = surface.getBoundingClientRect();
     if (!b.width || !b.height) continue;
-    // text clipped on purpose by an ellipsis shows inside; a box wider than its surface is the bug
+    // a name cut by an ellipsis is text wider than its box: the words are not readable, so it counts as outside
     if (r.right > b.right + 1 || r.left < b.left - 1) out.push("text outside its surface: " + el.localName + (el.className ? "." + String(el.className).split(" ")[0] : "") + ' "' + el.textContent.trim().slice(0, 30) + '"');
   }
   const grid = all.find((el) => el.localName === "lib-grid");

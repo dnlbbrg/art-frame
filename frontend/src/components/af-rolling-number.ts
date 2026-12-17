@@ -87,7 +87,15 @@ export class AfRollingNumber extends AfElement {
     if (this.previous && this.previous !== text) {
       const old = [...this.previous].reverse();
       [...this.renderRoot.querySelectorAll<HTMLElement>(".d")].reverse().forEach((el, i) => {
-        if (el.textContent !== old[i]) void animate(el, [{ transform: `translateY(${SHIFT.under}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: DUR.base, easing: EASE.out });
+        if (el.textContent !== old[i])
+          void animate(
+            el,
+            [
+              { transform: `translateY(${SHIFT.under}px)`, opacity: 0 },
+              { transform: "none", opacity: 1 },
+            ],
+            { duration: DUR.base, easing: EASE.out },
+          );
       });
     }
     this.previous = text;

@@ -14,8 +14,10 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.artframe_studio.api.limiter import RequestLimiter
 from custom_components.artframe_studio.models import DeliveryPhase
-from custom_components.artframe_studio.scheduler import RotationScheduler, window_source
+from custom_components.artframe_studio.scheduler import RotationScheduler
+from custom_components.artframe_studio.scheduler_windows import window_source
 
+from .rule_support import times, window
 from .test_scheduler import (  # noqa: F401
     ALL_DAYS,
     FakeLibrary,
@@ -114,8 +116,9 @@ async def test_static_rotation_never_submits(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
     scheduler, queues = await _make(hass, freezer)
-    windows = [{"days": ALL_DAYS, "start": "08:00", "end": "23:00", "album_id": "A"}]
-    await scheduler.upsert(_rotation(mode="static", windows=windows))
+    await scheduler.upsert(
+        _rotation(mode="static", **times(window(ALL_DAYS, "08:00", "23:00", "A")))
+    )
     await scheduler.sleep.upsert_plan(_night(start="22:00", end="07:00"))
     # Inside the window, across the sleep and its wake, and after a manual pause ends.
     await _run_ticks(scheduler, freezer, 3)
@@ -213,8 +216,9 @@ async def test_takeover_and_never_runs_with_a_static_own_setting_on_a_wall_membe
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
     scheduler, _ = await _make(hass, freezer, devices=("F1", "F2"), places={"P": ["F1", "F2"]})
-    windows = [{"days": ALL_DAYS, "start": "18:00", "end": "20:00"}]
-    wall = _rotation(id="wall", target_type="place", target_id="P", windows=windows)
+    wall = _rotation(
+        id="wall", target_type="place", target_id="P", **times(window(ALL_DAYS, "18:00", "20:00"))
+    )
     await scheduler.upsert(wall)
     await scheduler.upsert(_rotation(id="own", target_id="F1", mode="static", replaces_place=True))
     # Nothing runs on F1 (static own setting, the wall skips it), so a manual send pauses nothing.
@@ -341,24 +345,26 @@ async def test_window_album_outside_the_source_narrows_that_window(
 ) -> None:
     library = Library({"A": ["a1"], "B": ["b1"], "C": ["c1"]})
     scheduler, queues = await _make(hass, freezer, library=library)
-    windows = [{"days": ALL_DAYS, "start": "08:00", "end": "18:00", "album_id": "C"}]
-    await scheduler.upsert(_rotation(album_ids=["A", "B"], windows=windows))
+    await scheduler.upsert(
+        _rotation(album_ids=["A", "B"], **times(window(ALL_DAYS, "08:00", "18:00", "C")))
+    )
     await _run_ticks(scheduler, freezer, 3)
     assert set(_shown(queues["F1"])) == {"c1"}
 
 
-async def test_window_album_inside_the_source_means_all(
+async def test_a_rule_album_narrows_even_to_an_album_of_the_source(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
+    await hass.config.async_set_time_zone("UTC")
     rotation = _rotation(
         album_ids=["A", "B"],
-        windows=[{"days": ALL_DAYS, "start": "08:00", "end": "18:00", "album_id": "B"}],
+        **times(window(ALL_DAYS, "08:00", "18:00", "B")),
     )
     noon = datetime.fromisoformat("2026-12-14 12:00:00+00:00")
-    assert window_source(rotation, noon) == ("albums", ["A", "B"])
+    assert window_source(rotation, noon) == ("albums", ["B"])
     assert window_source(rotation, noon.replace(hour=20)) is None
-    # No album in the window, and the legacy record without album_ids.
-    bare = replace(rotation, windows=[{**rotation.windows[0], "album_id": ""}])
+    # No album in the rule, and the legacy record without album_ids.
+    bare = replace(rotation, **times(window(ALL_DAYS, "08:00", "18:00")))
     assert window_source(bare, noon) == ("albums", ["A", "B"])
     legacy = _rotation(album_id="A")
     assert window_source(legacy, noon) == ("albums", ["A"])
@@ -369,10 +375,14 @@ async def test_in_order_across_midnight_keeps_the_window_source(
 ) -> None:
     library = Library({"A": ["a1", "a2"], "B": ["b1"]})
     scheduler, queues = await _make(hass, freezer, library=library)
-    # Monday's window runs until Tuesday 06:00 and keeps the whole source after midnight.
-    windows = [{"days": [0], "start": "22:00", "end": "06:00", "album_id": "A"}]
+    # Monday's rule runs until Tuesday 06:00 and keeps the whole source after midnight.
     await scheduler.upsert(
-        _rotation(album_ids=["A", "B"], order="sequential", windows=windows, interval_minutes=120)
+        _rotation(
+            album_ids=["A", "B"],
+            order="sequential",
+            interval_minutes=120,
+            **times(window([0], "22:00", "06:00")),
+        )
     )
     freezer.move_to("2026-12-14 23:00:00+00:00")
     await scheduler.tick()

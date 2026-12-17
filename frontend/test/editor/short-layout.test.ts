@@ -9,8 +9,9 @@ import { isShort, mountStudio, studioMarkup } from "../../src/editor/engine";
 import { defaultRecipe } from "../../src/editor/recipe";
 import { studioTargets } from "../../src/editor/targets";
 import { setLanguage } from "../../src/i18n";
+import { readFlatCss } from "../support/css-text";
 
-const css = readFileSync(join(__dirname, "../../src/editor/studio.css"), "utf8");
+const css = readFlatCss(join(__dirname, "../../src/editor"), "studio.css");
 const short = (part: string): string => css.match(new RegExp(`^#app\\[data-size="narrow"\\]\\[data-short\\] ${part} \\{([^}]*)\\}`, "m"))?.[1] ?? "";
 
 describe("short layout rule", () => {
@@ -64,17 +65,50 @@ function mount(w: number, h: number): { root: ShadowRoot; resize: (w: number, h:
   root.append(tpl.content);
   const { targets, active } = studioTargets([], []);
   mountStudio({
-    root, id: "i", title: "Titel", src: "", origW: 400, origH: 300, targets, target: active, recipe: defaultRecipe(), draft: null, rev: 0,
-    save: async () => 1, latest: async () => ({ recipe: defaultRecipe(), rev: 1, by: null }), send: async () => undefined, close() {}, discarded() {}, openFrame() {},
+    root,
+    id: "i",
+    title: "Titel",
+    src: "",
+    origW: 400,
+    origH: 300,
+    targets,
+    target: active,
+    recipe: defaultRecipe(),
+    draft: null,
+    rev: 0,
+    save: async () => 1,
+    latest: async () => ({ recipe: defaultRecipe(), rev: 1, by: null }),
+    send: async () => undefined,
+    close() {},
+    discarded() {},
+    openFrame() {},
   });
-  return { root, resize: (nw, nh) => { size = { w: nw, h: nh }; observers.at(-1)!(); } };
+  return {
+    root,
+    resize: (nw, nh) => {
+      size = { w: nw, h: nh };
+      observers.at(-1)!();
+    },
+  };
 }
 
 describe("short layout wiring", () => {
   beforeEach(() => {
     setLanguage("de");
     observers.length = 0;
-    vi.stubGlobal("ResizeObserver", class { cb: () => void; constructor(cb: () => void) { this.cb = cb; } observe(el: Element): void { if (el.id === "app") observers.push(this.cb); } disconnect(): void {} });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        cb: () => void;
+        constructor(cb: () => void) {
+          this.cb = cb;
+        }
+        observe(el: Element): void {
+          if (el.id === "app") observers.push(this.cb);
+        }
+        disconnect(): void {}
+      },
+    );
   });
   afterEach(() => {
     document.body.replaceChildren();
@@ -87,7 +121,10 @@ describe("short layout wiring", () => {
     compact: root.querySelector<AfSendButton>("#btnSend")!.compact,
   });
 
-  it.each([[320, 568], [390, 664]])("at %i x %i the foot merges into the top bar and Senden reads Senden", (w, h) => {
+  it.each([
+    [320, 568],
+    [390, 664],
+  ])("at %i x %i the foot merges into the top bar and Senden reads Senden", (w, h) => {
     expect(state(mount(w, h).root)).toEqual({ short: true, foot: 0, actionsIn: "tb-r", compact: true });
   });
 

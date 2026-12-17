@@ -21,7 +21,10 @@ const srcFile = (ctx, path) => join(ctx?.srcDir ?? new URL("../../src", import.m
 export function checkSource(ctx) {
   const fails = [];
   const rules = (path) => cssRules(srcFile(ctx, path));
-  for (const [path, name] of [["components/af-button.ts", "af-button"], ["components/af-send-button.ts", "af-send-button"]]) {
+  for (const [path, name] of [
+    ["components/af-button.ts", "af-button"],
+    ["components/af-send-button.ts", "af-send-button"],
+  ]) {
     for (const { selector, body } of rules(path)) {
       const pad = /(?:^|; ?)padding(?:-inline|-left|-right)?(?:-start|-end)?: ([^;]+)/.exec(body)?.[1];
       // a link has no box, so no padding
@@ -46,7 +49,13 @@ export function checkSource(ctx) {
     ["views/wall/wall-picker.ts", ".tools"],
   ]) {
     for (const { selector: sel, body } of rules(path)) {
-      if (!sel.split(",").map((part) => part.trim()).some((part) => part === selector || part.startsWith(`${selector} `))) continue;
+      if (
+        !sel
+          .split(",")
+          .map((part) => part.trim())
+          .some((part) => part === selector || part.startsWith(`${selector} `))
+      )
+        continue;
       if (/margin(?:-inline-start|-left|-inline)?: (?:calc\(-1|calc\(var\([^)]*\) \* -1)/.test(body)) fails.push(`${path}: ${sel} hangs out of the content edge, a quiet button's box stands on it`);
     }
   }
@@ -200,17 +209,20 @@ export function collect(doc) {
 
   // c. a heading or hint line in a list starts where the row after it starts (its icon, or its text)
   const HEAD = 'h1, h2, h3, h4, h5, h6, p, [role="heading"], .heading';
+  // a menu that opened as a sheet sits in the list that opened it, but its title belongs to the sheet alone
+  const sheetOf = (el) => closestUp(el, "af-sheet[open], af-dialog[open], :popover-open");
   for (const [container] of lists) {
     const inside = all.filter((el) => el.matches?.(HEAD) && !closestUp(el, "af-list-item") && closestUp(el, LIST) === container && shown(el));
     for (const h of inside) {
       const hl = lead(h);
       if (!hl) continue;
       const next = all.slice(all.indexOf(h) + 1).find((el) => info.has(el) && (closestUp(el, LIST) ?? parentOf(el)) === container);
-      if (!next) continue;
+      if (!next || sheetOf(h) !== sheetOf(next)) continue;
       out.measured.headings += 1;
       const row = info.get(next);
       const x = row.icon ?? row.x;
-      if (Math.abs(hl.x - x) > TOL) out.headings.push(`${where(container)}: "${label(h)}" starts at x ${px(hl.x)}, the ${row.icon !== null ? "icon" : "text"} of "${label(next)}" below it at ${px(x)}`);
+      if (Math.abs(hl.x - x) > TOL)
+        out.headings.push(`${where(container)}: "${label(h)}" starts at x ${px(hl.x)}, the ${row.icon !== null ? "icon" : "text"} of "${label(next)}" below it at ${px(x)}`);
     }
   }
   return out;

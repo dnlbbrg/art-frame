@@ -15,7 +15,13 @@ const frame = (id: string, name: string, area: string | null, orientation: "port
 const floor = (id: string, name = id): HomeFloor => ({ floor_id: id, name, icon: null, level: 0 });
 const area = (id: string, floorId: string | null, name = id): HomeArea => ({ area_id: id, name, icon: null, picture: null, floor_id: floorId });
 const HOME: Home = { floors: [floor("eg", "Erdgeschoss"), floor("og", "Obergeschoss")], areas: [area("buero", "og", "Büro"), area("wz", "eg", "Wohnzimmer"), area("flur", "eg", "Flur")], labels: [] };
-const FRAMES = [frame("1", "Büro links", "buero"), frame("2", "Sofa", "wz", "landscape"), frame("3", "Garderobe", "flur"), frame("4", "Ohne Raum", null), frame("5", "Fenster", "wz", "landscape", false)];
+const FRAMES = [
+  frame("1", "Büro links", "buero"),
+  frame("2", "Sofa", "wz", "landscape"),
+  frame("3", "Garderobe", "flur"),
+  frame("4", "Ohne Raum", null),
+  frame("5", "Fenster", "wz", "landscape", false),
+];
 
 beforeEach(() => setLanguage("de"));
 afterEach(() => {
@@ -111,11 +117,16 @@ describe("ticking", () => {
     el.addEventListener("af-change", (e) => seen.push((e as CustomEvent<string[]>).detail));
     const boxes = rows(el).map((r) => r.querySelector<HTMLInputElement>("input[type=checkbox]")!);
     expect(boxes.filter((b) => b.checked)).toHaveLength(1);
-    const garderobe = rows(el).find((r) => text(r, ".name") === "Garderobe")!.querySelector<HTMLInputElement>("input")!;
+    const garderobe = rows(el)
+      .find((r) => text(r, ".name") === "Garderobe")!
+      .querySelector<HTMLInputElement>("input")!;
     garderobe.checked = true;
     garderobe.dispatchEvent(new Event("change", { bubbles: true }));
     expect(seen).toEqual([["1", "3"]]);
-    const css = [(AfFrameTargets.styles as unknown[]).flat(Infinity)].flat().map((s) => (s as { cssText?: string }).cssText ?? "").join(" ");
+    const css = [(AfFrameTargets.styles as unknown[]).flat(Infinity)]
+      .flat()
+      .map((s) => (s as { cssText?: string }).cssText ?? "")
+      .join(" ");
     // only the hover state layer may paint a row (and only under a fine pointer)
     for (const m of css.matchAll(/([^{}]*\.row[^{}]*)\{([^{}]*background[^{}]*)\}/g)) expect(m[1]!.trim(), m[2]).toMatch(/\.row:hover$/);
   });

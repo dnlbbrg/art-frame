@@ -18,7 +18,7 @@ describe("bundle output", () => {
   it("keeps the mock and the fixtures out of the shipped bundle: only the lab build reaches them", () => {
     // __LAB__ is false in `npm run build`, so these branches and their dynamic imports are tree-shaken away.
     const shell = readFileSync(new URL("../src/app-shell.ts", import.meta.url), "utf8");
-    expect(shell).toMatch(/if \(__LAB__ && wanted\) \{[\s\S]*?import\("\.\/data\/mock"\)/);
+    expect(readFileSync(new URL("../src/data/open-transport.ts", import.meta.url), "utf8")).toMatch(/if \(__LAB__ && fixture\) \{[\s\S]*?import\("\.\/mock"\)/);
     expect(shell).toMatch(/function mockRequested[^{]*\{\s*[^\n]*\n\s*if \(!__LAB__\) return null;/);
     expect(readFileSync(new URL("../vite.config.ts", import.meta.url), "utf8")).toMatch(/LAB_BUILD/);
   });

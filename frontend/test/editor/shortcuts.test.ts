@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../../src/i18n";
 import "../../src/editor/strings";
 import { KEY_GROUPS, keyRowKeys, type KeyRow } from "../../src/editor/engine";
+import { cssRule, readFlatCss } from "../support/css-text";
 
 const row = (l: string): KeyRow => {
   const r = KEY_GROUPS.flatMap((g) => g.rows).find((x) => x.l === l);
@@ -52,8 +53,8 @@ describe("editor shortcut overview rows", () => {
 
 describe("editor shortcut overview touch targets", () => {
   // --c-h is 36 px with a mouse, 44 px on touch and narrow (studio.css)
-  const css = ["studio.css", "studio-shortcuts.css"].map((f) => readFileSync(join(__dirname, "../../src/editor", f), "utf8")).join("\n");
-  const rule = (sel: string): string => css.match(new RegExp(`^${sel.replace(/[.[\]"=]/g, "\\$&")} \\{([^}]*)\\}`, "m"))?.[1] ?? "";
+  const css = readFlatCss(join(__dirname, "../../src/editor"), "studio.css", "studio-shortcuts.css");
+  const rule = (sel: string): string => cssRule(css, sel);
 
   it("sizes the close button with the console's control height", () => {
     // the close button is the shared icon button; it reads the console height through --af-control-h

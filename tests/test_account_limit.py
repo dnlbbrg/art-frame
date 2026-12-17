@@ -7,6 +7,7 @@ and a 429 stops every request until its Retry-After has passed.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 from typing import Any
 
@@ -17,7 +18,11 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
+from pytest_homeassistant.test_util.aiohttp import (
+    AiohttpClientMocker,
+    AiohttpClientMockResponse,
+)
+from yarl import URL
 
 from custom_components.artframe_studio.api.errors import (
     ApiAuthError,
@@ -249,3 +254,56 @@ async def test_budget_repair_follows_the_block_and_the_day(
     limiter.record_success(token_fingerprint(TOKEN))
     await hass.async_block_till_done()
     assert issues.async_get_issue(DOMAIN, "budget_exhausted") is None
+
+
+def _in_flight(
+    aioclient_mock: AiohttpClientMocker, frames: list[str], replies: list[dict[str, Any]]
+) -> None:
+    """Answer every frame's status only once all calls are on the wire."""
+    arrived = asyncio.Event()
+    waiting: list[str] = []
+
+    async def answer(method: str, url: URL, data: Any) -> AiohttpClientMockResponse:
+        waiting.append(url.path)
+        if len(waiting) == len(frames):
+            arrived.set()
+        await arrived.wait()
+        return AiohttpClientMockResponse(method, url, **replies[waiting.index(url.path)])
+
+    for frame in frames:
+        aioclient_mock.get(f"{BASE_URL}/devices/{frame}/status", side_effect=answer)
+
+
+@pytest.mark.parametrize("refusal", ["429", "401"])
+async def test_parallel_refusals_of_one_burst_are_one_step_of_the_ladder(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    aioclient_mock: AiohttpClientMocker,
+    refusal: str,
+) -> None:
+    _seed(hass_storage, "light")
+    limiter = RequestLimiter(hass, SHARE)
+    openapi = OpenApiClient(async_get_clientsession(hass), TOKEN, "secret", limiter)
+    frames = ["AA0000000001", "AA0000000002", "AA0000000003"]
+    _in_flight(aioclient_mock, frames, [{"status": int(refusal)}] * 3)
+    results = await asyncio.gather(*(openapi.status(f) for f in frames), return_exceptions=True)
+    assert all(isinstance(r, ApiLimitError) for r in results)
+    assert [round(r.retry_after, -1) for r in results if isinstance(r, ApiLimitError)] == [900] * 3
+    assert limiter._refusals == 1
+    assert limiter.blocked_for() == pytest.approx(15 * 60, abs=2)
+
+
+async def test_a_reply_sent_before_a_429_keeps_the_block(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    limiter = RequestLimiter(hass, SHARE)
+    openapi = OpenApiClient(async_get_clientsession(hass), TOKEN, "secret", limiter)
+    frames = ["AA0000000001", "AA0000000002"]
+    ok = {"json": {"statusCode": 100, "body": {"battery": 80}}}
+    refused = {"status": 429, "headers": {"Retry-After": "600"}}
+    _in_flight(aioclient_mock, frames, [ok, refused])
+    results = await asyncio.gather(*(openapi.status(f) for f in frames), return_exceptions=True)
+    assert isinstance(results[1], ApiLimitError)
+    assert limiter.blocked_for() == pytest.approx(600, abs=2)
+    assert limiter.usage_snapshot()["state"] == "blocked"

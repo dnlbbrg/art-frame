@@ -192,19 +192,20 @@ describe("frame detail: Umdrehen next to the current picture", () => {
     expect(turned).toHaveBeenCalledTimes(1);
   });
 
-  for (const size of ["wide", "narrow"] as const) it(`a failed write keeps the mounting, says why and lets the user try again (${size})`, async () => {
-    const r = await rig({ size, updateError: "frame_busy" });
-    const el = await detail(r, "AA0000000002");
-    const turned = turns();
-    flipButton(el)!.click();
-    await vi.waitFor(() => expect(r.store.state.toasts.at(-1)?.tone).toBe("red"));
-    expect(r.store.state.toasts.at(-1)?.text).toContain("frame_busy");
-    expect(r.store.frame("AA0000000002")?.info.mounting).toBe(90);
-    await el.updateComplete;
-    expect(flipButton(el)?.hasAttribute("loading")).toBe(false);
-    // turned on the tap, turned back on the failure, nothing more
-    expect(turned).toHaveBeenCalledTimes(2);
-  });
+  for (const size of ["wide", "narrow"] as const)
+    it(`a failed write keeps the mounting, says why and lets the user try again (${size})`, async () => {
+      const r = await rig({ size, updateError: "frame_busy" });
+      const el = await detail(r, "AA0000000002");
+      const turned = turns();
+      flipButton(el)!.click();
+      await vi.waitFor(() => expect(r.store.state.toasts.at(-1)?.tone).toBe("red"));
+      expect(r.store.state.toasts.at(-1)?.text).toContain("frame_busy");
+      expect(r.store.frame("AA0000000002")?.info.mounting).toBe(90);
+      await el.updateComplete;
+      expect(flipButton(el)?.hasAttribute("loading")).toBe(false);
+      // turned on the tap, turned back on the failure, nothing more
+      expect(turned).toHaveBeenCalledTimes(2);
+    });
 
   it("a mounting changed elsewhere turns the preview once", async () => {
     const r = await rig();
@@ -217,13 +218,14 @@ describe("frame detail: Umdrehen next to the current picture", () => {
     expect(turned).toHaveBeenCalledTimes(1);
   });
 
-  for (const size of ["wide", "narrow"] as const) it(`is left out for non-admins (${size})`, async () => {
-    const r = await rig({ size });
-    r.store.state = { ...r.store.state, isAdmin: false };
-    const el = await detail(r, "AA0000000001");
-    expect(el.shadowRoot?.querySelector(".caption")).toBeTruthy();
-    expect(flipButton(el)).toBeNull();
-  });
+  for (const size of ["wide", "narrow"] as const)
+    it(`is left out for non-admins (${size})`, async () => {
+      const r = await rig({ size });
+      r.store.state = { ...r.store.state, isAdmin: false };
+      const el = await detail(r, "AA0000000001");
+      expect(el.shadowRoot?.querySelector(".caption")).toBeTruthy();
+      expect(flipButton(el)).toBeNull();
+    });
 
   it("en: names the action in English", async () => {
     setLanguage("en");
@@ -267,7 +269,7 @@ describe("frame plate: never cuts the state or the offline time", () => {
         const state = frameState({ entry, delivery: r.store.activeDelivery(id), nowMs: Date.now() });
         // a frame that simply shows its picture has no state word
         if (state.kind === "shown" || state.kind === "reported") expect(unit.shadowRoot?.querySelector(".state")).toBeNull();
-        else expect(text(unit.shadowRoot?.querySelector(".state span:last-child"))).toBe(expected);
+        else expect(text(unit.shadowRoot?.querySelector(".state span:last-child"))).toBe(expected.replace(/\s+/g, " "));
         const sub = unit.shadowRoot?.querySelector(".sub");
         if (entry.current_title) expect(sub?.getAttribute("title")).toBe(entry.current_title);
       });
@@ -437,10 +439,7 @@ describe("album strip: a picture opens its library copy, a trashed copy is said"
     const root = album.shadowRoot!;
     const links = [...root.querySelectorAll<HTMLAnchorElement>("a.cell")];
     expect(links.map((a) => a.getAttribute("href"))).toEqual(["/artframe-studio/library/image/img-a", "/artframe-studio/library/image/img-b"]);
-    expect(links.map((a) => a.getAttribute("aria-label"))).toEqual([
-      "Reiter, wird angezeigt. In der Bibliothek öffnen",
-      "Reiter, Kopie im Papierkorb. In der Bibliothek öffnen",
-    ]);
+    expect(links.map((a) => a.getAttribute("aria-label"))).toEqual(["Reiter, wird angezeigt. In der Bibliothek öffnen", "Reiter, Kopie im Papierkorb. In der Bibliothek öffnen"]);
     expect(root.querySelectorAll("div.cell").length).toBe(1);
     const { AfFrameAlbum: Album } = await import("../src/views/frames/frame-album");
     expect(cssOf(Album)).toMatch(/a\.cell\s*\{[^}]*cursor:\s*pointer/);
@@ -504,7 +503,14 @@ describe("frame detail: how and where it hangs", () => {
         const r = await rig();
         const id = "AA0000000003";
         patchFrame(r, id, (f) => ({ ...f, info: { ...f.info, mounting } }));
-        const places = walls.map((w, i) => ({ id: `p${i}`, name: w.replace("*", ""), default_name: w.startsWith("*"), background_id: null, order: i, placements: [{ device_id: id, x: 0.5, y: 0.5, width: 0.1, rotation: 0 }] }));
+        const places = walls.map((w, i) => ({
+          id: `p${i}`,
+          name: w.replace("*", ""),
+          default_name: w.startsWith("*"),
+          background_id: null,
+          order: i,
+          placements: [{ device_id: id, x: 0.5, y: 0.5, width: 0.1, rotation: 0 }],
+        }));
         r.store.state = { ...r.store.state, places: places as never };
         const el = await detail(r, id);
         expect(text(el.shadowRoot?.querySelector(".hangs"))).toBe(lang === "de" ? de : en);
@@ -541,9 +547,9 @@ describe("next change: the schedule in plain text, clock times with a day word",
   };
   const now = new Date(2026, 11, 10, 21, 30).getTime();
   const cases: [string, string, string, string][] = [
-    ["today", at(new Date(now), 0, 23, 6), "Heute um 23:06", "Today at 11:06 PM"],
-    ["tomorrow", at(new Date(now), 1, 7, 0), "Morgen um 7:00", "Tomorrow at 7:00 AM"],
-    ["just after midnight", at(new Date(now), 1, 0, 1), "Morgen um 0:01", "Tomorrow at 12:01 AM"],
+    ["today", at(new Date(now), 0, 23, 6), "Heute um 23:06", "Today at 11:06 PM"],
+    ["tomorrow", at(new Date(now), 1, 7, 0), "Morgen um 7:00", "Tomorrow at 7:00 AM"],
+    ["just after midnight", at(new Date(now), 1, 0, 1), "Morgen um 0:01", "Tomorrow at 12:01 AM"],
   ];
   for (const [name, iso, de, en] of cases) {
     it(`whenText ${name}`, () => {

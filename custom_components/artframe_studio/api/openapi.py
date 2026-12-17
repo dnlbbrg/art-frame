@@ -20,6 +20,7 @@ from .errors import (
     ApiClockSkewError,
     ApiCommandError,
     ApiLimitError,
+    ApiNotSentError,
     ApiPayloadTooLargeError,
     ApiUnavailableError,
     FrameFullError,
@@ -143,6 +144,7 @@ class OpenApiClient:
     ) -> dict[str, Any]:
         """Send one signed request and return the reply body."""
         await self._limiter.acquire(kind, device_id=device_id)
+        sent_at = dt_util.utcnow()
         try:
             async with self._session.request(
                 method,
@@ -168,12 +170,15 @@ class OpenApiClient:
                 if resp.status >= 400:
                     raise ApiCommandError(resp.status, "HTTP error")
                 data = await resp.json(content_type=None)
+        except (aiohttp.ClientConnectorError, aiohttp.ConnectionTimeoutError) as err:
+            # Raised while connecting, before any byte was sent.
+            raise ApiNotSentError(f"SwitchBot unreachable: {err}") from err
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             raise ApiUnavailableError(f"SwitchBot unreachable: {err}") from err
         if not isinstance(data, dict):
             raise ApiUnavailableError("SwitchBot sent an unexpected reply")
         # Any parsed reply, also a refused command, proves the token works.
-        self._limiter.record_success(self._account)
+        self._limiter.record_success(self._account, sent_at)
         code = data.get("statusCode")
         message = str(data.get("message", ""))
         if code == STATUS_FRAME_FULL or (
@@ -200,7 +205,11 @@ class OpenApiClient:
     async def list_devices(self) -> list[dict[str, Any]]:
         """Return every physical device of the account (infrared remotes excluded)."""
         body = await self._request("GET", "/devices", "status")
-        return [d for d in body.get("deviceList") or [] if isinstance(d, dict)]
+        devices = body.get("deviceList")
+        if not isinstance(devices, list):
+            # An answer without a list is not "no frames": the caller keeps what it has saved.
+            raise ApiUnavailableError("SwitchBot sent no device list")
+        return [d for d in devices if isinstance(d, dict)]
 
     async def list_frames(self) -> list[dict[str, Any]]:
         """Return the devices whose type contains "Art Frame"."""

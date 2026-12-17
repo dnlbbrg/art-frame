@@ -4,11 +4,9 @@ import { LitElement } from "lit";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Rotation } from "../src/api/contract";
 import { buildFixture, type FixtureName } from "../src/data/fixtures";
-import { BATTERY } from "../src/data/fixtures/battery";
 import { createMockTransport } from "../src/data/mock";
 import { Store, storeContext } from "../src/data/store";
-import { formatClock, setLanguage } from "../src/i18n";
-import { projection } from "../src/views/schedules/logic";
+import { setLanguage } from "../src/i18n";
 import { AfScheduleEditor } from "../src/views/schedules/editor";
 import "../src/views/schedules/editor";
 import "../src/views/schedules/settings-view";
@@ -21,161 +19,21 @@ import { sizeContext, type PanelSize } from "../src/data/layout";
 import "../src/views/schedules/budget-meter";
 import "../src/views/onboarding/onboarding-view";
 import { lineOf, q, qa, settle, text } from "./support/schedules-components";
-
-const NOW = Date.UTC(2026, 11, 10, 12);
+import { editor, NOW } from "./support/editor-direct";
 
 beforeAll(() => {
   setLanguage("de", "24");
 });
 
-
-/** Renders the editor on fixture data and returns it with the saves it made. */
-async function editor(opts: { name?: FixtureName; rotation?: Rotation | null; used?: number; size?: PanelSize; target?: string; battery?: boolean } = {}) {
-  const data = buildFixture(opts.name ?? "default", NOW);
-  const b = data.bootstrap;
-  const el = document.createElement("af-schedule-editor") as AfScheduleEditor;
-  const saved: unknown[] = [];
-  el.frames = b.frames;
-  el.places = b.places;
-  el.home = b.home ?? el.home;
-  if (opts.target) el.target = { type: "frame", id: opts.target };
-  el.albums = b.albums;
-  el.rotations = b.rotations;
-  el.usage = { ...b.usage, ...(opts.used !== undefined ? { used_today: opts.used } : {}) };
-  el.rotation = opts.rotation ?? null;
-  el.deps = {
-    preview: async () => ({
-      projected: 0,
-      share: b.usage.share,
-      ...(opts.battery ? { battery: Object.fromEntries(b.frames.map((f) => [f.info.device_id, BATTERY.editorRows(NOW, f.info.device_id)])) } : {}),
-    }),
-    save: async (r) => {
-      saved.push(r);
-      return { ...r, id: "new1" } as Rotation;
-    },
-    cover: () => undefined,
-  };
-  if (opts.size) {
-    const host = document.createElement("div");
-    document.body.append(host);
-    new ContextProvider(host as unknown as LitElement, { context: sizeContext, initialValue: opts.size });
-    host.append(el);
-  } else {
-    document.body.append(el);
-  }
-  el.open = true;
-  await settle(el);
-  return { el, saved, data };
-}
-
-const cssOf = (el: Element): string =>
-  ((el.constructor as typeof LitElement).elementStyles ?? []).map((x) => (x as { cssText: string }).cssText).join("\n");
+const cssOf = (el: Element): string => ((el.constructor as typeof LitElement).elementStyles ?? []).map((x) => (x as { cssText: string }).cssText).join("\n");
 
 describe("schedule editor", () => {
   it("starts with the Name field, then target, album, kind", async () => {
     const { el } = await editor();
     const order = qa<HTMLElement>(el, ".form > *").map((n) => n.localName + (n.localName === "fieldset" ? `:${n.querySelector("legend")?.textContent}` : ""));
-    expect(order[0]).toBe("af-field");
+    // the live sentence comes first, then the name and the target
+    expect(order.slice(0, 3)).toEqual(["div", "af-field", "fieldset:Rahmen oder Wand"]);
     expect(q<HTMLElement>(el, ".form > af-field")!.getAttribute("label")).toBe("Name");
-    expect(order[1]).toBe("fieldset:Rahmen oder Wand");
-    el.remove();
-  });
-
-  it("shows the overlap error on the second window only", async () => {
-    const { el } = await editor();
-    const kind = q<HTMLElement>(el, "af-segmented[label='Art']")!;
-    kind.dispatchEvent(new CustomEvent("af-change", { detail: "windows" }));
-    await settle(el);
-    q<HTMLElement>(el, "fieldset af-button")!.click();
-    await settle(el);
-    const windows = qa<HTMLElement>(el, ".win");
-    expect(windows).toHaveLength(2);
-    expect(windows[0]!.querySelector(".helper.err")).toBeNull();
-    expect(windows[1]!.querySelector(".helper.err")?.textContent).toContain("Überschneidet");
-    el.remove();
-  });
-
-  it("toggles days of a window", async () => {
-    const { el } = await editor();
-    q<HTMLElement>(el, "af-segmented[label='Art']")!.dispatchEvent(new CustomEvent("af-change", { detail: "windows" }));
-    await settle(el);
-    const days = q<HTMLElement & { days: number[] }>(el, ".win af-weekdays")!;
-    const buttons = [...days.shadowRoot!.querySelectorAll("button")];
-    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]);
-    expect(days.days).toContain(0);
-    buttons[0]!.click();
-    await settle(el);
-    expect(q<HTMLElement & { days: number[] }>(el, ".win af-weekdays")!.days).not.toContain(0);
-    el.remove();
-  });
-
-  it("blocks saving over budget, names the reason and offers 'Auf N Min. setzen'", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 11, 10, 12, 0));
-    try {
-      const { el, saved } = await editor({ used: 4990 });
-      const save = qa<HTMLElement>(el, "af-button[variant='primary']")[0]!;
-      expect(save.hasAttribute("disabled")).toBe(true);
-      expect(save.getAttribute("disabled-reason")).toContain("Abrufbudget");
-      expect(q(el, "af-inline-error")?.getAttribute("headline")).toBe("Zu oft für dein Abrufbudget");
-      expect(q(el, ".fix af-button")?.textContent).toMatch(/^Auf \d+ (Min|Std)\. setzen$/);
-      save.click();
-      await settle(el);
-      expect(saved).toHaveLength(0);
-      el.remove();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("applies the suggested interval and unblocks saving", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 11, 10, 12, 0));
-    try {
-      // 4 800 used at noon leaves room for a 30 minute rhythm on two frames tonight but not for 15 minutes.
-      const { el, saved } = await editor({ used: 4800 });
-      q<HTMLElement>(el, "af-segmented.unit")!.dispatchEvent(new CustomEvent("af-change", { detail: "min" }));
-      await settle(el);
-      const field = q<HTMLElement & { value: string }>(el, "af-field.interval")!;
-      field.dispatchEvent(new CustomEvent("af-input", { detail: "15" }));
-      await settle(el);
-      const fix = q<HTMLElement>(el, ".fix af-button");
-      expect(fix, "an over-budget interval offers the fix").not.toBeNull();
-      const minutes = Number(/(\d+) Min/.exec(fix!.textContent ?? "")![1]);
-      expect(minutes).toBe(30);
-      fix!.click();
-      await settle(el);
-      expect(q(el, ".fix")).toBeNull();
-      const save = qa<HTMLElement>(el, "af-button[variant='primary']")[0]!;
-      expect(save.hasAttribute("disabled")).toBe(false);
-      save.click();
-      await settle(el);
-      expect(saved).toHaveLength(1);
-      expect((saved[0] as Rotation).interval_minutes).toBe(minutes);
-      el.remove();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("steps the interval with minus and plus in the chosen unit, never below one step", async () => {
-    const { el, saved } = await editor();
-    const field = (): HTMLElement & { value: string } => q<HTMLElement & { value: string }>(el, "af-field.interval")!;
-    const press = (name: "minus" | "plus"): void => [...field().shadowRoot!.querySelectorAll<HTMLElement>("af-icon-button")].find((b) => b.getAttribute("icon") === name)!.click();
-    expect(field().getAttribute("type")).toBe("decimal");
-    press("plus");
-    await settle(el);
-    expect(field().value).toBe("4");
-    q<HTMLElement>(el, "af-segmented.unit")!.dispatchEvent(new CustomEvent("af-change", { detail: "min" }));
-    await settle(el);
-    expect(field().value).toBe("240");
-    press("minus");
-    await settle(el);
-    expect(field().value).toBe("235");
-    expect(q(el, "af-field[type='number']"), "no native number spinner").toBeNull();
-    qa<HTMLElement>(el, "af-button[variant='primary']")[0]!.click();
-    await settle(el);
-    expect((saved[0] as Rotation).interval_minutes).toBe(235);
     el.remove();
   });
 
@@ -227,151 +85,6 @@ describe("schedule editor", () => {
     el.remove();
   });
 
-  it("shows the one day total as a rolling figure above the meter", async () => {
-    const { el } = await editor();
-    const fig = q<HTMLElement>(el, ".bfig af-rolling-number") as (HTMLElement & { value: number }) | null;
-    expect(fig).not.toBeNull();
-    expect(fig!.value).toBeGreaterThan(0);
-    expect(q(el, ".bfig")!.compareDocumentPosition(q(el, "af-budget-meter")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    el.remove();
-  });
-
-  type Meter = HTMLElement & { used: number; others: number; mine: number; projected: number | null; share: number; level: string };
-  const atNoon = async <T>(run: () => Promise<T>, hour = 12): Promise<T> => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 11, 10, hour, 0));
-    try {
-      return await run();
-    } finally {
-      vi.useRealTimers();
-    }
-  };
-
-  it("28 %: figure, meter fills and Settings tell the same day total, no second total on a marker", async () => {
-    await atNoon(async () => {
-      const { el } = await editor();
-      const meter = q<Meter>(el, "af-budget-meter")!;
-      const fig = q<HTMLElement & { value: number }>(el, ".bfig af-rolling-number")!;
-      const u = el.usage;
-      // Every 3 h from 0:00: 15:00, 18:00 and 21:00 are still ahead at noon, 4 requests per change on each frame.
-      const frames = meter.mine / 12;
-      expect(meter.used).toBe(u.used_today);
-      expect(meter.used + meter.others + meter.mine).toBe(u.projected! + 12 * frames);
-      expect(fig.value).toBe(Math.round((u.projected! + 12 * frames) / 10) * 10);
-      expect(meter.projected, "the fills end at the forecast, no marker names a second total").toBeNull();
-      expect(q(el, ".pace")).toBeNull();
-      expect(lineOf(el, ".bfig .total > span")).toBe("von 5\u00a0000 bis 0:00 erwartet");
-      expect(lineOf(el, ".budget p.explain")).toBe("Erwartet zählt die heute schon verbrauchten Abrufe und alles, was bis 0:00 noch kommt.");
-      expect(text(el)).not.toContain("geplant");
-      // An unchanged saved schedule reads exactly what Settings reads.
-      el.remove();
-      const saved = buildFixture("default", NOW).bootstrap.rotations.find((r) => r.enabled)!;
-      const same = await editor({ rotation: saved });
-      const settings = projection(u.used_today, u.share, u.projected, new Date())!;
-      expect(q<HTMLElement & { value: number }>(same.el, ".bfig af-rolling-number")!.value).toBe(settings.value);
-      same.el.remove();
-    });
-  });
-
-  it("86 %: tight below the share, yellow ring and 'Knapp.' on this schedule's line", async () => {
-    await atNoon(async () => {
-      const { el } = await editor({ used: 4300 });
-      expect(q(el, ".budget.tight"), "4 300 used by noon is tight").not.toBeNull();
-      expect(q<Meter>(el, "af-budget-meter")!.level).toBe("tight");
-      const line = q<HTMLElement>(el, ".budget p")!.textContent!.replace(/\s+/g, " ").trim();
-      expect(line).toMatch(/^Knapp\. Diese Diashow: etwa [\d\u00a0]+ Abrufe am Tag\.$/);
-      el.remove();
-    });
-  });
-
-  it("past the share: the figure stops at the share and says when it runs out, like Settings", async () => {
-    await atNoon(async () => {
-      const { el } = await editor({ name: "budget85" });
-      // A morning window: nothing of it is left tonight, so this draft does not cause the overrun and may be saved.
-      (el as unknown as { patch(c: object): void }).patch({ windows: [{ days: [0, 1, 2, 3, 4, 5, 6], start: "07:00", end: "10:00", album_id: "" }] });
-      await settle(el);
-      const u = el.usage;
-      const settings = projection(u.used_today, u.share, u.projected, new Date())!;
-      expect(settings.over).toBe(true);
-      expect(q<HTMLElement & { value: number }>(el, ".bfig af-rolling-number")!.value).toBe(5000);
-      expect(lineOf(el, ".bfig .total > span")).toBe(`von 5\u00a0000, reicht heute nur bis etwa ${formatClock(settings.runOut!)}`);
-      expect(q(el, ".budget.over")).not.toBeNull();
-      expect(q<Meter>(el, "af-budget-meter")!.mine).toBe(0);
-      expect(qa<HTMLElement>(el, "af-button[variant='primary']")[0]!.hasAttribute("disabled")).toBe(false);
-      el.remove();
-    }, 20);
-  });
-
-  it("spent: the plan is over the share and saving waits with the reason", async () => {
-    await atNoon(async () => {
-      const { el } = await editor({ name: "budget100" });
-      expect(q(el, ".budget.over")).not.toBeNull();
-      expect(lineOf(el, ".bfig .total > span")).toBe("von 5\u00a0000, bis 0:00 mehr als der Anteil");
-      expect(qa<HTMLElement>(el, "af-button[variant='primary']")[0]!.getAttribute("disabled-reason")).toContain("Abrufbudget");
-      el.remove();
-    });
-  });
-
-  it("on a phone, the collapsed calm budget names this schedule's cost and opens to the day total", async () => {
-    await atNoon(async () => {
-      const { el } = await editor({ size: "narrow" });
-      expect(q<HTMLElement>(el, ".bhead span")!.textContent).toMatch(/^etwa [\d\u00a0]+ Abrufe am Tag$/);
-      expect(q(el, ".bfig")).toBeNull();
-      q<HTMLElement>(el, ".bhead")!.shadowRoot!.querySelector("button")!.click();
-      await settle(el);
-      expect(q(el, ".bfig")).not.toBeNull();
-      expect(q(el, ".budget p.explain")).not.toBeNull();
-      el.parentElement!.remove();
-    });
-  });
-
-  it("on a phone, a forecast past the share says when the share runs out, even collapsed", async () => {
-    await atNoon(async () => {
-      const { el } = await editor({ name: "budget85", size: "narrow" });
-      (el as unknown as { patch(c: object): void }).patch({ windows: [{ days: [0, 1, 2, 3, 4, 5, 6], start: "07:00", end: "10:00", album_id: "" }] });
-      await settle(el);
-      const head = q<HTMLElement & { expanded: boolean }>(el, ".bhead")!;
-      expect(head.expanded).toBe(false);
-      const line = head.querySelector("span")!;
-      expect(line.classList.contains("over")).toBe(true);
-      expect(line.textContent!.trim()).toMatch(/^Reicht heute nur bis etwa \d{1,2}:\d{2}$/);
-      el.parentElement!.remove();
-    }, 20);
-  });
-
-  it("on a phone, a draft that pushes the day past the share opens with its reason and fix", async () => {
-    await atNoon(async () => {
-      const { el } = await editor({ used: 4990, size: "narrow" });
-      expect(q<HTMLElement & { expanded: boolean }>(el, ".bhead")!.expanded).toBe(true);
-      expect(q(el, "af-inline-error")?.getAttribute("headline")).toBe("Zu oft für dein Abrufbudget");
-      el.parentElement!.remove();
-    });
-  });
-
-  it("collapsed on a phone, a tight budget names the day total, not only this schedule's cost", async () => {
-    await atNoon(async () => {
-      const tight = await editor({ used: 4300, size: "narrow" });
-      const head = q<HTMLElement & { expanded: boolean }>(tight.el, ".bhead")!;
-      expect(head.expanded).toBe(false);
-      expect(head.querySelector("span")!.textContent!.trim()).toMatch(/^Knapp: [\d\u00a0]+ von 5\u00a0000$/);
-      tight.el.parentElement!.remove();
-    });
-  });
-
-  it("gives the 'von' text its own box and clips the rolling digits, so no digit spills over it", async () => {
-    const { el } = await editor();
-    const total = q<HTMLElement>(el, ".bfig .total")!;
-    const own = [...total.childNodes].filter((n) => n.nodeType === 3 && n.textContent!.trim());
-    expect(own, "no loose text beside the rolling number").toHaveLength(0);
-    expect(total.querySelector(":scope > span")!.textContent).toMatch(/^von .* bis 0:00 erwartet$/);
-    const roll = total.querySelector("af-rolling-number") as LitElement;
-    await roll.updateComplete;
-    const css = (roll.constructor as typeof LitElement).elementStyles.map((x) => (x as { cssText: string }).cssText).join("\n");
-    expect(css).toMatch(/\.digits \{[^}]*overflow: hidden/);
-    expect(roll.shadowRoot!.querySelector(".digits .d")).not.toBeNull();
-    el.remove();
-  });
-
   it("saves a typed name and leaves it out when empty", async () => {
     const { el, saved } = await editor();
     const name = q<HTMLElement>(el, ".form > af-field")!;
@@ -406,7 +119,19 @@ describe("settings view", () => {
   it("shows storage and about with their controls for admins", async () => {
     const { view, host } = await settings("default");
     const t = text(view);
-    for (const label of ["Speicher", "Originale", "Vorbereitete Varianten", "Vorschaubilder", "Papierkorb", "/config/artframe_studio", "Album als ZIP herunterladen", "Über", "Art Frame Studio 0.4.2", "Dokumentation", "Fehler melden"]) {
+    for (const label of [
+      "Speicher",
+      "Originale",
+      "Vorbereitete Varianten",
+      "Vorschaubilder",
+      "Papierkorb",
+      "/config/artframe_studio",
+      "Album als ZIP herunterladen",
+      "Über",
+      "Art Frame Studio 0.4.2",
+      "Dokumentation",
+      "Fehler melden",
+    ]) {
       expect(t, label).toContain(label);
     }
     // The backup line and the free space, which is not part of the total.
@@ -505,14 +230,15 @@ describe("budget meter", () => {
 
   it("keeps every legend swatch on its segment's colour: Settings register, editor line, onboarding legend", async () => {
     const { view, host } = await settings("default");
-    const swatches = qa<HTMLElement>(view, ".register li").slice(0, 3).map((li) => [li.querySelector(".lab > span")!.textContent, li.querySelector<HTMLElement>(".swatch")!.style.getPropertyValue("--swatch")]);
+    const swatches = qa<HTMLElement>(view, ".register li")
+      .slice(0, 3)
+      .map((li) => [li.querySelector(".lab > span")!.textContent, li.querySelector<HTMLElement>(".swatch")!.style.getPropertyValue("--swatch")]);
     expect(swatches).toEqual([
       ["Statusabfragen", "var(--af-chart-status)"],
       ["Bestätigungen", "var(--af-chart-confirm)"],
       ["Befehle", "var(--af-chart-command)"],
     ]);
     host.remove();
-    expect(cssOf(document.createElement("af-schedule-editor") as LitElement)).toMatch(/\.mine i \{[^}]*background: var\(--af-sending\)/);
     const ob = cssOf(document.createElement("af-view-onboarding") as LitElement);
     expect(ob).toMatch(/\.legend i\.used \{\s*background: var\(--af-chart-status\)/);
     expect(ob).toMatch(/\.legend i\.mine \{\s*background: var\(--af-sending\)/);
@@ -521,7 +247,11 @@ describe("budget meter", () => {
   it("draws the reserve swatches exactly like the reserve on the meter", async () => {
     const meter = cssOf(document.createElement("af-budget-meter") as LitElement);
     const set = cssOf(document.createElement("af-view-settings") as LitElement);
-    const body = (css: string, sel: string): string => (new RegExp(`${sel.replace(/[.>[\]()]/g, "\\$&")} \\{([^}]*)\\}`).exec(css)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").trim();
+    const body = (css: string, sel: string): string =>
+      (new RegExp(`${sel.replace(/[.>[\]()]/g, "\\$&")} \\{([^}]*)\\}`).exec(css)?.[1] ?? "")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/\s+/g, " ")
+        .trim();
     // compare the drawing, not the spelling: a view that still writes 1px and one that writes the token draw the same
     const drawn = (s: string): string =>
       s
@@ -529,7 +259,9 @@ describe("budget meter", () => {
         .replace(/var\(--af-line-w\)/g, "1px")
         .replace(/var\(--af-rule-w\)/g, "2px");
     expect(drawn(body(meter, ".reserve"))).toContain(drawn(body(set, ".register li .swatch.reserve")));
-    expect(body(set, ".register li .swatch.reserve")).toMatch(/background: var\(--af-chart-reserve\);\s*box-shadow: inset var\(--af-rule-w\) 0 var\(--af-chart-command\), inset 0 0 0 var\(--af-line-w\) var\(--af-chart-command\);/);
+    expect(body(set, ".register li .swatch.reserve")).toMatch(
+      /background: var\(--af-chart-reserve\);\s*box-shadow: inset var\(--af-rule-w\) 0 var\(--af-chart-command\), inset 0 0 0 var\(--af-line-w\) var\(--af-chart-command\);/,
+    );
     const ob = cssOf(document.createElement("af-view-onboarding") as LitElement);
     expect(drawn(body(ob, ".legend i.reserve"))).toBe(drawn(body(set, ".register li .swatch.reserve")));
     // the panel's own calls are no segment, so the register shows no swatch for them
@@ -632,11 +364,11 @@ describe("schedules view", () => {
     host.remove();
   });
 
-  it("puts a time or Pausiert in the next-change column and the manual pause in a band", async () => {
+  it("puts the next change or Pausiert in the right column and the manual pause in a band", async () => {
     const { view, host } = await schedules("default");
     const runs = qa<HTMLElement>(view, ".row > .run").map((r) => r.textContent!.trim());
     expect(runs.length).toBeGreaterThan(1);
-    for (const run of runs) expect(run).toMatch(/^(\d{1,2}:\d{2}|(Morgen|Mo|Di|Mi|Do|Fr|Sa|So), \d{1,2}:\d{2}|Pausiert)$/); // describe.ts: today, tomorrow or a later weekday
+    for (const run of runs) expect(run).toMatch(/^(Nächster Wechsel (um|morgen um|am .+ um) \d{1,2}:\d{2}|Pausiert)$/); // describe.ts whenPhrase: today, tomorrow or a later day
     const band = q<HTMLElement>(view, "af-notice[tone='warning']");
     expect(band?.getAttribute("text")).toMatch(/Pausiert bis \d{1,2}:\d{2}, weil du ein Bild von Hand gesendet hast\./);
     expect(band?.querySelector("af-button")?.textContent).toContain("Jetzt fortsetzen");
@@ -728,7 +460,6 @@ describe("settings view rules", () => {
   });
 });
 
-
 describe("settings view layout", () => {
   it("keeps the full width (no dock column) and puts the budget in its own section", async () => {
     const { view, host } = await settings("default");
@@ -782,7 +513,9 @@ describe("settings view layout", () => {
     const spent = await settings("budget100");
     expect(q(spent.view, ".countdown")).toBeNull();
     const line = q(spent.view, "af-empty[tier='section']")!.getAttribute("headline")!;
-    expect(line).toMatch(/^Das Abrufbudget ist aufgebraucht\. Bildwechsel und Senden pausieren bis 0:00, also noch (\d+\u00a0Stunden?( und \d+\u00a0Minuten?)?|\d+\u00a0Minuten?|weniger als einer Minute)\.$/);
+    expect(line).toMatch(
+      /^Das Abrufbudget ist aufgebraucht\. Bildwechsel und Senden pausieren bis 0:00, also noch (\d+\u00a0Stunden?( und \d+\u00a0Minuten?)?|\d+\u00a0Minuten?|weniger als einer Minute)\.$/,
+    );
     expect(text(spent.view)).not.toContain("Senden geht ab");
     spent.host.remove();
   });
@@ -790,12 +523,17 @@ describe("settings view layout", () => {
   it("subtitles each frame row with generation, online state and battery, never the name or model again", async () => {
     const { view, host } = await settings("default");
     const rows = qa<HTMLElement>(view, ".frame-row");
-    const nameOf = (r: HTMLElement): string => [...r.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("").trim();
-    const lines = rows.map((r) => [nameOf(r), r.querySelector("[slot='meta']")?.textContent ?? ""]);
+    const nameOf = (r: HTMLElement): string =>
+      [...r.childNodes]
+        .filter((n) => n.nodeType === Node.TEXT_NODE)
+        .map((n) => n.textContent)
+        .join("")
+        .trim();
+    const lines = rows.map((r) => [nameOf(r), r.querySelector("[slot='meta'] .facts")?.textContent ?? ""]);
     expect(lines).toEqual([
-      ["Büro links", "1. Generation, Online, Akku 52\u00a0%"],
-      ["Flur", "1. Generation, Online, Akku 91\u00a0%"],
-      ["Sofa", "2. Generation, Online, Akku 84\u00a0%"],
+      ["Büro links", "1. Generation, Online, Akku\u00a052\u00a0%"],
+      ["Flur", "1. Generation, Online, Akku\u00a091\u00a0%"],
+      ["Sofa", "2. Generation, Online, Akku\u00a084\u00a0%"],
       ["Bett", "2. Generation, Offline"],
     ]);
     for (const r of rows) expect(r.querySelector("[slot='meta']")!.textContent).not.toMatch(/AI Art Frame|V\d/);
@@ -807,17 +545,21 @@ describe("settings view layout", () => {
 
   it("builds the frame facts for every state in both languages and leaves out what the frame does not report", () => {
     const f = buildFixture("default", NOW).bootstrap.frames[0]!;
-    const make = (info: Partial<typeof f.info>, status: Partial<NonNullable<typeof f.status>> | null) => ({ ...f, info: { ...f.info, ...info }, status: status === null ? null : { ...f.status!, ...status } });
-    expect(frameFacts(make({ generation: 1 }, { online: true, battery: 50 }))).toBe("1. Generation, Online, Akku 50\u00a0%");
+    const make = (info: Partial<typeof f.info>, status: Partial<NonNullable<typeof f.status>> | null) => ({
+      ...f,
+      info: { ...f.info, ...info },
+      status: status === null ? null : { ...f.status!, ...status },
+    });
+    expect(frameFacts(make({ generation: 1 }, { online: true, battery: 50 }))).toBe("1. Generation, Online, Akku\u00a050\u00a0%");
     expect(frameFacts(make({ generation: 2 }, { online: false, battery: 12 })), "a stale battery reading is left out").toBe("2. Generation, Offline");
-    expect(frameFacts(make({ generation: null }, { online: true, battery: 50 }))).toBe("Online, Akku 50\u00a0%");
-    expect(frameFacts(make({ generation: 1 }, { online: null, battery: 50 })), "unknown online state, battery still shown").toBe("1. Generation, Akku 50\u00a0%");
+    expect(frameFacts(make({ generation: null }, { online: true, battery: 50 }))).toBe("Online, Akku\u00a050\u00a0%");
+    expect(frameFacts(make({ generation: 1 }, { online: null, battery: 50 })), "unknown online state, battery still shown").toBe("1. Generation, Akku\u00a050\u00a0%");
     expect(frameFacts(make({ generation: null }, { online: null, battery: null }))).toBe("");
     expect(frameFacts(make({ generation: 1 }, null))).toBe("1. Generation");
     expect(frameFacts(make({ generation: 1, capabilities: { ...f.info.capabilities, battery: "unsupported", online_status: "unsupported" } }, { online: true, battery: 50 }))).toBe("1. Generation");
     setLanguage("en", "24");
     try {
-      expect(frameFacts(make({ generation: 2 }, { online: true, battery: 7 }))).toBe("Generation 2, Online, Battery 7%");
+      expect(frameFacts(make({ generation: 2 }, { online: true, battery: 7 }))).toBe("Generation 2, Online, Battery\u00a07%");
       expect(frameFacts(make({ generation: 1 }, { online: false, battery: 7 }))).toBe("Generation 1, Offline");
     } finally {
       setLanguage("de", "24");
@@ -829,7 +571,12 @@ describe("settings view layout", () => {
     expect(q(view, ".stack"), "a bar of the parts without the free space always reads full").toBeNull();
     expect(qa(view, ".store .swatch")).toHaveLength(0);
     const parts = qa<HTMLElement>(view, ".store-legend li").map((li) => [...li.children].map((c) => c.localName));
-    expect(parts).toEqual([["span", "b"], ["span", "b"], ["span", "b"], ["span", "b"]]);
+    expect(parts).toEqual([
+      ["span", "b"],
+      ["span", "b"],
+      ["span", "b"],
+      ["span", "b"],
+    ]);
     expect(qa(view, ".store-legend li span").map((x) => x.textContent)).toEqual(["Originale", "Vorbereitete Varianten", "Vorschaubilder", "Papierkorb"]);
     expect(qa(view, ".links a").length).toBeGreaterThanOrEqual(3);
     expect(text(view)).toContain("Art Frame Studio 0.4.2");
@@ -877,7 +624,7 @@ describe("activity filters", () => {
     reset.click();
     await settle(view);
     expect(q(view, ".toolbar af-button")).toBeNull();
-    expect((qa<HTMLElement & { value: string }>(view, "af-filter-select")[0]!).value).toBe("all");
+    expect(qa<HTMLElement & { value: string }>(view, "af-filter-select")[0]!.value).toBe("all");
     host.remove();
   });
 
@@ -917,43 +664,14 @@ describe("activity filters", () => {
 describe("schedule editor footer on a phone (DIALOGS-FOOTER)", () => {
   it("puts Abbrechen and Speichern in equal halves that wrap, an error on its own row", async () => {
     const { AfScheduleEditor } = await import("../src/views/schedules/editor");
-    const css = ([AfScheduleEditor.styles].flat(Infinity) as { cssText?: string }[]).map((x) => x.cssText ?? "").join(" ").replace(/\s+/g, " ");
+    const css = ([AfScheduleEditor.styles].flat(Infinity) as { cssText?: string }[])
+      .map((x) => x.cssText ?? "")
+      .join(" ")
+      .replace(/\s+/g, " ");
     const phone = css.slice(css.indexOf("@media (width < 600px) { .actions"));
     expect(phone).toContain(".actions { flex-wrap: wrap; gap: var(--af-space-3); }");
     expect(phone).toContain(".actions .err { flex: 1 1 100%; }");
     expect(phone).toContain(".actions af-button { flex: 1 1 calc((100% - var(--af-space-3)) / 2); min-width: fit-content; }");
-  });
-});
-
-describe("schedule editor budget fix in words (SHEETS-SCHEDULE-EDITOR)", () => {
-  const at9 = async (used: number) => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 11, 10, 9, 0));
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
-    return editor({ used });
-  };
-  it("a fix of whole hours reads in hours (4 992 used at 9:00: every 8 hours)", async () => {
-    const { el } = await at9(4992);
-    expect(q(el, ".fix af-button")?.textContent?.trim()).toBe("Auf 8 Std. setzen");
-    expect(q(el, "af-inline-error")?.getAttribute("message")).toContain("Mit 8\u00a0Stunden reicht es für den ganzen Tag.");
-    el.remove();
-  });
-  it("a fix of a whole day reads as one change a day, never as 1440 minutes (4 994 used at 9:00)", async () => {
-    const { el, saved } = await at9(4994);
-    const fix = q<HTMLElement>(el, ".fix af-button")!;
-    expect(fix.textContent?.trim()).toBe("Einmal am Tag wechseln");
-    expect(q(el, "af-inline-error")?.getAttribute("message")).toContain("Mit einem Wechsel am Tag reicht es für den ganzen Tag.");
-    expect(text(el)).not.toContain("1440");
-    fix.click();
-    await settle(el);
-    const save = qa<HTMLElement>(el, "af-button[variant='primary']")[0]!;
-    expect(save.hasAttribute("disabled")).toBe(false);
-    save.click();
-    await settle(el);
-    expect((saved[0] as Rotation).interval_minutes).toBe(1440);
-    el.remove();
   });
 });
 

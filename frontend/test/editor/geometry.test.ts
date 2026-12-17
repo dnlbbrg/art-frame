@@ -53,7 +53,11 @@ describe("editor geometry: spaces", () => {
     const g = geo();
     g.rec.pv = 60;
     g.rec.ph = -35;
-    for (const [x, y] of [[100, 100], [800, 600], [1500, 1100]] as [number, number][]) {
+    for (const [x, y] of [
+      [100, 100],
+      [800, 600],
+      [1500, 1100],
+    ] as [number, number][]) {
       const [px, py] = OtoP(g, x, y);
       const [ox, oy] = PtoO(g, px, py);
       expect(ox).toBeCloseTo(x, 6);

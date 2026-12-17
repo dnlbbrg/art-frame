@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .battery_runtime import Sample
+from .battery_model import Sample
 from .const import WAKE_WAIT_CAP_SECONDS
 from .storage import VersionedStore
 

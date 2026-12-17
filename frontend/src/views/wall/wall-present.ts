@@ -106,7 +106,8 @@ export class AfWallPresent extends AfElement {
       .none {
         position: absolute;
         top: max(var(--af-space-8), var(--af-safe-top, 0px));
-        left: var(--af-space-8);
+        /* on the edge of the wall's name below: the chip's place plus its padding */
+        left: calc(var(--af-space-4) + var(--af-space-3));
         max-width: var(--af-statement-max);
       }
       .none h2 {
@@ -121,7 +122,6 @@ export class AfWallPresent extends AfElement {
       }
       :host([portrait]) .none {
         top: max(var(--af-space-12), var(--af-safe-top, 0px));
-        left: var(--af-space-4);
         right: var(--af-space-4);
       }
       .exit {
@@ -255,9 +255,7 @@ export class AfWallPresent extends AfElement {
     const entries = place.placements.map((p) => store.frame(p.device_id)).filter((e): e is FrameEntry => !!e);
     if (entries.length === 0 || entries.some((e) => e.status?.online !== false && e.current_url)) return null;
     return entries.map((e) =>
-      e.status?.online === false
-        ? t("wall.presentNoneOffline", { frame: e.info.name, time: formatClock(e.status.observed_at) })
-        : t("wall.presentNoneYet", { frame: e.info.name }),
+      e.status?.online === false ? t("wall.presentNoneOffline", { frame: e.info.name, time: formatClock(e.status.observed_at) }) : t("wall.presentNoneYet", { frame: e.info.name }),
     );
   }
 
@@ -280,21 +278,23 @@ export class AfWallPresent extends AfElement {
           .wallMm=${wallScale(place, bg)}
           class=${none ? "bare" : ""}
         ></af-wall-stage>
-        ${none
-          ? html`<div class="none" role="status">
-              <h2 data-headline>${t("wall.presentNone")}</h2>
-              ${none.map((line) => html`<p>${line}</p>`)}
-            </div>`
-          : nothing}
+        ${
+          none
+            ? html`<div class="none" role="status">
+                <h2 data-headline>${t("wall.presentNone")}</h2>
+                ${none.map((line) => html`<p>${line}</p>`)}
+              </div>`
+            : nothing
+        }
       </div>
       <div class="chrome">
-        <div class="chip">
-          <span>${place.name}</span>${many ? html`<span class="count">${t("wall.presentCount", { n: this.shown + 1, total: this.places.length })}</span>` : nothing}
-        </div>
-        ${many
-          ? html`<af-icon-button class="side prev" tone="on-image" icon="previous" label=${t("wall.prevPlace")} @click=${() => void this.go(-1)}></af-icon-button>
-              <af-icon-button class="side next" tone="on-image" icon="next" label=${t("wall.nextPlace")} @click=${() => void this.go(1)}></af-icon-button>`
-          : nothing}
+        <div class="chip"><span>${place.name}</span>${many ? html`<span class="count">${t("wall.presentCount", { n: this.shown + 1, total: this.places.length })}</span>` : nothing}</div>
+        ${
+          many
+            ? html`<af-icon-button class="side prev" tone="on-image" icon="previous" label=${t("wall.prevPlace")} @click=${() => void this.go(-1)}></af-icon-button>
+                <af-icon-button class="side next" tone="on-image" icon="next" label=${t("wall.nextPlace")} @click=${() => void this.go(1)}></af-icon-button>`
+            : nothing
+        }
         <af-icon-button class="exit" tone="on-image" icon="fullscreen-exit" label=${t("wall.exitPresent")} shortcut="Esc" @click=${() => emit(this, "wall-present-exit")}></af-icon-button>
       </div>`;
   }

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 from PIL import Image
@@ -37,6 +37,7 @@ from .frame_sync_support import (  # noqa: F401
     frame_library,
     frame_pauses,
     imports,
+    merge_runtime,
 )
 from .panel_support import png, setup_panel
 
@@ -64,15 +65,14 @@ async def _old_copy(side: Side, raw: bytes) -> str:
     async def no_twin(*_args: Any) -> None:
         return None
 
-    with patch(f"{PKG}.frame_sync.library_twin", no_twin):
+    with patch(f"{PKG}.frame_sync_copy.library_twin", no_twin):
         await side.sync.import_current()
     (copy,) = await imports(side.library)
     return copy.id
 
 
 async def _merge(hass: HomeAssistant, *sides: Side) -> int:
-    syncs = {s.info.device_id: s.sync for s in sides}
-    return await merge_frame_copies(hass, sides[0].library, syncs)
+    return await merge_frame_copies(hass, merge_runtime(sides[0].library, *sides))
 
 
 # ------------------------------------------------------------------ identity
@@ -299,17 +299,20 @@ async def test_migration_tells_the_panel_the_copy_went_to_the_trash(
     mine, variant = await _sent(side, 17)
     copy_id = await _old_copy(side, _reencoded(variant))
     signals: list[tuple[str, list[str]]] = []
-    async_dispatcher_connect(
-        hass,
-        SIGNAL_CHANGED,
-        lambda kind, detail: (
-            kind == "images" and signals.append((detail["change"], detail["image_ids"]))
-        ),
-    )
+    kinds: list[str] = []
+
+    @callback
+    def changed(kind: str, detail: dict[str, Any] | None) -> None:
+        kinds.append(kind)
+        if kind == "images" and detail:
+            signals.append((detail["change"], detail["image_ids"]))
+
+    async_dispatcher_connect(hass, SIGNAL_CHANGED, changed)
     assert await _merge(hass, side) == 1
     await hass.async_block_till_done()
     assert ("trashed", [copy_id]) in signals
     assert ("upsert", [mine.id]) in signals
+    assert "albums" in kinds  # the copy's albums moved to the original
     assert not any(copy_id in ids for change, ids in signals if change != "trashed")
 
 
@@ -459,7 +462,7 @@ async def test_second_run_merges_frame_copy_duplicates_despite_the_old_marker(
     await library.add_origin(newer.id, FrameOrigin("F1", 9, "k9", dt_util.utcnow()))
     key = side.frame.show(pattern(28))
     await side.sync.repoint("none", "none")
-    side.sync._current[key] = newer.id
+    side.sync._map.current[key] = newer.id
     hass_storage["artframe_studio.frame_dedupe"] = {
         "version": 1,
         "minor_version": 1,

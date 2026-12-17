@@ -9,7 +9,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from custom_components.artframe_studio.battery_runtime import Sample
+from custom_components.artframe_studio.battery_model import Sample
 from custom_components.artframe_studio.battery_store import KEEP_DAYS, BatteryReadings
 from custom_components.artframe_studio.const import DOMAIN
 

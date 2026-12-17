@@ -11,9 +11,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 import pytest
 
-from custom_components.artframe_studio.models import (
-    Rotation,
-)
+from custom_components.artframe_studio.models_schedule import Rotation
+from custom_components.artframe_studio.storage_rotations import rules_from_windows
 from tests.panel_support import FakeRuntime, setup_panel
 from tests.test_websocket import call
 
@@ -82,7 +81,7 @@ async def test_sleep_entity_ids_come_from_the_registry(
 ) -> None:
     from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
 
-    from custom_components.artframe_studio.models import SleepPlan  # noqa: PLC0415
+    from custom_components.artframe_studio.models_schedule import SleepPlan  # noqa: PLC0415
 
     await rt.scheduler.sleep.upsert_plan(SleepPlan.from_dict(_sleep_plan()))
     entry_id = hass.config_entries.async_entries("artframe_studio")[0].entry_id
@@ -112,7 +111,7 @@ async def test_sleep_entity_ids_come_from_the_registry(
 async def test_sleep_plan_enable_and_away_open_to_users(
     hass: HomeAssistant, rt: FakeRuntime, hass_ws_client, hass_read_only_access_token: str
 ) -> None:
-    from custom_components.artframe_studio.models import SleepPlan  # noqa: PLC0415
+    from custom_components.artframe_studio.models_schedule import SleepPlan  # noqa: PLC0415
 
     await rt.scheduler.sleep.upsert_plan(SleepPlan.from_dict(_sleep_plan()))
     user = await hass_ws_client(hass, hass_read_only_access_token)
@@ -145,7 +144,7 @@ async def test_sleep_plan_upsert_returns_never_runs(
                 "target_id": "F1",
                 "album_id": album.id,
                 "interval_minutes": 60,
-                "windows": [window],
+                "rules": rules_from_windows([window], [], "albums"),
                 "order": "shuffle",
                 "enabled": True,
             }

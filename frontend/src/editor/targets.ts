@@ -72,11 +72,7 @@ const orientOf = (f: FrameEntry): "portrait" | "landscape" => f.info.orientation
  * target of the picture's own shape is active, so a portrait picture never opens cut to landscape; a square or
  * unmeasured picture takes the orientation most frames hang in (tie: portrait).
  */
-export function studioTargets(
-  frames: readonly FrameEntry[],
-  forIds: readonly string[],
-  picture?: { width?: number | null; height?: number | null },
-): { targets: StudioTarget[]; active: string } {
+export function studioTargets(frames: readonly FrameEntry[], forIds: readonly string[], picture?: { width?: number | null; height?: number | null }): { targets: StudioTarget[]; active: string } {
   const generic = (orient: "portrait" | "landscape"): StudioTarget => ({
     id: orient,
     name: t(orient === "portrait" ? "studio.genericPortrait" : "studio.genericLandscape"),

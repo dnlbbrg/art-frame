@@ -48,7 +48,7 @@ describe("help links", () => {
   it("opens the guide family on alles-automatisch.de/lernen/art-frame-studio in German and the README elsewhere", () => {
     expect(helpUrl("help.home", "de")).toBe("https://alles-automatisch.de/lernen/art-frame-studio");
     for (const k of KEYS) expect(helpUrl(k, "de"), k).toMatch(/^https:\/\/alles-automatisch\.de\/lernen\/art-frame-studio(-[a-z-]+)?(#[a-z0-9-]+)?$/);
-    for (const lang of ["en", "fr"] as const) expect(helpUrl("help.home", lang as "en")).toBe("https://github.com/dnlbbrg/art-frame");
+    for (const lang of ["en", "fr"] as const) expect(helpUrl("help.home", lang as "en")).toBe("https://github.com/dnlbbrg/art-frame-studio");
   });
 
   it("points every English link at a heading that exists in the README", () => {
@@ -60,7 +60,7 @@ describe("help links", () => {
     );
     for (const k of KEYS) {
       const url = helpUrl(k, "en");
-      expect(url.startsWith("https://github.com/dnlbbrg/art-frame")).toBe(true);
+      expect(url.startsWith("https://github.com/dnlbbrg/art-frame-studio")).toBe(true);
       const anchor = url.split("#")[1];
       if (anchor !== undefined) expect(anchors, `${k} -> #${anchor}`).toContain(anchor);
     }
@@ -75,8 +75,8 @@ describe("help links", () => {
       expect(read(l)).not.toMatch(/\]\(https:/);
     }
     expect(table("_HELP_DE")).toContain('"https://alles-automatisch.de/lernen/art-frame-studio');
-    expect(table("_HELP_DE")).not.toContain('"https://github.com/dnlbbrg/art-frame#');
-    expect(table("_HELP_EN")).toContain('"https://github.com/dnlbbrg/art-frame#');
+    expect(table("_HELP_DE")).not.toContain('"https://github.com/dnlbbrg/art-frame-studio#');
+    expect(table("_HELP_EN")).toContain('"https://github.com/dnlbbrg/art-frame-studio#');
     expect(table("_HELP_EN")).not.toContain('"https://alles-automatisch.de/');
   });
 
@@ -94,7 +94,7 @@ describe("help links", () => {
     expect(link().getAttribute("aria-label")).toContain("alles-automatisch.de");
     setLanguage("en");
     await el.updateComplete;
-    expect(link().href).toBe("https://github.com/dnlbbrg/art-frame#sleep-times");
+    expect(link().href).toBe("https://github.com/dnlbbrg/art-frame-studio#sleep-times");
     expect(link().getAttribute("aria-label")).toContain("README");
     el.remove();
   });

@@ -11,11 +11,8 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant.common import async_capture_events
 
-from custom_components.artframe_studio.battery_runtime import (
-    Reason,
-    Status,
-    estimate,
-)
+from custom_components.artframe_studio.battery_model import Reason, Status
+from custom_components.artframe_studio.battery_runtime import estimate
 from custom_components.artframe_studio.const import (
     EVENT_SLEEP_ENDED,
     EVENT_SLEEP_STARTED,
@@ -27,6 +24,7 @@ from custom_components.artframe_studio.models import (
 from custom_components.artframe_studio.scheduler import RotationScheduler
 
 from .battery_synthetic import simulate
+from .rule_support import entity_condition, times, window
 from .test_battery_runtime import T0, days
 
 # 2026-12-14 is a Monday.
@@ -93,8 +91,9 @@ async def test_wake_sends_nothing_when_rotation_window_closed(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
     scheduler, queues = await _make(hass, freezer)
-    window = {"days": ALL_DAYS, "start": "08:00", "end": "20:00", "album_id": "A"}
-    await scheduler.upsert(_rotation(interval_minutes=60, windows=[window]))
+    await scheduler.upsert(
+        _rotation(interval_minutes=60, **times(window(ALL_DAYS, "08:00", "20:00", "A")))
+    )
     await scheduler.sleep.upsert_plan(_night())
     await scheduler.tick()
     for text in ("2026-12-14 22:00:00", "2026-12-15 07:00:00"):
@@ -240,7 +239,9 @@ async def test_skipped_count_ignores_paused_frame_and_only_when_off(
 ) -> None:
     scheduler, _ = await _make(hass, freezer)
     hass.states.async_set("input_boolean.on", "on")
-    await scheduler.upsert(_rotation(interval_minutes=120, only_when="input_boolean.on"))
+    await scheduler.upsert(
+        _rotation(interval_minutes=120, conditions=entity_condition("input_boolean.on"))
+    )
     await scheduler.sleep.upsert_plan(_night("22:30", "06:30"))
     events = await _sleep_event_run(hass, freezer, scheduler)
     if cause == "paused":
@@ -258,8 +259,8 @@ async def test_never_running_rotation_not_counted_as_skipped(
     scheduler, _ = await _make(hass, freezer)
     await scheduler.upsert(_rotation(id="r1", interval_minutes=120))
     # Its only window lies inside the night: no minute is left for it.
-    night = {"days": ALL_DAYS, "start": "23:00", "end": "05:00", "album_id": "A"}
-    await scheduler.upsert(_rotation(id="r2", interval_minutes=60, windows=[night]))
+    night = window(ALL_DAYS, "23:00", "05:00", "A")
+    await scheduler.upsert(_rotation(id="r2", interval_minutes=60, **times(night)))
     await scheduler.sleep.upsert_plan(_night())
     assert scheduler.never_runs(scheduler.rotations()[1], "F1")
     events = async_capture_events(hass, EVENT_SLEEP_ENDED)

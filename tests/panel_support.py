@@ -7,7 +7,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 import io
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from aiohttp import FormData
 from homeassistant.config_entries import ConfigEntryState
@@ -23,17 +23,16 @@ from custom_components.artframe_studio.library import Library
 from custom_components.artframe_studio.models import (
     AlbumEntry,
     Capability,
-    Delivery,
-    DeliveryPhase,
     FrameInfo,
     FrameStatus,
-    Rotation,
     Support,
 )
+from custom_components.artframe_studio.models_schedule import Rotation
 from custom_components.artframe_studio.places import Places
 from custom_components.artframe_studio.runtime import ArtFrameRuntime
 from custom_components.artframe_studio.sleep import SleepManager
 
+from .panel_queue import FakeQueue
 from .sleep_support import make_sleep
 
 type Listener = Callable[[], None]
@@ -66,80 +65,6 @@ def make_frame(
         firmware="1.0",
         capabilities=caps,
     )
-
-
-class FakeQueue:
-    """Records submissions."""
-
-    def __init__(self, device_id: str) -> None:
-        self.device_id = device_id
-        self.submitted: list[dict[str, Any]] = []
-        self.cancelled: list[str] = []
-        self.restored = 0
-        self.deliveries: list[Delivery] = []
-        self.listeners: list[Callable[[Delivery], None]] = []
-
-    async def submit(
-        self,
-        image_id: str,
-        *,
-        fit: Literal["cover", "contain"] = "cover",
-        priority: int,
-        source: str,
-        temporary_seconds: int | None = None,
-    ) -> Delivery:
-        self.submitted.append(
-            {
-                "image_id": image_id,
-                "fit": fit,
-                "priority": priority,
-                "source": source,
-                "temporary_seconds": temporary_seconds,
-            }
-        )
-        now = dt_util.utcnow()
-        delivery = Delivery(
-            id=f"d{len(self.submitted)}-{self.device_id}",
-            device_id=self.device_id,
-            image_id=image_id,
-            variant_key="k",
-            priority=priority,
-            phase=DeliveryPhase.QUEUED,
-            created_at=now,
-            updated_at=now,
-            source=source,
-            fit=fit,
-            temporary_seconds=temporary_seconds,
-        )
-        self.deliveries.append(delivery)
-        return delivery
-
-    def push(self, delivery: Delivery) -> None:
-        for listener in list(self.listeners):
-            listener(delivery)
-
-    def async_add_listener(self, listener: Callable[[Delivery], None]) -> Callable[[], None]:
-        return _listen(self.listeners, listener)
-
-    def temporary(self) -> tuple[datetime, str] | None:
-        return None
-
-    async def restore(self) -> Delivery | None:
-        self.restored += 1
-        return None
-
-    async def async_unload(self) -> None:
-        return None
-
-    async def cancel(self, delivery_id: str) -> bool:
-        self.cancelled.append(delivery_id)
-        return True
-
-    def current(self) -> Delivery | None:
-        return None
-
-    def history(self) -> list[Delivery]:
-        return list(self.deliveries)
 
 
 class FakeCoordinator:
@@ -190,6 +115,7 @@ class FakeScheduler:
         self.share = 5000
         self.paused: dict[str, datetime] = {}
         self.sleep = sleep  # type: ignore[assignment]
+        self.conditions = None
 
     def changes_per_day(
         self, rotation: Rotation, device_id: str, interval_minutes: int | None = None
@@ -268,6 +194,9 @@ class FakeScheduler:
         return False
 
     def unload(self) -> None:
+        return None
+
+    async def async_unload(self) -> None:
         return None
 
 

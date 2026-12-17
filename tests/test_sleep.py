@@ -1,31 +1,27 @@
-"""Tests for sleep: windows, plans, holds, the quiet hours migration."""
+"""Tests for sleep: windows, plans and holds."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 import pytest
 
-from custom_components.artframe_studio.const import DOMAIN
-from custom_components.artframe_studio.models import Rotation, SleepPlan
-from custom_components.artframe_studio.repairs import ISSUE_QUIET_WIDENED
-from custom_components.artframe_studio.scheduler import _in_span, _minutes, window_album
+from custom_components.artframe_studio.models_rules import TimeRule
+from custom_components.artframe_studio.models_schedule import Rotation, SleepPlan
+from custom_components.artframe_studio.scheduler_windows import window_album
 from custom_components.artframe_studio.sleep import (
     HOME,
     SleepManager,
     sleep_window_covers,
     validate_window,
 )
-from custom_components.artframe_studio.sleep_repairs import _raise_widened
 
 from .sleep_support import make_sleep
 from .test_scheduler import FakePlaces
@@ -107,13 +103,11 @@ def test_window_equal_times_is_whole_day_from_start() -> None:
     assert not sleep_window_covers(friday, _local("2026-12-17 23:00"))
 
 
-def test_rotation_span_with_equal_times_unchanged() -> None:
-    at = _local("2026-12-14 12:00")
-    assert not _in_span(at, _minutes("07:00"), _minutes("07:00"))
-    assert not _in_span(_local("2026-12-14 07:00"), _minutes("07:00"), _minutes("07:00"))
-    equal = [{**_window("07:00", "07:00"), "album_id": "A"}]
-    rotation = Rotation.from_dict(_stored("r", None, windows=equal))
-    assert window_album(rotation, at) is None
+def test_rotation_rule_with_equal_times_never_covers_a_minute() -> None:
+    equal = TimeRule(id="e", start_date="2026-01-05", weekdays=[0], start="07:00", end="07:00")
+    rotation = Rotation.from_dict(_stored("r", None, rules=[equal.to_dict()]))
+    for hour in ("07:00", "12:00"):
+        assert window_album(rotation, _local(f"2026-12-14 {hour}")) is None
 
 
 async def test_home_place_and_frame_plans_combine_by_union(hass: HomeAssistant) -> None:
@@ -330,9 +324,6 @@ async def test_until_is_first_instant_no_source_holds(
     assert open_hold.until is None
 
 
-# ---------------------------------------------------------------------------- migration
-
-
 def _stored(rotation_id: str, quiet: Any, target: str = "F1", **kw: Any) -> dict[str, Any]:
     return {
         "id": rotation_id,
@@ -346,75 +337,3 @@ def _stored(rotation_id: str, quiet: Any, target: str = "F1", **kw: Any) -> dict
         "enabled": True,
         **kw,
     }
-
-
-async def test_migration_creates_one_plan_per_rotation(hass: HomeAssistant) -> None:
-    sleep = await _manager(
-        hass,
-        rotations=[
-            _stored("r1", ["22:00", "07:00"]),
-            _stored("r2", ["23:00", "06:00"], target="F2", enabled=False),
-            _stored("r3", None, target="F3"),
-        ],
-    )
-    plans = {p.id: p for p in sleep.plans()}
-    assert sorted(plans) == ["quiet_r1", "quiet_r2"]
-    first = plans["quiet_r1"]
-    assert (first.origin_rotation_id, first.target_type, first.target_id) == ("r1", "frame", "F1")
-    assert first.windows == [{"days": ALL_DAYS, "start": "22:00", "end": "07:00"}]
-    assert first.enabled
-    # A disabled rotation's quiet hours did nothing: its plan starts disabled.
-    assert not plans["quiet_r2"].enabled
-    assert [p.id for p in sleep.migrated] == ["quiet_r1", "quiet_r2"]
-
-
-async def test_migration_skips_equal_quiet_hours(hass: HomeAssistant) -> None:
-    sleep = await _manager(hass, rotations=[_stored("r1", ["07:00", "7:00"])])
-    assert sleep.plans() == []
-    # The frame keeps changing at 07:00 and at 03:00.
-    assert not sleep.asleep("F1", _local("2026-12-14 07:00"))
-    assert not sleep.asleep("F1", _local("2026-12-14 03:00"))
-
-
-async def test_migration_runs_once(hass: HomeAssistant) -> None:
-    key = "artframe_studio.sleep_rotations_once"
-    first = await _manager(hass, rotations=[_stored("r1", ["22:00", "07:00"])], key=key)
-    assert len(first.plans()) == 1
-    store: Store[dict[str, Any]] = Store(hass, 1, key)
-    await store.async_save({"rotations": [_stored("r2", ["21:00", "05:00"])]})
-    # The sleep store of the first manager is only in memory here, so give the second one the
-    # same stored state by reading it back through a manager on the same sleep store.
-    again = SleepManager(hass, first._store, store, FakePlaces(), lambda: ["F1"])
-    await again.async_load()
-    assert [p.id for p in again.plans()] == ["quiet_r1"]
-    assert again.migrated == []
-
-
-async def test_migration_raises_widened_only_when_another_rotation_shares_a_frame(
-    hass: HomeAssistant,
-) -> None:
-    rotations = [_stored("r1", ["22:00", "07:00"]), _stored("r2", None)]
-    sleep = await _manager(hass, rotations=rotations)
-
-    def runtime(others: list[Rotation]) -> Any:
-        scheduler = SimpleNamespace(
-            sleep=sleep,
-            rotations=lambda: others,
-            targets_of=lambda r: [r.target_id],
-        )
-        return SimpleNamespace(scheduler=scheduler)
-
-    own = Rotation.from_dict(rotations[0])
-    other = Rotation.from_dict(rotations[1])
-    registry = ir.async_get(hass)
-    _raise_widened(hass, runtime([own]), {})
-    assert registry.async_get_issue(DOMAIN, ISSUE_QUIET_WIDENED) is None
-    _raise_widened(hass, runtime([own, other]), {})
-    issue = registry.async_get_issue(DOMAIN, ISSUE_QUIET_WIDENED)
-    assert issue is not None
-
-
-def test_old_rotation_with_quiet_hours_key_still_loads() -> None:
-    rotation = Rotation.from_dict(_stored("r1", ["22:00", "07:00"]))
-    assert rotation.id == "r1"
-    assert not hasattr(rotation, "quiet_hours")

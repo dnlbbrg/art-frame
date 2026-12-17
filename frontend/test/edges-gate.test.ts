@@ -111,6 +111,8 @@ describe("edges gate, measured page", () => {
     expect(checkMeasured(page({ rows: [full, cards] }))).toEqual([]);
     expect(checkMeasured(page({ rows: [{ ...cards, strip: true }] }))).toEqual([]);
     expect(checkMeasured(page({ rows: [{ ...cards, repeated: false }] }))).toEqual([]);
+    // four cards in a grid of seven columns keep the width of a card
+    expect(checkMeasured(page({ rows: [{ ...cards, open: true }] }))).toEqual([]);
   });
 
   it("asks the studio stage to run from panel side to panel side", () => {

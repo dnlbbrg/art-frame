@@ -146,11 +146,11 @@ async def test_media_import_size_both_sides(
     path = tmp_path / "a.png"
     path.write_bytes(_png())
     size = path.stat().st_size
-    with patch("custom_components.artframe_studio.media_source.MAX_UPLOAD_BYTES", size):
-        image, scaled = await _import(hass, lib, path)
-    assert (image.width, scaled) == (400, None)
+    with patch("custom_components.artframe_studio.importing.MAX_UPLOAD_BYTES", size):
+        result = await _import(hass, lib, path)
+    assert (result.image.width, result.scaled) == (400, None)
     with (
-        patch("custom_components.artframe_studio.media_source.MAX_UPLOAD_BYTES", size - 1),
+        patch("custom_components.artframe_studio.importing.MAX_UPLOAD_BYTES", size - 1),
         pytest.raises(ServiceValidationError) as err,
     ):
         await _import(hass, lib, path)

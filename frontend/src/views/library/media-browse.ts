@@ -55,9 +55,35 @@ export async function signThumb(hass: HassLike | undefined, url: string | null |
 /* ---------------------------------------------------------------- mock tree */
 
 const folder = (title: string, id: string, thumb = ""): BrowseNode => ({ title, media_content_id: id, media_class: "directory", can_expand: true, can_play: false, thumbnail: thumb || null });
-const photo = (title: string, id: string, seed: number): BrowseNode => ({ title, media_content_id: id, media_class: "image", can_expand: false, can_play: true, thumbnail: makeArt(seed, 240, 240).url });
+const photo = (title: string, id: string, seed: number): BrowseNode => ({
+  title,
+  media_content_id: id,
+  media_class: "image",
+  can_expand: false,
+  can_play: true,
+  thumbnail: makeArt(seed, 240, 240).url,
+});
 
-const NAMES = ["Strand", "Markt", "Gipfel", "Hafen", "Garten", "Bahnhof", "Dachterrasse mit Blick über die Altstadt im Abendlicht", "Lichtung", "Brücke", "Kapelle", "Wiese", "Küste", "Allee", "Tal", "Altstadt", "Fähre", "Leuchtturm", "Weinberg"];
+const NAMES = [
+  "Strand",
+  "Markt",
+  "Gipfel",
+  "Hafen",
+  "Garten",
+  "Bahnhof",
+  "Dachterrasse mit Blick über die Altstadt im Abendlicht",
+  "Lichtung",
+  "Brücke",
+  "Kapelle",
+  "Wiese",
+  "Küste",
+  "Allee",
+  "Tal",
+  "Altstadt",
+  "Fähre",
+  "Leuchtturm",
+  "Weinberg",
+];
 
 async function mockBrowse(id?: string): Promise<BrowseNode> {
   await new Promise((r) => setTimeout(r, 120));
@@ -88,6 +114,11 @@ async function mockBrowse(id?: string): Promise<BrowseNode> {
     media_class: "directory",
     can_expand: true,
     can_play: false,
-    children: [folder("Urlaub 2026", "media-source://media_source/local/urlaub"), folder("Familie", "media-source://media_source/local/familie"), photo("Titelbild.jpg", "media-source://media_source/local/Titelbild.jpg", 51), photo("Skizze.png", "media-source://media_source/local/Skizze.png", 52)],
+    children: [
+      folder("Urlaub 2026", "media-source://media_source/local/urlaub"),
+      folder("Familie", "media-source://media_source/local/familie"),
+      photo("Titelbild.jpg", "media-source://media_source/local/Titelbild.jpg", 51),
+      photo("Skizze.png", "media-source://media_source/local/Skizze.png", 52),
+    ],
   };
 }

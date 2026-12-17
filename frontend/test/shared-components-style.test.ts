@@ -121,11 +121,11 @@ describe("af-notice and af-inline-error on a phone", () => {
 });
 
 describe("surfaces and controls", () => {
-  it("the switch track is square-cornered, never a pill, and its thumb is round", () => {
+  it("the switch track and knob are square-cornered, never a pill", () => {
     const css = cssOf(AfSwitch);
-    expect(rule(css, ".track")).toContain("border-radius: var(--af-radius-md)");
+    expect(rule(css, ".track")).toContain("border-radius: var(--af-radius-xs)");
     expect(rule(css, ".track")).not.toMatch(/calc\(var\(--af-switch-h\) \/ 2\)/);
-    expect(rule(css, ".thumb")).toContain("border-radius: var(--af-radius-round)");
+    expect(rule(css, ".knob")).toContain("border-radius: var(--af-radius-xs)");
   });
   it("the narrow dock bar has the summary's states: transition, hover layer, pressed layer", () => {
     const css = cssOf(AfDock);
@@ -156,7 +156,6 @@ describe("reduced motion", () => {
   });
   it.each([
     ["af-bottom-nav", AfBottomNav, [":host", ".ring", ".label", "af-icon"]],
-    ["af-switch", AfSwitch, [".thumb"]],
     ["af-button", AfButton, [".trail"]],
     ["af-send-button", AfSendButton, [".door af-icon"]],
     ["af-icon-button", AfIconButton, ["af-icon"]],

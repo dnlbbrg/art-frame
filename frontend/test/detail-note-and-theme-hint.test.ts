@@ -4,7 +4,11 @@ import { AfFrameDetail } from "../src/views/frames/frame-detail";
 import { dictionaries } from "../src/i18n";
 
 const cssText = (styles: unknown): string =>
-  ([] as unknown[]).concat(styles as never).flat(Infinity).map((s) => (s as { cssText?: string }).cssText ?? "").join("\n");
+  ([] as unknown[])
+    .concat(styles as never)
+    .flat(Infinity)
+    .map((s) => (s as { cssText?: string }).cssText ?? "")
+    .join("\n");
 
 describe("detail note and theme hint", () => {
   it("sets the whole note under the narrow detail picture in one type role", () => {

@@ -1,24 +1,26 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Place, Placement } from "../src/api/contract";
+import { createMockTransport } from "../src/data/mock";
 import { DEFAULT_PLACE_NAMES, localisePlace, renameIsNoop, Store } from "../src/data/store";
 import { setLanguage } from "../src/i18n";
 import { DEFAULT_SHAPE, freeSlot, heightFor, WALL_OBJECTS, type Orientation, type WallObject } from "../src/views/wall/geometry";
 import { pad, placeWallLabel } from "../src/views/wall/labels";
 
-const place = (over: Partial<Place> = {}): Place =>
-  ({ id: "p0", name: "Overview", order: 0, background_id: "wand-sideboard", default_name: true, placements: [], ...over }) as Place;
+const place = (over: Partial<Place> = {}): Place => ({ id: "p0", name: "Overview", order: 0, background_id: "wand-sideboard", default_name: true, placements: [], ...over }) as Place;
 
 describe("the default place's name follows the language", () => {
-  it("re-localises an ingested default place on a live language switch", () => {
+  it("re-localises an ingested default place on a live language switch", async () => {
     setLanguage("de", "24");
     const store = new Store();
+    await store.start(createMockTransport({ delayScale: 0 })); // a started store follows the language
     (store as unknown as { set(p: { places: Place[] }): void }).set({ places: [localisePlace(place()), localisePlace(place({ id: "p1", name: "Flur", default_name: false }))] });
     expect(store.state.places.map((p) => p.name)).toEqual([DEFAULT_PLACE_NAMES.de, "Flur"]);
     setLanguage("en", "24");
     expect(store.state.places.map((p) => p.name)).toEqual([DEFAULT_PLACE_NAMES.en, "Flur"]);
     setLanguage("de", "24");
     expect(store.state.places[0]?.name).toBe(DEFAULT_PLACE_NAMES.de);
+    store.stop();
   });
 
   // the overview is never renamed, so only a named place reaches this check
@@ -61,7 +63,10 @@ function hang(bg: { id: string; default_slots: Slot[] }, n: number, objects: rea
 function problems(wallId: string, taken: Placement[], stage: (typeof STAGES)[number], turns: Orientation[]): string[] {
   const out: string[] = [];
   const px = (b: Box): Box => ({ x: b.x * stage.w, y: b.y * stage.h, w: b.w * stage.w, h: b.h * stage.h });
-  const frames = taken.map((p, i) => ({ id: p.device_id, box: px({ x: p.x, y: p.y, w: p.width, h: heightFor(p.width, turns[i] === "landscape" ? { w: DEFAULT_SHAPE.h, h: DEFAULT_SHAPE.w } : DEFAULT_SHAPE) }) }));
+  const frames = taken.map((p, i) => ({
+    id: p.device_id,
+    box: px({ x: p.x, y: p.y, w: p.width, h: heightFor(p.width, turns[i] === "landscape" ? { w: DEFAULT_SHAPE.h, h: DEFAULT_SHAPE.w } : DEFAULT_SHAPE) }),
+  }));
   const objects = (WALL_OBJECTS[wallId] ?? []).map((o) => ({ ...o, box: px(o) }));
   for (const [i, a] of frames.entries()) {
     if (a.box.x < 0 || a.box.y < 0 || a.box.x + a.box.w > stage.w + 0.01 || a.box.y + a.box.h > stage.h + 0.01) out.push(`${a.id} leaves the photo`);
@@ -72,7 +77,13 @@ function problems(wallId: string, taken: Placement[], stage: (typeof STAGES)[num
   // frame, the least bad fallback for wall labels); hold the labels up to six frames there
   if (!stage.labels || (stage.name === "768" && taken.length > 6)) return out;
   const labels = frames.map((f) => {
-    const spot = placeWallLabel(f.box, LABEL, { x: 0, y: 0, w: stage.w, h: stage.h }, frames.filter((o) => o !== f).map((o) => pad(o.box, GAP)), { gap: GAP, inset: GAP });
+    const spot = placeWallLabel(
+      f.box,
+      LABEL,
+      { x: 0, y: 0, w: stage.w, h: stage.h },
+      frames.filter((o) => o !== f).map((o) => pad(o.box, GAP)),
+      { gap: GAP, inset: GAP },
+    );
     return { id: f.id, box: { x: spot.x, y: spot.y, w: LABEL.w, h: LABEL.h } };
   });
   for (const l of labels) {

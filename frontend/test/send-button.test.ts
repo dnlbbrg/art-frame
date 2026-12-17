@@ -49,7 +49,10 @@ describe("af-send-button label", () => {
     const spans = [...root(el).querySelectorAll(".cell > span:not([data-off]) > span")];
     expect(spans.map((s) => s.className)).toEqual(["words", "name", "words"]);
     expect(spans.map((s) => s.textContent)).toEqual(["An ", LANG.name, " senden"]);
-    const css = [(AfSendButton.styles as unknown[]).flat(Infinity)].flat().map((s) => (s as { cssText?: string }).cssText ?? "").join(" ");
+    const css = [(AfSendButton.styles as unknown[]).flat(Infinity)]
+      .flat()
+      .map((s) => (s as { cssText?: string }).cssText ?? "")
+      .join(" ");
     expect(css).toMatch(/\.name \{[^}]*overflow: hidden[^}]*text-overflow: ellipsis/s);
   });
 
@@ -163,7 +166,10 @@ describe("af-send-button on a phone", () => {
     expect(shown(narrow, ".door af-icon")).not.toBe("none");
     expect(doors(narrow)).toHaveLength(2);
     // the words carry their own spaces, so the cell's spans add no gap on top
-    const css = (AfSendButton.styles as unknown[]).flat(Infinity).map((x) => (x as { cssText?: string }).cssText ?? "").join(" ");
+    const css = (AfSendButton.styles as unknown[])
+      .flat(Infinity)
+      .map((x) => (x as { cssText?: string }).cssText ?? "")
+      .join(" ");
     expect(/\.cell > span \{([^}]*)\}/.exec(css)![1]).not.toMatch(/gap/);
     expect(visibleLabel(narrow)).toBe("An Büro links senden");
   });
@@ -171,7 +177,10 @@ describe("af-send-button on a phone", () => {
 
 describe("af-send-button when the name is cut on a phone", () => {
   const rule = (sel: string) => {
-    const css = (AfSendButton.styles as unknown[]).flat(Infinity).map((x) => (x as { cssText?: string }).cssText ?? "").join(" ");
+    const css = (AfSendButton.styles as unknown[])
+      .flat(Infinity)
+      .map((x) => (x as { cssText?: string }).cssText ?? "")
+      .join(" ");
     return new RegExp(`\\${sel} \\{([^}]*)\\}`).exec(css)![1]!;
   };
 

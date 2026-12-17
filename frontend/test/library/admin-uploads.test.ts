@@ -23,7 +23,7 @@ type View = HTMLElement & { route: unknown; updateComplete: Promise<boolean> };
 type Inside = {
   addFiles(files: File[]): void;
   jobs: unknown[];
-  dropping: boolean;
+  drag: { over: boolean };
   toolbarSpec(): { actions: { id: string }[] };
 };
 
@@ -69,6 +69,6 @@ describe("library uploads are admin only", () => {
     const drag = new Event("dragenter") as Event & { dataTransfer: unknown };
     drag.dataTransfer = { types: ["Files"], items: [] };
     window.dispatchEvent(drag);
-    expect(inside.dropping).toBe(false);
+    expect(inside.drag.over).toBe(false);
   });
 });

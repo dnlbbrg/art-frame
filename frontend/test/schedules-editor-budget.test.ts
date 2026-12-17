@@ -3,6 +3,7 @@ import type { Rotation } from "../src/api/contract";
 import "../src/views/schedules/strings";
 import { editorBudget, type EditorBudgetInput, fittingIntervalFor, intervalWording } from "../src/views/schedules/logic";
 import { at, rot } from "./support/schedules-logic-fixtures";
+import { times, window } from "./support/rules";
 
 describe("editor budget: one day total", () => {
   const frame = (patch: Partial<Rotation> = {}): Rotation => rot({ target_id: "F1", interval_minutes: 180, ...patch });
@@ -64,7 +65,7 @@ describe("editor budget: one day total", () => {
 
   it("over the share without this draft's help does not block saving", () => {
     // A morning window: nothing of it is left at noon.
-    const draft = frame({ windows: [{ days: [0, 1, 2, 3, 4, 5, 6], start: "07:00", end: "10:00", album_id: "" }] });
+    const draft = frame(times(window([0, 1, 2, 3, 4, 5, 6], "07:00", "10:00")));
     const b = editorBudget(input(4300, 5600, { draft }), noon);
     expect(b.level).toBe("over");
     expect(b.fills.mine).toBe(0);

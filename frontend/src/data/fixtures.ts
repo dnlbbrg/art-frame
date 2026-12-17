@@ -1,7 +1,6 @@
 /**
- * Mock data modelled on tests/fixtures/*.json: four frames (two Gen 1, two Gen 2, same device ids
- * and firmware strings), places on the four shipped backgrounds, albums, library images and
- * deliveries in every phase. Times are relative to `now` so screenshots are reproducible.
+ * Mock data modelled on tests/fixtures/*.json: four frames (two Gen 1, two Gen 2, same device ids and firmware strings), places on the four shipped backgrounds,
+ * albums, library images and deliveries in every phase. Times are relative to `now` so screenshots are reproducible.
  */
 import {
   DELIVERY_PHASES,
@@ -19,12 +18,14 @@ import {
   type SizeClass,
   type Support,
   type SystemInfo,
-  type Usage,
+  type TidyStatus,
 } from "../api/contract";
 import { defaultBackground, slotPlacements } from "../views/onboarding/logic";
 import { type Art, demoSet, makeArt } from "./art";
 import { shapeOf } from "./frame-specs";
+import { times, window } from "./fixture-times";
 import { SHIPPED } from "./fixtures-shipped";
+import { usageFor } from "./fixtures-usage";
 
 const CORE_FIXTURE_NAMES = [
   "default",
@@ -120,9 +121,7 @@ const GEN1_CAPS: Record<Capability, Support> = {
   display_mode: "unsupported",
   upload_joins_rotation: "unsupported",
 };
-const GEN2_CAPS: Record<Capability, Support> = Object.fromEntries(
-  Object.keys(GEN1_CAPS).map((k) => [k, "supported"]),
-) as Record<Capability, Support>;
+const GEN2_CAPS: Record<Capability, Support> = Object.fromEntries(Object.keys(GEN1_CAPS).map((k) => [k, "supported"])) as Record<Capability, Support>;
 const UNKNOWN_CAPS: Record<Capability, Support> = {
   upload: "unverified",
   next_previous: "unverified",
@@ -197,7 +196,10 @@ function buildImages(count: number, nowMs: number): ImageEntry[] {
   };
   const images = Array.from({ length: count }, (_, i) => imageEntry(i, nowMs, { albums: albumOf(i) }));
   // two images in the trash so the trash view has content
-  for (const [index, days] of [[19, 2], [22, 9]] as const) {
+  for (const [index, days] of [
+    [19, 2],
+    [22, 9],
+  ] as const) {
     const image = images[index];
     if (image) images[index] = { ...image, trashed_at: new Date(nowMs - days * 86_400_000).toISOString(), albums: [] };
   }
@@ -261,7 +263,6 @@ function frameEntry(
         art && spec.imageIndex !== null
           ? {
               object_key: `${spec.id}/main/main_${spec.imageIndex}.jpg`,
-              url: art.url,
               observed_at: observed,
               shown_since: typeof spec.shownMinAgo === "number" ? new Date(nowMs - spec.shownMinAgo * 60_000).toISOString() : null,
             }
@@ -274,27 +275,15 @@ function frameEntry(
     current_title: spec.imageIndex === null || spec.appPicture ? null : (art?.title ?? TITLES[spec.imageIndex] ?? null),
     current_image_id: spec.imageIndex === null || spec.appPicture ? null : `img-${String(spec.imageIndex + 1).padStart(4, "0")}`,
     confirm_stats: spec.gen ? { median_s: 23, p90_s: 52 } : null,
-    next_change: spec.next
-      ? { at: new Date(nowMs + spec.next.minutes * 60_000).toISOString(), title: spec.next.title }
-      : null,
-    temporary: spec.temporarySeconds
-      ? { until: new Date(nowMs + spec.temporarySeconds * 1000).toISOString(), restores_title: frameArt(2).title ?? TITLES[2] ?? null }
-      : null,
+    next_change: spec.next ? { at: new Date(nowMs + spec.next.minutes * 60_000).toISOString(), title: spec.next.title } : null,
+    temporary: spec.temporarySeconds ? { until: new Date(nowMs + spec.temporarySeconds * 1000).toISOString(), restores_title: frameArt(2).title ?? TITLES[2] ?? null } : null,
     schedule_paused: spec.schedulePausedMinutes ? { until: new Date(nowMs + spec.schedulePausedMinutes * 60_000).toISOString() } : null,
     poll_interval_s: 300,
     reported_may_lag: spec.gen !== 2,
   };
 }
 
-function delivery(
-  nowMs: number,
-  n: number,
-  deviceId: string,
-  imageIndex: number,
-  phase: DeliveryPhase,
-  ageSeconds: number,
-  extra: Partial<DeliveryEntry> = {},
-): DeliveryEntry {
+function delivery(nowMs: number, n: number, deviceId: string, imageIndex: number, phase: DeliveryPhase, ageSeconds: number, extra: Partial<DeliveryEntry> = {}): DeliveryEntry {
   const created = nowMs - ageSeconds * 1000;
   return {
     id: `dlv-${String(n).padStart(3, "0")}`,
@@ -331,14 +320,10 @@ function buildDeliveries(nowMs: number, allRecent: boolean): DeliveryEntry[] {
     ["evicting", 1, 14],
   ];
   const defaultLive = allRecent ? live : live.slice(0, 3);
-  const out: DeliveryEntry[] = defaultLive.map(([phase, dev, age], i) =>
-    delivery(nowMs, 100 + i, ids[dev]!, i + 1, phase, age),
-  );
+  const out: DeliveryEntry[] = defaultLive.map(([phase, dev, age], i) => delivery(nowMs, 100 + i, ids[dev]!, i + 1, phase, age));
   const finished: DeliveryPhase[] = ["shown", "replaced", "unconfirmed", "failed", "cancelled", "expired"];
   finished.forEach((phase, i) => {
-    out.push(
-      delivery(nowMs, 10 + i, ids[i % 4]!, i + 5, phase, old + 120 + i * 90),
-    );
+    out.push(delivery(nowMs, 10 + i, ids[i % 4]!, i + 5, phase, old + 120 + i * 90));
   });
   // fill history so every phase of the enum appears at least once
   for (const phase of DELIVERY_PHASES) {
@@ -402,7 +387,7 @@ function rotations(): Rotation[] {
       mode: "rotate",
       replaces_place: false,
       interval_minutes: 120,
-      windows: [{ days: [0, 1, 2, 3, 4], start: "07:00", end: "22:00", album_id: "album-natur" }],
+      ...times(window([0, 1, 2, 3, 4], "07:00", "22:00", "album-natur")),
       order: "shuffle",
       quiet_hours: null,
       enabled: true,
@@ -417,7 +402,7 @@ function rotations(): Rotation[] {
       mode: "rotate",
       replaces_place: false,
       interval_minutes: 240,
-      windows: [],
+      ...times(),
       order: "sequential",
       quiet_hours: null,
       enabled: false,
@@ -435,6 +420,8 @@ export interface MockData {
   connectionLost: boolean;
   /** `rotation/preview_usage` never answers (the editor's loading state). */
   previewPending?: boolean;
+  /** Where the library tidy stands at the start; none means nothing to tidy and no run. */
+  tidy?: TidyStatus;
 }
 
 const SYSTEM: SystemInfo = {
@@ -442,44 +429,17 @@ const SYSTEM: SystemInfo = {
   docs_url: "https://example.com/artframe-studio/docs",
   issues_url: "https://example.com/artframe-studio/issues",
   zip_url: "/api/artframe_studio/album_zip",
-  storage: { total: 2_254_000_000, originals: 1_480_000_000, variants: 560_000_000, thumbs: 148_000_000, trash: 66_000_000, free: 48_300_000_000, path: "/config/artframe_studio", counts: { originals: 312, variants: 588, thumbs: 624, trash: 14 } },
+  storage: {
+    total: 2_254_000_000,
+    originals: 1_480_000_000,
+    variants: 560_000_000,
+    thumbs: 148_000_000,
+    trash: 66_000_000,
+    free: 48_300_000_000,
+    path: "/config/artframe_studio",
+    counts: { originals: 312, variants: 588, thumbs: 624, trash: 14 },
+  },
 };
-
-/** Usage with the detail the budget instrument draws (by kind, per hour, per frame, last seven days). */
-function usageFor(used: number, name: string, frames: FrameEntry[], nowMs: number): Usage {
-  const hour = new Date(nowMs).getHours();
-  const weights = Array.from({ length: 24 }, (_, h) => (h > hour ? 0 : 30 + Math.round(26 * Math.sin(h / 3.2)) + (h % 5) * 7));
-  const sum = weights.reduce((a, b) => a + b, 0) || 1;
-  const hourly = weights.map((w) => Math.floor((w / sum) * used));
-  hourly[hour] = (hourly[hour] ?? 0) + used - hourly.reduce((a, b) => a + b, 0);
-  const status = Math.round(used * 0.82);
-  const confirm = Math.round(used * 0.11);
-  const share = [3, 2, 3, 1];
-  const shareSum = frames.reduce((a, _f, i) => a + (share[i % share.length] ?? 1), 0) || 1;
-  const by_device: Record<string, number> = {};
-  // the device-list calls belong to no frame, as in the backend, so the rows add up to less than used
-  const left0 = used - Math.round(used * 0.03);
-  let left = left0;
-  frames.forEach((f, i) => {
-    const n = i === frames.length - 1 ? left : Math.floor((left0 * (share[i % share.length] ?? 1)) / shareSum);
-    by_device[f.info.device_id] = n;
-    left -= n;
-  });
-  const past = [3120, 3480, 2890, 4210, 3650, 2410];
-  // the backend holds finished days only (limiter _roll appends the previous day), so today is never in it
-  const history = past.map((u, i) => ({ day: new Date(nowMs - (past.length - i) * 86_400_000).toISOString().slice(0, 10), used: u, share: 5000 }));
-  return {
-    used_today: used,
-    share: 5000,
-    reserve: 500,
-    projected: name === "budget85" ? 5600 : name === "budget100" ? 5000 : name === "empty" ? 0 : 2900,
-    by_kind: { status, confirm, command: used - status - confirm },
-    app_calls: 212,
-    hourly,
-    by_device,
-    history,
-  };
-}
 
 /** The frames' pictures of the "framepics" fixture: each frame index with the art it shows. */
 const FRAME_PICS: [string, number][] = [
@@ -688,7 +648,12 @@ function buildCoreFixture(name: CoreFixtureName, nowMs: number): MockData {
   }
 
   if (name === "mixed") {
-    const sizes: [SizeClass, FrameColor | undefined][] = [["31.5", undefined], ["13.3", "other"], ["7.1", undefined], ["31.5", undefined]];
+    const sizes: [SizeClass, FrameColor | undefined][] = [
+      ["31.5", undefined],
+      ["13.3", "other"],
+      ["7.1", undefined],
+      ["31.5", undefined],
+    ];
     frames.forEach((f, i) => {
       const [size, color] = sizes[i]!;
       Object.assign(f.info, { size_class: size, size_class_set: true }, color ? { frame_color: color, frame_color_set: true } : {});

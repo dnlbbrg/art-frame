@@ -37,8 +37,7 @@ const REGIONS = WALL_OBJECTS;
 const hit = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /** Shortest distance between two boxes, 0 when they meet. */
-const gap = (a: Box, b: Box): number =>
-  Math.hypot(Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w)), Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h)));
+const gap = (a: Box, b: Box): number => Math.hypot(Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w)), Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h)));
 
 /** Every way `count` frames can hang: each one portrait or landscape. */
 function orientations(count: number): Orientation[][] {
@@ -46,7 +45,16 @@ function orientations(count: number): Orientation[][] {
 }
 
 /** What goes wrong when the first `count` slots of a wall hang frames with labels on a stage of that size. */
-function problems(wallId: string, slots: Slot[], wallMm: number, areas: { x: number; y: number; w: number; h: number }[], count: number, stage: { name: string; w: number; h: number }, turns: Orientation[], names: { w1: number[]; strict: boolean }): string[] {
+function problems(
+  wallId: string,
+  slots: Slot[],
+  wallMm: number,
+  areas: { x: number; y: number; w: number; h: number }[],
+  count: number,
+  stage: { name: string; w: number; h: number },
+  turns: Orientation[],
+  names: { w1: number[]; strict: boolean },
+): string[] {
   const ids = Array.from({ length: count }, (_, i) => `F${i + 1}`);
   // a 13.3 in Gen 2 in each orientation, at its real size on the photo's width
   const shape = (i: number) => (turns[i] === "landscape" ? { w: DEFAULT_SHAPE.h, h: DEFAULT_SHAPE.w } : DEFAULT_SHAPE);
@@ -58,7 +66,13 @@ function problems(wallId: string, slots: Slot[], wallMm: number, areas: { x: num
   const labels = frames.map((f, i) => {
     // shortcut: on a 720 px wall a label at the 18rem cap is 40 % of it; the cap is held from 1024 up
     const w = Math.min(stage.name === "768" ? LABEL.max - LABEL.pad : LABEL.max, names.w1[i]! + LABEL.pad);
-    const spot = placeWallLabel(f.box, { w, h: LABEL.h }, { x: 0, y: 0, w: stage.w, h: stage.h }, frames.filter((o) => o !== f).map((o) => pad(o.box, GAP)), { gap: GAP, inset: GAP });
+    const spot = placeWallLabel(
+      f.box,
+      { w, h: LABEL.h },
+      { x: 0, y: 0, w: stage.w, h: stage.h },
+      frames.filter((o) => o !== f).map((o) => pad(o.box, GAP)),
+      { gap: GAP, inset: GAP },
+    );
     return { id: f.id, box: { x: spot.x, y: spot.y, w, h: LABEL.h } };
   });
   const out: string[] = [];
@@ -84,9 +98,7 @@ function problems(wallId: string, slots: Slot[], wallMm: number, areas: { x: num
 describe("shipped walls: default slots leave room for every frame and its label", () => {
   it("keeps the panel fixtures on the same slots as the shipped manifest", () => {
     const shipped = buildFixture("default", Date.parse("2026-12-10T12:00:00")).bootstrap.backgrounds;
-    expect(shipped.map((b) => [b.id, b.default_slots, b.width_mm])).toEqual(
-      expect.arrayContaining(manifest.backgrounds.map((b) => [b.id, b.default_slots, b.width_mm])),
-    );
+    expect(shipped.map((b) => [b.id, b.default_slots, b.width_mm])).toEqual(expect.arrayContaining(manifest.backgrounds.map((b) => [b.id, b.default_slots, b.width_mm])));
     expect(shipped.length).toBe(manifest.backgrounds.length);
   });
 
@@ -124,8 +136,7 @@ describe("the wall keeps its true scale when it is edited", () => {
   const wall = manifest.backgrounds.find((b) => b.id === "wand-akustik")!;
   const placed = slotPlacements(["BIG", "SMALL"], wall.default_slots, shapeOf, wall.width_mm);
   const mm = wallMm(placed, shapeOf)!;
-  const ratio = (list: { device_id: string; width: number }[]): number =>
-    list.find((p) => p.device_id === "BIG")!.width / list.find((p) => p.device_id === "SMALL")!.width;
+  const ratio = (list: { device_id: string; width: number }[]): number => list.find((p) => p.device_id === "BIG")!.width / list.find((p) => p.device_id === "SMALL")!.width;
 
   it("the slat wall draws the 7.1 in below MIN_WIDTH, so the case is real", () => {
     expect(placed.find((p) => p.device_id === "SMALL")!.width).toBeLessThan(MIN_WIDTH);

@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .battery_runtime import Sample
+from .battery_model import Sample
 from .battery_store import KEEP_DAYS, BatteryReadings
 from .const import DOMAIN
 from .models import log_id

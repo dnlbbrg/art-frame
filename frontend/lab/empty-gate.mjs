@@ -90,7 +90,12 @@ function audit({ dead, measure, DEAD_MAX }) {
   }
   const over = (c, g) => [0, 1, 2].map((i) => c[i] * c[3] + g[i] * (1 - c[3]));
   const differs = (a, b) => Math.max(...[0, 1, 2].map((i) => Math.abs(a[i] - b[i]))) > 3;
-  const hex = (c) => "#" + c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+  const hex = (c) =>
+    "#" +
+    c
+      .slice(0, 3)
+      .map((v) => Math.round(v).toString(16).padStart(2, "0"))
+      .join("");
 
   const first = (sel, inside = null) => all.find((el) => el.matches(sel) && visible(el) && (!inside || within(inside, el)));
   const root = first('section.layer[data-state="active"]') || first("[data-gate-root]") || first("main") || document.body;
@@ -101,7 +106,10 @@ function audit({ dead, measure, DEAD_MAX }) {
   let ground = [255, 255, 255];
   for (let el = root; el; el = parentOf(el)) {
     const c = rgba(getComputedStyle(el).backgroundColor);
-    if (c[3] > 0.98) { ground = c.slice(0, 3); break; }
+    if (c[3] > 0.98) {
+      ground = c.slice(0, 3);
+      break;
+    }
   }
   const fillOf = (cs) => {
     const c = rgba(cs.backgroundColor);
@@ -135,11 +143,17 @@ function audit({ dead, measure, DEAD_MAX }) {
     if (el.matches("canvas, img, video, picture")) kinds.push("picture");
     if (el.matches(MEDIA)) kinds.push("media");
     const nodes = el.tagName === "SLOT" ? [...el.childNodes, ...el.assignedNodes({ flatten: true })] : [...el.childNodes];
-    if (nodes.some((n) => n.nodeType === 3 && n.textContent.trim())) { kinds.push("text"); holders.text.add(el); }
+    if (nodes.some((n) => n.nodeType === 3 && n.textContent.trim())) {
+      kinds.push("text");
+      holders.text.add(el);
+    }
     for (const k of kinds) for (let n = el.assignedSlot || parentOf(el); n; n = n.assignedSlot || parentOf(n)) holders[k].add(n);
   }
   const grey = (c) => Math.max(...c) - Math.min(...c) <= 12;
-  const closestRole = (el, roles) => { for (let n = el; n; n = parentOf(n)) if (n.getAttribute && roles.includes(n.getAttribute("role"))) return true; return false; };
+  const closestRole = (el, roles) => {
+    for (let n = el; n; n = parentOf(n)) if (n.getAttribute && roles.includes(n.getAttribute("role"))) return true;
+    return false;
+  };
   const inWorkingSurface = (el) => closestRole(el, ["dialog", "complementary"]);
   const textRows = (el) => all.filter((e) => holders.text.has(e) && within(el, e)).length;
   for (const el of all) {
@@ -151,7 +165,9 @@ function audit({ dead, measure, DEAD_MAX }) {
        (a settings table, a storage list). shortcut: four text rows is the line, fewer would pass a band with a caption */
     if (inWorkingSurface(el) || textRows(el) >= 4) continue;
     if (fill && grey(fill) && Math.min(...fill) < 248 && Math.max(...fill) > 24 && differs(fill, ground) && share > 0.15 && share < 0.9 && !holdsPicture) {
-      reasons.push(`a: <${el.tagName.toLowerCase()} class="${el.className}"> is a grey surface (${hex(fill)} on ground ${hex(ground)}) under the state and covers ${Math.round(share * 100)} % of the viewport`);
+      reasons.push(
+        `a: <${el.tagName.toLowerCase()} class="${el.className}"> is a grey surface (${hex(fill)} on ground ${hex(ground)}) under the state and covers ${Math.round(share * 100)} % of the viewport`,
+      );
     }
   }
 
@@ -171,8 +187,8 @@ function audit({ dead, measure, DEAD_MAX }) {
       const holdsControl = all.some((e) => e.matches("input, select, textarea") && within(el, e));
       /* a bare, childless box that sits beside a sibling holding the picture is that picture's mount (the Gen 1 frame's
          passe-partout <i class="board"> next to the screen with the image); a placeholder has no picture next to it */
-      const mountsPicture = el.childElementCount === 0 && !!el.parentElement &&
-        [...el.parentElement.children].some((s) => s !== el && (holders.picture.has(s) || s.matches("img, canvas, video, picture")));
+      const mountsPicture =
+        el.childElementCount === 0 && !!el.parentElement && [...el.parentElement.children].some((s) => s !== el && (holders.picture.has(s) || s.matches("img, canvas, video, picture")));
       if (neutral && differs(fill, ground) && cs.backgroundImage === "none" && !holders.media.has(el) && !hasText(el) && !holdsControl && !closestRole(el, ["img"]) && !mountsPicture) {
         reasons.push(`b: ${name} is a grey ${Math.round(r.width)} x ${Math.round(r.height)} placeholder (${hex(fill)}) with no image or text`);
       }
@@ -194,8 +210,14 @@ function audit({ dead, measure, DEAD_MAX }) {
       const ps = pseudo ? getComputedStyle(el, pseudo) : cs;
       const bi = ps.backgroundImage || "";
       if (pseudo && (ps.content === "none" || ps.content === "normal")) continue;
-      const tiled = /gradient\(/.test(bi) && !/repeating-/.test(bi) && ps.backgroundRepeat !== "no-repeat" &&
-        ps.backgroundSize.split(",").some((s) => { const [w, h = w] = s.trim().split(" ").map(parseFloat); return (w > 0 && w < 40) || (h > 0 && h < 40); });
+      const tiled =
+        /gradient\(/.test(bi) &&
+        !/repeating-/.test(bi) &&
+        ps.backgroundRepeat !== "no-repeat" &&
+        ps.backgroundSize.split(",").some((s) => {
+          const [w, h = w] = s.trim().split(" ").map(parseFloat);
+          return (w > 0 && w < 40) || (h > 0 && h < 40);
+        });
       if (/repeating-(linear|radial|conic)-gradient/.test(bi) || tiled) reasons.push(`c: ${name}${pseudo || ""} has a stripe fill (${bi.slice(0, 60)})`);
     }
     for (const attr of ["fill", "stroke"]) {
@@ -215,14 +237,20 @@ function audit({ dead, measure, DEAD_MAX }) {
   const inks = [];
   /* each ink box keeps its element, so a dialog can be measured on its own */
   const ink = (el, r) => inks.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, el });
-  const inSvg = (el) => { for (let n = parentOf(el); n; n = parentOf(n)) if (n.tagName && n.tagName.toLowerCase() === "svg") return true; return false; };
+  const inSvg = (el) => {
+    for (let n = parentOf(el); n; n = parentOf(n)) if (n.tagName && n.tagName.toLowerCase() === "svg") return true;
+    return false;
+  };
   const ROOT_SET = new Set();
   for (let el = root; el; el = parentOf(el)) ROOT_SET.add(el);
   for (const el of all) {
     if (ROOT_SET.has(el) || !visible(el)) continue;
     if (header && within(header, el)) continue;
     const r = el.getBoundingClientRect();
-    if (el.matches(MEDIA + ", input, select, textarea, button, [data-object]")) { ink(el, r); continue; }
+    if (el.matches(MEDIA + ", input, select, textarea, button, [data-object]")) {
+      ink(el, r);
+      continue;
+    }
     if (inSvg(el)) continue;
     const cs = getComputedStyle(el);
     const fill = fillOf(cs);
@@ -230,10 +258,16 @@ function audit({ dead, measure, DEAD_MAX }) {
     for (const s of ["Top", "Right", "Bottom", "Left"]) {
       const w = parseFloat(cs[`border${s}Width`]);
       if (!w || cs[`border${s}Style`] === "none") continue;
-      ink(el, s === "Top" ? { left: r.left, right: r.right, top: r.top, bottom: r.top + w }
-        : s === "Bottom" ? { left: r.left, right: r.right, top: r.bottom - w, bottom: r.bottom }
-        : s === "Left" ? { left: r.left, right: r.left + w, top: r.top, bottom: r.bottom }
-        : { left: r.right - w, right: r.right, top: r.top, bottom: r.bottom });
+      ink(
+        el,
+        s === "Top"
+          ? { left: r.left, right: r.right, top: r.top, bottom: r.top + w }
+          : s === "Bottom"
+            ? { left: r.left, right: r.right, top: r.bottom - w, bottom: r.bottom }
+            : s === "Left"
+              ? { left: r.left, right: r.left + w, top: r.top, bottom: r.bottom }
+              : { left: r.right - w, right: r.right, top: r.top, bottom: r.bottom },
+      );
     }
     for (const n of el.childNodes) {
       if (n.nodeType !== 3 || !n.textContent.trim()) continue;
@@ -254,8 +288,10 @@ function audit({ dead, measure, DEAD_MAX }) {
   const rows = Math.max(1, Math.ceil((bottom - top) / CELL));
   const grid = new Uint8Array(cols * rows);
   for (const r of below) {
-    const c0 = Math.max(0, Math.floor((r.left - left) / CELL)), c1 = Math.min(cols, Math.ceil((r.right - left) / CELL));
-    const r0 = Math.max(0, Math.floor((r.top - top) / CELL)), r1 = Math.min(rows, Math.ceil((r.bottom - top) / CELL));
+    const c0 = Math.max(0, Math.floor((r.left - left) / CELL)),
+      c1 = Math.min(cols, Math.ceil((r.right - left) / CELL));
+    const r0 = Math.max(0, Math.floor((r.top - top) / CELL)),
+      r1 = Math.min(rows, Math.ceil((r.bottom - top) / CELL));
     for (let y = r0; y < r1; y++) grid.fill(1, y * cols + c0, y * cols + c1);
   }
   /* the whole content area, then every section of at least a third of the viewport height: a dead corner
@@ -272,23 +308,37 @@ function audit({ dead, measure, DEAD_MAX }) {
   /* an open sheet or dialog is judged on its own (dead area below): the page behind its scrim is not the state */
   const dlg = all.find((el) => el.matches('[role="dialog"]') && visible(el));
   for (const { name, r } of dlg ? [] : areas) {
-    const a0 = Math.max(0, Math.floor((r.left - left) / CELL)), a1 = Math.min(cols, Math.ceil((r.right - left) / CELL));
-    const b0 = Math.max(0, Math.floor((r.top - top) / CELL)), b1 = Math.min(rows, Math.ceil((r.bottom - top) / CELL));
-    const mc = (a0 + a1) >> 1, mr = (b0 + b1) >> 1;
-    const q = [[a0, mc, b0, mr], [mc, a1, b0, mr], [a0, mc, mr, b1], [mc, a1, mr, b1]].map(([x0, x1, y0, y1]) => {
+    const a0 = Math.max(0, Math.floor((r.left - left) / CELL)),
+      a1 = Math.min(cols, Math.ceil((r.right - left) / CELL));
+    const b0 = Math.max(0, Math.floor((r.top - top) / CELL)),
+      b1 = Math.min(rows, Math.ceil((r.bottom - top) / CELL));
+    const mc = (a0 + a1) >> 1,
+      mr = (b0 + b1) >> 1;
+    const q = [
+      [a0, mc, b0, mr],
+      [mc, a1, b0, mr],
+      [a0, mc, mr, b1],
+      [mc, a1, mr, b1],
+    ].map(([x0, x1, y0, y1]) => {
       let n = 0;
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) n += grid[y * cols + x];
       return n / Math.max(1, (x1 - x0) * (y1 - y0));
     });
-    for (const [i, j] of [[0, 3], [1, 2], [2, 1], [3, 0]]) {
+    for (const [i, j] of [
+      [0, 3],
+      [1, 2],
+      [2, 1],
+      [3, 0],
+    ]) {
       if (1 - q[i] > 0.92 && q[j] > 0.45) {
         reasons.push(`d: ${name}: ${QN[i]} quadrant is ${Math.round((1 - q[i]) * 100)} % empty while ${QN[j]} is ${Math.round(q[j] * 100)} % filled`);
       }
     }
   }
   const inView = below.filter((r) => r.top < vh);
-  if (dlg) { /* the dialog is not a page: no span rule */ }
-  else if (inView.length) {
+  if (dlg) {
+    /* the dialog is not a page: no span rule */
+  } else if (inView.length) {
     const span = (Math.min(vh, Math.max(...inView.map((r) => r.bottom))) - Math.max(top, Math.min(...inView.map((r) => r.top)))) / vh;
     if (span < 0.3) reasons.push(`d: content spans ${(span * 100).toFixed(1)} % of the first viewport height (needs 30 %)`);
   } else reasons.push("d: no content below the header in the first viewport");
@@ -300,13 +350,19 @@ function audit({ dead, measure, DEAD_MAX }) {
     const box = dlg ? dlg.getBoundingClientRect() : { left, right, top, bottom: vh }; /* measure on a page: diagnostics only */
     const R = { left: Math.max(0, box.left), right: Math.min(vw, box.right), top: Math.max(dlg ? 0 : top, box.top), bottom: Math.min(vh, box.bottom) };
     /* slotted content (the body of an af-sheet) sits in the dialog through its slot, not through its DOM parent */
-    const inDialog = (el) => { for (let n = el; n; n = n.assignedSlot || parentOf(n)) if (n === dlg) return true; return false; };
+    const inDialog = (el) => {
+      for (let n = el; n; n = n.assignedSlot || parentOf(n)) if (n === dlg) return true;
+      return false;
+    };
     const own = inks.filter((r) => (dlg ? dlg !== r.el && inDialog(r.el) : true));
-    const W = Math.max(1, Math.ceil((R.right - R.left) / CELL)), H = Math.max(1, Math.ceil((R.bottom - R.top) / CELL));
+    const W = Math.max(1, Math.ceil((R.right - R.left) / CELL)),
+      H = Math.max(1, Math.ceil((R.bottom - R.top) / CELL));
     const g = new Uint8Array(W * H);
     for (const r of own) {
-      const c0 = Math.max(0, Math.floor((r.left - R.left) / CELL)), c1 = Math.min(W, Math.ceil((r.right - R.left) / CELL));
-      const r0 = Math.max(0, Math.floor((r.top - R.top) / CELL)), r1 = Math.min(H, Math.ceil((r.bottom - R.top) / CELL));
+      const c0 = Math.max(0, Math.floor((r.left - R.left) / CELL)),
+        c1 = Math.min(W, Math.ceil((r.right - R.left) / CELL));
+      const r0 = Math.max(0, Math.floor((r.top - R.top) / CELL)),
+        r1 = Math.min(H, Math.ceil((r.bottom - R.top) / CELL));
       for (let y = r0; y < r1; y++) if (c1 > c0) g.fill(1, y * W + c0, y * W + c1);
     }
     /* largest all-empty rectangle: a histogram per row and a stack */
@@ -327,7 +383,8 @@ function audit({ dead, measure, DEAD_MAX }) {
     }
     const share = best / (W * H);
     if (measure) reasons.push(`z: dead ${share.toFixed(3)}`);
-    else if (share > DEAD_MAX) reasons.push(`d: ${dlg ? "the open sheet or dialog" : "the first viewport"} has an empty area of ${Math.round(share * 100)} % (allowed ${Math.round(DEAD_MAX * 100)} %)`);
+    else if (share > DEAD_MAX)
+      reasons.push(`d: ${dlg ? "the open sheet or dialog" : "the first viewport"} has an empty area of ${Math.round(share * 100)} % (allowed ${Math.round(DEAD_MAX * 100)} %)`);
   }
 
   return reasons;
@@ -368,8 +425,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const { chromium } = await import("playwright");
   const selftest = process.argv.includes("--selftest");
   const dir = selftest ? join(here, "empty-gate-fixtures") : process.argv[2];
-  if (!dir) { console.error("usage: node lab/empty-gate.mjs <folder> | --selftest"); process.exit(2); }
-  const files = readdirSync(dir).filter((f) => f.endsWith(".html")).sort();
+  if (!dir) {
+    console.error("usage: node lab/empty-gate.mjs <folder> | --selftest");
+    process.exit(2);
+  }
+  const files = readdirSync(dir)
+    .filter((f) => f.endsWith(".html"))
+    .sort();
   const browser = await chromium.launch();
   let bad = 0;
   try {

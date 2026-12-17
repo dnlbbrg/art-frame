@@ -90,7 +90,8 @@ export const libGridStyles = css`
   /* The tile's overlay contract: one corner per meaning, so nothing ever stacks.
      Top start: the selection check (af-thumb) or, on hover and focus, the labelled send action; top end: the
      "…" menu, restore in the trash, cancel on an upload; bottom start: words about the picture (the crop hint
-     over the frame chip); bottom end: the lock. The two rows are flex lines, so their parts share no pixel. */
+     over the frame chip); bottom end: the lock. The two rows are flex lines, so their parts share no pixel. A tile too
+     narrow for its words and the lock side by side drops the lock under them: a day count is never cut short. */
   .foot {
     position: absolute;
     z-index: var(--af-z-local-3);
@@ -98,9 +99,10 @@ export const libGridStyles = css`
     right: var(--af-space-2);
     bottom: var(--af-space-2);
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
-    gap: var(--af-space-2);
+    gap: var(--af-space-1) var(--af-space-2);
     pointer-events: none;
   }
   .foot .words {
@@ -130,14 +132,18 @@ export const libGridStyles = css`
     background: var(--af-warning);
     color: var(--af-text-on-warning);
   }
+  /* a frame's name is read whole: on a tile too narrow for one line it wraps into a second, and the lock drops under
+     the chips instead of squeezing the name; a word wider than the tile breaks rather than hides */
   .chip.frame {
     gap: var(--af-space-1);
+    height: auto;
+    min-height: var(--af-chip-height);
+    font: var(--af-type-caption);
+    white-space: normal;
   }
-  /* a long frame name ends in an ellipsis inside the chip, never against the lock */
   .chip.frame .name {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
   .chip.frame af-frame {
     flex: none;
@@ -264,5 +270,6 @@ export const libGridStyles = css`
     overflow: hidden;
     overflow-wrap: normal;
     hyphens: auto;
+    hyphenate-limit-chars: 14 4 4; /* a shorter word moves to the next line whole */
   }
 `;

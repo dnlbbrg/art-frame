@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
+
+from custom_components.artframe_studio import frame_dedupe, imaging_compare
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -33,4 +36,29 @@ def no_starter_pictures(request: pytest.FixtureRequest) -> Iterator[None]:
         yield
         return
     with patch("custom_components.artframe_studio.async_seed_starter", AsyncMock()):
+        yield
+
+
+_LOOKS: dict[bytes, imaging_compare.Look] = {}
+
+
+@pytest.fixture
+def memoised_cloud_hash() -> Iterator[None]:
+    """Look at each distinct picture once: the delivery walks compare the same few pictures again.
+
+    ``look`` is a pure function of the bytes, so the memo returns exactly what it computes.
+    Resizing to 1200 x 1600 for every comparison was most of the time of the delivery products.
+    """
+    real = imaging_compare.look
+
+    def memo(data: bytes) -> imaging_compare.Look:
+        key = hashlib.sha256(data).digest()
+        if key not in _LOOKS:
+            _LOOKS[key] = real(data)
+        return _LOOKS[key]
+
+    with (
+        patch.object(imaging_compare, "look", memo),
+        patch.object(frame_dedupe, "look", memo),
+    ):
         yield

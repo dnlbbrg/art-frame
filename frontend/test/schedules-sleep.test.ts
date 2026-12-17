@@ -1,15 +1,17 @@
 // @vitest-environment happy-dom
 import { ContextProvider } from "@lit/context";
 import type { LitElement } from "lit";
-import { beforeAll, describe, expect, it } from "vitest";
-import type { SleepPlan } from "../src/api/contract";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Rotation, SleepPlan, SleepState } from "../src/api/contract";
 import { buildFixture } from "../src/data/fixtures";
 import { sizeContext, type PanelSize } from "../src/data/layout";
 import { createMockTransport } from "../src/data/mock";
 import { Store, storeContext } from "../src/data/store";
 import { setLanguage } from "../src/i18n";
 import { parseRoute } from "../src/nav";
+import { times, window } from "./support/rules";
 import "../src/views/schedules/day-line";
+import { nextChanges } from "../src/views/schedules/sleep-next";
 import "../src/views/schedules/schedules-view";
 
 const NOW = Date.UTC(2026, 11, 10, 12);
@@ -106,7 +108,18 @@ describe("sleep section", () => {
     const rows = qa<HTMLElement>(section, "af-sleep-plan-row");
     expect(rows).toHaveLength(3);
     expect(rows[1]!.getAttribute("sentence")).toBe("Am Wochenende ruhen alle Rahmen den ganzen Tag.");
-    expect(rows.map((r) => r.hasAttribute("enabled"))).toEqual([true, true, false]);
+    expect(rows.map((r) => (r as HTMLElement & { enabled: boolean }).enabled)).toEqual([true, true, false]);
+    host.remove();
+  });
+
+  it("draws a switched off plan with its switch off, the dimmed row and the status Aus together", async () => {
+    const { section, host } = await page("sleepmehrere");
+    await settle(section);
+    const rows = qa<HTMLElement>(section, "af-sleep-plan-row");
+    const switchOf = (row: HTMLElement): HTMLElement => q<HTMLElement>(row, "af-switch")!;
+    expect(rows.map((r) => (switchOf(r) as HTMLElement & { checked: boolean }).checked)).toEqual([true, true, false]);
+    expect(rows.map((r) => q(r, ".row")!.classList.contains("off"))).toEqual([false, false, true]);
+    expect(q(rows[2]!, ".status")!.textContent!.trim()).toBe("Aus");
     host.remove();
   });
 
@@ -122,7 +135,7 @@ describe("sleep section", () => {
     const shorten = qa<HTMLElement>(editor, "af-button").find((b) => /kürzen/.test(b.textContent!));
     expect(shorten).toBeDefined();
     expect(shorten!.closest("[slot=footer]")).toBeNull();
-    expect(qa(editor, "[slot=footer] af-button").map((b) => b.textContent!.trim())).toEqual(["Fertig"]);
+    expect(qa(editor, "af-button[slot=footer]").map((b) => b.textContent!.trim())).toEqual(["Fertig"]);
     host.remove();
   });
 
@@ -255,5 +268,107 @@ describe("schedules page copy, rhythm and empty actions", () => {
     const wide = await page("sleepleer", "wide");
     expect(qa(wide.section, "af-empty af-button")[0]!.hasAttribute("block")).toBe(false);
     wide.host.remove();
+  });
+});
+
+describe("the Als Nächstes line of the page header", () => {
+  // the line is empty after the last change of the day: the view reads the clock, so the test sets it
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: NOW }));
+  afterEach(() => void vi.useRealTimers());
+  const factOf = (view: Element): string => q(view, "af-page-header")!.getAttribute("fact")!;
+  const wallShow = (store: Store, change: Partial<Rotation>) => store.actions.upsertRotation({ ...store.state.rotations[0]!, ...change });
+
+  it("names the frames of the wall and the album it changes", async () => {
+    const { view, host } = await page("default");
+    expect(factOf(view)).toMatch(/^Als Nächstes \d{1,2}:\d{2}: Sofa und Flur aus Natur$/);
+    host.remove();
+  });
+
+  it("leaves out a frame with its own setting, though that setting is switched off", async () => {
+    const { view, store, host } = await page("default");
+    await store.actions.upsertRotation({ ...store.state.rotations[1]!, target_id: "AA0000000002", replaces_place: true, enabled: false });
+    await settle(view);
+    expect(factOf(view)).toMatch(/^Als Nächstes \d{1,2}:\d{2}: Sofa aus Natur$/);
+    host.remove();
+  });
+
+  it("names the whole library for a library slideshow, never ends in aus", async () => {
+    const { view, store, host } = await page("default");
+    await wallShow(store, { source: "library", album_id: "", album_ids: [] });
+    await settle(view);
+    expect(factOf(view)).toMatch(/^Als Nächstes \d{1,2}:\d{2}: Sofa und Flur aus der ganzen Bibliothek$/);
+    host.remove();
+  });
+
+  it("goes by the source when a window of a library slideshow still holds an album", async () => {
+    const { view, store, host } = await page("default");
+    await wallShow(store, { source: "library", album_id: "album-urlaub", album_ids: [], ...times(window([0, 1, 2, 3, 4], "07:00", "22:00", "album-urlaub")) });
+    await settle(view);
+    expect(factOf(view)).toMatch(/^Als Nächstes \d{1,2}:\d{2}: Sofa und Flur aus der ganzen Bibliothek$/);
+    host.remove();
+  });
+
+  it("names only the frames for a frame album or an album that is gone", async () => {
+    const { view, store, host } = await page("default");
+    await wallShow(store, { source: "frame", album_id: "", album_ids: [] });
+    await settle(view);
+    expect(factOf(view)).toMatch(/^Als Nächstes \d{1,2}:\d{2}: Sofa und Flur$/);
+    await wallShow(store, { source: "albums", album_id: "album-gone", album_ids: ["album-gone"], ...times() });
+    await settle(view);
+    expect(factOf(view)).toMatch(/^Als Nächstes \d{1,2}:\d{2}: Sofa und Flur$/);
+    host.remove();
+  });
+
+  it("names a frame once when two slideshows of the same album change it in the same minute", () => {
+    setLanguage("de", "24");
+    const rotation = (id: string, target_id: string): Rotation => ({
+      id,
+      target_type: "frame",
+      target_id,
+      source: "albums",
+      album_id: "natur",
+      album_ids: ["natur"],
+      mode: "rotate",
+      replaces_place: false,
+      interval_minutes: 60,
+      ...times(),
+      order: "shuffle",
+      enabled: true,
+    });
+    const sleep = { plans: [], holds: [], frames: [] } as unknown as SleepState;
+    const next = nextChanges([rotation("a", "f1"), rotation("b", "f2"), rotation("c", "f2")], [], sleep, new Date(2026, 11, 10, 12, 30));
+    expect(next!.groups.map((g) => g.deviceIds)).toEqual([["f1", "f2"]]);
+  });
+
+  it("keeps a library slideshow and a frame album apart for the same frames and minute", () => {
+    setLanguage("de", "24");
+    const base: Omit<Rotation, "source"> = {
+      id: "r",
+      target_type: "frame",
+      target_id: "f1",
+      album_id: "",
+      album_ids: [],
+      mode: "rotate",
+      replaces_place: false,
+      interval_minutes: 60,
+      ...times(),
+      order: "shuffle",
+      enabled: true,
+    };
+    const sleep = { plans: [], holds: [], frames: [] } as unknown as SleepState;
+    const now = new Date(2026, 11, 10, 12, 30);
+    const next = nextChanges(
+      [
+        { ...base, id: "a", source: "library" },
+        { ...base, id: "b", target_id: "f2", source: "frame" },
+      ],
+      [],
+      sleep,
+      now,
+    );
+    expect(next!.groups.map((g) => [g.source, g.deviceIds])).toEqual([
+      ["library", ["f1"]],
+      ["frame", ["f2"]],
+    ]);
   });
 });

@@ -3,19 +3,11 @@
  * and filtering of deliveries, phase timings and the automation examples. No DOM in here, so it
  * is covered by unit tests.
  */
-import {
-  FINAL_PHASES,
-  type Album,
-  type Capability,
-  type DeliveryEntry,
-  type FrameEntry,
-  type FrameInfo,
-  type Place,
-  type Rotation,
-} from "../../api/contract";
+import { FINAL_PHASES, type Album, type Capability, type DeliveryEntry, type FrameEntry, type FrameInfo, type Place, type Rotation } from "../../api/contract";
 import { frameState, type FrameState } from "../../data/frame-state";
 import { frameLook, geometryOf, homeLongest, slotScale } from "../../data/frame-specs";
-import { currentLanguage, formatClock, formatNumber, formatPercent, t } from "../../i18n";
+import { dateFormat, dateLocale, formatClock, formatNumber, formatPercent, t } from "../../i18n";
+import { withFrom } from "../../return-path";
 import { imageHref } from "../library/logic";
 import "./strings";
 import "./shows-strings";
@@ -24,9 +16,9 @@ export * from "./activity-logic";
 
 /* ------------------------------------------------------------------ frames */
 
-/** The library viewer of the protected copy of what the frame shows, or null when there is no copy. */
-export function libraryCopyHref(base: string, entry: FrameEntry): string | null {
-  return entry.current_image_id ? imageHref(base, entry.current_image_id) : null;
+/** The library viewer of the protected copy of what the frame shows, opened on the page `from`, or null without a copy. */
+export function libraryCopyHref(base: string, entry: FrameEntry, from = ""): string | null {
+  return entry.current_image_id ? withFrom(imageHref(base, entry.current_image_id), from) : null;
 }
 
 export type Tone = "" | "warning" | "danger";
@@ -48,12 +40,7 @@ export interface Headline {
  * whether all frames are reachable, then one fact. Offline wins over a low battery, a low
  * battery wins over the next change.
  */
-export function headline(
-  frames: readonly FrameEntry[],
-  nowMs = Date.now(),
-  stateOf: StateOf = restingState(nowMs),
-  nameOf: NameOf = (f) => f.info.name,
-): Headline {
+export function headline(frames: readonly FrameEntry[], nowMs = Date.now(), stateOf: StateOf = restingState(nowMs), nameOf: NameOf = (f) => f.info.name): Headline {
   if (frames.length === 0) return { title: "", fact: "", tone: "", allOffline: false, noSchedule: false };
   const n = frames.length;
   const offline = frames.filter((f) => f.status?.online === false);
@@ -75,9 +62,7 @@ export function headline(
     const others = t(online === 1 ? "frames.head.otherOnline" : "frames.head.othersOnline", { n: online });
     if (offline.length === 1) {
       // one sentence: "{name} ist seit {time} offline." (no loose "Seit …" fragment after it)
-      const title = first.status
-        ? t("frames.head.oneOffline", { name: nameOf(first), time: formatClock(first.status.observed_at) })
-        : t("frames.head.oneOfflineNow", { name: nameOf(first) });
+      const title = first.status ? t("frames.head.oneOffline", { name: nameOf(first), time: formatClock(first.status.observed_at) }) : t("frames.head.oneOfflineNow", { name: nameOf(first) });
       return { title, fact: others, tone: "danger", allOffline: false, noSchedule: false };
     }
     return { title: t("frames.head.someOffline", { n: offline.length, total: n }), fact: others, tone: "danger", allOffline: false, noSchedule: false };
@@ -191,11 +176,7 @@ export type NameOf = (entry: FrameEntry) => string;
 export const BATTERY_FACT_AT = 20;
 
 /** The one fact line of a frame item, by priority: offline, low battery, next change, else stays. */
-export type Fact =
-  | { kind: "waiting"; text: string }
-  | { kind: "battery"; text: string }
-  | { kind: "next"; when: string; schedule: string }
-  | { kind: "stays"; text: string };
+export type Fact = { kind: "waiting"; text: string } | { kind: "battery"; text: string } | { kind: "next"; when: string; schedule: string } | { kind: "stays"; text: string };
 
 /**
  * `phrase` is what the frame's setting does in a few words ("zufällig aus „Natur“", `showsPhrase`).
@@ -241,7 +222,7 @@ export function whenText(at: string, nowMs: number): string {
   const time = formatClock(at);
   if (day === today) return t("frames.when.today", { time });
   if (day === startOfDay(today + 86_400_000 + 3_600_000)) return t("frames.when.tomorrow", { time });
-  const weekday = new Intl.DateTimeFormat(currentLanguage(), { weekday: "long" }).format(day);
+  const weekday = dateFormat(dateLocale(), { weekday: "long" }).format(day);
   return t("frames.when.day", { day: weekday, time });
 }
 
@@ -353,34 +334,15 @@ export function automationExamples(frame: FrameEntry | undefined, album: Album |
   return [
     {
       id: "temporary",
-      yaml: [
-        "action: artframe_studio.show_temporarily",
-        "target:",
-        `  entity_id: ${entity}`,
-        "data:",
-        `  image: ${imageId ?? "<image id>"}`,
-        '  duration: "00:30:00"',
-      ].join("\n"),
+      yaml: ["action: artframe_studio.show_temporarily", "target:", `  entity_id: ${entity}`, "data:", `  image: ${imageId ?? "<image id>"}`, '  duration: "00:30:00"'].join("\n"),
     },
     {
       id: "random",
-      yaml: [
-        "action: artframe_studio.show_random",
-        "target:",
-        `  entity_id: ${entity}`,
-        "data:",
-        `  album: ${album?.id ?? "<album id>"}`,
-      ].join("\n"),
+      yaml: ["action: artframe_studio.show_random", "target:", `  entity_id: ${entity}`, "data:", `  album: ${album?.id ?? "<album id>"}`].join("\n"),
     },
     {
       id: "event",
-      yaml: [
-        "triggers:",
-        "  - trigger: event",
-        "    event_type: artframe_studio_image_shown",
-        "    event_data:",
-        `      device_id: ${deviceId}`,
-      ].join("\n"),
+      yaml: ["triggers:", "  - trigger: event", "    event_type: artframe_studio_image_shown", "    event_data:", `      device_id: ${deviceId}`].join("\n"),
     },
   ];
 }

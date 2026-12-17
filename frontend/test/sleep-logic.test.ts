@@ -54,7 +54,16 @@ describe("spans", () => {
     expect(sleepWindowSpans({ days: [2], start: "00:00", end: "00:00" }, 2)).toEqual([{ start: 0, end: 1440 }]);
   });
   it("merges overlapping spans", () => {
-    expect(mergeSpans([{ start: 0, end: 60 }, { start: 30, end: 120 }, { start: 200, end: 210 }])).toEqual([{ start: 0, end: 120 }, { start: 200, end: 210 }]);
+    expect(
+      mergeSpans([
+        { start: 0, end: 60 },
+        { start: 30, end: 120 },
+        { start: 200, end: 210 },
+      ]),
+    ).toEqual([
+      { start: 0, end: 120 },
+      { start: 200, end: 210 },
+    ]);
   });
   it("stays in the finer unit when the low end would be one coarse unit", () => {
     expect(spanText(58, null)).toContain("Wochen");

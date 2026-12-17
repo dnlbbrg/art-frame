@@ -116,14 +116,14 @@ describe("C1 to C2: nothing to show yet", () => {
   it("C2: an album has no image yet", async () => {
     const { view, routes } = await mount("/library/album/album-urlaub");
     expect(empty(view).getAttribute("headline")).toBe("Noch nichts in Urlaub 2026");
-    const [primary, quiet] = buttons(view);
-    expect(label(primary!)).toBe("Bilder aus der Bibliothek hinzufügen");
+    const [primary, second] = buttons(view);
+    expect(label(primary!)).toBe("Hochladen");
     expect(variant(primary!)).toBe("primary");
-    expect(label(quiet!)).toBe("Bilder hochladen");
-    expect(variant(quiet!)).toBe("quiet");
+    expect(label(second!)).toBe("Aus der Bibliothek hinzufügen");
+    expect(variant(second!)).toBe("secondary");
     // the library's own pictures stand in the object slot
     expect(empty(view).querySelectorAll('[slot="object"] af-thumb').length).toBeGreaterThan(0);
-    primary!.click();
+    second!.click();
     expect(routes.at(-1)).toMatch(/\/library$/);
   });
 });
@@ -330,7 +330,7 @@ describe("C12 to C14 and L2: uploads and loading", () => {
   it("C13: a refused drag draws no outline against the tiles and the field has one rule", async () => {
     const { libraryViewStyles } = await import("../src/views/library/library-view-styles");
     const css = libraryViewStyles.cssText;
-    expect(css).toMatch(/\.mains\.drop\.invalid\s*\{\s*outline:\s*none;/);
+    expect(css).toMatch(/\.mains\.drop\.invalid::after,\s*\.mains\.drop\.invalid::before\s*\{\s*display:\s*none;/);
     // one rule under the toolbar: the search field keeps its own underline, the bar draws none
     const bar = /\.bar\s*\{([^}]*)\}/.exec(css)![1];
     expect(bar).not.toMatch(/border-bottom/);

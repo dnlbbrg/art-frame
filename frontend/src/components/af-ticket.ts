@@ -25,10 +25,11 @@ registerStrings({
  * The elapsed time of a job, marked as a span so it never reads as a clock time or a countdown:
  * `seit 32 s`, `seit 2 Min.` while it runs, `Dauer 32 s` once it ended. From an hour on the
  * span is spelled out in hours and minutes (`seit 2 Std. 19 Min.`): `2:19:19 h` read like a clock.
+ * `bare` drops the "seit" of a running job: the compact bar has no room for it.
  */
-export function formatElapsed(d: DeliveryEntry, nowMs: number): string {
+export function formatElapsed(d: DeliveryEntry, nowMs: number, bare = false): string {
   const time = formatSpan(elapsedSeconds(d, nowMs));
-  return t(FINAL_PHASES.has(d.phase) ? "delivery.took" : "delivery.elapsed", { time });
+  return bare && !FINAL_PHASES.has(d.phase) ? time : t(FINAL_PHASES.has(d.phase) ? "delivery.took" : "delivery.elapsed", { time });
 }
 
 const COLLAPSE_AFTER_MS = 4000;
@@ -253,11 +254,18 @@ export class AfTicket extends AfElement {
 
   override firstUpdated(): void {
     // the dock stack animates new tickets in; nothing re-enters on update
-    void animate(this, [{ opacity: 0, transform: `translateY(${SHIFT.sibling}px)` }, { opacity: 1, transform: "none" }], {
-      duration: DUR.base,
-      easing: EASE.out,
-      fill: "backwards",
-    });
+    void animate(
+      this,
+      [
+        { opacity: 0, transform: `translateY(${SHIFT.sibling}px)` },
+        { opacity: 1, transform: "none" },
+      ],
+      {
+        duration: DUR.base,
+        easing: EASE.out,
+        fill: "backwards",
+      },
+    );
   }
 
   protected override updated(): void {
@@ -338,7 +346,9 @@ export class AfTicket extends AfElement {
         <af-image class="thumb" src=${d.image_thumb_url ?? ""} avg-color=${d.image_avg_color ?? ""} alt="" eager></af-image>
         <div class="line">
           <span class="swatch" style="--swatch:${phaseSwatch(d)}"></span>${title}
-          <span class="result"> ${d.phase === "shown" ? t("delivery.receipt", { frame: frameName, seconds: formatNumber(seconds) }) : deliveryLabel(d, frame?.confirm_stats ?? null, this.tick.now)}</span>
+          <span class="result">
+            ${d.phase === "shown" ? t("delivery.receipt", { frame: frameName, seconds: formatNumber(seconds) }) : deliveryLabel(d, frame?.confirm_stats ?? null, this.tick.now)}</span
+          >
         </div>
       </div>`;
     }
@@ -364,9 +374,11 @@ export class AfTicket extends AfElement {
         </div>
         <div class="time">
           <div class="figure ${stuck ? "stuck" : ""}">${formatElapsed(d, this.tick.now)}</div>
-          ${!stuck && !final && d.phase !== "queued" && !isSuperseded(d) && !waitsForWake(d, stats ?? null, this.tick.now)
-            ? html`<div class="usually">${t("delivery.usually", { min: 10, max: expectedMaxS(stats ?? null) })}</div>`
-            : nothing}
+          ${
+            !stuck && !final && d.phase !== "queued" && !isSuperseded(d) && !waitsForWake(d, stats ?? null, this.tick.now)
+              ? html`<div class="usually">${t("delivery.usually", { min: 10, max: expectedMaxS(stats ?? null) })}</div>`
+              : nothing
+          }
         </div>
       </div>
       ${stuck && !this.noStatus ? html`<div class="usually stuck">${t("delivery.stuck")}</div>` : nothing}
@@ -374,10 +386,7 @@ export class AfTicket extends AfElement {
       <div class="foot">
         <div class="explain">${waitsOffline ? nothing : text}</div>
         <div class="actions">
-          ${this.actions()}
-          ${dismissable
-            ? html`<af-icon-button size="sm" icon="close" label=${t("action.dismiss")} @click=${() => store.dismissDelivery(d.id)}></af-icon-button>`
-            : nothing}
+          ${this.actions()} ${dismissable ? html`<af-icon-button size="sm" icon="close" label=${t("action.dismiss")} @click=${() => store.dismissDelivery(d.id)}></af-icon-button>` : nothing}
         </div>
       </div>
     </div>`;

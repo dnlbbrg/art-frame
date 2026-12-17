@@ -7,8 +7,7 @@
 import type { RouteId } from "../../nav";
 import type { ViewDef } from "../registry";
 
-export const MOBILE_VIEWS: Partial<Record<RouteId, ViewDef>> = {
-};
+export const MOBILE_VIEWS: Partial<Record<RouteId, ViewDef>> = {};
 
 export function mobileView(section: RouteId): ViewDef | undefined {
   return MOBILE_VIEWS[section];

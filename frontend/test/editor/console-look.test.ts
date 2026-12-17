@@ -10,10 +10,10 @@ import { AfToolItem } from "../../src/components/af-tool-item";
 import { studioTargets } from "../../src/editor/targets";
 // @ts-expect-error plain ESM script without types
 import { scanFile } from "../../scripts/check-tokens.mjs";
+import { cssRule, readFlatCss } from "../support/css-text";
 
-const css = ["studio.css", "studio-shortcuts.css"].map((f) => readFileSync(join(__dirname, "../../src/editor", f), "utf8")).join("\n");
-/** The declarations of the first rule whose selector line is exactly `sel`. */
-const rule = (sel: string): string => css.match(new RegExp(`^${sel.replace(/[.[\]"=()*>:+-]/g, "\\$&")} \\{([^}]*)\\}`, "m"))?.[1] ?? "";
+const css = readFlatCss(join(__dirname, "../../src/editor"), "studio.css", "studio-shortcuts.css");
+const rule = (sel: string): string => cssRule(css, sel);
 
 afterEach(() => setLanguage("de"));
 
@@ -148,7 +148,10 @@ describe("edited mark", () => {
     const dot = tile.shadowRoot!.querySelector(".dot")!;
     expect(dot).not.toBeNull();
     expect(dot.getAttribute("aria-hidden")).toBe("true");
-    const styles = (AfToolItem.styles as unknown[]).flat(Infinity).map((x) => (x as { cssText?: string }).cssText ?? "").join(" ");
+    const styles = (AfToolItem.styles as unknown[])
+      .flat(Infinity)
+      .map((x) => (x as { cssText?: string }).cssText ?? "")
+      .join(" ");
     expect(styles).toMatch(/\.dot \{[^}]*position: absolute/);
     expect((await mountTile({ label: "Drehen" })).shadowRoot!.querySelector(".dot")).toBeNull();
   });
@@ -322,7 +325,10 @@ describe("studio.css on the shared scales", () => {
     expect(css).not.toMatch(/\.tp-row\[selected\] \{[^}]*background/);
     expect(css).not.toMatch(/--af-warning-wash|--af-danger-wash/);
     // the open tool is ink and bold, its icon filled: no underline, no rule, no text decoration (owner 2026-12-14)
-    const tool = (AfToolItem.styles as unknown[]).flat(Infinity).map((x) => (x as { cssText?: string }).cssText ?? "").join(" ");
+    const tool = (AfToolItem.styles as unknown[])
+      .flat(Infinity)
+      .map((x) => (x as { cssText?: string }).cssText ?? "")
+      .join(" ");
     const own = ((AfToolItem.styles as unknown[]).at(-1) as { cssText: string }).cssText;
     expect(own).not.toMatch(/::after|::before|text-decoration|border-bottom|--af-selected-rule|--af-tool-mark-scale/);
     expect(tool).toMatch(/:host\(\[selected\]\) \{[^}]*color: var\(--af-text\)/);

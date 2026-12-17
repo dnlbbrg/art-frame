@@ -1,55 +1,22 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, query, state } from "lit/decorators.js";
 import { customElement } from "../define";
+import { watchPhase, type LayerPhase } from "../data/activity";
 import { DOCK_EVENT, MODAL_EVENT, SizeController } from "../data/layout";
 import { t } from "../i18n";
 import { AfElement, baseStyles, emit } from "../styles/base";
-import { deepActiveElement, deepFocusables } from "../styles/focus";
+import { deepActiveElement, deepFocusables, focusQuietly, showsFocusRing } from "../styles/focus";
 import { animate, DUR, EASE, exitDuration, prefersReducedMotion, SCALE, SHIFT } from "../styles/motion";
 import { BANNER_EVENT, bannerBottom, bannerTopInSight } from "./af-banner";
 import { sheetStyles } from "./af-sheet-styles";
 import "./af-icon-button";
+import { focusInOtherSheet, onWindowKey, openSheets } from "./sheet-keys";
+import { ancestors, onScreen, raisesKeyboard, returnTarget, touchFirst, within } from "./sheet-focus";
 import { hasTopLayer, panelBox, TOP_LAYER_EVENT, topLayers, type Box } from "./top-layer";
 
+export { sheetHoldsKey } from "./sheet-keys";
+
 type Mode = "side" | "docked" | "bottom" | "dialog";
-
-/** Every open sheet, in opening order: the last one is on top. */
-const openSheets: AfSheet[] = [];
-
-/** True when `node` sits inside `host`, across shadow roots and slots. */
-function within(host: Element, node: Node | null): boolean {
-  for (let n: Node | null = node; n; n = (n as Element).assignedSlot ?? n.parentNode ?? (n as ShadowRoot).host ?? null) {
-    if (n === host) return true;
-  }
-  return false;
-}
-
-/**
- * Where focus goes back when a sheet closes: the opener, or, when the opener is gone (a menu item, a
- * hover action), the first control that is still there in the opener's own component (the menu's
- * trigger, the tile). `path` holds the opener's ancestors as they were when the sheet opened.
- */
-export function returnTarget(opener: HTMLElement | null, path: readonly ParentNode[]): HTMLElement | null {
-  if (!opener || opener.isConnected) return opener;
-  for (const node of path) {
-    if (!(node as Node).isConnected) continue;
-    const first = deepFocusables(node)[0];
-    if (first) return first;
-    // never search past the component that still holds the opener's place: a control elsewhere is no way back
-    if (node instanceof ShadowRoot) break;
-  }
-  return null;
-}
-
-/** The ancestors of `el` across shadow roots, nearest first (the panel's own root ends the list). */
-function ancestors(el: Element | null): ParentNode[] {
-  const out: ParentNode[] = [];
-  for (let n: Node | null = el?.parentNode ?? null; n; n = n instanceof ShadowRoot ? n.host : n.parentNode) {
-    out.push(n as ParentNode);
-    if (n instanceof ShadowRoot && !(n.host.getRootNode() instanceof ShadowRoot)) break;
-  }
-  return out;
-}
 
 /** The nearest sheet around `node` (across shadow roots and slots), other than `self`. */
 function enclosingSheet(node: Node | null, self: AfSheet): AfSheet | null {
@@ -60,50 +27,13 @@ function enclosingSheet(node: Node | null, self: AfSheet): AfSheet | null {
 }
 
 /**
- * Resolves once the newest animation of `el` runs on screen: its start waits for the compositor
- * (`ready`, later than the next frame on a busy device), then one more frame is drawn with it.
- */
-async function onScreen(el: Element): Promise<void> {
-  const anim = typeof el.getAnimations === "function" ? el.getAnimations().at(-1) : undefined;
-  await anim?.ready.catch(() => undefined);
-  const frame = (ok: () => void): unknown => (typeof requestAnimationFrame === "function" ? requestAnimationFrame(() => ok()) : setTimeout(ok, 16));
-  await new Promise<void>((ok) => frame(() => frame(ok)));
-}
-
-/** The main pointer is a finger (phones and tablets): a focused text field would open the keyboard. */
-function touchFirst(): boolean {
-  return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-}
-
-/** Focus on `el` opens the on-screen keyboard: a text input, a text area or editable text. */
-export function raisesKeyboard(el: HTMLElement): boolean {
-  if (el instanceof HTMLTextAreaElement || el.isContentEditable) return true;
-  if (!(el instanceof HTMLInputElement)) return false;
-  return !["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"].includes(el.type);
-}
-
-/** One Escape for all sheets: it closes the topmost one, never one underneath. */
-function onWindowKey(e: KeyboardEvent): void {
-  if (e.key !== "Escape" || e.defaultPrevented) return;
-  const top = openSheets.at(-1);
-  if (!top) return;
-  // a docked sheet sits beside the page; Escape on the page itself does not close it
-  if (top.isDocked && !within(top, e.composedPath()[0] as Node)) return;
-  e.stopPropagation();
-  top.requestClose();
-}
-
-/**
  * Sheet and dialog. Side sheet on wide and medium (docked without scrim on
  * wide), bottom sheet with drag-to-dismiss on narrow, centred dialog with `variant="dialog"`
  * (a bottom sheet as tall as its content on narrow). The host controls `open` and listens for `af-close`.
  */
 @customElement("af-sheet")
 export class AfSheet extends AfElement {
-  static override styles = [
-    baseStyles,
-    sheetStyles,
-  ];
+  static override styles = [baseStyles, sheetStyles];
 
   @property({ type: Boolean, reflect: true }) open = false;
   @property() heading = "";
@@ -147,6 +77,8 @@ export class AfSheet extends AfElement {
 
   private readonly size = new SizeController(this);
   private returnFocus: HTMLElement | null = null;
+  /** The opener was reached by keyboard: it gets its ring back, after a click it does not. */
+  private returnRing = false;
   private returnPath: ParentNode[] = [];
   /** Another sheet lay above this one when it closed. */
   private coveredOnClose = false;
@@ -155,9 +87,12 @@ export class AfSheet extends AfElement {
   /** The entrance has finished (the modal count waits for it). */
   private entered = false;
   private closing = false;
+  /** The layer around the sheet is leaving or hidden (back or forward navigation): the sheet keeps `open` but stands down. */
+  private away = false;
 
   constructor() {
     super();
+    watchPhase(this, (p) => this.onLayerPhase(p));
     // A sheet inside another sheet's content (the import's album menu on a phone) closes alone: its
     // af-close bubbles, and without this stop the host of the sheet around it closed that one too.
     // Registered before any host listener, so it runs first on this element.
@@ -178,6 +113,8 @@ export class AfSheet extends AfElement {
     if (changed.has("open") && this.open) {
       this.rendered = true;
       this.closing = false;
+      // known before the first render: a footer button marked `autofocus` is focused as the sheet opens, and its footer must show by then
+      this.hasFooter = this.querySelector(':scope > [slot="footer"]') !== null;
     }
     if (this.rendered) this.placing();
   }
@@ -185,7 +122,7 @@ export class AfSheet extends AfElement {
   protected override async updated(changed: PropertyValues<this>): Promise<void> {
     // into the top layer before the first paint, so the sheet never shows trapped inside the page
     const layer = this.layerEl;
-    if (layer && hasTopLayer(layer) && !layer.matches(":popover-open")) {
+    if (layer && !this.away && hasTopLayer(layer) && !layer.matches(":popover-open")) {
       layer.showPopover();
       topLayers.add(layer);
       window.dispatchEvent(new Event(TOP_LAYER_EVENT));
@@ -289,11 +226,12 @@ export class AfSheet extends AfElement {
    */
   private announce(): void {
     const modal = this.mode !== "docked";
-    if (modal && !this.modalCounted && this.open && this.entered) {
+    const live = this.open && !this.away;
+    if (modal && !this.modalCounted && live && this.entered) {
       this.modalCounted = true;
       emit(this, MODAL_EVENT, 1);
     }
-    const docked = this.mode === "docked" && this.open;
+    const docked = this.mode === "docked" && live;
     if (!docked && !this.lastDock) return;
     // A screen may widen its side sheet with --af-side-sheet; the content makes room for that width.
     const width = Number.parseFloat(getComputedStyle(this).getPropertyValue("--af-side-sheet")) || 420;
@@ -334,6 +272,7 @@ export class AfSheet extends AfElement {
 
   private async opened(): Promise<void> {
     this.returnFocus = deepActiveElement();
+    this.returnRing = showsFocusRing(this.returnFocus);
     this.returnPath = ancestors(this.returnFocus);
     // Opened from a sheet that closes in the same moment ("Aus Medien" in the add sheet opens the
     // import): that sheet may have left the stack before this one joined it, so take over where its
@@ -341,32 +280,75 @@ export class AfSheet extends AfElement {
     const from = enclosingSheet(this.returnFocus, this);
     if (from && !from.open && from.returnFocus) {
       this.returnFocus = from.returnFocus;
+      this.returnRing = from.returnRing;
       this.returnPath = from.returnPath;
     }
-    if (!openSheets.includes(this)) openSheets.push(this);
-    if (openSheets.length === 1) window.addEventListener("keydown", onWindowKey);
+    this.stack();
     await this.updateComplete;
     const panel = this.panel;
     if (!panel) return;
     const mode = this.mode;
-    // the slide starts in this frame; measuring and the shell's reaction come after it
-    // backwards, not both: a finished entrance leaves no transform on the panel
-    const dur = DUR.slow;
+    // a sheet reopened while it still leaves keeps its exit frame (`fill: both`): drop it, finished or not
+    for (const el of [panel, this.scrim]) for (const a of el?.getAnimations?.() ?? []) a.cancel();
+    // the slide starts in this frame, the shell's reaction after it; backwards, not both: a finished entrance leaves no transform
     void animate(this.scrim ?? panel, [{ opacity: 0 }, { opacity: 1 }], { duration: DUR.base, easing: EASE.out, fill: "backwards" });
     const entrance =
       mode === "bottom"
-        ? animate(panel, [{ transform: "translateY(100%)" }, { transform: "none" }], { duration: dur, fill: "backwards" })
+        ? animate(panel, [{ transform: "translateY(100%)" }, { transform: "none" }], { duration: DUR.slow, fill: "backwards" })
         : mode === "dialog"
-          ? animate(panel, [{ opacity: 0, transform: `scale(${SCALE.dialog})` }, { opacity: 1, transform: "none" }], { duration: DUR.base, fill: "backwards" })
-          : animate(panel, [{ opacity: 0, transform: `translateX(${SHIFT.push}px)` }, { opacity: 1, transform: "none" }], { duration: dur, fill: "backwards" });
-    this.announce();
+          ? animate(
+              panel,
+              [
+                { opacity: 0, transform: `scale(${SCALE.dialog})` },
+                { opacity: 1, transform: "none" },
+              ],
+              { duration: DUR.base, fill: "backwards" },
+            )
+          : animate(
+              panel,
+              [
+                { opacity: 0, transform: `translateX(${SHIFT.push}px)` },
+                { opacity: 1, transform: "none" },
+              ],
+              { duration: DUR.slow, fill: "backwards" },
+            );
     this.observeBody();
     this.focusFirst();
-    // the shell's reaction (navigation gone, page locked) costs a relayout: never inside the slide
+    await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok))); // the page's room is the shell's reaction and a relayout: after the slide's first frame
+    this.announce();
     await entrance;
     if (!this.open || this.closing || this.entered) return;
     this.entered = true;
     this.announce();
+  }
+
+  /**
+   * The layer of a page leaves (back gesture, link) or is evicted while the sheet is open: count, dock, Escape and the
+   * top layer go at once, `open` stays. No af-close: a host answers it with a navigation or a discard question.
+   * The sheet comes back with the layer.
+   */
+  private onLayerPhase(p: LayerPhase): void {
+    const away = p === "outgoing" || p === "hidden";
+    if (away === this.away) return;
+    this.away = away;
+    if (!this.open) return;
+    if (away) {
+      this.release();
+      this.unstack();
+      const layer = this.layerEl;
+      if (layer && hasTopLayer(layer) && layer.matches(":popover-open")) layer.hidePopover();
+      if (layer) topLayers.delete(layer);
+    } else {
+      this.entered = true;
+      this.stack();
+      this.requestUpdate();
+    }
+  }
+
+  private stack(): void {
+    if (this.away || openSheets.includes(this)) return;
+    openSheets.push(this);
+    if (openSheets.length === 1) window.addEventListener("keydown", onWindowKey);
   }
 
   /** Leave the stack. A sheet opened from this one inherits where focus goes back to. */
@@ -420,18 +402,21 @@ export class AfSheet extends AfElement {
       const back = returnTarget(this.returnFocus, this.returnPath);
       this.returnFocus = null;
       this.returnPath = [];
-      // another sheet opened from this one owns the focus now: never pull it back behind that sheet
-      if (back?.isConnected && !this.coveredOnClose) back.focus({ preventScroll: true });
+      // another sheet opened from this one owns the focus now (it may open before this one has slid out): never pull it back behind that sheet
+      if (back?.isConnected && !this.coveredOnClose && !this.away && !focusInOtherSheet(this)) {
+        if (this.returnRing) back.focus({ preventScroll: true });
+        else focusQuietly(back);
+      }
     }
   }
+
+  /** Put the focus on the heading: for an owner whose own control went away while it had the focus. */
+  readonly focusHeading = (): void => this.titleEl?.focus({ preventScroll: true });
 
   private focusFirst(): void {
     const panel = this.panel;
     if (!panel) return;
-    if (this.focusTitle) {
-      this.titleEl?.focus({ preventScroll: true });
-      return;
-    }
+    if (this.focusTitle) return this.focusHeading();
     // a control marked `autofocus` wins (the safe action of a confirmation), body first, footer second
     const slots = [...panel.querySelectorAll<HTMLSlotElement>("slot")];
     const all = slots.flatMap((s) => deepFocusables(s));
@@ -442,7 +427,7 @@ export class AfSheet extends AfElement {
     const touch = this.mode === "bottom" || touchFirst();
     const first = touch ? (marked && !raisesKeyboard(marked) ? marked : undefined) : (marked ?? (body ? deepFocusables(body)[0] : undefined));
     if (first) first.focus({ preventScroll: true });
-    else this.titleEl?.focus({ preventScroll: true });
+    else this.focusHeading();
   }
 
   readonly requestClose = (): void => {
@@ -551,38 +536,31 @@ export class AfSheet extends AfElement {
     const place = b ? `top:${b.top}px;left:${b.left}px;width:${b.width}px;height:${b.height}px;--_top:${this.bannerEdge}px;--_bt:${this.bannerStart}px` : nothing;
     return html`<div class="layer mode-${mode} ${framed ? "framed" : ""}" popover="manual" style=${place} @keydown=${this.onKeydown}>
       ${modal ? html`<div class="scrim" @click=${this.requestClose}></div>` : nothing}
-      <section
-        class="panel ${full ? "full" : ""} ${fit ? "fit" : ""}"
-        role=${modal ? "dialog" : "complementary"}
-        aria-modal=${modal ? "true" : nothing}
-        aria-labelledby="title"
-      >
-        <div
-          class="grip"
-          @pointerdown=${this.onDragStart}
-          @pointermove=${this.onDragMove}
-          @pointerup=${this.onDragEnd}
-          @pointercancel=${this.onDragEnd}
-        >
+      <section class="panel ${full ? "full" : ""} ${fit ? "fit" : ""}" role=${modal ? "dialog" : "complementary"} aria-modal=${modal ? "true" : nothing} aria-labelledby="title">
+        <div class="grip" @pointerdown=${this.onDragStart} @pointermove=${this.onDragMove} @pointerup=${this.onDragEnd} @pointercancel=${this.onDragEnd}>
           <div class="handle" aria-hidden="true"></div>
           <header>
-            ${framed || this.sub
-              ? html`<div class="titles">
-                  <h2 id="title" tabindex="-1">${this.heading}</h2>
-                  ${this.sub ? html`<div class="sub">${this.sub}</div>` : nothing}
-                </div>`
-              : html`<h2 id="title" tabindex="-1">${this.heading}</h2>`}
+            ${
+              framed || this.sub
+                ? html`<div class="titles">
+                    <h2 id="title" tabindex="-1">${this.heading}</h2>
+                    ${this.sub ? html`<div class="sub">${this.sub}</div>` : nothing}
+                  </div>`
+                : html`<h2 id="title" tabindex="-1">${this.heading}</h2>`
+            }
             <slot name="header-actions"></slot>
             <af-icon-button class="close" icon="close" label=${t("action.close")} @click=${this.requestClose}></af-icon-button>
           </header>
         </div>
-        ${framed
-          ? html`<div class="well">
-              <div class="body" @scroll=${this.measureFades}><slot @slotchange=${() => this.observeBody()}></slot></div>
-              <div class="fade top ${this.fadeTop ? "on" : ""}" aria-hidden="true"></div>
-              <div class="fade bottom ${this.fadeBottom ? "on" : ""}" aria-hidden="true"></div>
-            </div>`
-          : html`<div class="body"><slot></slot></div>`}
+        ${
+          framed
+            ? html`<div class="well">
+                <div class="body" @scroll=${this.measureFades}><slot @slotchange=${() => this.observeBody()}></slot></div>
+                <div class="fade top ${this.fadeTop ? "on" : ""}" aria-hidden="true"></div>
+                <div class="fade bottom ${this.fadeBottom ? "on" : ""}" aria-hidden="true"></div>
+              </div>`
+            : html`<div class="body"><slot></slot></div>`
+        }
         <footer ?hidden=${!this.hasFooter}>
           <slot name="footer" @slotchange=${(e: Event) => (this.hasFooter = (e.target as HTMLSlotElement).assignedNodes().length > 0)}></slot>
         </footer>

@@ -37,17 +37,20 @@ export class AfObFrameSetup extends AfElement {
   static override styles = [
     baseStyles,
     css`
+      /* the rows are the parent grid's: the card takes seven of them (see the class comment) */
       :host {
-        display: block;
+        display: grid;
+        grid-row: span 7;
+        grid-template-rows: subgrid;
         min-width: 0;
       }
       /* one column no wider than the card: the size choices never push the stage past its border */
       article {
         display: grid;
+        grid-row: 1 / -1;
         grid-template-columns: minmax(0, 1fr);
-        align-content: start;
+        grid-template-rows: subgrid;
         gap: var(--af-space-4);
-        height: 100%;
         padding: var(--af-space-5);
         border: var(--af-border);
         border-radius: var(--af-radius-md);
@@ -64,7 +67,9 @@ export class AfObFrameSetup extends AfElement {
       }
       .turn {
         transform-origin: 50% 50%;
-        transition: opacity var(--af-dur-base) var(--af-ease-std), filter var(--af-dur-base) var(--af-ease-std);
+        transition:
+          opacity var(--af-dur-base) var(--af-ease-std),
+          filter var(--af-dur-base) var(--af-ease-std);
       }
       .offline .turn {
         opacity: var(--af-disabled-opacity);
@@ -146,6 +151,10 @@ export class AfObFrameSetup extends AfElement {
       .hint af-icon {
         flex: none;
         color: var(--af-text-3);
+      }
+      .foot {
+        display: grid;
+        gap: var(--af-space-4);
       }
       .save {
         min-height: var(--af-icon-sm);
@@ -244,8 +253,7 @@ export class AfObFrameSetup extends AfElement {
     const model = info.generation === 1 ? t("ob.frames.gen1") : info.generation === 2 ? t("ob.frames.gen2") : info.model;
     const battery = showsBattery(this.entry) ? (status?.battery ?? null) : null;
     const imageState = offline ? "offline" : this.entry.current_url ? "idle" : "empty";
-    const saveText =
-      this.save === "saving" ? t("ob.saving") : this.save === "saved" ? t("ob.saved") : this.save === "error" ? t("ob.saveFailed", { reason: this.saveError }) : "";
+    const saveText = this.save === "saving" ? t("ob.saving") : this.save === "saved" ? t("ob.saved") : this.save === "error" ? t("ob.saveFailed", { reason: this.saveError }) : "";
     return html`<article class=${offline ? "offline" : ""} aria-label=${info.name}>
       <div class="stage">
         <div class="turn ${orientation}">
@@ -267,11 +275,14 @@ export class AfObFrameSetup extends AfElement {
       <div class="head">
         <span class="model">${model}</span>
         <span class="state" style="color:${state.color}"
-          ><span class="line"><span class="swatch" aria-hidden="true" style="background:${state.swatch}"></span><span class="text">${state.text}</span></span>${battery !== null
-            ? html`<span class="battery ${battery < 15 ? "low" : ""}" aria-label=${t("ob.frames.battery", { percent: formatPercent(battery) })}
-                ><af-icon name=${batteryIcon(battery)} size="16"></af-icon>${formatPercent(battery)}</span
-              >`
-            : nothing}</span
+          ><span class="line"><span class="swatch" aria-hidden="true" style="background:${state.swatch}"></span><span class="text">${state.text}</span></span
+          >${
+            battery !== null
+              ? html`<span class="battery ${battery < 15 ? "low" : ""}" aria-label=${t("ob.frames.battery", { percent: formatPercent(battery) })}
+                  ><af-icon name=${batteryIcon(battery)} size="16"></af-icon>${formatPercent(battery)}</span
+                >`
+              : nothing
+          }</span
         >
       </div>
       <af-field
@@ -305,8 +316,10 @@ export class AfObFrameSetup extends AfElement {
         ></af-segmented>
         <p class="helper">${t("ob.frames.sizeHelper")}</p>
       </div>
-      <p class="save ${this.save}" role="status" aria-live="polite">${saveText}</p>
-      ${offline ? html`<p class="hint"><af-icon name="offline" size="16"></af-icon><span>${t("ob.frames.offlineHint")}</span></p>` : nothing}
+      <div class="foot">
+        <p class="save ${this.save}" role="status" aria-live="polite">${saveText}</p>
+        ${offline ? html`<p class="hint"><af-icon name="offline" size="16"></af-icon><span>${t("ob.frames.offlineHint")}</span></p>` : nothing}
+      </div>
     </article>`;
   }
 }

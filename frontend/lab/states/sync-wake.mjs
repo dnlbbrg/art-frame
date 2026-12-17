@@ -1,10 +1,10 @@
 // Lab states of the sync wording: a sleeping Gen 1 waited for 1:31 min and at 8 min, an awake Gen 2 at exactly 31 s (the
-// open dock, the page clock frozen at SYNC_FROZEN_AT of src/data/fixtures/qa-delivery.ts), and the Akkus section with the
+// open dock, the page clock frozen at SYNC_FROZEN_AT of src/data/fixtures/delivery-coverage.ts), and the Akkus section with the
 // wake-jitter readings and with a real charge. `LAB_BUNDLE=<scratch bundle> npm run lab -- --state-file sync-wake`.
 import { fileURLToPath } from "node:url";
 
 const FROZEN_AT = Date.parse("2026-12-13T17:00:00Z");
-const OUT = fileURLToPath(new URL("../out/", import.meta.url));
+const OUT = fileURLToPath(new URL("../../.lab-out/", import.meta.url));
 
 /** Runs `fn(all)` in the page with every element of the panel (shadow roots included); a throw is an act error. */
 const inPanel = (fn) => async (page) => {
@@ -53,7 +53,7 @@ const toAkkus = inPanel(async (all) => {
   await new Promise((r) => setTimeout(r, 600));
 });
 
-/** Scrolls to the Akkus section and writes a picture of just that section to out/<name>.png (a crop, not the page). */
+/** Scrolls to the Akkus section and writes a picture of just that section to .lab-out/<name>.png (a crop, not the page). */
 const cropAkkus = (name) => async (page) => {
   await toAkkus(page);
   const box = await page.evaluate(() => {
@@ -72,8 +72,8 @@ const cropAkkus = (name) => async (page) => {
 };
 
 export default [
-  { name: "sync-sleeping-1m31", fixture: "qaSyncWake", route: "frames", act: openDock },
-  { name: "sync-sleeping-8min", fixture: "qaSyncWakeLate", route: "frames", act: openDock },
-  { name: "sync-akkus-jitter", fixture: "qaSyncWake", route: "frames", act: cropAkkus("sync2-akkus-jitter") },
-  { name: "sync-akkus-charge", fixture: "qaSyncCharge", route: "frames", act: cropAkkus("sync2-akkus-charge") },
+  { name: "sync-sleeping-1m31", fixture: "deliveryCoverageSyncWake", route: "frames", act: openDock },
+  { name: "sync-sleeping-8min", fixture: "deliveryCoverageSyncWakeLate", route: "frames", act: openDock },
+  { name: "sync-akkus-jitter", fixture: "deliveryCoverageSyncWake", route: "frames", act: cropAkkus("sync2-akkus-jitter") },
+  { name: "sync-akkus-charge", fixture: "deliveryCoverageSyncCharge", route: "frames", act: cropAkkus("sync2-akkus-charge") },
 ];

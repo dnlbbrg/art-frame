@@ -3,8 +3,9 @@
  * It owns the stage (WebGL photo, bezel, mat,
  * handles, overlays, proof) and the console, all inside the shadow root of `af-studio`.
  */
-import { formatNumber, t } from "../i18n";
-import { analyseLevels, analyseTilt, boxDownsample, dither, Renderer, type DrawParams } from "./gl";
+import { dateFormat, dateLocale, formatClock, formatNumber, t } from "../i18n";
+import { analyseLevels, analyseTilt, Renderer, type DrawParams } from "./gl";
+import { boxDownsample, dither } from "./proof-pixels";
 import {
   A,
   boxIn,
@@ -32,7 +33,28 @@ import {
   type Solution,
   type Vec,
 } from "./geometry";
-import { ASPECTS, buildLut, clone, defaultRecipe, effectiveTone, MAT_COLORS, same, TONE_KEYS, toV2, type Aspect, type Background, type HelperKind, type MatColor, type Recipe, type RecipeV2, type ToneKey, type CropShape, type Fit } from "./recipe";
+import {
+  ASPECTS,
+  buildLut,
+  clone,
+  defaultRecipe,
+  effectiveTone,
+  freeRatio,
+  MAT_COLORS,
+  same,
+  TONE_KEYS,
+  toneRgba,
+  toV2,
+  type Aspect,
+  type Background,
+  type HelperKind,
+  type MatColor,
+  type Recipe,
+  type RecipeV2,
+  type ToneKey,
+  type CropShape,
+  type Fit,
+} from "./recipe";
 import { matCss } from "./mat-boards";
 import { bezelStyle, bezelVars, hasBoard, stageFrame, stageLook, type StudioTarget } from "./targets";
 import type { AfFrame } from "../components/af-frame";
@@ -56,11 +78,14 @@ import type { AfSegmentedNav } from "../components/af-segmented-nav";
 import { EASE as EASE_CSS } from "../styles/motion";
 import { coarse, Dial, DUR, EASE, esc, focusIn, MINUS, UNIT_GAP, parseNum, Popups, setPressed, modeSegmented, type DialOptions, type Env, type MenuEntry, type SegEl, type Tween } from "./controls";
 import { icon } from "./icons";
+import type { Compare, Drawn, Gest, Guide, Layout, Pinch, Size, Step, Tool, View } from "./types";
+export type { Tool } from "./types";
+import { ITEM_HELP, KEY_GROUPS, TOOLS, hintPhrases, keyRowKeys, type KeyRow } from "./tables";
+export { KEY_GROUPS, hintPhrases, keyRowKeys, type KeyRow } from "./tables";
 import { matGridHtml, revealScroll, rulerHtml, tileWidths } from "./stage-mat";
 export { MAT_FADE, matGridHtml, matLineAlpha, rulerHtml, tileWidths } from "./stage-mat";
-import { comboHtml, keyOs, type KeyId, type KeyOs } from "../components/keycaps";
+import { comboHtml, keyOs, type KeyId } from "../components/keycaps";
 import { clearDraft, historyTail, pruneDrafts, readDraft, writeDraft, type Draft } from "./drafts";
-import type { HelpKey } from "../data/help";
 
 export interface StudioHost {
   root: ShadowRoot;
@@ -103,45 +128,8 @@ export interface StudioApi {
   debug: Record<string, unknown>;
 }
 
-type Size = "wide" | "medium" | "narrow";
-export type Tool = "crop" | "light" | "finish";
-type View = "photo" | "proof" | "split";
-type Guide = "thirds" | "golden" | "diag" | "off";
-type Compare = "original" | "crop" | null;
-
-/** One drawn state of the stage (model px): crop rect, picture area, scale, anchor in O, angle. */
-interface Drawn {
-  rect: Rect;
-  /** The picture area inside the mat; equals rect under Füllen, holds the background around it under Einpassen. */
-  pic: Rect;
-  s: number;
-  a: Vec;
-  th: number;
-  extra: number;
-  mat: number;
-  key: Aspect;
-}
-interface Step {
-  rec: Recipe;
-  label: string;
-  tool: Tool;
-  target: string;
-  ctl?: string | undefined;
-}
-interface Layout {
-  AW: number;
-  AH: number;
-  "3:4": { ppc: number; screen: Rect };
-  "4:3": { ppc: number; screen: Rect };
-}
-
 const L = (key: string, params?: Record<string, string | number>): string => t(`studio.${key}`, params);
 
-const TOOLS: { id: Tool; key: string }[] = [
-  { id: "crop", key: "c" },
-  { id: "light", key: "l" },
-  { id: "finish", key: "m" },
-];
 const VIEWS: View[] = ["photo", "proof", "split"];
 const GUIDES: Guide[] = ["thirds", "golden", "diag", "off"];
 const TONE_ICON: Record<ToneKey, string> = {
@@ -154,80 +142,22 @@ const TONE_ICON: Record<ToneKey, string> = {
   sharpness: "scan-line",
 };
 /** The ten tools that have a chosen form in af-icon: the open one is drawn filled. */
-const FILLED_TOOL: Record<string, string> = { helper: "help", amount: "strength", exposure: "exposure", contrast: "contrast", highlights: "highlights", shadows: "shadows", saturation: "saturation", warmth: "warmth", sharpness: "sharpness" };
+const FILLED_TOOL: Record<string, string> = {
+  helper: "help",
+  amount: "strength",
+  exposure: "exposure",
+  contrast: "contrast",
+  highlights: "highlights",
+  shadows: "shadows",
+  saturation: "saturation",
+  warmth: "warmth",
+  sharpness: "sharpness",
+};
 /** The glyph of a level 2 tool: its chosen af-icon form (filled while open), else the line icon; both at the 22 px stroke of 1.5. */
 export const toolGlyph = (id: string, lucide: string, open: boolean): string => {
   const own = FILLED_TOOL[id];
   return own ? `<af-icon name="${own}" size="22" stroke-width="1.5"${open ? " filled" : ""}></af-icon>` : icon(lucide, "s22");
 };
-/** Narrowest free crop (width over height) and its inverse, so a free crop never collapses to a line. */
-const FREE_MIN = 0.2;
-
-/** One row of the shortcut overview: label, alternative combos, an optional hint of words and combos. */
-export interface KeyRow {
-  l: string;
-  keys: KeyId[][];
-  hint?: (string | KeyId[])[];
-  /** Works only while single key shortcuts are on. */
-  single?: boolean;
-  /** Separator between alternative combos: "" for a pair of opposite keys like [ ], "oder" otherwise. */
-  sep?: "";
-  /** A modifier held while dragging: the caps read "⌥ halten". */
-  drag?: boolean;
-}
-
-/* the overview mirrors the keydown handler below, grouped by task */
-export const KEY_GROUPS: { g: string; rows: KeyRow[] }[] = [
-  {
-    g: "k.groupGeneral",
-    rows: [
-      { l: "k.send", keys: [["mod", "enter"]] },
-      { l: "k.save", keys: [["mod", "S"]] },
-      { l: "k.undo", keys: [["mod", "Z"]] },
-      { l: "k.redo", keys: [["shift", "mod", "Z"]] },
-      { l: "k.esc", keys: [["esc"]] },
-      { l: "k.help", keys: [["?"]], single: true },
-    ],
-  },
-  {
-    g: "k.groupModes",
-    rows: TOOLS.map((x) => ({ l: `tool.${x.id}`, keys: [[x.key.toUpperCase()]], single: true })),
-  },
-  {
-    g: "k.groupZoom",
-    rows: [
-      { l: "k.zoomInOut", keys: [["+"], [MINUS]], sep: "", single: true },
-      { l: "k.fill", keys: [["0"]], single: true },
-      { l: "k.pixel", keys: [["1"]], single: true },
-      { l: "k.whole", keys: [["shift", "1"]], single: true },
-    ],
-  },
-  {
-    g: "k.groupView",
-    rows: [
-      { l: "k.view", keys: [["P"]], hint: ["k.backWith", ["shift"]], single: true },
-      { l: "k.original", keys: [["\\"], ["Y"]], hint: ["k.whileHeld"], single: true },
-      { l: "k.compareCrop", keys: [["shift", "\\"]], hint: ["k.whileHeld"], single: true },
-      { l: "k.guides", keys: [["O"]], single: true },
-      { l: "k.safe", keys: [["G"]], single: true },
-      { l: "k.hide", keys: [["H"]], single: true },
-    ],
-  },
-  {
-    g: "k.groupCrop",
-    rows: [
-      { l: "k.move", keys: [["←", "↑", "↓", "→"]], hint: ["k.with", ["shift"], "k.moveFine", "k.with", ["alt"], "k.moveFiner"] },
-      { l: "k.straighten", keys: [["["], ["]"]], sep: "", hint: ["k.straightenStep", "k.with", ["shift"], "k.straightenBig"], single: true },
-      { l: "k.auto", keys: [["A"]], single: true },
-      { l: "k.rotRight", keys: [["R"]], single: true },
-      { l: "k.rotLeft", keys: [["shift", "R"]], single: true },
-      { l: "k.flip", keys: [["F"]], single: true },
-      { l: "k.flipV", keys: [["shift", "F"]], single: true },
-      { l: "k.aspect", keys: [["X"]], single: true },
-      { l: "k.alt", keys: [["alt"]], drag: true, hint: ["k.altHint"] },
-    ],
-  },
-];
 
 /**
  * The stage ground: the cutting mat (the judging grey with its cm grid) in every mode, so a mode
@@ -239,32 +169,13 @@ export const stageGround = (view: View): "cut" | "present" => (view === "photo" 
 export const tipWithKey = (label: string, key: string): string => `${label} (${key.length === 1 ? key.toUpperCase() : key})`;
 
 /**
- * A row's hint split into phrases that never break inside ("mit ⇧ 10 %," then "mit ⌥ 0,1 %"): a line
- * may only wrap after a comma, so a figure never lands on its own line under the label.
- */
-export function hintPhrases(h: readonly (string | KeyId[])[]): (string | KeyId[])[][] {
-  const out: (string | KeyId[])[][] = [[]];
-  for (const p of h) {
-    out[out.length - 1]!.push(p);
-    if (typeof p === "string" && L(p).trimEnd().endsWith(",")) out.push([]);
-  }
-  return out.filter((x) => x.length);
-}
-
-/** The caps of one overview row: alternatives joined by "oder" (or nothing for an opposite pair), "halten" after a drag modifier. */
-export function keyRowKeys(r: KeyRow, os: KeyOs): string {
-  const or = `<span class="ks-or">${esc(L("k.or"))}</span>`;
-  return r.keys.map((k) => comboHtml(k, os)).join(r.sep ?? or) + (r.drag ? `<span class="ks-or">${esc(L("k.hold"))}</span>` : "");
-}
-
-/**
  * The static markup of the editor: a top bar for the session, the stage with its view plate,
  * and the console read top to bottom as mode, tool, control. The DOM order is console, stage, top bar,
  * so Tab runs mode, tool, control, stage, then the exits; the grid puts the top bar on top.
  */
 export function studioMarkup(): string {
   return `
-<main id="app" data-size="wide">
+<section id="app" data-size="wide">
   <section class="console" id="console" aria-label="${esc(L("settings"))}">
     <div class="lv lv1"><div class="c-modes" id="cTools"></div></div>
     <div class="c-inner">
@@ -348,31 +259,13 @@ export function studioMarkup(): string {
   <div class="vh" id="livePolite" role="status" aria-live="polite"></div>
   <div class="vh" id="liveAssert" role="alert"></div>
   <div class="tooltip" id="tooltip"></div>
-</main>`;
+</section>`;
 }
 
 /** Short layout: a phone whose panel is under 680 px tall, e.g. with Safari's bars. Narrow widths only.
  *  The full narrow chrome (top bar, three levels, foot) is about 340 px, so 680 is where the stage drops under half. */
 export const SHORT_BELOW = 680;
 
-/** The guide section of each console item: the head line of level 3 links to it. The tone sliders fall back to the light and colour section. */
-const ITEM_HELP: Record<string, HelpKey> = {
-  straighten: "help.editor.straighten",
-  persp: "help.editor.straighten",
-  rotate: "help.editor.crop",
-  flip: "help.editor.crop",
-  guides: "help.editor.crop",
-  zoom: "help.editor.resolution",
-  pos: "help.editor.resolution",
-  helper: "help.editor.tone",
-  amount: "help.editor.tone",
-  fit: "help.editor.fit",
-  aspect: "help.editor.fit",
-  bg: "help.editor.fit",
-  mat: "help.editor.border",
-  matcolor: "help.editor.border",
-  mount: "help.editor.border",
-};
 export function isShort(width: number, height: number): boolean {
   return width < 600 && height > 0 && height < SHORT_BELOW;
 }
@@ -382,7 +275,11 @@ export function isShort(width: number, height: number): boolean {
  * "Gespeichert" once nothing is left to save, beside the split send. Without: quiet "Rahmen wählen" beside a primary Speichern.
  * Opened from a frame (`showing`): one primary "Speichern und zeigen" that saves and sends to that frame.
  */
-export function slotView(save: "clean" | "dirty" | "saving" | "saved" | "error", targets: number, showing = false): { save: boolean; pick: boolean; status: boolean; main: "send" | "save" | "show"; busy: boolean } {
+export function slotView(
+  save: "clean" | "dirty" | "saving" | "saved" | "error",
+  targets: number,
+  showing = false,
+): { save: boolean; pick: boolean; status: boolean; main: "send" | "save" | "show"; busy: boolean } {
   const busy = save === "saving";
   const settled = save === "clean" || save === "saved";
   const withFrames = targets > 0;
@@ -393,7 +290,7 @@ export function slotView(save: "clean" | "dirty" | "saving" | "saved" | "error",
 
 /** A labelled number field of the console: the axis word, then the shared value field with its unit. */
 function numField(id: string, axis: string, name: string, unit: string, type: "decimal" | "number", chars = 5): string {
-  return `<span class="nf"><span class="ax">${esc(axis)}</span><af-field id="${id}" variant="value" chars="${chars}" type="${type}" unit="${esc(unit)}" aria-name="${esc(name)}"></af-field></span>`;
+  return `<span class="nf"><span class="ax">${esc(axis)}</span><af-field id="${id}" variant="value" chars="${chars}" type="${type}" unit="${esc(unit)}" accessible-name="${esc(name)}"></af-field></span>`;
 }
 /** Keys of a typed field: the arrows step (Shift coarse, Alt fine) and Enter ends the typing; no key reaches the studio's shortcuts. */
 function fieldKeys(el: AfField, step: (dir: 1 | -1, e: KeyboardEvent) => void): void {
@@ -420,9 +317,8 @@ export function mountStudio(H: StudioHost): StudioApi {
   /* shortcuts exist with a fine pointer or once a hardware key was pressed; a bare touch screen has none */
   let sawKeys = false;
   const hasKeys = (): boolean => sawKeys || !coarse();
-  const lang = document.documentElement.lang || "de";
-  const fmt1 = new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const fmt0 = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 });
+  const fmt1 = { format: (v: number): string => formatNumber(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) };
+  const fmt0 = { format: (v: number): string => formatNumber(v, { maximumFractionDigits: 0 }) };
   const signed = (v: number, digits = 0): string => {
     const r = digits ? Math.round(v * 10) / 10 : Math.round(v);
     if (r === 0) return digits ? fmt1.format(0) : "0";
@@ -466,14 +362,22 @@ export function mountStudio(H: StudioHost): StudioApi {
     short: false,
     tiny: false,
     lay: null as Layout | null,
-    g: {} as { resize?: { rect: Rect; s: number; a: Vec } | null; cDisp?: Vec | null; cRaw?: Vec | null; zRaw?: number | null; pan?: boolean; glide?: { v: Vec; t: number; t0: number } | null; alt?: boolean; limitSaid?: boolean },
+    g: {} as {
+      resize?: { rect: Rect; s: number; a: Vec } | null;
+      cDisp?: Vec | null;
+      cRaw?: Vec | null;
+      zRaw?: number | null;
+      pan?: boolean;
+      glide?: { v: Vec; t: number; t0: number } | null;
+      alt?: boolean;
+      limitSaid?: boolean;
+    },
     interacting: false,
     dialMoving: false,
     snap: null as null | { x: boolean; y: boolean },
     zoomSnapped: false,
     v: { k: 1, ox: 0, oy: 0 },
     dispRect: null as Rect | null,
-    saving: false,
     save: "clean" as "clean" | "dirty" | "saving" | "saved" | "error",
     destroyed: false,
   };
@@ -575,6 +479,12 @@ export function mountStudio(H: StudioHost): StudioApi {
   function requestRender(): void {
     if (!rafId && !S.destroyed) rafId = requestAnimationFrame(frame);
   }
+  /** Work for the next frame; an editor closed in between has no elements left to measure. */
+  const onNextFrame = (work: () => void): number => requestAnimationFrame(() => S.destroyed || work());
+  const relayout = (): void => {
+    computeLayout();
+    requestRender();
+  };
   let cur: Drawn | null = null;
   let curAnim: Tween | null = null;
   let viewBlend = 0;
@@ -633,7 +543,12 @@ export function mountStudio(H: StudioHost): StudioApi {
     let x1 = -Infinity;
     let y0 = Infinity;
     let y1 = -Infinity;
-    for (const [x, y] of [[0, 0], [Wo, 0], [Wo, Ho], [0, Ho]] as Vec[]) {
+    for (const [x, y] of [
+      [0, 0],
+      [Wo, 0],
+      [Wo, Ho],
+      [0, Ho],
+    ] as Vec[]) {
       const [px, py] = OtoP(x, y);
       const [qx, qy] = A.ap(r, (px - d.a[0]) * d.s, (py - d.a[1]) * d.s);
       x0 = Math.min(x0, rc[0] + qx);
@@ -702,6 +617,17 @@ export function mountStudio(H: StudioHost): StudioApi {
   /* ---------------------------------------------------------------- renderer */
   const R = new Renderer($<HTMLCanvasElement>("#gl"));
   let lutKey = "";
+  /* the browser may take the graphics context away (a phone in the background, a driver reset): rebuild, no data is lost */
+  R.onContextLost = (lost) => {
+    if (lost) {
+      showNotice("glLost", L("previewRebuilding"));
+      return;
+    }
+    hideNotice("glLost");
+    lutKey = "";
+    proofState.key = "";
+    requestRender();
+  };
   function syncTone(): void {
     const { tone, levels, amount } = effectiveTone(S.rec, S.solo);
     const key = JSON.stringify([tone, levels, amount]);
@@ -961,19 +887,27 @@ export function mountStudio(H: StudioHost): StudioApi {
     cv.style.setProperty("--blur", ((24 * pr.w) / FRAME_PX[key][0]).toFixed(1));
     const cw = Math.max(8, Math.round(pr.w / 4));
     const ch = Math.max(8, Math.round(pr.h / 4));
-    const bk = [cw, ch, S.rec.q, S.rec.fh, S.rec.fv].join("|");
+    /* the server blurs the toned photo, so the tone is part of what the small copy shows (sharpness is not) */
+    const { tone, levels, amount } = effectiveTone(S.rec);
+    const bk = [cw, ch, S.rec.q, S.rec.fh, S.rec.fv, tone.exposure, tone.contrast, tone.highlights, tone.shadows, tone.saturation, tone.warmth, amount, JSON.stringify(levels)].join("|");
     if (bk === blurKey) return;
     blurKey = bk;
     cv.width = cw;
     cv.height = ch;
     const ctx = cv.getContext("2d");
     if (!ctx) return;
-    // shortcut: the preview blurs the photo without its tone corrections (the server applies them); add the LUT here if the difference shows.
     const [Wo, Ho] = dimsO();
     const kk = Math.max(cw / Wo, ch / Ho);
     const m = A.mul([kk, 0, (cw - Wo * kk) / 2, 0, kk, (ch - Ho * kk) / 2], srcToO(geo()));
     ctx.setTransform(m[0], m[3], m[1], m[4], m[2], m[5]);
     ctx.drawImage(S.img.el, 0, 0, S.img.w, S.img.h);
+    try {
+      const px = ctx.getImageData(0, 0, cw, ch);
+      toneRgba(px.data, S.rec);
+      ctx.putImageData(px, 0, 0);
+    } catch {
+      /* shortcut: a canvas the browser marks as cross-origin cannot be read, so the blur stays untoned; none today, the display copy is same-origin */
+    }
   }
   function drawOverlay(svg: SVGSVGElement, r: Rect): void {
     const { w, h } = r;
@@ -994,8 +928,10 @@ export function mountStudio(H: StudioHost): StudioApi {
       s += `<rect class="safe2" x="${i + 1}" y="${i + 1}" width="${w - 2 * i}" height="${h - 2 * i}"/><rect class="safe1" x="${i}" y="${i}" width="${w - 2 * i}" height="${h - 2 * i}"/>`;
     }
     if (S.snap && !S.compare) {
-      if (S.snap.x) s += `<line class="snap2" x1="${w / 2}" y1="0" x2="${w / 2}" y2="${h}"/><line class="snap1" x1="${w / 2}" y1="0" x2="${w / 2}" y2="${h}"/><rect class="snapmark" x="${w / 2 - 1.5}" y="${h / 2 - 6}" width="3" height="12"/>`;
-      if (S.snap.y) s += `<line class="snap2" x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}"/><line class="snap1" x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}"/><rect class="snapmark" x="${w / 2 - 6}" y="${h / 2 - 1.5}" width="12" height="3"/>`;
+      if (S.snap.x)
+        s += `<line class="snap2" x1="${w / 2}" y1="0" x2="${w / 2}" y2="${h}"/><line class="snap1" x1="${w / 2}" y1="0" x2="${w / 2}" y2="${h}"/><rect class="snapmark" x="${w / 2 - 1.5}" y="${h / 2 - 6}" width="3" height="12"/>`;
+      if (S.snap.y)
+        s += `<line class="snap2" x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}"/><line class="snap1" x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}"/><rect class="snapmark" x="${w / 2 - 6}" y="${h / 2 - 1.5}" width="12" height="3"/>`;
     }
     svg.setAttribute("viewBox", `0 0 ${Math.max(1, w)} ${Math.max(1, h)}`);
     svg.setAttribute("width", String(w));
@@ -1038,31 +974,67 @@ export function mountStudio(H: StudioHost): StudioApi {
     S.hi = 0;
     updateChrome();
   }
-  function commit(label: string, ctl?: string): void {
+  /** `raw`: the recipe is one that was stored or kept as it is, so the active crop is not re-centred into it first. */
+  function commit(label: string, ctl?: string, { raw = false } = {}): void {
     if (!S.img) return;
-    normalizeActive();
+    flushPending(ctl);
+    if (!raw) normalizeActive();
+    record(clone(S.rec), label, ctl);
+  }
+  /** One history step for `rec`, unless it equals the current one. */
+  function record(rec: Recipe, label: string, ctl?: string): void {
     const top = S.hist[S.hi]!;
-    if (same(top.rec, S.rec)) {
+    if (same(top.rec, rec)) {
       updateChrome();
       return;
     }
     S.hist = S.hist.slice(0, S.hi + 1);
-    S.hist.push({ rec: clone(S.rec), label, tool: S.tool, target: S.target, ctl });
+    S.hist.push({ rec, label, tool: S.tool, target: S.target, ctl });
     if (S.hist.length > 200) S.hist.shift();
     S.hi = S.hist.length - 1;
     setSave(isDirty() ? "dirty" : "clean");
     updateChrome();
     refreshPanel();
   }
+  /* a key change waits to be committed so a run of presses is one step; it keeps the recipe it was made on */
   let coalesceT = 0;
+  let pending: { rec: Recipe; label: string; ctl?: string } | null = null;
   function commitLater(label: string, ms: number, ctl?: string): void {
+    if (pending && pending.ctl !== ctl) flushPending(ctl);
     clearTimeout(coalesceT);
-    coalesceT = window.setTimeout(() => commit(label, ctl), ms);
+    pending = { rec: clone(S.rec), label, ctl };
+    coalesceT = window.setTimeout(() => {
+      pending = null;
+      commit(label, ctl);
+    }, ms);
+  }
+  /** Record the waiting key change as its own step; one of the same control is dropped, the next commit holds it. */
+  function flushPending(next?: string): void {
+    const p = pending;
+    if (!p) return;
+    pending = null;
+    clearTimeout(coalesceT);
+    if (p.ctl !== next) record(p.rec, p.label, p.ctl);
+  }
+  /** End what still runs on a timer (a glide, a wheel zoom, a key change) and commit it, before anything reads the history. */
+  function settle(): void {
+    flushPending();
+    if (wheelT) {
+      clearTimeout(wheelT);
+      wheelEnd();
+    }
+    if (S.g.glide) {
+      S.g.glide = null;
+      endPanState();
+      S.g.cRaw = null;
+      commit(L("move"), "pos");
+    }
   }
   function applyRec(rec: Recipe, { animate = true } = {}): void {
     const from = cur ? { ...cur } : null;
     const q0 = S.rec.q;
     S.rec = clone(rec);
+    S.g.cRaw = null;
     coverCache.clear();
     if (from && animate) animateFrom(from, DUR.base, EASE.out, { crossfade: q0 !== S.rec.q });
     requestRender();
@@ -1070,6 +1042,7 @@ export function mountStudio(H: StudioHost): StudioApi {
     updateChrome();
   }
   function undo(): void {
+    settle();
     if (S.hi <= 0) return;
     const step = S.hist[S.hi]!;
     S.hi -= 1;
@@ -1080,6 +1053,7 @@ export function mountStudio(H: StudioHost): StudioApi {
     setSave(isDirty() ? "dirty" : "clean");
   }
   function redo(): void {
+    settle();
     if (S.hi >= S.hist.length - 1) return;
     S.hi += 1;
     const step = S.hist[S.hi]!;
@@ -1096,7 +1070,7 @@ export function mountStudio(H: StudioHost): StudioApi {
   }
   function flashCtl(ctl?: string): void {
     if (!ctl) return;
-    requestAnimationFrame(() => {
+    onNextFrame(() => {
       const el = root.querySelector(`af-tool-item[data-id="${ctl}"]`);
       if (!el) return;
       el.animate([{ background: "var(--af-pressed)" }, { background: "transparent" }], { duration: DUR.slow });
@@ -1187,6 +1161,8 @@ export function mountStudio(H: StudioHost): StudioApi {
     const c = clampCenter(geo(), [P[0] - nx, P[1] - ny], s1, th, rect.w, rect.h).c;
     const zUser = s1 <= sol.sCov * 1.0001 ? 1 : s1 / sol.sFill0;
     setCrop(c, Math.max(1, zUser));
+    /* a pan in the same gesture goes on from the zoomed centre, not from the one before the zoom */
+    if (S.g.cRaw) S.g.cRaw = c;
     root.querySelector("#zoomFig")?.classList.toggle("snapped", S.zoomSnapped);
     if (anim && from) animateFrom(from, anim, EASE.out);
     requestRender();
@@ -1291,6 +1267,8 @@ export function mountStudio(H: StudioHost): StudioApi {
   /* ---------------------------------------------------------------- target and aspect */
   function setTarget(id: string, { silent = false } = {}): void {
     if (id === S.target) return;
+    settle();
+    S.g.cRaw = null;
     const from = cur ? { ...cur } : null;
     const oldKey = asp();
     const oldC = solve().c;
@@ -1362,7 +1340,7 @@ export function mountStudio(H: StudioHost): StudioApi {
   }
   function resetAll(): void {
     applyRec(S.sessionStart);
-    commit(L("resetAll"));
+    commit(L("resetAll"), undefined, { raw: true });
   }
   function restoreOriginal(): void {
     applyRec(defaultRecipe());
@@ -1416,7 +1394,7 @@ export function mountStudio(H: StudioHost): StudioApi {
     const c = S.rec.crops[asp()]!;
     const shown = cropRatio(geo(), asp());
     const { ar: _ar, ratio: _ratio, ...rest } = c;
-    S.rec.crops[asp()] = shape === "frame" ? { ...rest, z: 1 } : shape === "original" ? { ...rest, z: 1, ar: "original" } : { ...rest, ar: "free", ratio: shown };
+    S.rec.crops[asp()] = shape === "frame" ? { ...rest, z: 1 } : shape === "original" ? { ...rest, z: 1, ar: "original" } : { ...rest, ar: "free", ratio: freeRatio(shown) };
     coverCache.clear();
     if (from) animateFrom(from, DUR.base, EASE.out);
     requestRender();
@@ -1434,7 +1412,7 @@ export function mountStudio(H: StudioHost): StudioApi {
     const size: Vec = [sol.rect.w / sol.s, sol.rect.h / sol.s];
     size[axis] = clamp(px / ratio(), 8, axis ? Ho : Wo);
     const from = cur ? { ...cur } : null;
-    S.rec.crops[asp()] = { ...S.rec.crops[asp()]!, ratio: clamp(size[0] / size[1], FREE_MIN, 1 / FREE_MIN) };
+    S.rec.crops[asp()] = { ...S.rec.crops[asp()]!, ratio: freeRatio(size[0] / size[1]) };
     const box = boxFor();
     setCrop(sol.c, Math.max(1, box.w / size[0] / Math.max(box.w / Wo, box.h / Ho)));
     coverCache.clear();
@@ -1482,7 +1460,7 @@ export function mountStudio(H: StudioHost): StudioApi {
     const d = readDraft(H.id);
     if (!d || H.draft || same(d.rec, S.saved)) return;
     offered = d;
-    const when = new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d.at);
+    const when = `${dateFormat(dateLocale(), { day: "numeric", month: "short" }).format(d.at)}, ${formatClock(d.at)}`;
     $("#draftText").textContent = L("draftFound", { when });
     $("#draftBanner").hidden = false;
   }
@@ -1500,7 +1478,7 @@ export function mountStudio(H: StudioHost): StudioApi {
       S.hi = hi;
       setSave(isDirty() ? "dirty" : "clean");
       updateChrome();
-    } else commit(L("draftRestore"));
+    } else commit(L("draftRestore"), undefined, { raw: true });
     announce(L("draftRestored"));
   }
   function discardDraft(): void {
@@ -1516,21 +1494,33 @@ export function mountStudio(H: StudioHost): StudioApi {
   window.addEventListener("beforeunload", onBeforeUnload);
   disposers.push(() => window.removeEventListener("beforeunload", onBeforeUnload));
   const isDirty = (): boolean => !!S.img && !same(S.rec, S.saved);
-  /** Persist the recipe; resolves to false when it failed or the user kept editing after a conflict. */
+  /** The H.save request in flight (it ends before any conflict dialog); resolves to whether the recipe is stored. */
+  let request: Promise<boolean> | null = null;
+  /** Persist the recipe; resolves to false when it failed or the user kept editing after a conflict. A save during another waits for it. */
   async function save(force = false): Promise<boolean> {
+    while (request) if (!(await request)) return false;
+    settle();
     if (!isDirty() || !S.img) return true;
-    if (S.saving) return false;
-    S.saving = true;
     setSave("saving");
     const snapshot = clone(S.rec);
+    let release = (_ok: boolean): void => undefined;
+    request = new Promise<boolean>((ok) => {
+      release = (v) => {
+        request = null;
+        ok(v);
+      };
+    });
     try {
-      S.rev = await H.save(toV2({ w: S.img.w, h: S.img.h, rec: snapshot }), force ? null : S.rev);
+      /* crops are fractions and the zoom is relative to fill: measured on the original, as the upscale limit is */
+      S.rev = await H.save(toV2({ w: S.img.origW, h: S.img.origH, rec: snapshot }), force ? null : S.rev);
       S.saved = snapshot;
       setSave(isDirty() ? "dirty" : "saved");
       announce(L("saved"));
+      release(true);
       return true;
     } catch (err) {
       setSave("error");
+      release(false);
       const code = (err as { code?: string }).code;
       if (code === "edit_conflict") {
         const theirs = await H.latest().catch(() => null);
@@ -1558,8 +1548,6 @@ export function mountStudio(H: StudioHost): StudioApi {
       }
       ui.toast(L("saveFailed", { reason: err instanceof Error ? err.message : String(err) }), { tone: "error", action: L("retry"), onAction: () => void save() });
       return false;
-    } finally {
-      S.saving = false;
     }
   }
   /* the other version becomes the saved state; one undo step brings mine back */
@@ -1567,8 +1555,8 @@ export function mountStudio(H: StudioHost): StudioApi {
     S.saved = clone(recipe);
     S.rev = rev;
     applyRec(recipe);
-    commit(L("takeTheirs"));
-    setSave("clean");
+    commit(L("takeTheirs"), undefined, { raw: true });
+    setSave(isDirty() ? "dirty" : "clean");
     announce(L("tookTheirs"));
   }
   let closing = false;
@@ -1578,8 +1566,11 @@ export function mountStudio(H: StudioHost): StudioApi {
     H.close();
   }
   /** The leave question; resolves true when the editor may close. */
-  function askLeave(): Promise<boolean> {
-    if (!isDirty()) return Promise.resolve(true);
+  async function askLeave(): Promise<boolean> {
+    /* a save on its way decides first whether anything is left to ask about */
+    if (request) await request;
+    settle();
+    if (!isDirty()) return true;
     return new Promise((resolve) => {
       ui.dialog({
         title: L("discardTitle"),
@@ -1753,14 +1744,12 @@ export function mountStudio(H: StudioHost): StudioApi {
   }
   function setTool(id: Tool): void {
     if (S.tool === id) return;
+    settle();
     S.tool = id;
     updateGround();
     buildTabs();
     buildPanel();
-    requestAnimationFrame(() => {
-      computeLayout();
-      requestRender();
-    });
+    onNextFrame(relayout);
   }
   function updateGround(): void {
     const st = $("#stage");
@@ -1808,7 +1797,10 @@ export function mountStudio(H: StudioHost): StudioApi {
     const items = ITEMS[S.tool];
     const sel = S.nItem[S.tool];
     row.innerHTML = items
-      .map((it) => `<af-tool-item data-id="${it.id}" label="${esc(it.label)}" ${it.id === sel ? "selected" : ""} tabindex="${it.id === sel ? 0 : -1}" aria-controls="lv3"><span slot="icon">${toolGlyph(it.id, it.icon(), it.id === sel)}</span></af-tool-item>`)
+      .map(
+        (it) =>
+          `<af-tool-item data-id="${it.id}" label="${esc(it.label)}" ${it.id === sel ? "selected" : ""} tabindex="${it.id === sel ? 0 : -1}" aria-controls="lv3"><span slot="icon">${toolGlyph(it.id, it.icon(), it.id === sel)}</span></af-tool-item>`,
+      )
       .join("");
     $$("af-tool-item", row).forEach((b) => (b.onclick = () => pickItem(b.dataset.id!)));
     row.onkeydown = (e) => {
@@ -1832,7 +1824,7 @@ export function mountStudio(H: StudioHost): StudioApi {
       itemsRo.observe($("#cItemsBar"));
       disposers.push(() => itemsRo.disconnect());
     }
-    requestAnimationFrame(() => {
+    onNextFrame(() => {
       fitTiles();
       showSelected(false);
       edgeFade();
@@ -1844,7 +1836,11 @@ export function mountStudio(H: StudioHost): StudioApi {
     const tiles = $$<HTMLElement>("af-tool-item", row);
     for (const t of tiles) t.style.width = "";
     const cs = getComputedStyle(row);
-    const ws = tileWidths(row.clientWidth - parseFloat(cs.paddingLeft), tiles.map((t) => t.getBoundingClientRect().width), parseFloat(cs.columnGap) || 0);
+    const ws = tileWidths(
+      row.clientWidth - parseFloat(cs.paddingLeft),
+      tiles.map((t) => t.getBoundingClientRect().width),
+      parseFloat(cs.columnGap) || 0,
+    );
     if (ws) tiles.forEach((t, i) => (t.style.width = `${ws[i]}px`));
   }
   /** Open a tool; the open tool again folds level 3 away so the picture gets the room. */
@@ -1862,10 +1858,7 @@ export function mountStudio(H: StudioHost): StudioApi {
   function setFolded(on: boolean): void {
     if (app.classList.contains("folded") === on) return;
     app.classList.toggle("folded", on);
-    requestAnimationFrame(() => {
-      computeLayout();
-      requestRender();
-    });
+    onNextFrame(relayout);
   }
   /* a 32 px fade on the side where more tools wait */
   function edgeFade(): void {
@@ -2072,7 +2065,7 @@ export function mountStudio(H: StudioHost): StudioApi {
       if (typed) return;
       /* the field sets the dial: a typed figure on Enter or blur, the arrow keys by one step (Shift ten) */
       val.classList.add("typable");
-      val.ariaName = L("typeValue", { name: it.head || it.label });
+      val.accessibleName = L("typeValue", { name: it.head || it.label });
       val.setAttribute("aria-controls", "cDial");
       const put = (n: number): void => {
         const v = clamp(n, o.min, o.max);
@@ -2282,8 +2275,7 @@ export function mountStudio(H: StudioHost): StudioApi {
           },
           keyCommit: () => commitLater(L("zoom"), 800, "zoom"),
         });
-      }
-      else if (id === "pos") {
+      } else if (id === "pos") {
         ctl.innerHTML = `<div class="opts fields">${numField("posX", L("left"), L("posX"), "%", "decimal")}${numField("posY", L("top"), L("posY"), "%", "decimal")}</div>`;
         const posIn = (el: AfField, axis: 0 | 1): void => {
           fieldKeys(el, (dir, e) => setPos(axis, parseNum(el.value) + (e.shiftKey ? 10 : e.altKey ? 0.1 : 1) * dir));
@@ -2494,8 +2486,7 @@ export function mountStudio(H: StudioHost): StudioApi {
           const kind = (): string => (S.rec.fit !== "contain" ? "" : S.rec.bg === "blur" || S.rec.bg === "black" || S.rec.bg === "white" ? S.rec.bg : "color");
           ctl.innerHTML = '<div id="bgSeg"></div>';
           /* Farbe: the inks sit in the action slot, on the head line's right edge */
-          if (kind() === "color")
-            act.innerHTML = `<div class="swatches" id="bgInks" role="radiogroup" aria-label="${esc(L("bgColor"))}">${inks.map((c) => `${swatch("data-bg", c)}`).join("")}</div>`;
+          if (kind() === "color") act.innerHTML = `<div class="swatches" id="bgInks" role="radiogroup" aria-label="${esc(L("bgColor"))}">${inks.map((c) => `${swatch("data-bg", c)}`).join("")}</div>`;
           const ink: MatColor = S.rec.bg !== "blur" && inks.includes(S.rec.bg) ? S.rec.bg : inks.includes(lastInk) ? lastInk : inks[0]!;
           const onBg = (bg: Background): string => preview({ box: frameRatio(), fit: "contain", bg });
           tileChoice(
@@ -2986,7 +2977,10 @@ export function mountStudio(H: StudioHost): StudioApi {
     if (py && root.activeElement !== py) py.value = String(Math.round((sol.c[1] / Ho) * 1000) / 10);
     const aw = root.querySelector<AfField>("#arW");
     const ah = root.querySelector<AfField>("#arH");
-    for (const [el, len] of [[aw, sol.rect.w], [ah, sol.rect.h]] as const) {
+    for (const [el, len] of [
+      [aw, sol.rect.w],
+      [ah, sol.rect.h],
+    ] as const) {
       if (!el) continue;
       const v = Math.round((len / sol.s) * ratio());
       if (root.activeElement !== el) el.value = String(v);
@@ -3007,20 +3001,10 @@ export function mountStudio(H: StudioHost): StudioApi {
   }
 
   /* ---------------------------------------------------------------- gestures on the stage */
-  type Gest =
-    | { kind: "press" | "pan" | "compare"; x: number; y: number; t: number; holdT: number; vel: Vec; lt: number }
-    | { kind: "pinch"; d0: number; a0: number; last: Pinch; rot: boolean; zoomLocked: boolean; th0: number; over: boolean; aOff: number; hold: number | null; lastDa: number }
-    | { kind: "resize"; h: string; r0: Rect; s0: number; c0: Vec; rc0: Vec; x: number; y: number; lam?: number; alt?: boolean; limitTicked?: boolean }
-    | { kind: "rotate"; cx: number; cy: number; a0: number; th0: number };
-  interface Pinch {
-    d: number;
-    ang: number;
-    mx: number;
-    my: number;
-  }
   const ptrs = new Map<number, { x: number; y: number }>();
   let gest: Gest | null = null;
   let lastTap = { t: 0, x: 0, y: 0 };
+  let touchToggleAt = -Infinity;
   const area = $("#bezelArea");
   function toModel(cx: number, cy: number): Vec {
     const r = area.getBoundingClientRect();
@@ -3034,14 +3018,26 @@ export function mountStudio(H: StudioHost): StudioApi {
     const x = cx - r.left;
     const y = cy - r.top;
     const inside = x > d.x && x < d.x + d.w && y > d.y && y < d.y + d.h;
-    return !inside && ([[d.x, d.y], [d.x + d.w, d.y], [d.x, d.y + d.h], [d.x + d.w, d.y + d.h]] as Vec[]).some(([px, py]) => Math.hypot(x - px, y - py) < 34);
+    return (
+      !inside &&
+      (
+        [
+          [d.x, d.y],
+          [d.x + d.w, d.y],
+          [d.x, d.y + d.h],
+          [d.x + d.w, d.y + d.h],
+        ] as Vec[]
+      ).some(([px, py]) => Math.hypot(x - px, y - py) < 34)
+    );
   }
   function onDown(e: PointerEvent): void {
     if (!S.img || e.button > 0) return;
     ui.closeMenu();
+    /* a third finger or a palm during a pinch is ignored: it would replace the pinch and strand its commit */
+    if (gest?.kind === "pinch") return;
     area.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    S.g.glide = null;
+    settle();
     stopAnim();
     const h = (e.target as HTMLElement).closest<HTMLElement>(".h");
     if (ptrs.size === 2) {
@@ -3139,11 +3135,15 @@ export function mountStudio(H: StudioHost): StudioApi {
     }
     if (g.kind === "press" || (g.kind === "pan" && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 3)) {
       endPanState();
-      const now = performance.now();
-      if (now - lastTap.t < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24) {
-        toggleZoomAt(e.clientX, e.clientY);
-        lastTap.t = 0;
-      } else lastTap = { t: now, x: e.clientX, y: e.clientY };
+      /* a double tap is told here for touch; a mouse or pen double click arrives as dblclick, which honours the system's click time */
+      if (e.pointerType === "touch") {
+        const now = performance.now();
+        if (now - lastTap.t < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24) {
+          toggleZoomAt(e.clientX, e.clientY);
+          lastTap.t = 0;
+          touchToggleAt = now;
+        } else lastTap = { t: now, x: e.clientX, y: e.clientY };
+      }
       gest = null;
       return;
     }
@@ -3194,13 +3194,40 @@ export function mountStudio(H: StudioHost): StudioApi {
     return { d: Math.hypot(b.x - a.x, b.y - a.y), ang: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
   }
   function startPinch(): void {
-    if (gest && "holdT" in gest) clearTimeout(gest.holdT);
-    if (gest?.kind === "pan") {
+    /* finish what the first finger was doing, so nothing of it stays frozen on the stage */
+    const prev = gest;
+    if (prev && "holdT" in prev) clearTimeout(prev.holdT);
+    if (prev?.kind === "pan") {
       S.g.cDisp = null;
-      S.g.cRaw = null;
+      endPanState();
+    } else if (prev?.kind === "resize") {
+      endResize();
+      stopAnim();
+    } else if (prev?.kind === "compare") setCompare(null);
+    else if (prev?.kind === "rotate") {
+      S.dialMoving = false;
+      commit(L("straighten"), "straighten");
     }
+    S.g.cRaw = null;
     const i = pinchInfo();
-    gest = { kind: "pinch", d0: i.d, a0: i.ang, last: i, rot: false, zoomLocked: false, th0: S.rec.angle, over: false, aOff: 0, hold: null, lastDa: 0 };
+    const crop = S.rec.crops[asp()];
+    gest = {
+      kind: "pinch",
+      d0: i.d,
+      a0: i.ang,
+      last: i,
+      rot: false,
+      zoomLocked: false,
+      th0: S.rec.angle,
+      over: false,
+      aOff: 0,
+      hold: null,
+      lastDa: 0,
+      wasOver: S.overview,
+      crop0: crop && { ...crop },
+      focal0: [...S.rec.focal],
+      closed: false,
+    };
     S.g.zRaw = null;
     S.interacting = true;
     showGrid();
@@ -3211,10 +3238,28 @@ export function mountStudio(H: StudioHost): StudioApi {
     const i = pinchInfo();
     const k = S.v.k;
     const [mx, my] = toModel(i.mx, i.my);
+    if (g.closed) {
+      g.last = i;
+      return;
+    }
     panBy((i.mx - g.last.mx) / k, (i.my - g.last.my) / k, { soft: false, snap: false });
     const before = solve();
     zoomAt(i.d / g.last.d, mx, my);
     const after = solve();
+    /* spreading the fingers in the overview goes back to the frame view; the crop it moved on the way stays as it was */
+    if (g.wasOver && i.d / g.d0 > 1.15) {
+      g.closed = true;
+      if (g.crop0) S.rec.crops[asp()] = { ...g.crop0 };
+      else delete S.rec.crops[asp()];
+      S.rec.focal = [...g.focal0];
+      S.g.cRaw = null;
+      coverCache.clear();
+      setOverview(false);
+      tick();
+      requestRender();
+      g.last = i;
+      return;
+    }
     if (after.s <= after.sCov * 1.001 && before.s <= before.sCov * 1.001 && i.d / g.d0 < 0.85) g.over = true;
     let da = i.ang - g.a0;
     da = ((da + 540) % 360) - 180;
@@ -3253,9 +3298,10 @@ export function mountStudio(H: StudioHost): StudioApi {
     gest = null;
     S.interacting = false;
     S.dialMoving = false;
+    S.g.cRaw = null;
     fadeGridLater();
     if (g?.kind !== "pinch") return;
-    if (g.over && !S.overview) {
+    if (g.over && !S.overview && !g.closed) {
       setOverview(true);
       tick();
     }
@@ -3285,7 +3331,18 @@ export function mountStudio(H: StudioHost): StudioApi {
     }
     const F: Vec = alt
       ? [r.x + r.w / 2, r.y + r.h / 2]
-      : ({ nw: [r.x + r.w, r.y + r.h], ne: [r.x, r.y + r.h], sw: [r.x + r.w, r.y], se: [r.x, r.y], n: [r.x + r.w / 2, r.y + r.h], s: [r.x + r.w / 2, r.y], w: [r.x + r.w, r.y + r.h / 2], e: [r.x, r.y + r.h / 2] } as Record<string, Vec>)[g.h]!;
+      : (
+          {
+            nw: [r.x + r.w, r.y + r.h],
+            ne: [r.x, r.y + r.h],
+            sw: [r.x + r.w, r.y],
+            se: [r.x, r.y],
+            n: [r.x + r.w / 2, r.y + r.h],
+            s: [r.x + r.w / 2, r.y],
+            w: [r.x + r.w, r.y + r.h / 2],
+            e: [r.x, r.y + r.h / 2],
+          } as Record<string, Vec>
+        )[g.h]!;
     return { x: F[0] + (r.x - F[0]) * lam, y: F[1] + (r.y - F[1]) * lam, w: r.w * lam, h: r.h * lam };
   }
   function rectFits(rr: Rect, g: ResizeGest): { ok: boolean; a: Vec } {
@@ -3351,7 +3408,7 @@ export function mountStudio(H: StudioHost): StudioApi {
     S.interacting = false;
     fadeGridLater();
     /* Frei keeps the dragged aspect; then the crop box grows back to the centred maximal size and the photo scales with it */
-    if (freeShape()) S.rec.crops[asp()] = { ...S.rec.crops[asp()]!, ratio: clamp(rr.w / rr.h, FREE_MIN, 1 / FREE_MIN) };
+    if (freeShape()) S.rec.crops[asp()] = { ...S.rec.crops[asp()]!, ratio: freeRatio(rr.w / rr.h) };
     const rMax = boxFor();
     const sNew = (g.s0 * rMax.w) / rr.w;
     const sol0 = solve();
@@ -3395,6 +3452,8 @@ export function mountStudio(H: StudioHost): StudioApi {
   area.addEventListener("pointerup", onUp);
   area.addEventListener("pointercancel", onUp);
   area.addEventListener("dblclick", (e) => {
+    /* a browser may send dblclick after a touch double tap that already zoomed */
+    if (performance.now() - touchToggleAt < 600) return;
     if (S.img && !(e.target as HTMLElement).closest(".h, .divider")) toggleZoomAt(e.clientX, e.clientY);
   });
   area.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -3417,20 +3476,22 @@ export function mountStudio(H: StudioHost): StudioApi {
         zoomAt(Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.002)), x, y);
       }
       clearTimeout(wheelT);
-      wheelT = window.setTimeout(() => {
-        S.interacting = false;
-        S.g.zRaw = null;
-        S.g.limitSaid = false;
-        S.g.cRaw = null;
-        S.zoomSnapped = false;
-        root.querySelector("#zoomFig")?.classList.remove("snapped");
-        fadeGridLater();
-        requestRender();
-        commit(L("zoom"), "zoom");
-      }, 400);
+      wheelT = window.setTimeout(wheelEnd, 400);
     },
     { passive: false },
   );
+  function wheelEnd(): void {
+    wheelT = 0;
+    S.interacting = false;
+    S.g.zRaw = null;
+    S.g.limitSaid = false;
+    S.g.cRaw = null;
+    S.zoomSnapped = false;
+    root.querySelector("#zoomFig")?.classList.remove("snapped");
+    fadeGridLater();
+    requestRender();
+    commit(L("zoom"), "zoom");
+  }
   type GestureEv = Event & { scale: number; rotation: number; clientX: number; clientY: number };
   let sg: { s: number; th0: number } | null = null;
   area.addEventListener("gesturestart", (e) => {
@@ -3535,12 +3596,14 @@ export function mountStudio(H: StudioHost): StudioApi {
     const os = keyOs();
     const ks = (ids: KeyId[]): string => comboHtml(ids, os);
     const part = (p: string | KeyId[]): string => (typeof p === "string" ? `<span>${esc(L(p))}</span>` : ks(p));
-    const hint = (h: (string | KeyId[])[]): string => `<span class="ks-hint">${hintPhrases(h).map((ph) => `<span class="ks-ph">${ph.map(part).join(" ")}</span>`).join(" ")}</span>`;
+    const hint = (h: (string | KeyId[])[]): string =>
+      `<span class="ks-hint">${hintPhrases(h)
+        .map((ph) => `<span class="ks-ph">${ph.map(part).join(" ")}</span>`)
+        .join(" ")}</span>`;
     const rows = (g: { rows: KeyRow[] }): string =>
       g.rows
         .map(
-          (r) =>
-            `<li class="ks-row"${r.single ? " data-single" : ""}><span class="ks-label">${esc(L(r.l))}${r.hint ? hint(r.hint) : ""}</span><span class="ks-keys">${keyRowKeys(r, os)}</span></li>`,
+          (r) => `<li class="ks-row"${r.single ? " data-single" : ""}><span class="ks-label">${esc(L(r.l))}${r.hint ? hint(r.hint) : ""}</span><span class="ks-keys">${keyRowKeys(r, os)}</span></li>`,
         )
         .join("");
     const dlg = ui.dialog({
@@ -3622,6 +3685,7 @@ export function mountStudio(H: StudioHost): StudioApi {
         const dx = e.key === "ArrowLeft" ? st : e.key === "ArrowRight" ? -st : 0;
         const dy = e.key === "ArrowUp" ? st : e.key === "ArrowDown" ? -st : 0;
         panBy(dx, dy, { snap: false });
+        S.g.cRaw = null;
         commitLater(L("move"), 800, "pos");
         return;
       }
@@ -3756,7 +3820,7 @@ export function mountStudio(H: StudioHost): StudioApi {
   function setClean(on: boolean): void {
     S.clean = on;
     app.classList.toggle("clean", on);
-    requestAnimationFrame(() => {
+    onNextFrame(() => {
       computeLayout();
       coverCache.clear();
       requestRender();
@@ -3982,6 +4046,9 @@ export function mountStudio(H: StudioHost): StudioApi {
       cancelAnimationFrame(rafId);
       clearTimeout(proofState.timer);
       clearTimeout(descT);
+      clearTimeout(coalesceT);
+      clearTimeout(wheelT);
+      clearTimeout(draftT);
       dial?.dispose();
       for (const d of disposers) d();
       R.dispose();
@@ -4009,6 +4076,8 @@ export function mountStudio(H: StudioHost): StudioApi {
       },
       setCompare,
       setOverview,
+      setFit,
+      setShape,
       setClean,
       rotate90,
       flip,

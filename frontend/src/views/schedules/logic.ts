@@ -1,8 +1,8 @@
 /**
- * Pure schedule logic: time windows, planned changes, next runs, the budget estimate.
+ * Pure schedule logic: the active spans of the rules, planned changes, next runs, the budget estimate.
  * Days follow the contract (0 = Monday). Times are minutes since midnight, local.
  */
-import type { Place, Rotation, RotationDraft, RotationWindow } from "../../api/contract";
+import type { FrameEntry, Place, Rotation, RotationDraft, Usage } from "../../api/contract";
 import { formatNumber, UNIT_GAP } from "../../i18n";
 import { REAUTH_HREF } from "../../nav";
 
@@ -46,21 +46,31 @@ export function isRunning(r: Pick<Rotation, "enabled"> & Partial<Pick<Rotation, 
   return r.enabled && r.mode !== "static";
 }
 
-/** Spans of one weekday in which a window is active, including the part carried over from the evening before. */
-function windowSpansOn(w: RotationWindow, day: number): Span[] {
-  const start = parseClock(w.start);
-  const end = parseClock(w.end);
-  if (Number.isNaN(start) || Number.isNaN(end)) return [];
-  const spans: Span[] = [];
-  if (w.days.includes(day)) spans.push(...(start < end ? [{ start, end }] : start > end ? [{ start, end: DAY_MIN }] : []));
-  if (start > end && w.days.includes((day + 6) % 7)) spans.push({ start: 0, end });
-  return spans;
+/** A rotation's active stretches on one local date as minutes of that day, cut from the spans the backend sent. */
+export function activeSpansOn(r: Rotation, date: Date): { span: Span; albumId: string }[] {
+  if (r.rules.length === 0) return [{ span: { start: 0, end: DAY_MIN }, albumId: r.album_id }];
+  // a draft that was never sent has rules but no spans yet
+  if (!r.spans) return [];
+  const from = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const to = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime();
+  const inside = r.spans
+    .map((s) => ({ start: Math.max(Date.parse(s.start), from), end: Math.min(Date.parse(s.end), to), albumId: s.album_id || r.album_id }))
+    .filter((s) => s.end > s.start)
+    .map((s) => ({ span: { start: minutesOf(new Date(s.start)), end: s.end === to ? DAY_MIN : minutesOf(new Date(s.end)) }, albumId: s.albumId }));
+  if (r.outside !== "source") return inside;
+  // outside the rules the slideshow runs with its own source
+  const gaps = subtractSpans(
+    [{ start: 0, end: DAY_MIN }],
+    inside.map((a) => a.span),
+  );
+  return [...inside, ...gaps.map((span) => ({ span, albumId: r.album_id }))].sort((a, b) => a.span.start - b.span.start);
 }
 
-/** Spans in which a rotation may change images on a weekday, before sleep. No windows means the whole day. */
+/** Spans in which a rotation may change images on a weekday, before sleep: the coming one (first date from `spans_from`, else today). No rules means the whole day. */
 export function activeSpans(r: Rotation, day: number): { span: Span; albumId: string }[] {
-  if (r.windows.length === 0) return [{ span: { start: 0, end: DAY_MIN }, albumId: r.album_id }];
-  return r.windows.flatMap((w) => windowSpansOn(w, day).map((span) => ({ span, albumId: w.album_id || r.album_id })));
+  const base = r.spans_from ? new Date(Number(r.spans_from.slice(0, 4)), Number(r.spans_from.slice(5, 7)) - 1, Number(r.spans_from.slice(8, 10))) : new Date();
+  const ahead = (day - weekdayOf(base) + 7) % 7;
+  return activeSpansOn(r, new Date(base.getFullYear(), base.getMonth(), base.getDate() + ahead));
 }
 
 export function subtractSpans(spans: Span[], cut: Span[]): Span[] {
@@ -82,44 +92,36 @@ export interface PlannedChange {
   albumId: string;
 }
 
-/** Planned image changes on a weekday: every interval from the start of each active stretch (after the `sleep` spans end). */
-export function plannedChanges(r: Rotation, day: number, sleep: Span[] = []): PlannedChange[] {
-  const interval = Math.max(1, r.interval_minutes);
+const changesIn = (spans: { span: Span; albumId: string }[], interval: number, sleep: Span[]): PlannedChange[] => {
   const out: PlannedChange[] = [];
-  for (const { span, albumId } of activeSpans(r, day)) {
+  for (const { span, albumId } of spans) {
     for (const part of subtractSpans([span], sleep)) {
       for (let at = part.start; at < part.end; at += interval) out.push({ at, albumId });
     }
   }
   return out.sort((a, b) => a.at - b.at);
+};
+
+/** Planned image changes on a weekday: every interval from the start of each active stretch (after the `sleep` spans end). */
+export function plannedChanges(r: Rotation, day: number, sleep: Span[] = []): PlannedChange[] {
+  return changesIn(activeSpans(r, day), Math.max(1, r.interval_minutes), sleep);
 }
 
-/** The next planned change after `from`, looking up to a week ahead; `sleepOn` gives the spans a weekday sleeps. */
+/**
+ * The next planned change after `from`: the next 8 dates by their spans, else the backend's `next_start` (a rule that
+ * starts further out); `sleepOn` gives the spans a weekday sleeps.
+ */
 export function nextRun(r: Rotation, from: Date, sleepOn?: (day: number) => Span[]): { at: Date; albumId: string } | null {
   if (!isRunning(r)) return null;
   for (let offset = 0; offset <= 7; offset++) {
     const day = new Date(from.getFullYear(), from.getMonth(), from.getDate() + offset);
     const floor = offset === 0 ? minutesOf(from) : -1;
-    const hit = plannedChanges(r, weekdayOf(day), sleepOn?.(weekdayOf(day))).find((c) => c.at > floor);
+    const hit = changesIn(activeSpansOn(r, day), Math.max(1, r.interval_minutes), sleepOn?.(weekdayOf(day)) ?? []).find((c) => c.at > floor);
     if (hit) return { at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, hit.at), albumId: hit.albumId };
   }
-  return null;
-}
-
-/** Indices of windows that overlap an earlier window on a shared weekday. */
-export function overlappingWindows(windows: RotationWindow[]): Set<number> {
-  const bad = new Set<number>();
-  windows.forEach((w, i) => {
-    for (let j = 0; j < i; j++) {
-      const clash = WEEK.some((d) => {
-        const a = windowSpansOn(w, d);
-        const b = windowSpansOn(windows[j]!, d);
-        return a.some((x) => b.some((y) => x.start < y.end && y.start < x.end));
-      });
-      if (clash) bad.add(i);
-    }
-  });
-  return bad;
+  const start = r.next_start ? new Date(r.next_start) : null;
+  if (!start || start <= from) return null;
+  return { at: start, albumId: r.spans?.find((s) => Date.parse(s.start) === start.getTime())?.album_id || r.album_id };
 }
 
 /** Shortest interval that keeps the request budget for this many frames (design rule R21). */
@@ -143,6 +145,32 @@ export type BudgetLevel = "ok" | "tight" | "over";
 export function budgetLevel(total: number, share: number): BudgetLevel {
   if (share <= 0) return "ok";
   return total > share ? "over" : total >= share * 0.85 ? "tight" : "ok";
+}
+
+/** Today's calls per frame: counted by the backend when it sends them, else what the schedules will do. */
+export function perFrameCalls(usage: Usage, rotations: Rotation[], places: Place[], frames: FrameEntry[]): { rows: { f: FrameEntry; calls: number }[]; total: number; counted: boolean } {
+  if (usage.by_device) {
+    const by = usage.by_device;
+    const rows = frames.map((f) => ({ f, calls: by[f.info.device_id] ?? 0 }));
+    return {
+      rows,
+      total: Math.max(
+        1,
+        rows.reduce((sum, x) => sum + x.calls, 0),
+      ),
+      counted: true,
+    };
+  }
+  const scheduled = rotations.filter(isRunning).map((r) => ({ r, ids: targetFrameIds(r, places, rotations) }));
+  const rows = frames.map((f) => ({ f, calls: scheduled.reduce((sum, { r, ids }) => (ids.includes(f.info.device_id) ? sum + callsPerDay(r, 1) : sum), 0) }));
+  return {
+    rows,
+    total: Math.max(
+      1,
+      rows.reduce((sum, x) => sum + x.calls, 0),
+    ),
+    counted: false,
+  };
 }
 
 /** Frames that have an own setting: a frame rotation that replaces its walls', enabled or not. */
@@ -170,8 +198,7 @@ export function sharedWith(draft: RotationDraft, rotations: Rotation[], places: 
   if (!isRunning(draft)) return [];
   const others = rotations.filter((r) => r.id !== editingId);
   const mine = new Set(targetFrameIds(draft, places, others));
-  const meets = (r: Rotation, d: number): boolean =>
-    activeSpans(draft as Rotation, d).some((a) => activeSpans(r, d).some((b) => a.span.start < b.span.end && b.span.start < a.span.end));
+  const meets = (r: Rotation, d: number): boolean => activeSpans(draft as Rotation, d).some((a) => activeSpans(r, d).some((b) => a.span.start < b.span.end && b.span.start < a.span.end));
   return rotations
     .filter((r) => isRunning(r) && r.id !== editingId)
     .flatMap((rotation) => {
@@ -245,6 +272,14 @@ export function dayDistance(date: Date, from: Date): number {
   return Math.round((a - b) / 86_400_000);
 }
 
+/** The target a new schedule starts with when none is given: the first place, else the first frame. */
+export function firstTarget(places: Place[], frames: FrameEntry[]): { type: Rotation["target_type"]; id: string } | undefined {
+  const place = places[0];
+  if (place) return { type: "place", id: place.id };
+  const frame = frames[0];
+  return frame ? { type: "frame", id: frame.info.device_id } : undefined;
+}
+
 /** A fresh rotation for the editor. */
 export function blankRotation(albumId: string, target?: { type: Rotation["target_type"]; id: string }): Omit<Rotation, "id"> {
   return {
@@ -256,22 +291,22 @@ export function blankRotation(albumId: string, target?: { type: Rotation["target
     mode: "rotate",
     replaces_place: false,
     interval_minutes: 180,
-    windows: [],
+    rules: [],
+    outside: "hold",
+    conditions: [],
     order: "shuffle",
     quiet_hours: null,
     enabled: true,
   };
 }
 
-/** Why a rotation cannot be saved yet, or null. */
-export function validationProblem(r: RotationDraft, floor: number): "target" | "album" | "interval" | "window" | "overlap" | null {
+/** Why a rotation cannot be saved yet, or null. `ruleErrors` is the number of rules the preview refused. */
+export function validationProblem(r: RotationDraft, floor: number, ruleErrors = 0): "target" | "album" | "interval" | "rules" | null {
   if (!r.target_id) return "target";
   const needsAlbum = r.mode !== "static" && (r.source ?? "albums") === "albums";
   if (needsAlbum && !r.album_id && !(r.album_ids?.length ?? 0)) return "album";
   if (!(r.interval_minutes >= floor)) return "interval";
-  if (r.windows.some((w) => w.days.length === 0 || Number.isNaN(parseClock(w.start)) || Number.isNaN(parseClock(w.end)) || w.start === w.end)) return "window";
-  if (overlappingWindows(r.windows).size > 0) return "overlap";
-  return null;
+  return ruleErrors > 0 ? "rules" : null;
 }
 
 /** Poll interval in minutes for the current budget tier (design: 5 after activity, 15 calm, 30 tight). */
@@ -282,9 +317,10 @@ export function pollTier(fraction: number): "calm" | "tight" {
 export type { EditorBudgetInput, EditorBudget } from "./forecast";
 export { runOutTime, minutesToMidnight, projection, roundForecast, editorBudget, fittingIntervalFor } from "./forecast";
 
-/** How a suggested interval reads: a whole day as one change a day, whole hours in hours, else minutes. */
-export function intervalWording(min: number): { unit: "day" | "hours" | "minutes"; value: number } {
-  if (min >= DAY_MIN) return { unit: "day", value: 1 };
+/** How an interval reads: exactly one day as one change a day, a longer whole number of days as its days, whole hours in hours, else minutes. */
+export function intervalWording(min: number): { unit: "day" | "days" | "hours" | "minutes"; value: number } {
+  if (min === DAY_MIN) return { unit: "day", value: 1 };
+  if (min > DAY_MIN && min % DAY_MIN === 0) return { unit: "days", value: min / DAY_MIN };
   if (min >= 60 && min % 60 === 0) return { unit: "hours", value: min / 60 };
   return { unit: "minutes", value: min };
 }

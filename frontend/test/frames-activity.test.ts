@@ -76,6 +76,7 @@ describe("activity", () => {
     expect(sourceLabel("panel")).toBe("von Hand");
     expect(sourceLabel("schedule")).toBe("Diashow");
     expect(sourceLabel("restore")).toBe("Wiederherstellung");
+    expect(sourceLabel("turn")).toBe("Nach dem Drehen neu gesendet");
     expect(sourceLabel("mqtt")).toBe("mqtt");
     // progress and skipped are not spans, zero is dropped, order follows the pipeline
     const spans = phaseSpans(delivery({ timings: { confirm: 18.1, prepare: 1.2, upload: 3.8, progress: 0.4, skipped: 1, evict: 0 } }));

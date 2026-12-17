@@ -85,6 +85,26 @@ describe("rhythm gate", () => {
     expect((collect(document) as Found).runs).toEqual(['section "Akku": 40 px empty between y 225 and 265, more than the section gap 24 px']);
   });
 
+  it("measures a help mark by its glyph, not by the hit box of its link hanging below the line", () => {
+    const sec = "border-top-width: 1px; border-top-style: solid; border-top-color: rgb(0, 0, 0); --af-info-gap: 24px";
+    const h2 = "font-size: 20px; font-weight: 600";
+    const section = (top: number, name: string, tail = ""): string => `
+      <section class="sec" style="${sec}" data-box="0 ${top} 400 100">
+        <div class="sec-head" data-box="0 ${top + 25} 400 28"><h2 class="section-heading" style="${h2}" data-box="0 ${top + 25} 100 28">${name}</h2></div>
+        <p data-box="0 ${top + 65} 300 22">Ein Satz.</p>${tail}
+      </section>`;
+    // the line ends at top + 87; its help mark draws 16 px inside it, the link around it is 28 px and ends 3 px lower
+    document.body.innerHTML = `<div class="side" data-box="0 0 400 600">${section(100, "Eins", `<af-help data-box="0 ${100 + 71} 16 16"></af-help>`)}${section(225, "Zwei")}${section(350, "Drei")}</div>`;
+    const host = document.querySelector("af-help")!;
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = `<a class="icon" href="#h" data-box="0 ${100 + 65} 28 28"><af-icon data-box="0 ${100 + 71} 16 16"></af-icon></a>`;
+    expect(failures(collect(document) as Found)).toEqual([]);
+    // the same box on a link of the page is content, the gap to the next divider is short
+    root.innerHTML = "";
+    host.insertAdjacentHTML("afterend", `<a href="#x" data-box="0 ${100 + 65} 28 28">Mehr</a>`);
+    expect((collect(document) as Found).gaps).toHaveLength(1);
+  });
+
   it("runs from the source the lab passes to the browser", async () => {
     render({ ...fixed, subSize: 20 });
     const run = new Function(`return ${inPage}`)() as () => Found;

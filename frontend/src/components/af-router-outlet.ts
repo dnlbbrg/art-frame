@@ -17,12 +17,11 @@ import { html, LitElement, type TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
 import { customElement } from "../define";
 import { layerPhaseContext, type LayerPhase } from "../data/activity";
-import { classify, type NavDirection, type ParsedRoute } from "../nav";
+import { classify, ownsDock, type NavDirection, type ParsedRoute } from "../nav";
 import { DUR, EASE, isLowEnd, play, prefersReducedMotion } from "../styles/motion";
 import { deepActiveElement } from "../styles/focus";
 import { t } from "../i18n";
 import { TOOLBAR_EVENT, type ToolbarSpec } from "../views/mobile/chrome";
-import type { ViewDef } from "../views/registry";
 import { endOpacity, handoffOf, holdStyle, planTransition, runRole, willChangeOf, type RolePlan, type TransitionPlan } from "./outlet-engine";
 import { baseStyles } from "../styles/base";
 import { outletStyles } from "./af-router-outlet-styles";
@@ -33,29 +32,8 @@ import "./af-view-skeleton";
 import type { SkeletonLayout } from "./af-view-skeleton";
 
 export type { NavDirection };
-
-export interface OutletEntry {
-  key: string;
-  def: ViewDef;
-  route: ParsedRoute;
-  basePath: string;
-}
-
-export interface ShowOptions {
-  direction: NavDirection;
-  /** Size change, first render, reduced cut: swap in one frame. */
-  instant?: boolean;
-}
-
-export type LayerState = "preparing" | "incoming" | "active" | "outgoing" | "hidden";
-
-/** Detail of `af-outlet-commit`: the page the shell names from now on. */
-export interface OutletCommit {
-  key: string;
-  route: ParsedRoute;
-  def: ViewDef;
-  toolbar: ToolbarSpec | null;
-}
+export type { LayerState, OutletCommit, OutletEntry, ShowOptions } from "./outlet-types";
+import type { LayerState, OutletCommit, OutletEntry, ShowOptions } from "./outlet-types";
 
 type ViewEl = HTMLElement & {
   route?: ParsedRoute;
@@ -135,8 +113,7 @@ const KNOWN_LAYOUTS: readonly string[] = ["wall", "frames", "library", "schedule
 const frame = (): Promise<void> => new Promise((ok) => requestAnimationFrame(() => ok()));
 const delay = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 /** The next idle slot (at most 500 ms away), or the next task where the browser has no idle callbacks. */
-const idle = (): Promise<void> =>
-  new Promise((ok) => (typeof requestIdleCallback === "function" ? requestIdleCallback(() => ok(), { timeout: 500 }) : setTimeout(ok, 0)));
+const idle = (): Promise<void> => new Promise((ok) => (typeof requestIdleCallback === "function" ? requestIdleCallback(() => ok(), { timeout: 500 }) : setTimeout(ok, 0)));
 /** After the next frame has painted (a task queued from its rAF runs after the paint); a hidden tab paints no frames, so at most the hold. */
 const painted = (): Promise<void> => Promise.race([new Promise<void>((ok) => requestAnimationFrame(() => setTimeout(ok, 0))), delay(DUR.hold)]);
 
@@ -150,13 +127,12 @@ const PHASE: Record<LayerState, LayerPhase> = {
 
 @customElement("af-router-outlet")
 export class AfRouterOutlet extends LitElement {
-  static override styles = [
-    baseStyles,
-    outletStyles,
-  ];
+  static override styles = [baseStyles, outletStyles];
 
   /** Layers kept alive (4, low end 2): the page on screen, the wall and the two pre-rendered neighbours. */
   @property({ type: Number, attribute: false }) keepAlive = 4;
+  /** Key of the layer the page on screen goes back to: never evicted, so it stands where the user left it. */
+  origin = "";
 
   /** Narrow panel (phone): push and pop slide the whole page (outlet-engine.ts). */
   @property({ type: Boolean }) narrow = false;
@@ -178,7 +154,8 @@ export class AfRouterOutlet extends LitElement {
   private shieldEl?: HTMLElement;
 
   override render(): TemplateResult {
-    return html`<div class="stack"></div><div class="shield"></div>`;
+    return html`<div class="stack"></div>
+      <div class="shield"></div>`;
   }
 
   protected override firstUpdated(): void {
@@ -334,7 +311,7 @@ export class AfRouterOutlet extends LitElement {
   /** `build`: the view at once, after the next painted frame, or after it with the screen's skeleton shown until then. */
   private createLayer(entry: OutletEntry, build: "now" | "later" | "skeleton"): Layer {
     const section = document.createElement("section");
-    section.className = "layer";
+    section.className = ownsDock(entry.route) ? "layer own-dock" : "layer";
     section.tabIndex = -1;
     section.dataset.key = entry.key;
     section.setAttribute("aria-label", t(entry.def.titleKey));
@@ -549,11 +526,11 @@ export class AfRouterOutlet extends LitElement {
     layer.section.remove();
   }
 
-  /** Least recently used hidden layers go, pre-rendered neighbours last; the wall (home screen) and the shown ones stay. */
+  /** Least recently used hidden layers go, pre-rendered neighbours last; the wall (home screen), the origin and the shown ones stay. */
   private evict(): void {
     const limit = Math.max(2, isLowEnd() ? 2 : this.keepAlive);
     const rank = (l: Layer): number => (this.wanted.has(l.key) ? 1 : 0);
-    const hidden = [...this.cache.values()].filter((l) => l.state === "hidden" && l.key !== "wall").sort((a, b) => rank(a) - rank(b) || a.used - b.used);
+    const hidden = [...this.cache.values()].filter((l) => l.state === "hidden" && l.key !== "wall" && l.key !== this.origin).sort((a, b) => rank(a) - rank(b) || a.used - b.used);
     let over = this.cache.size - limit;
     for (const layer of hidden) {
       if (over <= 0) break;
@@ -660,7 +637,9 @@ export class AfRouterOutlet extends LitElement {
       outgoing: outs,
       origin: outgoing,
       // a wide panel's old page answers the click while the new one gets ready
-      anims: frozen ? [] : (plan.outgoing.wait ?? []).map((tr) => play(outgoing.section, tr.keyframes, { duration: tr.duration, easing: tr.easing, fill: "forwards" })).filter((a): a is Animation => !!a),
+      anims: frozen
+        ? []
+        : (plan.outgoing.wait ?? []).map((tr) => play(outgoing.section, tr.keyframes, { duration: tr.duration, easing: tr.easing, fill: "forwards" })).filter((a): a is Animation => !!a),
       top: plan.incoming.z > plan.outgoing.z || frozen ? layer : outgoing,
       under: frozen ? null : plan.incoming.z > plan.outgoing.z ? outgoing : layer,
       reversed: false,
@@ -696,7 +675,10 @@ export class AfRouterOutlet extends LitElement {
     // the long task held their start and the screen stood still for 80 ms)
     if (layer.build) {
       const started = Promise.all(flight.anims.map((a) => a.ready.catch(() => undefined)));
-      void Promise.race([started, delay(DUR.hold)]).then(painted).then(painted).then(() => layer.build?.());
+      void Promise.race([started, delay(DUR.hold)])
+        .then(painted)
+        .then(painted)
+        .then(() => layer.build?.());
     }
     await Promise.all(flight.anims.map((a) => a.finished.catch(() => undefined)));
     if (this.flight !== flight || flight.reversed) return;

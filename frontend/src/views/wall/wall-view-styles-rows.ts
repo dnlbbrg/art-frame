@@ -70,15 +70,15 @@ export const wallViewStylesRows = css`
     gap: var(--af-space-3);
     padding: var(--af-space-6) var(--af-gutter) var(--af-space-2);
   }
-  /* heading and help mark are one nowrap group, so the mark never drops to a line of its own */
+  /* heading and help mark run as one line of text: a heading that does not fit beside the button wraps to a second line (never cut),
+     and the mark follows the last word (the tail holds both) instead of standing at the end of the box */
   .row-head h2 {
     margin: 0;
     min-width: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--af-space-1);
-    white-space: nowrap;
     font: var(--af-type-subhead);
+  }
+  .row-head h2 .tail {
+    white-space: nowrap;
   }
   .row-head af-button {
     flex: none;
@@ -111,7 +111,7 @@ export const wallViewStylesRows = css`
   .plain-wall .row-head {
     padding-top: var(--af-space-4);
   }
-  /* the card is an af-thumb: the frame sits on the bottom of a box as tall as a portrait frame, so every drawing
+  /* the card is an af-thumb: the frame sits on the bottom of a box as tall as the row's tallest frame, so every drawing
      stands on one baseline and every name and status line sits at one fixed gap under its drawing */
   .card {
     flex: none;
@@ -127,8 +127,8 @@ export const wallViewStylesRows = css`
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    /* a portrait frame's height at the card's width (33.5 : 26.7) */
-    height: calc(var(--af-frame-mini) * 33.5 / 26.7);
+    /* the tallest frame this row draws (set by the view), so no frame has more room above it than another needs */
+    height: var(--_frame-box);
   }
   /* the press and the focus ring belong to the frame itself, not to the portrait box around a
      landscape frame */
@@ -165,6 +165,21 @@ export const wallViewStylesRows = css`
   .edit-bar .save {
     padding: 0;
   }
+  /* "Nicht gespeichert" and "Erneut versuchen" never fit between the tools and Fertig on a phone: a failed save takes a line
+     of its own above the tools (the help mark waits, so the tools and Fertig keep one line down to 320 px) */
+  .edit-bar.failed {
+    flex-wrap: wrap;
+    min-height: 0;
+    padding-block: var(--af-space-2) calc(var(--af-space-2) + var(--af-safe-bottom));
+  }
+  .edit-bar.failed .grow {
+    order: -1;
+    flex-basis: 100%;
+  }
+  /* the spacer sits on the first line, so Fertig pushes itself to the right edge of the second one */
+  .edit-bar.failed > af-button {
+    margin-inline-start: auto;
+  }
   @keyframes bar-in {
     from {
       transform: translateY(100%);
@@ -196,9 +211,10 @@ export const wallViewStylesRows = css`
   }
   .empty-wrap.top {
     justify-content: flex-start;
+    padding-inline: 0;
   }
+  /* headline, text, button and the frames row below share the gutter edge: the wrap adds no inline padding of its own */
   .empty-wrap.top af-empty {
-    justify-content: start;
     padding: var(--af-space-8) var(--af-gutter) 0;
   }
   .empty-wrap.top + .plain-wall,

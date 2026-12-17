@@ -57,6 +57,7 @@ SERVICES = {
     "start_rotation",
     "stop_rotation",
     "delete_from_frame",
+    "tidy_library",
 }
 
 
@@ -128,15 +129,15 @@ async def test_setup_unload_reload_no_duplicate_workers(
 ) -> None:
     entry = await setup_integration(hass)
     first = spy.active
-    assert first == 4 + 4 + 1  # coordinators, queues and the scheduler
+    assert (first, spy.syncs_active) == (4 + 4 + 1, 4)  # coordinators, queues, scheduler; syncs
     for _ in range(2):
         await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
         assert entry.state is ConfigEntryState.LOADED
-        assert spy.active == first
+        assert (spy.active, spy.syncs_active) == (first, 4)
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert entry.state is ConfigEntryState.NOT_LOADED
-    assert spy.active == 0
+    assert (spy.active, spy.syncs_active) == (0, 0)
     # Services stay registered (domain wide) but refuse to run without a loaded entry.
     assert set(hass.services.async_services_for_domain(DOMAIN)) >= SERVICES
 

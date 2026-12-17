@@ -16,7 +16,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 import random
 
-from custom_components.artframe_studio.battery_runtime import Sample
+from custom_components.artframe_studio.battery_model import Sample
 
 
 def simulate(

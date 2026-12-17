@@ -9,7 +9,11 @@ async function field(set: Partial<AfField>): Promise<AfField> {
   await el.updateComplete;
   return el;
 }
-const css = AfField.styles.flat().map((s) => ("cssText" in s ? s.cssText : "")).join("\n").replace(/\s+/g, " ");
+const css = AfField.styles
+  .flat()
+  .map((s) => ("cssText" in s ? s.cssText : ""))
+  .join("\n")
+  .replace(/\s+/g, " ");
 
 describe("af-field value (one numeric value field)", () => {
   it("shows the value through its format, a fixed width of chars figures and the unit beside it", async () => {
@@ -66,7 +70,9 @@ describe("af-field value (one numeric value field)", () => {
 
 describe("af-field inline (rename in place)", () => {
   it("hangs by its padding and border so the text stays on the column, and hover or focus change no geometry", () => {
-    expect(css).toMatch(/:host\(\[variant="inline"\]\) \{[^}]*margin: calc\(-1 \* \(var\(--af-field-pad-block\) \+ var\(--af-line-w\)\)\) calc\(-1 \* \(var\(--af-field-pad-inline\) \+ var\(--af-line-w\)\)\);/);
+    expect(css).toMatch(
+      /:host\(\[variant="inline"\]\) \{[^}]*margin: calc\(-1 \* \(var\(--af-field-pad-block\) \+ var\(--af-line-w\)\)\) calc\(-1 \* \(var\(--af-field-pad-inline\) \+ var\(--af-line-w\)\)\);/,
+    );
     expect(css).toMatch(/:host\(\[variant="inline"\]\) \.box \{[^}]*padding: var\(--af-field-pad-block\) var\(--af-field-pad-inline\);[^}]*border-color: transparent;/);
     for (const m of css.matchAll(/([^{}]*\.box:(?:hover|focus-within)[^{}]*)\{([^{}]*)\}/g)) expect(m[2], m[1]).not.toMatch(/padding|height|margin|font|border-width/);
   });

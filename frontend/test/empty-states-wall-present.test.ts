@@ -46,13 +46,13 @@ describe("wall presentation and sending", () => {
     store.setConnected(false);
     await settle(el);
     const notice = el.shadowRoot!.querySelector("af-notice")!;
-    expect(notice.getAttribute("text")).toBe("Keine Verbindung zu Home Assistant. Senden geht wieder, sobald sie steht.");
+    expect(notice.getAttribute("text")).toBe("Keine Verbindung. Senden geht wieder, sobald sie steht.");
     // one severity for one state: the shell's lost banner is yellow, so the tray notice warns, it does not alarm
     expect(notice.getAttribute("tone")).toBe("warning");
     expect(all(el.shadowRoot!, ".send af-button")).toHaveLength(0);
     setLanguage("en", "24");
     await settle(el);
-    expect(notice.getAttribute("text")).toBe("No connection to Home Assistant. Sending works again once it is back.");
+    expect(notice.getAttribute("text")).toBe("No connection. Sending works again once it is back.");
   });
 
   it("E12: chosen frame offline", async () => {

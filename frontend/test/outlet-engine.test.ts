@@ -1,7 +1,24 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LitElement, html } from "lit";
-import { CUT_IN, HANDOFF, HANDOFF_LEVEL, PUSH_SLIDE, THROUGH_IN, THROUGH_OUT, WAIT_DIM, endOpacity, fadeOutFraction, handoffOf, holdStyle, planTransition, runRole, willChangeOf, type PlanOptions, type Track } from "../src/components/outlet-engine";
+import {
+  CUT_IN,
+  HANDOFF,
+  HANDOFF_LEVEL,
+  PUSH_SLIDE,
+  THROUGH_IN,
+  THROUGH_OUT,
+  WAIT_DIM,
+  endOpacity,
+  fadeOutFraction,
+  handoffOf,
+  holdStyle,
+  planTransition,
+  runRole,
+  willChangeOf,
+  type PlanOptions,
+  type Track,
+} from "../src/components/outlet-engine";
 import { AfRouterOutlet as AfRouterOutletClass, blockTree, type AfRouterOutlet } from "../src/components/af-router-outlet";
 import { baseStyles } from "../src/styles/base";
 import type { NavDirection } from "../src/nav";
@@ -10,7 +27,9 @@ import { DUR, EASE } from "../src/styles/motion";
 /** Linear interpolation of one property of a track at `ms` (easing ignored: enough for where a value is held). */
 function valueAt(track: Track, prop: "opacity" | "transform", ms: number): unknown {
   const n = track.keyframes.length;
-  const frames = track.keyframes.map((k, i) => ({ ...k, offset: (k.offset as number | undefined) ?? (n > 1 ? i / (n - 1) : 0) })).filter((k) => prop in k) as (Record<string, unknown> & { offset: number })[];
+  const frames = track.keyframes.map((k, i) => ({ ...k, offset: (k.offset as number | undefined) ?? (n > 1 ? i / (n - 1) : 0) })).filter((k) => prop in k) as (Record<string, unknown> & {
+    offset: number;
+  })[];
   if (!frames.length) return undefined;
   const p = Math.min(1, Math.max(0, ms / track.duration));
   let a = frames[0]!;
@@ -101,7 +120,10 @@ describe.each(SIZES)("page change plans (%s)", (_name, opts) => {
     expect(valueAt(out, "opacity", out.duration)).toBe(0);
     expect(endOpacity(plan.outgoing), "and rests at 0 under its animation").toBe(0);
     expect(out.duration, "and stays gone until the change ends").toBeGreaterThanOrEqual(total(plan.incoming.tracks));
-    expect(plan.outgoing.tracks.flatMap((t) => t.keyframes).some((kf) => "transform" in kf), "the old page does not move").toBe(false);
+    expect(
+      plan.outgoing.tracks.flatMap((t) => t.keyframes).some((kf) => "transform" in kf),
+      "the old page does not move",
+    ).toBe(false);
     // never two pages at once: the ghost of every sampled ms is 0
     for (let ms = 0; ms <= out.duration; ms += 2) expect(ghostAt(inc, out, ms), `${ms} ms`).toBe(0);
     if (opts.narrow) expect(plan.outgoing.wait, "a phone never waits").toBeUndefined();
@@ -115,7 +137,15 @@ describe.each(SIZES)("page change plans (%s)", (_name, opts) => {
     }
   };
 
-  it.each(SIBLINGS.flatMap((d) => [[d, false], [d, true]] as const))("%s (skeleton %s) shows the new page in the frame the old one leaves", (direction, skeleton) => {
+  it.each(
+    SIBLINGS.flatMap(
+      (d) =>
+        [
+          [d, false],
+          [d, true],
+        ] as const,
+    ),
+  )("%s (skeleton %s) shows the new page in the frame the old one leaves", (direction, skeleton) => {
     expectCut(direction, skeleton);
     expect(planTransition(direction, { ...opts, skeleton }).incoming.solid).toBeFalsy();
   });
@@ -403,7 +433,14 @@ describe("outlet commit timing (no hold)", () => {
     const first = view.route;
     let sets = 0;
     let route = first;
-    Object.defineProperty(view, "route", { get: () => route, set: (r) => { sets += 1; route = r; }, configurable: true });
+    Object.defineProperty(view, "route", {
+      get: () => route,
+      set: (r) => {
+        sets += 1;
+        route = r;
+      },
+      configurable: true,
+    });
     await outlet.show(entry("a"), { direction: "none" });
     expect(sets, "an equal route is not handed again").toBe(0);
     const moved = entry("a");
@@ -433,14 +470,20 @@ describe("outlet commit timing (no hold)", () => {
 
 describe("outlet stacking order in CSS", () => {
   it("every transition level is a rule on the local z tokens", () => {
-    const css = [AfRouterOutletClass.styles].flat(Infinity).map((x) => (x as { cssText: string }).cssText).join("\n");
+    const css = [AfRouterOutletClass.styles]
+      .flat(Infinity)
+      .map((x) => (x as { cssText: string }).cssText)
+      .join("\n");
     for (const z of [2, 3, 4, 5]) expect(css).toMatch(new RegExp(`\\.layer\\[data-z="${z}"\\]\\s*\\{\\s*z-index:\\s*var\\(--af-z-local-${z}\\)`));
   });
 });
 
 describe("outlet warm neighbours", () => {
   it("keeps a wanted neighbour painted at opacity 0, a page at rest without that skips its rendering", () => {
-    const css = [AfRouterOutletClass.styles].flat(Infinity).map((x) => (x as { cssText: string }).cssText).join("\n");
+    const css = [AfRouterOutletClass.styles]
+      .flat(Infinity)
+      .map((x) => (x as { cssText: string }).cssText)
+      .join("\n");
     expect(css).toMatch(/\.layer\[data-state="hidden"\]:not\(\[data-warm\]\)\s*\{[^}]*content-visibility:\s*hidden/);
     const warm = css.match(/\.layer\[data-state="hidden"\]\[data-warm\]\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(warm).toMatch(/opacity:\s*0/);
@@ -482,7 +525,12 @@ describe("outlet makeRoom (docked side sheet)", () => {
         const [left, top, width] = x.split(",").map(Number);
         return { left: left!, top: top!, width: width! };
       };
-      const [b0, b1] = spec ? spec.split("|").map(parse) : [{ left: 0, top: 0, width: 0 }, { left: 0, top: 0, width: 0 }];
+      const [b0, b1] = spec
+        ? spec.split("|").map(parse)
+        : [
+            { left: 0, top: 0, width: 0 },
+            { left: 0, top: 0, width: 0 },
+          ];
       el.getBoundingClientRect = () => ({ ...(after ? (b1 ?? b0) : b0)!, height: 10 }) as DOMRect;
       el.animate = vi.fn((frames: Keyframe[]) => {
         calls.push({ el: el.className, frames });
@@ -497,7 +545,9 @@ describe("outlet makeRoom (docked side sheet)", () => {
   const slide = (x: number, y = 0) => [{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }];
 
   it("every block glides from where it stood to its new place after the change ran once (FLIP), the page never fades", async () => {
-    const { outlet, calls, change } = await setup(`<style></style><div class="wrap" data-box="0,0,1200|0,0,800"><div class="stage" data-box="0,0,700|0,0,460"></div><div class="side" data-box="700,0,500|460,0,340"></div></div>`);
+    const { outlet, calls, change } = await setup(
+      `<style></style><div class="wrap" data-box="0,0,1200|0,0,800"><div class="stage" data-box="0,0,700|0,0,460"></div><div class="side" data-box="700,0,500|460,0,340"></div></div>`,
+    );
     outlet.makeRoom(change);
     expect(change).toHaveBeenCalledTimes(1);
     expect(calls).toEqual([{ el: "side", frames: slide(240) }]);
@@ -530,7 +580,9 @@ describe("outlet makeRoom (docked side sheet)", () => {
   });
 
   it("takes the view's own blocks when it names them (MakeRoomBlocks)", async () => {
-    const { outlet, view, calls, change } = await setup(`<div class="a" data-box="0,0,600|0,0,600"><i class="deep" data-box="300,0,10|100,0,10"></i></div><div class="b" data-box="600,0,600|500,0,300"></div>`);
+    const { outlet, view, calls, change } = await setup(
+      `<div class="a" data-box="0,0,600|0,0,600"><i class="deep" data-box="300,0,10|100,0,10"></i></div><div class="b" data-box="600,0,600|500,0,300"></div>`,
+    );
     (view as unknown as { layoutBlocks: () => unknown }).layoutBlocks = () => [{ el: view.shadowRoot!.querySelector(".deep"), kids: [] }];
     outlet.makeRoom(change);
     expect(calls).toEqual([{ el: "deep", frames: slide(200) }]);
@@ -559,7 +611,8 @@ describe("outlet blockTree", () => {
   };
   it("descends single wrappers, skips style, slot and boxes without size, and stops three levels deep", () => {
     const host = document.createElement("div");
-    host.attachShadow({ mode: "open" }).innerHTML = `<style></style><slot></slot><div class="wrap"><section class="a"><p class="b"><span class="c"><em class="d"></em></span></p></section><section class="z"></section><section class="gone"></section></div>`;
+    host.attachShadow({ mode: "open" }).innerHTML =
+      `<style></style><slot></slot><div class="wrap"><section class="a"><p class="b"><span class="c"><em class="d"></em></span></p></section><section class="z"></section><section class="gone"></section></div>`;
     for (const el of host.shadowRoot!.querySelectorAll("*")) box(el, el.className === "gone" ? 0 : 100);
     const names = (nodes: { el: Element; kids: unknown[] }[]): unknown => nodes.map((n) => [n.el.className, names(n.kids as never)]);
     expect(names(blockTree(host))).toEqual([
@@ -571,7 +624,10 @@ describe("outlet blockTree", () => {
 
 describe("outlet page ground", () => {
   it("paints the ground on the outlet; layers are transparent unless solid", () => {
-    const css = [AfRouterOutletClass.styles].flat(Infinity).map((x) => (x as { cssText: string }).cssText).join("\n");
+    const css = [AfRouterOutletClass.styles]
+      .flat(Infinity)
+      .map((x) => (x as { cssText: string }).cssText)
+      .join("\n");
     expect(css).toMatch(/:host\s*\{[^}]*background:\s*var\(--af-surface-ground\)/);
     const layer = css.match(/\.layer\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(layer).not.toMatch(/background/);

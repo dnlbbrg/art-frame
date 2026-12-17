@@ -16,7 +16,7 @@ import { DEEP_ALL } from "../gate-dom.mjs";
 
 /* ---------------------------------------------------------------------------------------------- source rules */
 
-const FILES = ["sleep-section", "sleep-plan-row", "sleep-editor", "day-line"];
+const FILES = ["sleep-section", "sleep-plan-row", "sleep-editor", "sleep-away", "sleep-automation", "day-line"];
 
 /** Source rules: each is [id, test on the concatenated source that must be true, a source that breaks it]. */
 const SOURCE_RULES = [
@@ -92,7 +92,9 @@ export const RULES = [
       if (!s.wide || s.sheet) return [];
       const q = s.quadrants;
       const opposite = [3, 2, 1, 0];
-      return q.flatMap((fill, i) => (1 - fill > 0.92 && q[opposite[i]] > 0.45 ? [`quarter ${i} is ${Math.round((1 - fill) * 100)} % empty while its diagonal is ${Math.round(q[opposite[i]] * 100)} % filled`] : []));
+      return q.flatMap((fill, i) =>
+        1 - fill > 0.92 && q[opposite[i]] > 0.45 ? [`quarter ${i} is ${Math.round((1 - fill) * 100)} % empty while its diagonal is ${Math.round(q[opposite[i]] * 100)} % filled`] : [],
+      );
     },
     () => ({ quadrants: [0.9, 0.05, 0.5, 0.5] }),
   ],
@@ -110,10 +112,19 @@ export const RULES = [
     "schedule rest",
     (s) => {
       const rows = new Map();
-      for (const r of s.rests) rows.set(r.row, [...(rows.get(r.row) ?? []), r].sort((a, b) => a.left - b.left));
+      for (const r of s.rests)
+        rows.set(
+          r.row,
+          [...(rows.get(r.row) ?? []), r].sort((a, b) => a.left - b.left),
+        );
       return [...rows].flatMap(([row, rs]) => rs.slice(1).flatMap((r, i) => (r.left - rs[i].right < 1 ? [`rest bars of row ${row} touch at ${Math.round(r.left)}`] : [])));
     },
-    () => ({ rests: [{ row: 0, left: 100, right: 200 }, { row: 0, left: 200, right: 300 }] }),
+    () => ({
+      rests: [
+        { row: 0, left: 100, right: 200 },
+        { row: 0, left: 200, right: 300 },
+      ],
+    }),
   ],
   [
     "next",
@@ -124,21 +135,35 @@ export const RULES = [
   [
     "marks",
     "schedule marks",
-    (s) => [...(s.restRatio.ground < 3 ? [`rest against the ground ${s.restRatio.ground.toFixed(2)}:1`] : []), ...(s.restRatio.run < 3 ? [`rest against the run rule ${s.restRatio.run.toFixed(2)}:1`] : [])],
+    (s) => [
+      ...(s.restRatio.ground < 3 ? [`rest against the ground ${s.restRatio.ground.toFixed(2)}:1`] : []),
+      ...(s.restRatio.run < 3 ? [`rest against the run rule ${s.restRatio.run.toFixed(2)}:1`] : []),
+    ],
     () => ({ restRatio: { ground: 6, run: 1.4 } }),
   ],
   [
     "hold",
     "schedule hold",
-    (s) => (s.hold.mode === "hold" ? s.hold.rows.filter((r) => !(r.restRight >= r.trackRight - 1.5)).map((r) => `${r.name}: the hold's rest ends ${Math.round(r.trackRight - r.restRight)} px before the end of today`) : []),
+    (s) =>
+      s.hold.mode === "hold"
+        ? s.hold.rows.filter((r) => !(r.restRight >= r.trackRight - 1.5)).map((r) => `${r.name}: the hold's rest ends ${Math.round(r.trackRight - r.restRight)} px before the end of today`)
+        : [],
     () => ({ hold: { mode: "hold", rows: [{ name: "Bett", restRight: 300, trackRight: 600 }] } }),
   ],
   ["axis", "schedule axis", (s) => (s.hiddenHours > 1 ? [`${s.hiddenHours} hour labels hidden for Jetzt`] : []), () => ({ hiddenHours: 2 })],
-  ["when", "schedule when", (s) => s.planRows.filter((r) => !r.status.trim()).map((r) => `${r.name} shows no time or state`), () => ({ planRows: [{ name: "Nachtruhe", status: "", gap: false, gapShown: false }] })],
+  [
+    "when",
+    "schedule when",
+    (s) => s.planRows.filter((r) => !r.status.trim()).map((r) => `${r.name} shows no time or state`),
+    () => ({ planRows: [{ name: "Nachtruhe", status: "", gap: false, gapShown: false }] }),
+  ],
   [
     "battery",
     "schedule battery",
-    (s) => s.battery.filter((b) => /länger|longer/.test(b.text) && !(/nach bisherigen Messungen|measurements so far/.test(b.text) && /\d/.test(b.text))).map((b) => `${b.name}: gain line without its basis or span`),
+    (s) =>
+      s.battery
+        .filter((b) => /länger|longer/.test(b.text) && !(/nach bisherigen Messungen|measurements so far/.test(b.text) && /\d/.test(b.text)))
+        .map((b) => `${b.name}: gain line without its basis or span`),
     () => ({ battery: [{ name: "Bett", text: "Damit reicht der Akku länger." }] }),
   ],
   [
@@ -154,19 +179,19 @@ export const RULES = [
     (s) => (s.warnHelp && !/Speichern geht trotzdem|You can still save/.test(s.warnHelp.text) ? ["the warning in the edit sheet lacks its help line"] : []),
     () => ({ warnHelp: { text: "Kürze die Ruhezeit." } }),
   ],
-  ["gap", "schedule gap", (s) => s.planRows.filter((r) => r.gap && !r.gapShown).map((r) => `${r.name}: the short gap is not on its row`), () => ({ planRows: [{ name: "Nachtruhe", status: "ab 22:00", gap: true, gapShown: false }] })],
+  [
+    "gap",
+    "schedule gap",
+    (s) => s.planRows.filter((r) => r.gap && !r.gapShown).map((r) => `${r.name}: the short gap is not on its row`),
+    () => ({ planRows: [{ name: "Nachtruhe", status: "ab 22:00", gap: true, gapShown: false }] }),
+  ],
   [
     "primary-red",
     "schedule primary",
     (s) => s.buttons.filter((b) => b.fill === "red").map((b) => `"${b.label}" is filled in the panel red`),
     () => ({ buttons: [{ label: "Senden", rank: "primary", closesOnly: false, fill: "red" }] }),
   ],
-  [
-    "fill",
-    "schedule fill",
-    (s) => (s.wide && s.contentBottom < 0.6 ? [`content ends at ${Math.round(s.contentBottom * 100)} % of the viewport`] : []),
-    () => ({ contentBottom: 0.4 }),
-  ],
+  ["fill", "schedule fill", (s) => (s.wide && s.contentBottom < 0.6 ? [`content ends at ${Math.round(s.contentBottom * 100)} % of the viewport`] : []), () => ({ contentBottom: 0.4 })],
   [
     "span",
     "schedule span",
@@ -174,12 +199,20 @@ export const RULES = [
       const sorted = [...s.spans].sort((a, b) => a.days - b.days);
       return sorted.slice(1).flatMap((x, i) => (x.low < sorted[i].low ? [`${x.days} days show a smaller low end (${x.low}) than ${sorted[i].days} days (${sorted[i].low})`] : []));
     },
-    () => ({ spans: [{ days: 30, low: 28 }, { days: 90, low: 20 }] }),
+    () => ({
+      spans: [
+        { days: 30, low: 28 },
+        { days: 90, low: 20 },
+      ],
+    }),
   ],
   [
     "action",
     "schedule action",
-    (s) => s.actions.filter((a) => !near(a.actionLeft, a.sentenceLeft) || a.actionTop < a.sentenceBottom - 1).map((a) => `the action is not under its sentence on the left edge (${Math.round(a.actionLeft)} against ${Math.round(a.sentenceLeft)})`),
+    (s) =>
+      s.actions
+        .filter((a) => !near(a.actionLeft, a.sentenceLeft) || a.actionTop < a.sentenceBottom - 1)
+        .map((a) => `the action is not under its sentence on the left edge (${Math.round(a.actionLeft)} against ${Math.round(a.sentenceLeft)})`),
     () => ({ actions: [{ sentenceLeft: 10, sentenceBottom: 40, actionLeft: 300, actionTop: 20 }] }),
   ],
   [
@@ -189,12 +222,7 @@ export const RULES = [
     () => ({ wide: false, vw: 390, vh: 844, sheet: { kind: "edit", labels: [], heading: "", emptyAboveFooter: 0.4 } }),
   ],
   // sheet rules (the text rules are judged in the unit test and the source rules)
-  [
-    "footer-hides-button",
-    "sheet footer",
-    (s) => s.hiddenUnderFooter.map((l) => `"${l}" stays under the sheet footer`),
-    () => ({ hiddenUnderFooter: ["Bis 18:00 kürzen"] }),
-  ],
+  ["footer-hides-button", "sheet footer", (s) => s.hiddenUnderFooter.map((l) => `"${l}" stays under the sheet footer`), () => ({ hiddenUnderFooter: ["Bis 18:00 kürzen"] })],
   [
     "side-sheet-empty",
     "side sheet",
@@ -211,7 +239,9 @@ export const RULES = [
       if (!sh || !["new", "edit"].includes(sh.kind)) return [];
       const del = sh.labels.includes("Ruhezeit löschen") || sh.labels.includes("Delete sleep time");
       const cancel = sh.labels.includes("Abbrechen") || sh.labels.includes("Cancel");
-      return sh.kind === "new" ? [...(del ? ["a new plan sheet offers delete"] : []), ...(cancel ? [] : ["a new plan sheet has no Abbrechen"])] : [...(del ? [] : ["a stored plan sheet has no delete"]), ...(cancel ? ["a stored plan sheet offers Abbrechen"] : [])];
+      return sh.kind === "new"
+        ? [...(del ? ["a new plan sheet offers delete"] : []), ...(cancel ? [] : ["a new plan sheet has no Abbrechen"])]
+        : [...(del ? [] : ["a stored plan sheet has no delete"]), ...(cancel ? ["a stored plan sheet offers Abbrechen"] : [])];
     },
     () => ({ sheet: { kind: "new", labels: ["Ruhezeit löschen", "Fertig"], heading: "Neue Ruhezeit", emptyAboveFooter: 0 } }),
   ],
@@ -279,7 +309,7 @@ export const snapshotInPage = `async () => {
     const boxes = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).map((n) => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); });
     return { left: Math.min(...boxes.map((b) => b.left)), right: Math.max(...boxes.map((b) => b.right)), top: Math.min(...boxes.map((b) => b.top)), bottom: Math.max(...boxes.map((b) => b.bottom)) };
   };
-  const controls = "af-button, af-send-button, af-icon-button, af-thumb, af-switch, af-segmented, af-menu, af-field, af-list-item, af-toast, af-badge, button, input, [role=switch]";
+  const controls = "af-button, af-send-button, af-icon-button, af-thumb, af-switch, af-checkbox, af-segmented, af-menu, af-field, af-list-item, af-toast, af-badge, button, input, [role=switch]";
   // hosts such as af-sheet draw no box of their own (display: contents), so they are found unfiltered
   const named = (name) => everything.filter((e) => e.localName === name);
   const sheets = named("af-sheet").filter((e) => e.hasAttribute("open"));

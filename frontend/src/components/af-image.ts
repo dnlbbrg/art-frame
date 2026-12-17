@@ -55,6 +55,7 @@ export class AfImage extends AfElement {
         opacity: 0;
         transition: opacity var(--af-dur-image) var(--af-ease-std);
         user-select: none;
+        -webkit-user-select: none;
         -webkit-user-drag: none;
       }
       img.loaded {
@@ -147,9 +148,7 @@ export class AfImage extends AfElement {
           this.dispatchEvent(new CustomEvent("af-image-load", { bubbles: true, composed: true }));
         }}
         @error=${() => (this.failed = true)}
-      />${this.failed
-        ? html`<div class="error" role="img" aria-label=${this.alt || t("image.failed")}><af-icon name="image-off"></af-icon></div>`
-        : nothing}`;
+      />${this.failed ? html`<div class="error" role="img" aria-label=${this.alt || t("image.failed")}><af-icon name="image-off"></af-icon></div>` : nothing}`;
   }
 }
 

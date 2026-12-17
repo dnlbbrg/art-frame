@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { colorsFor, FACTORY_COLOR, FRAME_SPECS, frameGeometry, frameLook, longestSide, SIZE_CLASSES, takesUpload, viewScale } from "../src/data/frame-specs";
 
-const fourFrames = [
-  frameLook({ generation: 1, mounting: 90 }),
-  frameLook({ generation: 1, mounting: 0 }),
-  frameLook({ generation: 2, mounting: 270 }),
-  frameLook({ generation: 2, mounting: 270 }),
-];
+const fourFrames = [frameLook({ generation: 1, mounting: 90 }), frameLook({ generation: 1, mounting: 0 }), frameLook({ generation: 2, mounting: 270 }), frameLook({ generation: 2, mounting: 270 })];
 
 describe("frame specs", () => {
   it("every size class has outer, window and face in mm", () => {

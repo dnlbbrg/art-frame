@@ -8,7 +8,7 @@ from typing import Any
 from homeassistant.components.logbook import LOGBOOK_ENTRY_MESSAGE, LOGBOOK_ENTRY_NAME
 from homeassistant.core import Event, HomeAssistant
 
-from custom_components.artframe_studio.const import DOMAIN, EVENT_SLEEP_ENDED
+from custom_components.artframe_studio.const import DOMAIN, EVENT_SEND_HELD, EVENT_SLEEP_ENDED
 from custom_components.artframe_studio.logbook import async_describe_events
 from custom_components.artframe_studio.texts import async_load_texts
 
@@ -43,3 +43,20 @@ async def test_sleep_ended_line_follows_the_language(hass: HomeAssistant) -> Non
     assert line[LOGBOOK_ENTRY_MESSAGE] == "slept, 2 planned changes skipped"
     swiss = await _describe(hass, 0, "de-CH")
     assert swiss[LOGBOOK_ENTRY_MESSAGE] == "hat geruht"
+
+
+async def test_send_held_line_follows_the_language(hass: HomeAssistant) -> None:
+    hass.data[DOMAIN] = SimpleNamespace()
+    described: dict[str, Any] = {}
+    async_describe_events(hass, lambda domain, name, fn: described.update({name: (domain, fn)}))
+    _, describe = described[EVENT_SEND_HELD]
+    event = Event(EVENT_SEND_HELD, {"device_id": "F1", "reason": "nobody_home", "kept": True})
+    for language, text in (
+        ("de", "Zurückgehalten, weil niemand zu Hause ist"),
+        ("en", "Held back because nobody is home"),
+    ):
+        hass.config.language = language
+        await async_load_texts(hass)
+        line = describe(event)
+        assert line[LOGBOOK_ENTRY_MESSAGE] == text
+        assert line[LOGBOOK_ENTRY_NAME] == "F1"

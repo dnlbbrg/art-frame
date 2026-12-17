@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import date
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
@@ -14,11 +16,13 @@ from custom_components.artframe_studio.api.limiter import RequestLimiter
 from custom_components.artframe_studio.api.limiter_budget import (
     CALLS_PER_ROTATION,
     CALLS_PER_STEP,
-    allowed_minutes_per_day,
     calls_per_change,
+    changes_upper_bound,
 )
-from custom_components.artframe_studio.models import Delivery, Rotation, normalized
+from custom_components.artframe_studio.models import Delivery
+from custom_components.artframe_studio.models_schedule import Rotation, normalized
 
+from .rule_support import times, window
 from .test_scheduler import (
     ALL_DAYS,
     _make,
@@ -83,6 +87,23 @@ async def test_frame_source_needs_two_known_pictures(
     freezer.tick(MINUTE)
     await scheduler.tick()
     assert step.calls == ["F1"]
+
+
+async def test_frame_source_plans_no_change_while_the_frame_cannot_step(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    count = [1]
+    scheduler, queues = await _make(
+        hass, freezer, step=Stepper(), can_step=lambda _d: True, album_count=lambda _d: count[0]
+    )
+    await scheduler.upsert(_rotation(source="frame", order="sequential", album_id=""))
+    # One picture known: nothing to step to.
+    assert scheduler.next_run_for_frame("F1") is None
+    count[0] = 5
+    assert scheduler.next_run_for_frame("F1") is not None
+    # A delivery in flight only delays the step: the plan stays.
+    _in_flight(queues["F1"])
+    assert scheduler.next_run_for_frame("F1") is not None
 
 
 async def test_frame_source_skips_a_frame_without_next_previous(
@@ -159,13 +180,15 @@ def test_rotation_load_static_zero_frame_two_windows_counted() -> None:
     assert limiter.rotation_load([replace(base, enabled=False)], 1) == 0
     assert limiter.rotation_load([base], 1) == 24 * CALLS_PER_ROTATION
     assert limiter.rotation_load([replace(base, source="frame")], 2) == 24 * CALLS_PER_STEP * 2
-    daily = [{"days": ALL_DAYS, "start": "07:00", "end": "21:00", "album_id": ""}]
+    daily = [window(ALL_DAYS, "07:00", "21:00")]
     # 14 hours at 60 minutes: 14 slots plus the change at the opening, not 24.
-    assert limiter.rotation_load([replace(base, windows=daily)], 1) == 15 * CALLS_PER_ROTATION
-    two = [*daily, {"days": [5, 6], "start": "22:00", "end": "02:00", "album_id": ""}]
-    assert allowed_minutes_per_day(two) == (7 * 840 + 2 * 240) / 7
+    assert limiter.rotation_load([replace(base, **times(*daily))], 1) == 15 * CALLS_PER_ROTATION
+    two = [*daily, window([5, 6], "22:00", "02:00")]
+    # The busiest day is Sunday: 14 hours, 2 from Saturday night, 2 of its own night, 18 slots
+    # plus the openings of both windows (the weekday window and the weekend one).
+    busiest = changes_upper_bound(replace(base, **times(*two)), date(2026, 12, 14), ZoneInfo("UTC"))
+    assert busiest == 18 + 2
     assert calls_per_change(replace(base, source="frame")) == CALLS_PER_STEP
-    assert allowed_minutes_per_day([]) == 1440
 
 
 async def test_changes_per_day_counts_windows_sleep_and_dwell(
@@ -173,10 +196,9 @@ async def test_changes_per_day_counts_windows_sleep_and_dwell(
 ) -> None:
     scheduler, _ = await _make(hass, freezer)
     free = _rotation(interval_minutes=60)
-    # One run of seven days: one change at the start, then one per hour.
-    assert scheduler.changes_per_day(free, "F1") == (1 + (7 * 1440 - 1) // 60) / 7
-    daily = [{"days": ALL_DAYS, "start": "07:00", "end": "21:00", "album_id": ""}]
-    windowed = replace(free, windows=daily)
+    # One run of 28 days: one change at the start, then one per hour.
+    assert scheduler.changes_per_day(free, "F1") == (1 + (28 * 1440 - 1) // 60) / 28
+    windowed = replace(free, **times(window(ALL_DAYS, "07:00", "21:00")))
     assert scheduler.changes_per_day(windowed, "F1") == 14.0
     # The dwell holds a faster interval back to 15 minutes.
     assert scheduler.changes_per_day(windowed, "F1", 5) == scheduler.changes_per_day(

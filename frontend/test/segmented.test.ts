@@ -80,7 +80,13 @@ const parts = (el: AfSegmented) => ({
   buttons: [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("button")],
 });
 const slides = (el: Element) => anims.filter((a) => a.el === el && a.frames.some((f) => "transform" in f));
-const cssOf = (): string => [AfSegmented.styles].flat(Infinity).map((s) => (s as { cssText: string }).cssText).join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ");
+const cssOf = (): string =>
+  [AfSegmented.styles]
+    .flat(Infinity)
+    .map((s) => (s as { cssText: string }).cssText)
+    .join("\n")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\s+/g, " ");
 
 describe("af-segmented (rail and ink mark)", () => {
   it.each(OPTIONS.map((o, i) => [o.id, i] as const))("option %s chosen: checked, focusable, the mark under its label", async (id, i) => {
@@ -95,7 +101,10 @@ describe("af-segmented (rail and ink mark)", () => {
   });
 
   it("hands an option's tip to its button as data-tip, and only that option's", async () => {
-    const el = await mount("a", [{ id: "a", label: "Foto", tip: "Foto ansehen" }, { id: "b", label: "Rahmen" }]);
+    const el = await mount("a", [
+      { id: "a", label: "Foto", tip: "Foto ansehen" },
+      { id: "b", label: "Rahmen" },
+    ]);
     const { buttons } = parts(el);
     expect(buttons[0]!.dataset.tip).toBe("Foto ansehen");
     expect(buttons[1]!.hasAttribute("data-tip")).toBe(false);
@@ -150,7 +159,11 @@ describe("af-segmented (rail and ink mark)", () => {
   });
 
   it("a disabled option is shown but never chosen, by click or by keys, and says why", async () => {
-    const options: SegmentOption[] = [{ id: "a", label: "A" }, { id: "b", label: "B", disabled: true, disabledReason: "Gemischt gibt es erst ab zwei Rahmen." }, { id: "c", label: "C" }];
+    const options: SegmentOption[] = [
+      { id: "a", label: "A" },
+      { id: "b", label: "B", disabled: true, disabledReason: "Gemischt gibt es erst ab zwei Rahmen." },
+      { id: "c", label: "C" },
+    ];
     const el = await mount("a", options);
     const seen: string[] = [];
     el.addEventListener("af-change", (e) => seen.push((e as CustomEvent<string>).detail));
@@ -175,7 +188,12 @@ describe("af-segmented (rail and ink mark)", () => {
   });
 
   it("Home and End take the first and last enabled option, arrows wrap", async () => {
-    const options: SegmentOption[] = [{ id: "a", label: "A", disabled: true }, { id: "b", label: "B" }, { id: "c", label: "C" }, { id: "d", label: "D", disabled: true }];
+    const options: SegmentOption[] = [
+      { id: "a", label: "A", disabled: true },
+      { id: "b", label: "B" },
+      { id: "c", label: "C" },
+      { id: "d", label: "D", disabled: true },
+    ];
     const el = await mount("b", options);
     const key = async (k: string): Promise<string> => {
       const i = options.findIndex((o) => o.id === el.value);
@@ -192,19 +210,29 @@ describe("af-segmented (rail and ink mark)", () => {
   });
 
   it("with no value the first enabled option takes the tab stop and no mark shows", async () => {
-    const el = await mount("", [{ id: "a", label: "A", disabled: true }, { id: "b", label: "B" }]);
+    const el = await mount("", [
+      { id: "a", label: "A", disabled: true },
+      { id: "b", label: "B" },
+    ]);
     expect(parts(el).buttons.map((b) => b.tabIndex)).toEqual([-1, 0]);
     expect(parts(el).mark.style.transform).toBe("");
   });
 });
 
 describe("af-segmented variants", () => {
-  const css = [AfSegmented.styles].flat(Infinity).map((s) => (s as { cssText: string }).cssText).join("\n").replace(/\s+/g, " ");
+  const css = [AfSegmented.styles]
+    .flat(Infinity)
+    .map((s) => (s as { cssText: string }).cssText)
+    .join("\n")
+    .replace(/\s+/g, " ");
 
   it("cards: radios with icon, label and meta, the chosen one marked by the red rule only", async () => {
     const el = document.createElement("af-segmented") as AfSegmented;
     el.variant = "cards";
-    el.options = [{ id: "a", label: "Rahmen", icon: "frames", meta: "Direkt" }, { id: "b", label: "Ort", meta: "Alle dort" }];
+    el.options = [
+      { id: "a", label: "Rahmen", icon: "frames", meta: "Direkt" },
+      { id: "b", label: "Ort", meta: "Alle dort" },
+    ];
     el.value = "b";
     document.body.append(el);
     await el.updateComplete;
@@ -221,7 +249,10 @@ describe("af-segmented variants", () => {
   it("multiple: aria-pressed toggles that collect their ids in values", async () => {
     const el = document.createElement("af-segmented") as AfSegmented;
     el.multiple = true;
-    el.options = [{ id: "mo", label: "Mo" }, { id: "di", label: "Di" }];
+    el.options = [
+      { id: "mo", label: "Mo" },
+      { id: "di", label: "Di" },
+    ];
     el.values = ["mo"];
     const seen: string[][] = [];
     el.addEventListener("af-change", (e) => seen.push((e as CustomEvent<string[]>).detail));

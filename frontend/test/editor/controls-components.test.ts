@@ -9,8 +9,9 @@ import type { AfSendButton } from "../../src/components/af-send-button";
 import type { AfButton } from "../../src/components/af-button";
 import type { AfIconButton } from "../../src/components/af-icon-button";
 import type { AfSegmented } from "../../src/components/af-segmented";
+import { readFlatCss } from "../support/css-text";
 
-const css = readFileSync(join(__dirname, "../../src/editor/studio.css"), "utf8");
+const css = readFlatCss(join(__dirname, "../../src/editor"), "studio.css");
 const tick = async (): Promise<void> => {
   await new Promise((r) => setTimeout(r, 0));
 };
@@ -75,7 +76,10 @@ describe("menu keyboard", () => {
     const trigger = document.createElement("af-icon-button");
     app.append(trigger);
     const ran: string[] = [];
-    popups.menu(trigger, ["Eins", "Zwei", "Drei"].map((label) => ({ label, run: () => ran.push(label) })));
+    popups.menu(
+      trigger,
+      ["Eins", "Zwei", "Drei"].map((label) => ({ label, run: () => ran.push(label) })),
+    );
     const menu = app.querySelector<HTMLElement>(".menu")!;
     const rows = [...menu.querySelectorAll<HTMLElement>("af-list-item")];
     return { rows, menu, ran, at: () => rows.indexOf(env.root.activeElement as HTMLElement) };
@@ -122,7 +126,7 @@ describe("tool glyphs", () => {
 });
 
 describe("original, switches and the blurred mat", () => {
-  it("draws Original as a quiet af-button toggle named \"Original, gedrückt halten\", pressed through setPressed", async () => {
+  it('draws Original as a quiet af-button toggle named "Original, gedrückt halten", pressed through setPressed', async () => {
     setLanguage("de");
     document.body.innerHTML = studioMarkup();
     const o = document.getElementById("btnOriginal") as AfButton;
@@ -271,7 +275,16 @@ describe("console segmented choices", () => {
     let v = "cover";
     const host = document.createElement("div");
     document.body.append(host);
-    const el = modeSegmented(host, [{ v: "cover", label: "Füllen" }, { v: "contain", label: "Einpassen" }], () => v, (x) => (v = x), "Anpassung");
+    const el = modeSegmented(
+      host,
+      [
+        { v: "cover", label: "Füllen" },
+        { v: "contain", label: "Einpassen" },
+      ],
+      () => v,
+      (x) => (v = x),
+      "Anpassung",
+    );
     const seg = host.querySelector("af-segmented") as AfSegmented;
     await seg.updateComplete;
     const btns = [...seg.shadowRoot!.querySelectorAll<HTMLButtonElement>('button[role="radio"]')];

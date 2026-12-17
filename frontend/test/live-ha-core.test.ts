@@ -68,10 +68,7 @@ describe("login handling", () => {
     expect(out).not.toContain(login.token);
   });
   it("buildReport masks a URL encoded password in a request url", () => {
-    const report = buildReport(
-      [{ kind: "request", url: `http://ha.test/auth?pw=${encodeURIComponent("a b&c")}`, status: 401 }],
-      { ...login, password: "a b&c" },
-    );
+    const report = buildReport([{ kind: "request", url: `http://ha.test/auth?pw=${encodeURIComponent("a b&c")}`, status: 401 }], { ...login, password: "a b&c" });
     const text = JSON.stringify(report);
     expect(text).not.toContain("a%20b%26c");
     expect(text).not.toContain("a b&c");
@@ -98,7 +95,10 @@ describe("redaction edge cases", () => {
 
   it("redacts before truncating, so a secret straddling char 300 leaves no prefix", () => {
     const text = "x".repeat(296) + l.password + "tail";
-    for (const kind of [{ kind: "console", text, ours: true }, { kind: "request", url: text, status: 500 }]) {
+    for (const kind of [
+      { kind: "console", text, ours: true },
+      { kind: "request", url: text, status: 500 },
+    ]) {
       const out = JSON.stringify(buildReport([kind], l));
       for (const prefix of prefixes(l.password)) expect(out.endsWith(`${prefix}"}`) || out.includes(prefix)).toBe(false);
     }

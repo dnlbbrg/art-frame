@@ -5,6 +5,7 @@ import { MAT_RGB, matCss } from "../../src/editor/mat-boards";
 import { MAT_COLORS } from "../../src/editor/recipe";
 // @ts-expect-error plain ESM script without types
 import { checkPictureRings, sourceFiles } from "../../lab/look-gate.mjs";
+import { cssRule, readFlatCss } from "../support/css-text";
 
 // No colour literal and no ms literal in editor styles and code; every token resolves.
 const dir = join(__dirname, "../../src/editor");
@@ -18,7 +19,7 @@ describe("editor stage next to the picture", () => {
   it("keeps the accent away from the stage focus ring (look gate 2) and rings it in the neutral focus ink", () => {
     const fails = (checkPictureRings(sourceFiles()) as string[]).filter((f) => f.includes("src/editor/"));
     expect(fails).toEqual([]);
-    const css = readFileSync(join(dir, "studio.css"), "utf8");
+    const css = readFlatCss(dir, "studio.css");
     expect(css).toMatch(/^\.bezel-area:focus-visible \{ box-shadow: inset 0 0 0 var\(--af-rule-w\) var\(--af-picture-focus\);/m);
   });
 });
@@ -69,11 +70,11 @@ describe("every frame the editor draws wears the target frame's colour", () => {
 });
 
 describe("editor geometry stays true after tokenising", () => {
-  const css = readFileSync(join(dir, "studio.css"), "utf8");
-  const rule = (sel: string): string => css.split("\n").find((l) => l.startsWith(sel)) ?? "";
+  const css = readFlatCss(dir, "studio.css");
+  const rule = (sel: string): string => cssRule(css, sel);
 
   it("the compare divider is 28 wide, its line sits at 13 and its grip is centred, in every size", () => {
-    const d = rule(".divider {");
+    const d = rule(".divider");
     expect(d).toContain("--_grip: calc(var(--af-space-6) + var(--af-space-1))");
     expect(d).toContain("margin-left: calc(var(--_grip) / -2)");
     expect(rule(".divider::before")).toContain("left: calc(var(--_grip) / 2 - var(--af-line-w))");
@@ -90,9 +91,9 @@ describe("editor geometry stays true after tokenising", () => {
     expect(g).toContain("left: calc(50% - var(--_w) / 2); width: var(--_w)");
   });
 
-  it("ruler marks keep 70 % strength and the mat edge keeps its mix of the present surface", () => {
-    expect(rule(".rulers span {")).toContain("opacity: var(--af-ruler-opacity)");
-    expect(tokens).toMatch(/--af-ruler-opacity: 0\.7;/);
+  it("ruler marks keep the strength that reads at 4.5:1 on the stage and the mat edge keeps its mix of the present surface", () => {
+    expect(rule(".rulers span")).toContain("opacity: var(--af-ruler-opacity)");
+    expect(tokens).toMatch(/--af-ruler-opacity: 0\.85;/);
     expect(rule(".matte::after")).toContain("var(--af-mat-edge)");
     expect(tokens).toMatch(/--af-mat-edge: color-mix\(in srgb, var\(--af-surface-present\) 14%, transparent\)/);
   });

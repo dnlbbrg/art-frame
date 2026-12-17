@@ -46,7 +46,7 @@ async function mount(fixture: string, size: PanelSize = "wide") {
 }
 
 const root = (v: View): ShadowRoot => v.shadowRoot!;
-const menuLabels = (v: View, label: string): string[] => ((root(v).querySelector(`af-menu[label="${label}"]`) as unknown as { items: { label: string }[] }).items).map((i) => i.label);
+const menuLabels = (v: View, label: string): string[] => (root(v).querySelector(`af-menu[label="${label}"]`) as unknown as { items: { label: string }[] }).items.map((i) => i.label);
 
 describe("library grid fixtures", () => {
   it("registers the mixed, landscape and panorama fixtures", () => {
@@ -56,7 +56,11 @@ describe("library grid fixtures", () => {
   it("mixed has every format, landscape has only landscape, panorama has panoramas", async () => {
     const formats = async (fixture: string): Promise<Set<string>> => {
       const { store } = await mount(fixture);
-      return new Set(Object.values(store.state.libraries).flatMap((c) => c.images).map((i) => formatOf(trueAspect(i))));
+      return new Set(
+        Object.values(store.state.libraries)
+          .flatMap((c) => c.images)
+          .map((i) => formatOf(trueAspect(i))),
+      );
     };
     expect([...(await formats("libMixed"))].sort()).toEqual(["landscape", "pano", "portrait", "square"]);
     expect([...(await formats("libLandscape"))]).toEqual(["landscape"]);

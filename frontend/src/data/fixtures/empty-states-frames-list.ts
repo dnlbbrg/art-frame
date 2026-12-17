@@ -32,7 +32,9 @@ export const framesNoImage = (nowMs: number, base: () => MockData): MockData => 
   return withFrames(
     data,
     data.bootstrap.frames.map((f, i) =>
-      i === 0 ? { ...calm(f, nowMs), current_url: null, current_title: null, current_image_id: null, avg_color: null, status: f.status && { ...calm(f, nowMs).status!, battery: 12, reported: null } } : calm(f, nowMs),
+      i === 0
+        ? { ...calm(f, nowMs), current_url: null, current_title: null, current_image_id: null, avg_color: null, status: f.status && { ...calm(f, nowMs).status!, battery: 12, reported: null } }
+        : calm(f, nowMs),
     ),
   );
 };

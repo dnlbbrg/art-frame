@@ -1,16 +1,18 @@
 import { css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { customElement } from "../../define";
+import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
-import { FINAL_PHASES, type AlbumEntry, type BatteryReply, type DeliveryEntry, type FrameEntry } from "../../api/contract";
+import { FINAL_PHASES, type AlbumEntry, type BatteryReply, type DeliveryEntry, type FrameColor, type FrameEntry, type SizeClass } from "../../api/contract";
+import { ActivityController } from "../../data/activity";
 import { arrivalFor, orientationFor } from "../../data/delivery";
 import { SizeController } from "../../data/layout";
 import { errorMessage, StoreController, type Store } from "../../data/store";
 import { TickController } from "../../data/ticker";
 import { ApiError } from "../../data/transport";
 import { budgetExhaustedText, formatClock, formatNumber, formatPercent, t } from "../../i18n";
-import { animate, DUR, EASE, FADE_IN, play, prefersReducedMotion, SCALE, translatePx } from "../../styles/motion";
-import { AfElement, baseStyles, emit, scrollerStyles, sectionStyles } from "../../styles/base";
+import { DUR, EASE, FADE_IN, play, prefersReducedMotion, translatePx } from "../../styles/motion";
+import { AfElement, baseStyles, emit, linkStyles, scrollerStyles, sectionStyles } from "../../styles/base";
 import { batteryIcon } from "../../components/af-icon";
 import { batteryLine } from "../schedules/sleep-logic";
 import type { MenuItem } from "../../components/af-menu";
@@ -27,12 +29,16 @@ import "../../components/af-icon-button";
 import "../../components/af-image";
 import "../../components/af-menu";
 import "../../components/af-notice";
+import "../../components/af-page-header";
 import "../../components/af-segmented";
 import "../../components/af-ticket";
 import "../../components/af-tooltip";
 import "./activity-row";
 import "./battery-chart";
 import { basis, chargeNote, CHARGE_TIME_SOURCE, headline as batteryHeadline, isSoon, vendorSource } from "./battery";
+import { frameControlStyles } from "./frame-control-styles";
+import { frameDetailHeaderStyles } from "./frame-detail-header-styles";
+import { frameDetailLowStyles } from "./frame-detail-low-styles";
 import { frameDetailSectionStyles } from "./frame-detail-sections";
 import "./frame-album";
 import type { AlbumLoad } from "./frame-album";
@@ -42,24 +48,16 @@ import "./shows-editor";
 import { flipped, orientationOptions } from "./frame-settings";
 import { factsStyles, neverReported, statusFacts } from "./frame-facts";
 import { frameTokens } from "./frames-styles";
-import {
-  albumPosition,
-  batteryLevel,
-  deleteGate,
-  historyFor,
-  libraryCopyHref,
-  namedPlacesOf,
-  offers,
-  placesOf,
-  resolutionFor,
-  rotationFor,
-  shownImageId,
-  showsBattery,
-  SLOT_UNITS,
-} from "./logic";
+import { turnStage } from "./frame-turn";
+import { albumPosition, batteryLevel, deleteGate, historyFor, libraryCopyHref, namedPlacesOf, offers, placesOf, resolutionFor, shownImageId, showsBattery, SLOT_UNITS } from "./logic";
+import { pausableRotation, pauseLabel } from "./pause-rotation";
 import { frameLook, geometryOf, homeLongest, scaleRaised, slotScale } from "../../data/frame-specs";
 import { colorLabel, physicalSummary, sizeLabel } from "./frame-physical";
+import { NavigateEvent, type NavMode } from "../../events";
+import { fromOf, hereOf, withFrom } from "../../return-path";
 import { studioHref } from "../library/logic";
+import { wayBack, type WayBack } from "../way-back";
+import { fadeEdges, showCurrent } from "./switcher-scroll";
 import { TOOLBAR_BACK_EVENT, TOOLBAR_EVENT, toolbarSignature, type ToolbarBack, type ToolbarSpec } from "../mobile/chrome";
 import type { ParsedRoute } from "../../nav";
 import { copyText, navClick, scrollHost } from "./ui";
@@ -78,6 +76,9 @@ const HOLD_MAX = DUR.sweep;
 /** Container widths: two columns from WIDE, phone layout below NARROW. */
 const WIDE = 900;
 const NARROW = 600;
+/** A viewport lower than this (a phone on its side) is a tier of its own: two columns from LOW_WIDTH, the chrome kept small. */
+const SHORT = 500;
+const LOW_WIDTH = 700;
 /** Below this the bar has no room for the label of Bearbeiten: it is an icon button with the word as its name. */
 const COMPACT = 420;
 /** Largest stage unit in px (a landscape frame is then 636 px wide). */
@@ -91,31 +92,11 @@ const STAGE_MAX_UNIT = 19;
  * frame, current picture, pending or problem, change picture, next change. Everything a frame
  * cannot do is left out, never greyed.
  */
-/**
- * The switcher's fade marks the edge that has more frames to scroll to.
- * shortcut: set on scroll and when a frame opens, not on a resize; observe the strip if a resized window shows a stale fade.
- */
-export function fadeEdges(strip: HTMLElement): void {
-  strip.classList.toggle("fade-start", strip.scrollLeft > 0);
-  strip.classList.toggle("fade-end", strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1);
-}
-
-/** Scroll the switcher so the open frame's mini is in view, then set the fades. */
-export function showCurrent(strip: HTMLElement): void {
-  const current = strip.querySelector<HTMLElement>("[aria-current=page]");
-  if (current) {
-    const s = strip.getBoundingClientRect();
-    const c = current.getBoundingClientRect();
-    if (c.left < s.left) strip.scrollLeft += c.left - s.left;
-    else if (c.right > s.right) strip.scrollLeft += c.right - s.right;
-  }
-  fadeEdges(strip);
-}
-
 @customElement("af-frame-detail")
 export class AfFrameDetail extends AfElement {
   static override styles = [
     baseStyles,
+    linkStyles,
     factsStyles,
     sectionStyles,
     scrollerStyles,
@@ -131,6 +112,16 @@ export class AfFrameDetail extends AfElement {
       }
       .detail {
         min-height: var(--_fill, 0px);
+      }
+      /* a frame that is gone: the page of the list without frames (title on the gutter, the statement centred in the free area) */
+      .missing {
+        display: flex;
+        flex-direction: column;
+        min-height: var(--_fill, 0px);
+        padding: var(--af-page-top) var(--fr-inline) var(--af-page-end);
+      }
+      .missing af-empty {
+        flex: 1;
       }
       /* ------------------------------------------------------------ wide: wall left, page ground right */
       /* the wall and the page ground run under the shell's dock padding to the bottom edge, so the
@@ -209,45 +200,6 @@ export class AfFrameDetail extends AfElement {
         font: var(--af-type-meta);
         color: var(--af-text-2);
       }
-      .control-dock {
-        display: flex;
-        justify-content: center;
-      }
-      .control {
-        display: flex;
-        align-items: center;
-        gap: var(--af-space-1);
-        max-width: 100%;
-        padding: var(--af-space-1);
-        background: var(--af-surface-raised);
-        border-radius: var(--af-radius-md);
-        box-shadow: var(--af-shadow-float);
-      }
-      .control .sep {
-        flex: none;
-        width: var(--af-line-w);
-        height: var(--af-icon-lg);
-        margin: 0 var(--af-space-1);
-        background: var(--af-line);
-      }
-      /* the help mark keeps the bar's gap on its far side too, so the "…" fill never touches it */
-      .control af-help {
-        margin-inline-end: var(--af-space-1);
-      }
-      /* the position, when the frame's album gives one (Gen 1 frames without a list have none: the
-         chevrons then sit together, no hole between them) */
-      .pos.pending {
-        visibility: hidden;
-      }
-      .pos {
-        min-width: var(--af-counter-w);
-        padding: 0 var(--af-space-1);
-        text-align: center;
-        font: var(--af-type-ui);
-        color: var(--af-text-2);
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-      }
       /* ------------------------------------------------------------ one column */
       .detail.one {
         display: flex;
@@ -263,159 +215,6 @@ export class AfFrameDetail extends AfElement {
       /* the first section's divider keeps the section gap below the control bar */
       .one .body {
         padding: 0 var(--fr-inline) var(--af-space-12);
-      }
-      /* a phone: the control is a bar on the page ground, full width with a hairline on top. Pinned to
-         the bottom it is chrome the page scrolls under, never a floating card half over the job ticket */
-      .one .control-dock {
-        position: sticky;
-        bottom: 0;
-        z-index: var(--af-z-sticky);
-        margin-top: var(--af-space-4);
-        padding: var(--af-space-2) var(--fr-inline) calc(var(--af-space-2) + var(--af-safe-bottom));
-        background: var(--af-surface-ground);
-        box-shadow: 0 calc(-1 * var(--af-line-w)) 0 var(--af-line);
-      }
-      /* sticky makes a stacking context: while the menu sheet is open the bar rises above the dock */
-      .one .control-dock:focus-within {
-        z-index: var(--af-z-sheet);
-      }
-      /* on a phone the bar is tight: no gaps, so the position fits between the stepping buttons */
-      .one .control {
-        width: 100%;
-        gap: 0;
-        padding: 0;
-        background: none;
-        box-shadow: none;
-      }
-      /* the labels never shrink: a button that cannot say its word turns icon only (see COMPACT) */
-      .one .control :is(.pick, .edit) {
-        flex: none;
-      }
-      /* the icon buttons carry their own padding: the hairlines need no margin of their own on a phone */
-      .one .control .sep {
-        margin: 0;
-      }
-      /* the position is the fact: it keeps its full width, the gap around it absorbs the rest */
-      .one .pos {
-        flex: 1 0 auto;
-        min-width: max-content;
-        padding: 0;
-      }
-      /* no position (a Gen 1 frame without its list): the chevrons sit together at the end */
-      .one .control:not(:has(.pos)) :is(.pick, .edit) + .sep {
-        margin-left: auto;
-      }
-      /* ------------------------------------------------------------ header */
-      .nav-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--af-space-3);
-        min-height: var(--af-target-min);
-      }
-      .back {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--af-space-1);
-        min-height: var(--af-target-min);
-        /* the same inset on both sides of the fill; it hangs by that inset, so the chevron's stroke still meets the page edge */
-        margin-inline-start: calc(-1 * var(--af-space-3));
-        padding: 0 var(--af-space-3);
-        border-radius: var(--af-radius-sm);
-        font: var(--af-type-ui);
-        color: var(--af-text-2);
-        text-decoration: none;
-        transition:
-          color var(--af-dur-fast) var(--af-ease-std),
-          background-color var(--af-dur-fast) var(--af-ease-std);
-      }
-      /* one hover cue: the fill, the label keeps its grey */
-      @media (hover: hover) {
-        .back:hover {
-          background: var(--af-hover);
-        }
-      }
-      .back:active {
-        background: var(--af-pressed);
-      }
-      .back af-icon {
-        /* the chevron draws only the middle of its box: it hangs by the blank, so its stroke meets the page edge */
-        margin-inline-start: calc(-1 * var(--af-chevron-blank) * var(--af-icon-px, var(--af-icon-size)));
-        transition: transform var(--af-dur-fast) var(--af-ease-out);
-      }
-      .back:hover af-icon {
-        transform: translateX(calc(-1 * var(--af-space-0)));
-      }
-      /* a home with more frames than the row holds scrolls the strip in place, never the page (qa frames) */
-      .switcher {
-        display: flex;
-        align-items: center;
-        gap: var(--af-space-1);
-        min-width: 0;
-        margin-left: auto;
-        overflow-x: auto;
-        overflow-y: hidden;
-        --af-focus-offset: calc(-1 * var(--af-rule-w));
-      }
-      .switcher > af-tooltip {
-        flex: none;
-      }
-      /* one column: the strip starts at the left edge, no empty space before it */
-      .one .switcher {
-        justify-content: flex-start;
-        margin-left: 0;
-      }
-      .mini {
-        position: relative;
-        display: grid;
-        place-items: center;
-        width: var(--af-target-min);
-        height: var(--af-target-min);
-        border-radius: var(--af-radius-sm);
-        transition: background-color var(--af-dur-fast) var(--af-ease-std);
-      }
-      .mini:hover {
-        background: var(--af-hover);
-      }
-      .mini:active {
-        background: var(--af-pressed);
-      }
-      .mini af-frame {
-        pointer-events: none;
-      }
-      .mini[aria-current="page"]::after {
-        content: "";
-        position: absolute;
-        left: var(--af-space-2);
-        right: var(--af-space-2);
-        bottom: var(--af-line-w);
-        height: var(--af-rule-w);
-        background: var(--af-selected-rule);
-      }
-      /* one column: the minis stand on the page's left edge, each drawn frame at the start of its box */
-      .one .mini {
-        place-items: center start;
-      }
-      /* the picture stands at the start: its mark does too */
-      .one .mini .mark {
-        right: auto;
-        left: var(--af-space-1);
-      }
-      .mini .mark {
-        position: absolute;
-        top: var(--af-space-1);
-        /* inside the box's corner, one inset from both edges, so it sits on its picture and never floats beside it */
-        right: var(--af-space-1);
-        width: var(--af-mark);
-        height: var(--af-mark);
-        background: var(--swatch);
-        box-shadow: 0 0 0 var(--af-rule-w) var(--af-surface-ground);
-      }
-      .dev {
-        padding-top: var(--af-space-4);
-      }
-      .one .dev {
-        padding-top: var(--af-space-2);
       }
       /* the frame's name in the page type on every width (the narrow token is smaller) */
       h1 {
@@ -446,19 +245,6 @@ export class AfFrameDetail extends AfElement {
         font-weight: var(--af-weight-regular);
         color: var(--af-text-2);
       }
-      .inline-link {
-        color: var(--af-text);
-        text-decoration: underline;
-        text-decoration-color: var(--af-line-strong);
-        text-underline-offset: var(--af-underline-offset);
-        transition: var(--af-state-transition);
-      }
-      /* a link in a sentence: the underline turns to ink on hover, nothing is painted behind it */
-      @media (hover: hover) {
-        .inline-link:hover {
-          text-decoration-color: currentColor;
-        }
-      }
       /* never reported: the statement sits on the page ground beside the frame, not centred in the whole area */
       .one af-empty.never {
         margin-inline: var(--fr-inline);
@@ -467,7 +253,6 @@ export class AfFrameDetail extends AfElement {
         min-height: 0;
         padding: var(--af-space-6) 0 0;
         align-content: start;
-        justify-content: start;
       }
       /* ------------------------------------------------------------ notices and tickets */
       /* the notices close the header block: a flow of their own (sectionStyles), the first one at the flow gap */
@@ -495,7 +280,10 @@ export class AfFrameDetail extends AfElement {
         padding-block-end: var(--af-space-2);
       }
     `,
+    frameDetailHeaderStyles,
     frameDetailSectionStyles,
+    frameControlStyles,
+    frameDetailLowStyles,
   ];
 
   @property({ attribute: "device-id" }) deviceId = "";
@@ -523,8 +311,16 @@ export class AfFrameDetail extends AfElement {
   @state() private settingsOpen = false;
   @state() private deleteOpen = false;
   @state() private deleting = false;
+  /** A page left by back or a link does not keep its picker, settings and delete sheets open for the way back. */
+  private readonly activity = new ActivityController(this, {
+    deactivate: () => {
+      this.pickerOpen = this.settingsOpen = this.deleteOpen = false;
+    },
+  });
   @state() private busy: "" | "next" | "previous" | "restore" | "resume_schedule" | "recheck" = "";
   @state() private previewMat: number | null = null;
+  /** The choices whose save is running (see saveChoice). */
+  @state() private wanted: { orientation?: string; size_class?: SizeClass; frame_color?: FrameColor } = {};
   @state() private turning = false;
   /** The reason why a lagging cloud report may be stale is spelled out. */
   /**
@@ -538,12 +334,25 @@ export class AfFrameDetail extends AfElement {
   @state() private flipping = false;
   /** Container width: decides between the two-column page and the single column. */
   @state() private width = 0;
+  /** The viewport is low (a phone on its side): two columns from LOW_WIDTH on, with the picture getting the height. */
+  @state() private short = false;
   /** Width of the frame on the stage in px. */
   @state() private frameWidth = 0;
   private readonly resize = new ResizeObserver(([e]) => {
     const w = e?.contentRect.width ?? 0;
     if (w !== this.width) this.width = w;
   });
+  /** Two columns: from WIDE, or from LOW_WIDTH on a low viewport. */
+  private get twoColumns(): boolean {
+    return this.width >= WIDE || this.low;
+  }
+  private get low(): boolean {
+    return this.short && this.width >= LOW_WIDTH;
+  }
+  /** The bar has the short words: a phone, or a stage column that a low screen keeps narrow. */
+  private get snug(): boolean {
+    return this.width > 0 && (this.width < NARROW || this.low);
+  }
   private stageObserver?: ResizeObserver;
   private mainObserver?: ResizeObserver;
   private observedStage?: Element;
@@ -560,6 +369,7 @@ export class AfFrameDetail extends AfElement {
   private toolbarSig = "";
   /** The title this page announced to the narrow toolbar together with the way back. */
   private announced = "";
+  private announcedWay = "";
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -571,6 +381,7 @@ export class AfFrameDetail extends AfElement {
       this.mainObserver = new ResizeObserver(() => {
         const pad = parseFloat(getComputedStyle(main).paddingBottom) || 0;
         this.style.setProperty("--_fill", `${Math.max(0, main.clientHeight - pad)}px`);
+        this.short = globalThis.innerHeight < SHORT;
       });
       this.mainObserver.observe(main);
     }
@@ -587,6 +398,8 @@ export class AfFrameDetail extends AfElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("route") && this.route?.query.shows === "edit" && this.store.value.state.isAdmin) this.showsOpen = true;
+    // the mat the settings sheet previewed belongs to the frame it was dragged on
+    if (changed.has("deviceId") && changed.get("deviceId") !== undefined) this.previewMat = null;
     if (changed.has("deviceId") && this.deviceId !== this.settleFor && this.settled && this.hasUpdated) {
       // a switch from the switcher: the sections stay, the stage morphs, the facts fade in once they are complete
       this.settleFor = this.deviceId;
@@ -609,11 +422,11 @@ export class AfFrameDetail extends AfElement {
     }
   }
 
-  /** Read the forecast once a day and whenever the level or the frame changes. */
+  /** Read the forecast once a day and whenever the level, the frame or the poll changes. */
   private loadBattery(entry: FrameEntry): void {
     if (!showsBattery(entry)) return;
     const id = this.deviceId;
-    const key = `${id}|${entry.status?.battery}|${new Date().toDateString()}`;
+    const key = `${id}|${entry.status?.battery}|${entry.status?.observed_at}|${new Date().toDateString()}`;
     if (key === this.batteryKey) return;
     if (!this.batteryKey.startsWith(`${id}|`)) this.battery = null;
     this.batteryKey = key;
@@ -700,12 +513,25 @@ export class AfFrameDetail extends AfElement {
     this.announceBack(narrow ? entry.info.name : "");
   }
 
+  /** The way back: to the wall the frame was opened from, else to the list. */
+  private get back(): WayBack {
+    return wayBack(this.store.value, this.basePath, this.route, { href: `${this.basePath}/frames`, name: t("nav.frames"), label: t("frames.missing.back") });
+  }
+
+  /** This page as the way back of what opens from it, with its own way back inside. */
+  private get here(): string {
+    return hereOf({ path: `/frames/${encodeURIComponent(this.deviceId)}`, query: this.route?.query ?? {} });
+  }
+
   private announceBack(title: string): void {
-    if (title === this.announced) return;
+    const { href, label } = this.back;
+    const way = title && `${href} ${label}`;
+    if (title === this.announced && way === this.announcedWay) return;
     const send = (detail: ToolbarBack): boolean => window.dispatchEvent(new CustomEvent<ToolbarBack>(TOOLBAR_BACK_EVENT, { detail }));
     if (this.announced) send({ title: this.announced, href: null });
     this.announced = title;
-    if (title) send({ title, href: `${this.basePath}/frames`, label: t("frames.missing.back") });
+    this.announcedWay = way;
+    if (title) send({ title, href, label });
   }
 
   /** This page is the one in front: connected and not in a kept-alive layer the shell made inert. */
@@ -718,24 +544,18 @@ export class AfFrameDetail extends AfElement {
     return this.isConnected;
   }
 
-  /** Escape goes back to the list, unless a sheet, menu or field has it. */
+  /** Escape goes back, unless a sheet, menu or field has it. */
   private onKey = (e: KeyboardEvent): void => {
-    if (e.key !== "Escape" || e.defaultPrevented || this.pickerOpen || this.settingsOpen || this.deleteOpen) return;
+    if (e.key !== "Escape" || e.defaultPrevented || this.pickerOpen || this.settingsOpen || this.showsOpen || this.deleteOpen) return;
     const path = e.composedPath();
     if (path.some((n) => n instanceof HTMLElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName) || n.tagName === "AF-MENU" || n.getAttribute("role") === "dialog"))) return;
     if (!this.inFront() || !this.store.value.frame(this.deviceId)) return;
-    emit(this, "af-navigate", `${this.basePath}/frames`);
+    this.dispatchEvent(new NavigateEvent(this.back.href, "back"));
   };
 
   /** The frame turns half way round in place: the same orientation, hung the other way. */
   private async playFlip(): Promise<void> {
-    const frame = this.renderRoot.querySelector(".stage af-frame");
-    if (!frame) return;
-    if (prefersReducedMotion()) {
-      await animate(frame, [{ opacity: 0 }, { opacity: 1 }], { duration: DUR.base, easing: EASE.std });
-      return;
-    }
-    await animate(frame, [{ transform: `rotate(-180deg) scale(${SCALE.select})` }, { transform: "none" }], { duration: DUR.sweep, easing: EASE.out });
+    await turnStage(this.renderRoot, -180);
   }
 
   /** "Umdrehen": mounting plus 180. The preview turns at once; a failed write turns it back. Tapped again, it undoes. */
@@ -782,12 +602,13 @@ export class AfFrameDetail extends AfElement {
     const entry = store.frame(this.deviceId);
     if (!stage || !entry) return;
     const longest = homeLongest(store.state.frames);
-    const one = this.width < WIDE;
+    const one = !this.twoColumns;
     const caption = (stage.querySelector(".caption") as HTMLElement | null)?.offsetHeight ?? 0;
     // one column: the frame gets a share of the screen's height, whatever the caption under it needs
     // (a Gen 1 caption with its report and recheck squeezed a portrait frame to 100 px wide)
-    const room = one ? this.stageRoom() : Math.max(0, stage.clientHeight - caption);
-    const fit = Math.min(stage.clientWidth * (one ? 0.86 : 0.84), room * (one ? 0.94 : 0.88), STAGE_MAX_UNIT * SLOT_UNITS);
+    const room = one ? this.stageRoom() : Math.max(0, stage.clientHeight - (this.low ? 0 : caption));
+    const share = one ? 0.86 : this.low ? 0.45 : 0.84;
+    const fit = Math.min(stage.clientWidth * share, room * (one ? 0.94 : 0.88), STAGE_MAX_UNIT * SLOT_UNITS);
     // the one scale, but a small frame next to a 31.5 in never shrinks under the readable minimum of the stage
     const perMm = slotScale(frameLook(entry.info), fit, longest);
     const w = Math.max(0, Math.floor(geometryOf(frameLook(entry.info)).w * perMm));
@@ -822,7 +643,14 @@ export class AfFrameDetail extends AfElement {
       const dy = was.top - now.top;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) continue;
       const from = `${translatePx(dx, dy)} scale(${sx}, ${sy})`;
-      play(el, [{ transform: from, transformOrigin: "0 0" }, { transform: "none", transformOrigin: "0 0" }], { duration: DUR.slow, easing: EASE.out });
+      play(
+        el,
+        [
+          { transform: from, transformOrigin: "0 0" },
+          { transform: "none", transformOrigin: "0 0" },
+        ],
+        { duration: DUR.slow, easing: EASE.out },
+      );
     }
   }
 
@@ -836,36 +664,28 @@ export class AfFrameDetail extends AfElement {
 
   /** The frame turns into its new orientation: a quarter turn that settles, or a fade with reduced motion. */
   private async playTurn(to: string): Promise<void> {
-    const frame = this.renderRoot.querySelector(".stage af-frame");
-    if (!frame) return;
-    if (prefersReducedMotion()) {
-      await animate(frame, [{ opacity: 0 }, { opacity: 1 }], { duration: DUR.base, easing: EASE.std });
-      return;
-    }
-    const from = to === "landscape" ? -90 : 90;
-    await animate(frame, [{ transform: `rotate(${from}deg) scale(${SCALE.select})` }, { transform: "none" }], { duration: DUR.sweep, easing: EASE.out });
+    await turnStage(this.renderRoot, to === "landscape" ? -90 : 90);
   }
 
-  /** Size or frame from af-frame-physical: saved at once, a failure says why. */
-  private async savePhysical(patch: Parameters<Store["actions"]["updateFrame"]>[1]): Promise<void> {
+  /** A choice of size, frame or orientation: saved at once, a failure says why. The control shows it only while the save runs. */
+  private async saveChoice(patch: { size_class?: SizeClass; frame_color?: FrameColor; orientation?: "portrait" | "landscape" }): Promise<void> {
     const store = this.store.value;
+    this.wanted = { ...this.wanted, ...patch };
     try {
       await store.actions.updateFrame(this.deviceId, patch);
     } catch (err) {
       store.toast(t("frames.settings.failed", { reason: errorMessage(err) }), { tone: "red" });
+    } finally {
+      const next = { ...this.wanted };
+      for (const key of Object.keys(patch) as (keyof typeof patch)[]) delete next[key];
+      this.wanted = next;
     }
   }
 
   private async setOrientation(orientation: string): Promise<void> {
-    const store = this.store.value;
     this.turning = true;
-    try {
-      await store.actions.updateFrame(this.deviceId, { orientation: orientation as "portrait" | "landscape" });
-    } catch (err) {
-      store.toast(t("frames.settings.failed", { reason: errorMessage(err) }), { tone: "red" });
-    } finally {
-      this.turning = false;
-    }
+    await this.saveChoice({ orientation: orientation as "portrait" | "landscape" });
+    this.turning = false;
   }
 
   /** `fresh: false` only signs the thumbnails anew and keeps the shown album on a failure. */
@@ -903,8 +723,8 @@ export class AfFrameDetail extends AfElement {
     }
   }
 
-  private go(href: string): (e: MouseEvent) => void {
-    return (e) => navClick(e, this, href);
+  private go(href: string, mode?: NavMode): (e: MouseEvent) => void {
+    return (e) => navClick(e, this, href, mode);
   }
 
   private async onMenu(id: string, entry: FrameEntry): Promise<void> {
@@ -918,10 +738,10 @@ export class AfFrameDetail extends AfElement {
         this.pickerOpen = true;
         break;
       case "rotation": {
-        const rotation = rotationFor(this.deviceId, store.state.places, store.state.rotations);
-        if (!rotation) break;
+        const pause = pausableRotation(this.deviceId, store.state.places, store.state.rotations, store.state.isAdmin);
+        if (!pause) break;
         try {
-          await store.actions.setRotationEnabled(rotation.id, !rotation.enabled);
+          await store.actions.setRotationEnabled(pause.rotation.id, !pause.rotation.enabled);
         } catch (err) {
           store.toast(t("frames.commandFailed", { reason: errorMessage(err) }), { tone: "red" });
         }
@@ -996,14 +816,25 @@ export class AfFrameDetail extends AfElement {
         (f) => f.info.device_id,
         (f) => {
           const id = f.info.device_id;
-          const href = `${this.basePath}/frames/${encodeURIComponent(id)}`;
+          const href = withFrom(`${this.basePath}/frames/${encodeURIComponent(id)}`, fromOf(this.route));
           const orientation = orientationFor(f.info.mounting);
           const offline = f.status?.online === false;
           const moving = store.activeDelivery(id);
           const mark = offline ? "var(--af-danger)" : moving ? "var(--af-sending)" : "";
           return html`<af-tooltip text=${f.info.name}>
             <a class="mini ${orientation}" href=${href} aria-label=${f.info.name} aria-current=${id === this.deviceId ? "page" : "false"} @click=${this.go(href)}>
-              <af-frame orientation=${orientation} gen=${look(f).gen} size=${look(f).size} color=${look(f).color} .scale=${slotScale(look(f), 36, longest)} src=${f.current_url ?? ""} avg-color=${f.avg_color ?? ""} state=${!f.status ? "loading" : offline ? "idle" : f.current_url ? "idle" : "empty"} .sweep=${false} .arrival=${arrivalFor(store.lastDelivery(id), f.confirm_stats, this.tick.now)}></af-frame>
+              <af-frame
+                orientation=${orientation}
+                gen=${look(f).gen}
+                size=${look(f).size}
+                color=${look(f).color}
+                .scale=${slotScale(look(f), 36, longest)}
+                src=${f.current_url ?? ""}
+                avg-color=${f.avg_color ?? ""}
+                state=${!f.status ? "loading" : offline ? "idle" : f.current_url ? "idle" : "empty"}
+                .sweep=${false}
+                .arrival=${arrivalFor(store.lastDelivery(id), f.confirm_stats, this.tick.now)}
+              ></af-frame>
               ${mark ? html`<i class="mark" style="--swatch:${mark}" aria-hidden="true"></i>` : nothing}
             </a>
           </af-tooltip>`;
@@ -1013,8 +844,8 @@ export class AfFrameDetail extends AfElement {
   }
 
   private renderBack(): TemplateResult {
-    const href = `${this.basePath}/frames`;
-    return html`<a class="back" href=${href} @click=${this.go(href)}><af-icon name="previous" size="18"></af-icon>${t("nav.frames")}</a>`;
+    const { href, name } = this.back;
+    return html`<a class="back" href=${href} @click=${this.go(href, "back")}><af-icon name="previous" size="18"></af-icon>${name}</a>`;
   }
 
   /** The orientation and the places the frame hangs in, as one sentence (the default place is no Ort of the frame). */
@@ -1040,16 +871,16 @@ export class AfFrameDetail extends AfElement {
     const store = this.store.value;
     const info = entry.info;
     // one column: two lines of meta above the picture (the status line, the one line summary), the rest under it
-    const compact = this.width < WIDE;
+    const compact = !this.twoColumns;
     // a phone's toolbar names the frame already: the heading stays for screen readers only
     return html`<header class="dev">
       <h1 class=${this.size.value === "narrow" ? "sr-only" : ""}>${store.frameName(info.device_id)}</h1>
-      ${this.renderWhere(info)}
-      ${compact ? nothing : html`<p class="phys">${physicalSummary(info)}</p>`}
-      ${statusFacts(entry, info, this.tick.now)}
-      ${compact
-        ? html`<p class="about">${physicalSummary(info)} <af-help topic="help.frame.detail"></af-help></p>`
-        : html`<p class="hangs">${this.hangsOf(info)} <af-help topic="help.frame.detail"></af-help></p>`}
+      ${this.renderWhere(info)} ${compact ? nothing : html`<p class="phys">${physicalSummary(info)}</p>`} ${statusFacts(entry, info, this.tick.now)}
+      ${
+        compact
+          ? html`<p class="about">${physicalSummary(info)} <af-help topic="help.frame.detail"></af-help></p>`
+          : html`<p class="hangs">${this.hangsOf(info)} <af-help topic="help.frame.detail"></af-help></p>`
+      }
     </header>`;
   }
 
@@ -1064,7 +895,14 @@ export class AfFrameDetail extends AfElement {
   /** "Erneut prüfen" asks the cloud for the frame's status now: a real secondary button, disabled when the day's share is used up. */
   /** The recheck button alone: the notice it stands in brings the one help mark of the row. */
   private renderRecheck(): TemplateResult {
-    return html`<af-button class="recheck-btn" size="sm" variant="secondary" icon="rotate" ?disabled=${this.store.value.budgetExhausted()} ?loading=${this.busy === "recheck"} @click=${() => void this.command("recheck")}
+    return html`<af-button
+      class="recheck-btn"
+      size="sm"
+      variant="secondary"
+      icon="rotate"
+      ?disabled=${this.store.value.budgetExhausted()}
+      ?loading=${this.busy === "recheck"}
+      @click=${() => void this.command("recheck")}
       >${t("action.recheck")}</af-button
     >`;
   }
@@ -1085,12 +923,15 @@ export class AfFrameDetail extends AfElement {
     const gain = fs && fs.skipped_7d > 0 ? batteryLine(fs, info.generation, new Date(now)) : null;
     const vendor = info.generation === 1 || info.generation === 2 ? t(`frames.bat.vendor${info.generation}`) : null;
     return html`<section class="sec battery" aria-label=${t("frames.bat.title")} data-number=${runtime.status === "estimate" || runtime.status === "lower_bound" ? "1" : nothing}>
-      <div class="sec-head"><h2 class="section-heading">${t("frames.bat.detail")} <af-help topic="help.battery" about=${t("frames.bat.detail")}></af-help></h2></div>
+      <div class="sec-head">
+        <h2 class="section-heading">${t("frames.bat.detail")} <af-help topic="help.battery" about=${t("frames.bat.detail")}></af-help></h2>
+      </div>
       <div class="bat-figure">
         <span class="bat-pct ${tone === "ok" ? "" : tone}"><af-icon name=${batteryIcon(battery)} size="20"></af-icon>${formatPercent(battery)}</span>
-        <p class="bat-head ${isSoon(runtime) ? "soon" : ""}">${isSoon(runtime) ? html`<i class="sq soon"></i>${t("frames.bat.soon")} ` : nothing}${batteryHeadline(runtime, info.generation, now)}</p>
-        ${note ? html`<p class="bat-small">${note}</p>` : nothing}
-        ${small ? html`<p class="bat-small">${small}</p>` : nothing}
+        <p class="bat-head ${isSoon(runtime) ? "soon" : ""}">
+          ${isSoon(runtime) ? html`<i class="sq soon"></i><span>${t("frames.bat.soon")} ${batteryHeadline(runtime, info.generation, now)}</span>` : batteryHeadline(runtime, info.generation, now)}
+        </p>
+        ${note ? html`<p class="bat-small">${note}</p>` : nothing} ${small ? html`<p class="bat-small">${small}</p>` : nothing}
       </div>
       <af-battery-chart .reply=${reply} .now=${now}></af-battery-chart>
       <af-battery-what-if .rows=${reply?.what_if ?? []} name=${info.name}></af-battery-what-if>
@@ -1109,20 +950,22 @@ export class AfFrameDetail extends AfElement {
   private renderNever(entry: FrameEntry): TemplateResult | typeof nothing {
     if (!neverReported(entry) || entry.status?.online === false) return nothing;
     const info = entry.info;
-    return html`<af-empty class="never" headline=${t("frames.noImage.title")} text=${t("frames.noImage.text", { frame: info.name })}>
-      ${offers(info, "upload")
-        ? html`<af-button
-            variant="primary"
-            icon="send"
-            ?disabled=${this.store.value.budgetExhausted()}
-            disabled-reason=${budgetExhaustedText()}
-            @click=${() => {
-              this.pickerTemporary = false;
-              this.pickerOpen = true;
-            }}
-            >${t("frames.noImage.action")}</af-button
-          >`
-        : nothing}
+    return html`<af-empty class="never" start headline=${t("frames.noImage.title")} text=${t("frames.noImage.text", { frame: info.name })}>
+      ${
+        offers(info, "upload")
+          ? html`<af-button
+              variant="primary"
+              icon="send"
+              ?disabled=${this.store.value.budgetExhausted()}
+              disabled-reason=${budgetExhaustedText()}
+              @click=${() => {
+                this.pickerTemporary = false;
+                this.pickerOpen = true;
+              }}
+              >${t("frames.noImage.action")}</af-button
+            >`
+          : nothing
+      }
     </af-empty>`;
   }
 
@@ -1132,7 +975,11 @@ export class AfFrameDetail extends AfElement {
     const status = entry.status;
     const rows: TemplateResult[] = [];
     if (status?.online === false) {
-      rows.push(html`<af-notice tone="danger" text=${t("frames.notice.offline", { time: formatClock(status.observed_at) })} help="help.frame.offline" detail=${this.recheckCost()}>${this.renderRecheck()}</af-notice>`);
+      rows.push(
+        html`<af-notice tone="danger" text=${t("frames.notice.offline", { time: formatClock(status.observed_at) })} help="help.frame.offline" detail=${this.recheckCost()}
+          >${this.renderRecheck()}</af-notice
+        >`,
+      );
     } else if (showsBattery(entry) && typeof status?.battery === "number" && batteryLevel(status.battery) !== "ok") {
       rows.push(html`<af-notice class="low-battery" tone=${batteryLevel(status.battery) === "low" ? "danger" : "warning"} text=${t("frames.notice.lowBattery", { name: info.name })}></af-notice>`);
     }
@@ -1140,16 +987,18 @@ export class AfFrameDetail extends AfElement {
       const back = entry.temporary.restores_title
         ? t("frames.notice.temporary", { time: formatClock(entry.temporary.until), title: entry.temporary.restores_title })
         : t("frames.notice.temporaryNoTitle", { time: formatClock(entry.temporary.until) });
-      rows.push(html`<af-notice class="temporary" tone="neutral" text=${back}>
-        <af-button size="sm" variant="secondary" ?loading=${this.busy === "restore"} @click=${() => void this.command("restore")}>${t("frames.notice.restore")}</af-button>
-        <af-help topic="help.send.temporary" about=${t("term.temporary")}></af-help>
-      </af-notice>`);
+      rows.push(
+        html`<af-notice class="temporary" tone="neutral" text=${back} help="help.send.temporary">
+          <af-button size="sm" variant="secondary" ?loading=${this.busy === "restore"} @click=${() => void this.command("restore")}>${t("frames.notice.restore")}</af-button>
+        </af-notice>`,
+      );
     }
     if (entry.schedule_paused) {
-      rows.push(html`<af-notice class="schedule-paused" tone="neutral" text=${t("frames.notice.schedulePaused", { time: formatClock(entry.schedule_paused.until) })}>
-        ${store.state.isAdmin ? html`<af-button size="sm" variant="secondary" ?loading=${this.busy === "resume_schedule"} @click=${() => void this.command("resume_schedule")}>${t("frames.notice.resumeSchedule")}</af-button>` : nothing}
-        <af-help topic="help.schedules.paused"></af-help>
-      </af-notice>`);
+      rows.push(
+        html`<af-notice class="schedule-paused" tone="neutral" text=${t("frames.notice.schedulePaused", { time: formatClock(entry.schedule_paused.until) })} help="help.schedules.paused">
+          ${store.state.isAdmin ? html`<af-button size="sm" variant="secondary" ?loading=${this.busy === "resume_schedule"} @click=${() => void this.command("resume_schedule")}>${t("frames.notice.resumeSchedule")}</af-button>` : nothing}
+        </af-notice>`,
+      );
     }
     // a lagging report on a frame that answers (an offline frame has its own notice and recheck)
     if (status?.reported && entry.reported_may_lag && status.online !== false) {
@@ -1160,17 +1009,19 @@ export class AfFrameDetail extends AfElement {
     const ranked = [...tickets].sort((a, b) => urgency(b) - urgency(a));
     const ticket = (d: DeliveryEntry): TemplateResult => html`<af-ticket flat no-frame .delivery=${d}></af-ticket><af-help text topic=${deliveryHelp(d.phase, d.error)}></af-help>`;
     const rest = ranked.slice(1);
-    return html`<div class="notices flow" aria-live="polite">${rows}${ranked[0] ? ticket(ranked[0]) : nothing}${rest.length > 0
-        ? html`<af-disclosure class="more-jobs" heading=${t("frames.moreJobs", { n: rest.length })}
-            ><div class="more-jobs-list flow">${repeat(rest, (d) => d.id, ticket)}</div></af-disclosure
-          >`
-        : nothing}</div>`;
+    return html`<div class="notices flow" aria-live="polite">
+      ${rows}${ranked[0] ? ticket(ranked[0]) : nothing}${
+        rest.length > 0
+          ? html`<af-disclosure class="more-jobs" heading=${t("frames.moreJobs", { n: rest.length })}><div class="more-jobs-list flow">${repeat(rest, (d) => d.id, ticket)}</div></af-disclosure>`
+          : nothing
+      }
+    </div>`;
   }
 
   /** Where an untitled picture came from; it links to the picture's protected copy in the library. */
   private renderSource(entry: FrameEntry): TemplateResult | string {
     if (!entry.status?.reported && !entry.current_url) return t("frame.noImage");
-    const copy = libraryCopyHref(this.basePath, entry);
+    const copy = libraryCopyHref(this.basePath, entry, this.here);
     return copy ? html`<a class="inline-link" href=${copy} @click=${this.go(copy)}>${t("frames.appImage")}</a>` : t("frames.appImage");
   }
 
@@ -1181,43 +1032,43 @@ export class AfFrameDetail extends AfElement {
     const imageState = !status ? "loading" : status.online === false ? "offline" : entry.current_url ? "idle" : "empty";
     // no progress bar under the frame here: the job ticket beside it shows the delivery with its phases
     return html`<div class="stage">
-        <af-frame
-          shadow
-          style=${this.frameWidth ? `--frame-w:${this.frameWidth}px` : ""}
-          orientation=${orientationFor(info.mounting)}
-          gen=${frameLook(info).gen}
-          size=${frameLook(info).size}
-          color=${frameLook(info).color}
-          src=${entry.current_url ?? ""}
-          avg-color=${entry.avg_color ?? ""}
-          alt=${picture ?? ""}
-          .mat=${this.previewMat ?? info.mat_percent}
-          state=${imageState}
-          .arrival=${arrivalFor(store.lastDelivery(info.device_id), entry.confirm_stats, this.tick.now)}
-        ></af-frame>
+      <af-frame
+        shadow
+        style=${this.frameWidth ? `--frame-w:${this.frameWidth}px` : ""}
+        orientation=${orientationFor(info.mounting)}
+        gen=${frameLook(info).gen}
+        size=${frameLook(info).size}
+        color=${frameLook(info).color}
+        src=${entry.current_url ?? ""}
+        avg-color=${entry.avg_color ?? ""}
+        alt=${picture ?? ""}
+        .mat=${this.previewMat ?? info.mat_percent}
+        state=${imageState}
+        .arrival=${arrivalFor(store.lastDelivery(info.device_id), entry.confirm_stats, this.tick.now)}
+      ></af-frame>
       <div class="caption">
-        ${picture
-          ? html`<p class="picture">${picture}</p>`
-          : neverReported(entry) && status?.online !== false
+        ${picture ? html`<p class="picture">${picture}</p>` : neverReported(entry) && status?.online !== false ? nothing : html`<p class="source">${this.renderSource(entry)}</p>`}
+        ${
+          status?.reported && entry.reported_may_lag
             ? nothing
-            : html`<p class="source">${this.renderSource(entry)}</p>`}
-        ${status?.reported && entry.reported_may_lag
-          ? nothing
-          : status?.reported?.shown_since
-          ? html`<div class="meta">${t("frame.showingSince", { time: formatClock(status.reported.shown_since) })}</div>`
-          : status?.reported
-            ? html`<div class="meta">${t("phase.shown.label")}</div>`
-            : nothing}
-        ${store.state.isAdmin
-          ? html`<div class="flip">
-              <span>${t("frames.flip.ask")}</span>
-              <af-button class="flip-btn" size="sm" variant="quiet" icon="rotate" ?loading=${this.flipping} aria-label=${t("frames.flip.label", { name: info.name })} @click=${() => void this.flip()}
-                >${t("frames.flip")}</af-button
-              >
-            </div>`
-          : nothing}
+            : status?.reported?.shown_since
+              ? html`<div class="meta">${t("frame.showingSince", { time: formatClock(status.reported.shown_since) })}</div>`
+              : status?.reported
+                ? html`<div class="meta">${t("phase.shown.label")}</div>`
+                : nothing
+        }
+        ${
+          store.state.isAdmin
+            ? html`<div class="flip">
+                <span>${t("frames.flip.ask")}</span>
+                <af-button class="flip-btn" size="sm" variant="quiet" icon="rotate" ?loading=${this.flipping} aria-label=${t("frames.flip.label", { name: info.name })} @click=${() => void this.flip()}
+                  >${t("frames.flip")}</af-button
+                >
+              </div>`
+            : nothing
+        }
       </div>
-      </div>`;
+    </div>`;
   }
 
   private renderControl(entry: FrameEntry, items: MenuItem[]): TemplateResult | typeof nothing {
@@ -1234,48 +1085,55 @@ export class AfFrameDetail extends AfElement {
     const held = !pos && this.album.status === "loading" && offers(info, "album_list") && !this.store.value.state.appAuthFailed;
     const budget = this.store.value.budgetExhausted();
     const parts: TemplateResult[] = [];
-    const compact = this.width > 0 && this.width < COMPACT;
+    const compact = this.width > 0 && (this.width < COMPACT || this.low);
     // the never-reported state carries the one send button beside the frame
     if (canPick && !(neverReported(entry) && !offline)) {
-      parts.push(html`<af-button
-        class="pick"
-        variant="primary"
-        icon="library"
-        ?disabled=${budget}
-        disabled-reason=${budgetExhaustedText()}
-        @click=${() => {
-          this.pickerTemporary = false;
-          this.pickerOpen = true;
-        }}
-        >${t(this.width > 0 && this.width < NARROW ? "frames.control.pickShort" : "frame.pickImage")}</af-button
-      >`);
+      parts.push(
+        html`<af-button
+          class="pick"
+          variant="primary"
+          icon="library"
+          ?disabled=${budget}
+          disabled-reason=${budgetExhaustedText()}
+          @click=${() => {
+            this.pickerTemporary = false;
+            this.pickerOpen = true;
+          }}
+          >${t(this.snug ? "frames.control.pickShort" : "frame.pickImage")}</af-button
+        >`,
+      );
     }
     if (editId) {
-      const go = () => emit(this, "af-navigate", studioHref(this.basePath, editId, { for: [info.device_id], return: "frame" }));
-      parts.push(compact ? html`<af-icon-button class="edit" icon="edit" label=${t("frames.control.edit")} @click=${go}></af-icon-button>` : html`<af-button
-        class="edit"
-        icon="edit"
-        @click=${go}
-        >${t("frames.control.edit")}</af-button
-      >`);
+      const go = () => emit(this, "af-navigate", withFrom(studioHref(this.basePath, editId, { for: [info.device_id], return: "frame" }), this.here));
+      parts.push(
+        compact
+          ? html`<af-icon-button class="edit" icon="edit" label=${t("frames.control.edit")} @click=${go}></af-icon-button>`
+          : html`<af-button class="edit" icon="edit" @click=${go}>${t("frames.control.edit")}</af-button>`,
+      );
     }
     if (canStep) {
       const off = offline || this.busy !== "";
-      parts.push(html`${parts.length ? html`<span class="sep"></span>` : nothing}
-        <af-icon-button icon="previous" label=${t("frames.previous")} ?disabled=${off} @click=${() => void this.command("previous")}></af-icon-button>
-        ${pos
-          ? html`<span class="pos" aria-live="polite">${t(this.width < NARROW ? "frames.control.positionShort" : "frames.control.position", { n: formatNumber(pos.n), of: formatNumber(pos.of) })}</span>`
-          : held
-            ? html`<span class="pos pending" aria-hidden="true">${t(this.width < NARROW ? "frames.control.positionShort" : "frames.control.position", { n: formatNumber(1), of: formatNumber(1) })}</span>`
-            : nothing}
-        <af-icon-button icon="next" label=${t("frames.next")} ?disabled=${off} @click=${() => void this.command("next")}></af-icon-button>
-        ${this.width > 0 && this.width < NARROW ? nothing : html`<af-help topic="help.frame.nextPrevious"></af-help>`}`);
+      parts.push(
+        html`${parts.length ? html`<span class="sep"></span>` : nothing}
+          <af-icon-button icon="previous" label=${t("frames.previous")} ?disabled=${off} @click=${() => void this.command("previous")}></af-icon-button>
+          ${
+            pos
+              ? html`<span class="pos" aria-live="polite">${t(this.snug ? "frames.control.positionShort" : "frames.control.position", { n: formatNumber(pos.n), of: formatNumber(pos.of) })}</span>`
+              : held
+                ? html`<span class="pos pending" aria-hidden="true">${t(this.snug ? "frames.control.positionShort" : "frames.control.position", { n: formatNumber(1), of: formatNumber(1) })}</span>`
+                : nothing
+          }
+          <af-icon-button icon="next" label=${t("frames.next")} ?disabled=${off} @click=${() => void this.command("next")}></af-icon-button>
+          ${this.snug ? nothing : html`<af-help topic="help.frame.nextPrevious"></af-help>`}`,
+      );
     }
     if (items.length) {
-      parts.push(html`${parts.length ? html`<span class="sep"></span>` : nothing}
-        <af-menu .items=${items} label=${t("action.more")} placement="top-end" @af-select=${(e: CustomEvent<{ id: string }>) => void this.onMenu(e.detail.id, entry)}>
-          <af-icon-button slot="trigger" icon="more" label=${t("action.more")}></af-icon-button>
-        </af-menu>`);
+      parts.push(
+        html`${parts.length ? html`<span class="sep"></span>` : nothing}
+          <af-menu .items=${items} label=${t("action.more")} placement="top-end" @af-select=${(e: CustomEvent<{ id: string }>) => void this.onMenu(e.detail.id, entry)}>
+            <af-icon-button slot="trigger" icon="more" label=${t("action.more")}></af-icon-button>
+          </af-menu>`,
+      );
     }
     if (parts.length === 0) return nothing;
     return html`<div class="control-dock"><div class="control" role="toolbar" aria-label=${t("frames.control", { name: info.name })}>${parts}</div></div>`;
@@ -1296,10 +1154,15 @@ export class AfFrameDetail extends AfElement {
       never && this.album.status === "ready" && this.album.entries.length === 0
         ? html`<af-empty class="slots" tier="section" headline=${t("frames.noImage.slots", { max: formatNumber(this.album.capacity) })}></af-empty>`
         : nothing;
-    return html`
-      <af-frame-shows device-id=${this.deviceId} base-path=${this.basePath} .frameAlbumCount=${this.album.status === "ready" ? this.album.entries.length : null} @af-edit=${() => (this.showsOpen = true)}></af-frame-shows>
-      ${offers(info, "album_list")
-        ? html`<section class="sec">
+    return html` <af-frame-shows
+        device-id=${this.deviceId}
+        base-path=${this.basePath}
+        .frameAlbumCount=${this.album.status === "ready" ? this.album.entries.length : null}
+        @af-edit=${() => (this.showsOpen = true)}
+      ></af-frame-shows>
+      ${
+        offers(info, "album_list")
+          ? html`<section class="sec">
             <af-frame-album
               .load=${this.album}
               orientation=${orientation}
@@ -1307,63 +1170,107 @@ export class AfFrameDetail extends AfElement {
               ?admin=${isAdmin}
               settings-href=${this.basePath}/settings
               base-path=${this.basePath}
+              from=${this.here}
               @af-retry=${() => this.retryAlbum()}
             ></af-frame-album>
             ${albumSlots}
           </section>`
-        : nothing}
+          : nothing
+      }
       <section class="sec">
         <div class="sec-head">
           <h2 class="section-heading">${t("frames.history")} <af-help topic="help.frame.history" about=${t("frames.history")}></af-help></h2>
           ${history.length || running ? html`<af-button class="more-link" variant="link" href=${activityHref} @click=${this.go(activityHref)}>${t("frames.showAll")}</af-button>` : nothing}
         </div>
-        ${history.length
-          ? html`<div class="rows">${repeat(history, (d) => d.id, (d) => html`<af-activity-row compact .delivery=${d}></af-activity-row>`)}</div>`
-          : html`<af-empty tier="section" headline=${running ? t("frames.history.onTicket") : never ? t("frames.noImage.history", { frame: info.name }) : t("frames.history.empty")}></af-empty>`}
+        ${
+          history.length
+            ? html`<div class="rows">
+                ${repeat(
+                  history,
+                  (d) => d.id,
+                  (d) => html`<af-activity-row compact .delivery=${d}></af-activity-row>`,
+                )}
+              </div>`
+            : html`<af-empty tier="section" headline=${running ? t("frames.history.onTicket") : never ? t("frames.noImage.history", { frame: info.name }) : t("frames.history.empty")}></af-empty>`
+        }
       </section>
       <section class="sec physical">
-        <div class="sec-head"><h2 class="section-heading">${t("frames.physical.title")} <af-help topic="help.frame.size" about=${t("frames.physical.title")}></af-help></h2></div>
+        <div class="sec-head">
+          <h2 class="section-heading">${t("frames.physical.title")} <af-help topic="help.frame.size" about=${t("frames.physical.title")}></af-help></h2>
+        </div>
         <af-frame-physical
           .info=${info}
           ?readonly=${!isAdmin}
+          .wanted=${this.wanted}
           ?scale-raised=${scaleRaised(look, homeLongest(store.state.frames))}
-          @af-patch=${(e: CustomEvent<Parameters<Store["actions"]["updateFrame"]>[1]>) => void this.savePhysical(e.detail)}
+          @af-patch=${(e: CustomEvent<Parameters<Store["actions"]["updateFrame"]>[1]>) => void this.saveChoice(e.detail)}
         ></af-frame-physical>
       </section>
-      ${isAdmin
-        ? html`<section class="sec">
-            <div class="sec-head"><h2 class="section-heading">${t("frames.orientation")} <af-help topic="help.frame.orientation" about=${t("frames.orientation")}></af-help></h2></div>
+      ${
+        isAdmin
+          ? html`<section class="sec">
+              <div class="sec-head">
+                <h2 class="section-heading">${t("frames.orientation")} <af-help topic="help.frame.orientation" about=${t("frames.orientation")}></af-help></h2>
+              </div>
               <div class="orient-row orient">
                 <af-segmented
                   label=${t("frames.orientation")}
                   aria-busy=${String(this.turning)}
                   .options=${orientationOptions()}
-                  value=${orientation}
+                  .value=${live(this.wanted.orientation ?? orientation)}
                   @af-change=${(e: CustomEvent<string>) => void this.setOrientation(e.detail)}
                 ></af-segmented>
                 <p class="orient-help">${t("frames.orientation.helper")}</p>
               </div>
-          </section>`
-        : nothing}
+            </section>`
+          : nothing
+      }
       <!-- the device data is a section of its own: the disclosure's hairline is its divider -->
       <af-disclosure class="sec-row data-disclosure" variant="row" heading=${t("frames.data.title")}>
         <div class="data">
           <dl>
-            <dt>${t("frames.data.model")}</dt><dd>${info.model}</dd>
-            ${info.generation ? html`<dt>${t("frames.data.generation")}</dt><dd>${info.generation}</dd>` : nothing}
-            ${offers(info, "firmware") && (status?.firmware ?? info.firmware) ? html`<dt>${t("frames.data.firmware")}</dt><dd>${status?.firmware ?? info.firmware}</dd>` : nothing}
-            <dt>${t("frames.data.resolution")}</dt><dd>${resolutionFor(info.mounting)}</dd>
-            <dt>${t("frames.data.mounting")}</dt><dd>${t("frames.data.mountingValue", { orientation: t(`frames.orientation.${orientation}`), degrees: info.mounting })}</dd>
-            <dt>${t("frames.size")}</dt><dd>${sizeLabel(look.size)}${info.size_class_set ? "" : `, ${t("frames.sizeAssumedShort")}`}</dd>
-            <dt>${t("frames.frame")}</dt><dd>${colorLabel(look.gen, look.color)}</dd>
-            <dt>${t("frames.data.mat")}</dt><dd>${formatPercent(info.mat_percent)}</dd>
-            ${typeof requests === "number" ? html`<dt>${t("frames.data.requests")}</dt><dd>${formatNumber(requests)}</dd>` : nothing}
+            <dt>${t("frames.data.model")}</dt>
+            <dd>${info.model}</dd>
+            ${
+              info.generation
+                ? html`<dt>${t("frames.data.generation")}</dt>
+                    <dd>${info.generation}</dd>`
+                : nothing
+            }
+            ${
+              offers(info, "firmware") && (status?.firmware ?? info.firmware)
+                ? html`<dt>${t("frames.data.firmware")}</dt>
+                    <dd>${status?.firmware ?? info.firmware}</dd>`
+                : nothing
+            }
+            <dt>${t("frames.data.resolution")}</dt>
+            <dd>${resolutionFor(info.mounting)}</dd>
+            <dt>${t("frames.data.mounting")}</dt>
+            <dd>${t("frames.data.mountingValue", { orientation: t(`frames.orientation.${orientation}`), degrees: info.mounting })}</dd>
+            <dt>${t("frames.size")}</dt>
+            <dd>${sizeLabel(look.size)}${info.size_class_set ? "" : `, ${t("frames.sizeAssumedShort")}`}</dd>
+            <dt>${t("frames.frame")}</dt>
+            <dd>${colorLabel(look.gen, look.color)}</dd>
+            <dt>${t("frames.data.mat")}</dt>
+            <dd>${formatPercent(info.mat_percent)}</dd>
+            ${
+              typeof requests === "number"
+                ? html`<dt>${t("frames.data.requests")}</dt>
+                    <dd>${formatNumber(requests)}</dd>`
+                : nothing
+            }
             <dt>${t("frames.data.id")}</dt>
-            <dd class="id">${info.device_id}
-              <af-icon-button size="sm" icon="copy" label=${t("action.copy")} @click=${async () => {
-                const ok = await copyText(info.device_id);
-                store.toast(ok ? t("frames.data.copied") : t("activity.copyFailed"), { tone: ok ? "green" : "red" });
-              }}></af-icon-button>
+            <dd class="id">
+              ${info.device_id}
+              <af-icon-button
+                size="sm"
+                icon="copy"
+                label=${t("action.copy")}
+                @click=${async () => {
+                  const ok = await copyText(info.device_id);
+                  store.toast(ok ? t("frames.data.copied") : t("activity.copyFailed"), { tone: ok ? "green" : "red" });
+                }}
+              ></af-icon-button>
             </dd>
           </dl>
           <div class="data-links">
@@ -1381,16 +1288,19 @@ export class AfFrameDetail extends AfElement {
     const store = this.store.value;
     const entry = store.frame(this.deviceId);
     if (!entry) {
-      return html`<af-empty headline=${t("frames.missing.title")} text=${t("frames.missing.text")}>
-        <af-button variant="primary" @click=${() => emit(this, "af-navigate", `${this.basePath}/frames`)}>${t("frames.missing.back")}</af-button>
-      </af-empty>`;
+      // the same page as the list without frames: the title on the gutter, the statement in the filling column
+      return html`<div class="missing surround">
+        <af-page-header heading=${t("nav.frames")}></af-page-header>
+        <af-empty headline=${t("frames.missing.title")} text=${t("frames.missing.text")}>
+          <af-button variant="primary" @click=${() => this.dispatchEvent(new NavigateEvent(this.back.href, "back"))}>${this.back.label}</af-button>
+        </af-empty>
+      </div>`;
     }
     const info = entry.info;
     const isAdmin = store.state.isAdmin;
-    const rotation = rotationFor(info.device_id, store.state.places, store.state.rotations);
+    const pause = pausableRotation(info.device_id, store.state.places, store.state.rotations, isAdmin);
     const running = store.dockDeliveries().some((d) => d.device_id === info.device_id && !FINAL_PHASES.has(d.phase));
-    const sections = (): TemplateResult | typeof nothing =>
-      this.settled ? this.renderSections(entry, historyFor(store.state.deliveries, info.device_id, HISTORY_ROWS), running) : nothing;
+    const sections = (): TemplateResult | typeof nothing => (this.settled ? this.renderSections(entry, historyFor(store.state.deliveries, info.device_id, HISTORY_ROWS), running) : nothing);
     const gallery = this.album.status === "ready" ? this.album.entries.find((e) => e.on_frame)?.title : null;
     const picture = entry.current_title ?? (offers(info, "gallery_titles") ? gallery : null) ?? null;
     const gate = deleteGate(info, isAdmin, store.state.appAuthFailed);
@@ -1398,72 +1308,61 @@ export class AfFrameDetail extends AfElement {
 
     const items: MenuItem[] = [];
     if (offers(info, "upload")) items.push({ id: "temporary", label: t("frames.menu.temporary"), icon: "timer" });
-    if (rotation) items.push({ id: "rotation", label: rotation.enabled ? t("frames.menu.pause") : t("frames.menu.resume"), icon: rotation.enabled ? "pause" : "play" });
+    if (pause) items.push({ id: "rotation", label: pauseLabel(pause), icon: pause.rotation.enabled ? "pause" : "play" });
     if (entry.current_url) items.push({ id: "download", label: t("frames.menu.download"), icon: "download" });
     if (isAdmin) items.push({ id: "shows", label: t("shows.menu"), icon: "schedules" });
     if (isAdmin) items.push({ id: "settings", label: t("frames.menu.settings"), icon: "settings" });
     if (gate.available) items.push({ id: "delete", label: t("frames.menu.delete"), icon: "trash", destructive: true });
     if (items.length) items.push({ id: "help", label: t("frames.menu.help"), icon: "question" });
 
-    const wide = this.width >= WIDE;
+    const wide = this.twoColumns;
+    const low = this.low;
 
     // a narrow panel has the back chevron in the toolbar: the row keeps only the switcher, if any
     const switcher = this.renderSwitcher();
     const backInToolbar = this.size.value === "narrow";
     const navRow = backInToolbar && switcher === nothing ? nothing : html`<div class="nav-row">${backInToolbar ? nothing : this.renderBack()}${switcher}</div>`;
     const page = wide
-      ? html`<div class="detail wide surround ${this.holding ? "holding" : ""}">
-          <section class="stage-col">
-            <div class="nav-row">${this.renderBack()}</div>
-            ${this.renderStage(entry, picture)}
-            ${this.renderControl(entry, items)}
-          </section>
+      ? html`<div class="detail wide surround ${low ? "low" : ""} ${this.holding ? "holding" : ""}">
+          <section class="stage-col">${low ? nothing : html`<div class="nav-row">${this.renderBack()}</div>`} ${this.renderStage(entry, picture)} ${this.renderControl(entry, items)}</section>
           <section class="side">
-            <div class="nav-row">${this.renderSwitcher()}</div>
-            ${this.renderDev(entry)}
-            ${this.renderNever(entry)}
-            ${this.renderNotices(entry)}
-            ${this.renderBattery(entry)}
-            ${sections()}
+            <div class="nav-row">${low ? this.renderBack() : nothing}${this.renderSwitcher()}</div>
+            ${this.renderDev(entry)} ${this.renderNever(entry)} ${this.renderNotices(entry)} ${this.renderBattery(entry)} ${sections()}
           </section>
         </div>`
       : html`<div class="detail one ${this.holding ? "holding" : ""}">
-          <div class="top surround">
-            ${navRow}
-            ${this.renderDev(entry)}
-            ${this.renderStage(entry, picture)}
-            ${this.renderHangs(entry.info)}
-          </div>
-          ${this.renderNever(entry)}
-          ${this.renderNotices(entry)}
-          ${this.renderBattery(entry)}
-          ${this.renderControl(entry, items)}
+          <div class="top surround">${navRow} ${this.renderDev(entry)} ${this.renderStage(entry, picture)} ${this.renderHangs(entry.info)}</div>
+          ${this.renderNever(entry)} ${this.renderNotices(entry)} ${this.renderBattery(entry)} ${this.renderControl(entry, items)}
           <div class="body">${sections()}</div>
         </div>`;
 
     return html`${page}
-      ${isAdmin
-        ? html`<af-shows-editor
-            device-id=${this.deviceId}
-            base-path=${this.basePath}
-            .frameAlbumCount=${this.album.status === "ready" ? this.album.entries.length : null}
-            ?open=${this.showsOpen}
-            @af-close=${() => (this.showsOpen = false)}
-            @af-navigate=${() => (this.showsOpen = false)}
-          ></af-shows-editor>`
-        : nothing}
+      ${
+        isAdmin
+          ? html`<af-shows-editor
+              device-id=${this.deviceId}
+              base-path=${this.basePath}
+              .frameAlbumCount=${this.album.status === "ready" ? this.album.entries.length : null}
+              ?open=${this.showsOpen}
+              @af-close=${() => (this.showsOpen = false)}
+              @af-navigate=${() => (this.showsOpen = false)}
+            ></af-shows-editor>`
+          : nothing
+      }
       <af-frame-picker device-id=${this.deviceId} ?open=${this.pickerOpen} ?temporary=${this.pickerTemporary} @af-close=${() => (this.pickerOpen = false)}></af-frame-picker>
-      ${isAdmin
-        ? html`<af-frame-settings
-            device-id=${this.deviceId}
-            ?open=${this.settingsOpen}
-            @af-close=${() => {
-              this.settingsOpen = false;
-              this.previewMat = null;
-            }}
-            @af-preview=${(e: CustomEvent<{ mat: number } | null>) => (this.previewMat = e.detail?.mat ?? null)}
-          ></af-frame-settings>`
-        : nothing}
+      ${
+        isAdmin
+          ? html`<af-frame-settings
+              device-id=${this.deviceId}
+              ?open=${this.settingsOpen}
+              @af-close=${() => {
+                this.settingsOpen = false;
+                this.previewMat = null;
+              }}
+              @af-preview=${(e: CustomEvent<{ mat: number } | null>) => (this.previewMat = e.detail?.mat ?? null)}
+            ></af-frame-settings>`
+          : nothing
+      }
       <af-confirm
         ?open=${this.deleteOpen}
         ?busy=${this.deleting}
@@ -1474,17 +1373,18 @@ export class AfFrameDetail extends AfElement {
         @af-confirm=${() => void this.confirmDelete()}
       >
         <af-help text topic="help.frame.deleteOldest"></af-help>
-        ${oldest
-          ? html`<div class="doomed">
-              <af-image src=${oldest.proxied_thumb_url} alt="" eager></af-image>
-              <div class="doomed-text">
-                <div class="doomed-title">${oldest.title ?? t("common.untitled")}</div>
-                <div class="doomed-saved"><af-icon name="check" size="16"></af-icon>${t("frames.delete.saved")}</div>
-              </div>
-            </div>`
-          : nothing}
-      </af-confirm>
-    `;
+        ${
+          oldest
+            ? html`<div class="doomed">
+                <af-image src=${oldest.proxied_thumb_url} alt="" eager></af-image>
+                <div class="doomed-text">
+                  <div class="doomed-title">${oldest.title ?? t("common.untitled")}</div>
+                  <div class="doomed-saved"><af-icon name="check" size="16"></af-icon>${t("frames.delete.saved")}</div>
+                </div>
+              </div>`
+            : nothing
+        }
+      </af-confirm> `;
   }
 }
 

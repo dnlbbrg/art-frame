@@ -29,9 +29,7 @@ describe("motion lab scroll jump check", () => {
   });
 
   it("does not exempt another layer because one layer marked a restore", () => {
-    expect(scrollJumps([s(0, { library: 300, frames: 500 }, { library: "0@1" }), s(16, { library: 300, frames: 0 }, { library: "0@2" })])).toEqual([
-      { t: 16, key: "frames", from: 500, to: 0 },
-    ]);
+    expect(scrollJumps([s(0, { library: 300, frames: 500 }, { library: "0@1" }), s(16, { library: 300, frames: 0 }, { library: "0@2" })])).toEqual([{ t: 16, key: "frames", from: 500, to: 0 }]);
   });
 });
 
@@ -48,8 +46,25 @@ describe("motion lab sheet summary", () => {
   });
 
   it("marks a run that never found a sheet as unmeasured, opening or closing (it passed every budget before)", () => {
-    expect(sheetSummary([{ t: 0, sheet: null }, { t: 16, sheet: null }, { t: 32, sheet: null }], true).measured).toBe(false);
-    expect(sheetSummary([{ t: 0, sheet: null }, { t: 16, sheet: null }], false).measured).toBe(false);
+    expect(
+      sheetSummary(
+        [
+          { t: 0, sheet: null },
+          { t: 16, sheet: null },
+          { t: 32, sheet: null },
+        ],
+        true,
+      ).measured,
+    ).toBe(false);
+    expect(
+      sheetSummary(
+        [
+          { t: 0, sheet: null },
+          { t: 16, sheet: null },
+        ],
+        false,
+      ).measured,
+    ).toBe(false);
   });
 
   it("catches a scrim that covers only part of the panel in the first frame", () => {
@@ -101,18 +116,39 @@ describe("motion gate: whole panel dips", () => {
   it("measures the frame stats the dip check reads: whole panel sd and an 8 x 6 grid", () => {
     const flat = frameStats(new Array(16 * 12).fill(200), 16, 12);
     expect(flat).toEqual({ fullSd: 0, cells: new Array(48).fill(0) });
-    const stripes = frameStats(Array.from({ length: 16 * 12 }, (_, i) => (i % 2 ? 0 : 200)), 16, 12);
+    const stripes = frameStats(
+      Array.from({ length: 16 * 12 }, (_, i) => (i % 2 ? 0 : 200)),
+      16,
+      12,
+    );
     expect(stripes.fullSd).toBe(100);
     expect(stripes.cells.every((c: number) => c === 100)).toBe(true);
   });
 
   it("holds a plain page that rests below 15 to 40 % of its own contrast", () => {
-    expect(panelDips([{ t: -10, fullSd: 10, cells: [] }, { t: 20, fullSd: 9, cells: [] }, { t: 40, fullSd: 10, cells: [] }])).toEqual([]);
-    expect(panelDips([{ t: -10, fullSd: 10, cells: [] }, { t: 20, fullSd: 3, cells: [] }, { t: 40, fullSd: 10, cells: [] }])).toEqual([20]);
+    expect(
+      panelDips([
+        { t: -10, fullSd: 10, cells: [] },
+        { t: 20, fullSd: 9, cells: [] },
+        { t: 40, fullSd: 10, cells: [] },
+      ]),
+    ).toEqual([]);
+    expect(
+      panelDips([
+        { t: -10, fullSd: 10, cells: [] },
+        { t: 20, fullSd: 3, cells: [] },
+        { t: 40, fullSd: 10, cells: [] },
+      ]),
+    ).toEqual([20]);
   });
 
   it("ignores the frame before the click", () => {
-    expect(panelDips([{ t: -10, fullSd: 2, cells: [] }, { t: 20, fullSd: 50, cells: [] }])).toEqual([]);
+    expect(
+      panelDips([
+        { t: -10, fullSd: 2, cells: [] },
+        { t: 20, fullSd: 50, cells: [] },
+      ]),
+    ).toEqual([]);
   });
 });
 
@@ -133,7 +169,12 @@ describe("motion gate: two pages at once", () => {
   it("fails two toolbar titles drawn at once and passes a single title", () => {
     expect(doubleExposures([{ t: 65, titles: ["Rahmen", "Bibliothek"] }])).toEqual([{ t: 65, what: "titles Rahmen over Bibliothek" }]);
     expect(doubleExposures([{ t: 82, titles: ["Rahmen", "Rahmen"] }])).toHaveLength(1);
-    expect(doubleExposures([{ t: 65, titles: ["Bibliothek"] }, { t: 0, pre: true, titles: ["a", "b"] }])).toEqual([]);
+    expect(
+      doubleExposures([
+        { t: 65, titles: ["Bibliothek"] },
+        { t: 0, pre: true, titles: ["a", "b"] },
+      ]),
+    ).toEqual([]);
   });
 
   it("fails an old page that fades to 0 without resting at 0 (it comes back when the fade ends first)", () => {
@@ -178,7 +219,7 @@ describe("motion gate: ghost double exposure on screen", () => {
     }
   });
 
-  const page = (w: number, h: number, bar: number): number[] => Array.from({ length: w * h }, (_, i) => ((i % w) === bar || (i % w) === bar + 1 ? 0 : 255));
+  const page = (w: number, h: number, bar: number): number[] => Array.from({ length: w * h }, (_, i) => (i % w === bar || i % w === bar + 1 ? 0 : 255));
   const blend = (a: number[], b: number[], k: number): number[] => a.map((v, i) => Math.round(v * (1 - k) + b[i]! * k));
 
   it("fails an even cross-fade of two synthetic pages and passes a fade through the ground", () => {

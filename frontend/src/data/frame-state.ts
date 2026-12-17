@@ -3,16 +3,7 @@ import { FINAL_PHASES, type DeliveryEntry, type FrameEntry } from "../api/contra
 import { formatAge, formatClock, t } from "../i18n";
 import { deliveryLabel, isStuck, phaseSwatch } from "./delivery";
 
-type FrameStateKind =
-  | "offline"
-  | "delivering"
-  | "temporary"
-  | "external"
-  | "stale"
-  | "shown"
-  | "reported"
-  | "unreported"
-  | "unknown";
+type FrameStateKind = "offline" | "delivering" | "temporary" | "external" | "stale" | "shown" | "reported" | "unreported" | "unknown";
 
 export interface FrameState {
   kind: FrameStateKind;

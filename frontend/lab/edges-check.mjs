@@ -30,11 +30,11 @@ const nearMiss = (w, left, right, tol, where) => {
  * A row of repeated items side by side (cards, tiles, columns) that starts on the left edge and stops far (more than
  * NEAR) before the right one, without ending in running words: a fixed width grid that leaves the free width empty.
  * A short last row of a grid whose other rows reach the right edge (the same lane) is no such row, nor is a strip
- * that scrolls sideways, nor a label with its control or a heading with its help icon (not repeated).
+ * that scrolls sideways, nor a grid with columns left over (fewer cards than columns), nor a label with its control or a heading with its help icon (not repeated).
  */
 const shortRow = (w, rows, left, right, tol, where) => {
   const gap = right - w.right;
-  if (!w.repeated || w.strip || w.ragged || Math.abs(w.left - left) > tol || gap <= NEAR) return [];
+  if (!w.repeated || w.strip || w.open || w.ragged || Math.abs(w.left - left) > tol || gap <= NEAR) return [];
   if (w.lane != null && rows.some((o) => o !== w && o.lane === w.lane && o.right >= right - tol)) return [];
   return [`${where}row at y ${r1(w.top)}: ${w.count} blocks run ${r1(w.left)}..${r1(w.right)} (${w.leftWhat} .. ${w.rightWhat}) and stop ${r1(gap)} px before the right edge ${r1(right)}`];
 };
@@ -45,6 +45,8 @@ const centred = (m, w, tol) => Math.abs(w.left - m.edges.left - (m.edges.right -
  * height rule: a portrait device drawn to scale). A photo is no exception: it runs from edge to edge.
  */
 const fittedPicture = (m, w, tol) => !!w.picture && centred(m, w, tol) && w.picture.kind === "af-frame";
+/** A row that is one empty state's statement, centred between the edges: af-empty centres its words by design. */
+const centredStatement = (m, w, tol) => !!w.statement && centred(m, w, tol);
 /** The rows a fitted picture accepts: itself and the caption rows right under it on the same axis. */
 const pictureRows = (m, tol) => {
   const out = new Set();
@@ -66,6 +68,9 @@ export function acceptedOf(m, tol = 1) {
     if (!w.picture) out.push(`caption under it, centred on the same axis: ${r1(w.left)}..${r1(w.right)} (${w.leftWhat})`);
     else out.push(`frame preview shown whole: ${r1(w.left)}..${r1(w.right)}, centred between the edges ${r1(m.edges.left)}..${r1(m.edges.right)}`);
   }
+  for (const w of m.rows ?? [])
+    if (centredStatement(m, w, tol) && !(w.left <= m.edges.left + tol || w.right >= m.edges.right - tol))
+      out.push(`empty state statement, centred between the edges ${r1(m.edges.left)}..${r1(m.edges.right)}: ${r1(w.left)}..${r1(w.right)} (${w.leftWhat})`);
   for (const st of m.stages ?? []) if (st.bleeds) out.push(`studio stage: its ground runs ${r1(st.left)}..${r1(st.right)}, the picture fitted into its middle`);
   return out;
 }
@@ -87,7 +92,7 @@ export function checkSheet(m, tol = 1) {
   const inner = { edges: sh.edges, rows: sh.rows };
   const accepted = pictureRows(inner, tol);
   for (const w of sh.rows) {
-    if (accepted.has(w)) continue;
+    if (accepted.has(w) || centredStatement(inner, w, tol)) continue;
     fails.push(...nearMiss(w, left, right, tol, "sheet: "), ...shortRow(w, sh.rows, left, right, tol, "sheet: "));
     if (w.left <= left + tol || w.right >= right - tol) continue;
     fails.push(`sheet: row at y ${r1(w.top)}: ${r1(w.left)}..${r1(w.right)} (${w.leftWhat} .. ${w.rightWhat}) stands on neither content edge ${r1(left)}..${r1(right)} (set by ${sh.leftWhat})`);
@@ -111,7 +116,7 @@ export function checkMeasured(m, tol = 1) {
   // from the left edge runs up to the right one
   const accepted = pictureRows(m, tol);
   for (const w of m.rows ?? []) {
-    if (accepted.has(w)) continue;
+    if (accepted.has(w) || centredStatement(m, w, tol)) continue;
     fails.push(...nearMiss(w, left, right, tol, ""), ...shortRow(w, m.rows, left, right, tol, ""));
     if (w.left <= left + tol || w.right >= right - tol) continue;
     fails.push(`row at y ${r1(w.top)}: ${r1(w.left)}..${r1(w.right)} (${w.leftWhat} .. ${w.rightWhat}) stands on neither edge ${r1(left)}..${r1(right)}`);

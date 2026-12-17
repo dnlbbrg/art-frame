@@ -10,7 +10,7 @@ import { DUR, OPACITY, SCALE, SHIFT, STAGGER, translatePx } from "../src/styles/
  * while CSS draws another, so each entry is read against its token here.
  */
 
-const tokens = (readFileSync(join(__dirname, "../src/styles/tokens-features.css"), "utf8") + readFileSync(join(__dirname, "../src/styles/tokens.css"), "utf8"));
+const tokens = readFileSync(join(__dirname, "../src/styles/tokens-features.css"), "utf8") + readFileSync(join(__dirname, "../src/styles/tokens.css"), "utf8");
 // the light theme block: from `:host {` to the dark block
 const light = tokens.slice(tokens.indexOf(":host {"), tokens.indexOf(":host([dark])"));
 
@@ -68,7 +68,16 @@ describe("sizes mirror", () => {
   it("SHIFT, SCALE, OPACITY and DUR equal their tokens", () => {
     const shift = { sibling: "--af-shift-sibling", push: "--af-shift-push", under: "--af-shift-under", tab: "--af-shift-tab", menu: "--af-shift-menu", toast: "--af-shift-toast" } as const;
     for (const [k, token] of Object.entries(shift)) expect(SHIFT[k as keyof typeof SHIFT], token).toBe(numberOf(light, token));
-    const scale = { press: "--af-press-scale", select: "--af-select-scale", ghost: "--af-ghost-scale", lift: "--af-lift-scale", pop: "--af-pop-scale", drop: "--af-drop-scale", handle: "--af-handle-scale", dialog: "--af-dialog-scale" } as const;
+    const scale = {
+      press: "--af-press-scale",
+      select: "--af-select-scale",
+      ghost: "--af-ghost-scale",
+      lift: "--af-lift-scale",
+      pop: "--af-pop-scale",
+      drop: "--af-drop-scale",
+      handle: "--af-handle-scale",
+      dialog: "--af-dialog-scale",
+    } as const;
     for (const [k, token] of Object.entries(scale)) expect(SCALE[k as keyof typeof SCALE], token).toBe(numberOf(light, token));
     expect(Object.keys(scale).sort()).toEqual(Object.keys(SCALE).sort());
     expect(OPACITY.ghost).toBe(numberOf(light, "--af-ghost-opacity"));

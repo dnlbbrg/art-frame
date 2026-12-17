@@ -68,32 +68,6 @@ const MEASURE = () => {
   if (!layer) return { error: "no active layer" };
   layer.scrollTop = layer.scrollHeight;
   const lr = layer.getBoundingClientRect();
-  // the last element: the lowest painted thing with its own content (text, image, control, svg) or
-  // its own surface (background, border, shadow), ignoring page wrappers and screen-reader-only boxes
-  const own = (el) =>
-    ["img", "svg", "canvas", "button", "input", "select", "textarea", "af-image", "af-icon"].includes(el.localName) ||
-    [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-  const surface = (cs) => (cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent") || parseFloat(cs.borderBottomWidth) > 0 || cs.boxShadow !== "none";
-  const wrapperH = layer.scrollHeight * 0.9;
-  let last = null;
-  for (const el of deep(layer)) {
-    if (el.closest?.("svg") && el.localName !== "svg") continue;
-    const r = el.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2 || r.height >= wrapperH) continue;
-    const cs = getComputedStyle(el);
-    if (cs.position === "fixed" || (cs.clipPath && cs.clipPath !== "none")) continue;
-    if (!own(el) && !surface(cs)) continue;
-    if (!shown(el)) continue;
-    if (!last || r.bottom > last.r.bottom) last = { el, r };
-  }
-  // what covers the bottom of the layer: the dock (collapsed bar or summary) and the bottom navigation
-  const dock = sr.querySelector("af-dock");
-  const narrow = dock?.hasAttribute("narrow");
-  const dockBar = dock?.shadowRoot?.querySelector(narrow ? ".bar" : ".summary");
-  const nav = sr.querySelector("af-bottom-nav");
-  const covers = [];
-  if (dockBar && shown(dockBar)) covers.push({ what: "dock", r: dockBar.getBoundingClientRect() });
-  if (nav && !nav.hidden && shown(nav)) covers.push({ what: "bottom-nav", r: nav.getBoundingClientRect() });
   // The visible part of a rect: scroll containers inside the layer (the wall tray strip) clip it.
   const clipped = (el, r) => {
     let b = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
@@ -106,6 +80,46 @@ const MEASURE = () => {
     }
     return b.right > b.left && b.bottom > b.top ? b : null;
   };
+  // the last element: the lowest painted thing with its own content (text, image, control, svg) or
+  // its own surface (background, border, shadow), ignoring page wrappers and screen-reader-only boxes
+  const own = (el) =>
+    ["img", "svg", "canvas", "button", "input", "select", "textarea", "af-image", "af-icon"].includes(el.localName) || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+  const surface = (cs) => (cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent") || parseFloat(cs.borderBottomWidth) > 0 || cs.boxShadow !== "none";
+  const wrapperH = layer.scrollHeight * 0.9;
+  // a column that travels with the page (the frame's stage) is as high as the window and never the end of the page
+  const travels = (el) => {
+    for (let n = el; n && n !== layer; n = n.assignedSlot ?? n.parentNode ?? n.host) {
+      if (n.nodeType === 1 && getComputedStyle(n).position === "sticky" && n.getBoundingClientRect().height > lr.height * 0.8) return true;
+    }
+    return false;
+  };
+  let last = null;
+  for (const el of deep(layer)) {
+    if (el.closest?.("svg") && el.localName !== "svg") continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.height >= wrapperH) continue;
+    const cs = getComputedStyle(el);
+    if (cs.position === "fixed" || (cs.clipPath && cs.clipPath !== "none")) continue;
+    if (!own(el) && !surface(cs)) continue;
+    if (!shown(el)) continue;
+    // what a scroller inside the page (the library column beside the frames) keeps out of sight ends with that scroller
+    const part = clipped(el, r);
+    if (part && (!last || part.bottom > last.r.bottom) && !travels(el)) last = { el, r: part };
+  }
+  // words inside a row or a button end with it, across its shadow root: its own padding belongs to it
+  let row = null;
+  for (let n = last?.el; n && n !== layer; n = n.assignedSlot ?? n.parentNode ?? n.host) {
+    if (n.nodeType === 1 && n.matches("li, [role=listitem], .row, button") && n.getBoundingClientRect().height < 120) row = n;
+  }
+  if (row) last = { el: last.el, r: row.getBoundingClientRect() };
+  // what covers the bottom of the layer: the dock (collapsed bar or summary) and the bottom navigation
+  const dock = sr.querySelector("af-dock");
+  const narrow = dock?.hasAttribute("narrow");
+  const dockBar = dock?.shadowRoot?.querySelector(narrow ? ".bar" : ".summary");
+  const nav = sr.querySelector("af-bottom-nav");
+  const covers = [];
+  if (dockBar && shown(dockBar)) covers.push({ what: "dock", r: dockBar.getBoundingClientRect() });
+  if (nav && !nav.hidden && shown(nav)) covers.push({ what: "bottom-nav", r: nav.getBoundingClientRect() });
   // Fully visible: the last element, and every piece of content near the bottom (text, image,
   // control), stays inside the layer and out from under the dock and the bottom navigation. A floating
   // card over an empty part of a bleed screen's bar is fine; over its content it is not.
@@ -120,11 +134,13 @@ const MEASURE = () => {
     if (cs.clipPath && cs.clipPath !== "none") continue;
     const seen = clipped(el, r);
     if (!seen || !shown(el)) continue;
-    for (const c of covers) if (hit(seen, c.r)) hiddenBy.push(`${el.localName}.${typeof el.className === "string" ? el.className : ""} "${(el.textContent ?? "").trim().slice(0, 24)}" under the ${c.what}`);
+    for (const c of covers)
+      if (hit(seen, c.r)) hiddenBy.push(`${el.localName}.${typeof el.className === "string" ? el.className : ""} "${(el.textContent ?? "").trim().slice(0, 24)}" under the ${c.what}`);
   }
   // the spacing below the last element, measured to the first thing that ends the page: the dock
   // (the layer reserves its height over the full width) or the layer's bottom edge
-  const end = Math.min(lr.bottom, ...covers.map((c) => c.r.top));
+  // a page that runs under the dock (ownsDock) gets the strip the dock takes as the layer's own padding
+  const end = Math.min(lr.bottom - (parseFloat(getComputedStyle(layer).paddingBottom) || 0), ...covers.map((c) => c.r.top));
   const panelR = panel.getBoundingClientRect();
   const navR = nav && !nav.hidden ? nav.getBoundingClientRect() : null;
   return {
@@ -203,10 +219,14 @@ try {
             const q = new URLSearchParams({ mock: "1", dark: "0", lang: "de", path: `/${route}`, ...frame.query });
             await page.goto(`http://127.0.0.1:${port}/?${q}`, { waitUntil: "networkidle" });
             await page.evaluate(() => document.fonts.ready);
-            await page.waitForFunction(() => {
-              const o = document.querySelector("artframe-studio-panel")?.shadowRoot?.querySelector("af-router-outlet");
-              return !!o?.shadowRoot?.querySelector('section.layer[data-state="active"] .column > :not(af-skeleton-gate)');
-            }, null, { timeout: 8000 });
+            await page.waitForFunction(
+              () => {
+                const o = document.querySelector("artframe-studio-panel")?.shadowRoot?.querySelector("af-router-outlet");
+                return !!o?.shadowRoot?.querySelector('section.layer[data-state="active"] .column > :not(af-skeleton-gate)');
+              },
+              null,
+              { timeout: 8000 },
+            );
             await page.waitForTimeout(900);
             if (dock === "expanded") {
               const opened = await page.evaluate(() => {

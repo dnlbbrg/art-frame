@@ -33,16 +33,14 @@ export function ownPhotoName(backgrounds: readonly BackgroundEntry[], base: stri
   return n === 1 ? base : `${base} ${n}`;
 }
 
-/** New `order` values after moving one place one step; only places whose position changed are listed. */
-export function reorderPlan(places: readonly Place[], id: string, dir: -1 | 1): { id: string; order: number }[] {
-  const list = sortedPlaces(places);
-  const from = list.findIndex((p) => p.id === id);
+/** The ids of all places in the order after moving one place one step; empty when it cannot move (the ends, an unknown id). */
+export function movedIds(places: readonly Place[], id: string, dir: -1 | 1): string[] {
+  const ids = sortedPlaces(places).map((p) => p.id);
+  const from = ids.indexOf(id);
   const to = from + dir;
-  if (from < 0 || to < 0 || to >= list.length) return [];
-  const moved = [...list];
-  const [item] = moved.splice(from, 1);
-  moved.splice(to, 0, item!);
-  return moved.flatMap((p, index) => (list[index]?.id === p.id && p.order === index ? [] : [{ id: p.id, order: index }]));
+  if (from < 0 || to < 0 || to >= ids.length) return [];
+  ids.splice(to, 0, ...ids.splice(from, 1));
+  return ids;
 }
 
 /**
@@ -69,13 +67,7 @@ export function nameTaken(name: string, places: readonly { id: string; name: str
  * The virtual window of a strip whose tiles differ in width: the tiles in view plus a buffer, with `before` and
  * `after` as the summed widths plus gaps of the tiles left out on each side.
  */
-export function visibleRuns(
-  scrollLeft: number,
-  viewport: number,
-  widths: readonly number[],
-  gap: number,
-  buffer = 2,
-): { start: number; end: number; before: number; after: number } {
+export function visibleRuns(scrollLeft: number, viewport: number, widths: readonly number[], gap: number, buffer = 2): { start: number; end: number; before: number; after: number } {
   const count = widths.length;
   let x = 0;
   let first = count;
@@ -102,17 +94,6 @@ export function visibleRuns(
 export function naturalRatio(image: { width?: number | null; height?: number | null }): number {
   const ratio = image.width && image.height ? image.width / image.height : 3 / 4;
   return Math.min(16 / 9, Math.max(2 / 3, ratio));
-}
-
-/**
- * Time left until the request budget starts over at local midnight, as `h:mm` for copy such as
- * "Senden geht ab 0:00 wieder (in 9:41 Std.)". Rounded up to the next minute, never `0:00`.
- */
-export function untilMidnight(nowMs: number): string {
-  const now = new Date(nowMs);
-  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
-  const minutes = Math.max(1, Math.ceil((midnight - nowMs) / 60_000));
-  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
 /** What the wall line says about a rest: `until` as "7:00" (null: all day), plus how a hold phrases it. */

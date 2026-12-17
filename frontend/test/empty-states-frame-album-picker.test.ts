@@ -195,7 +195,7 @@ describe("frame picker empty states", () => {
     expect(button.getAttribute("icon")).toBe("upload");
   });
 
-  it("B18: an empty library shows neither the album column nor the search, and the drop hint hangs on the statement's column", async () => {
+  it("B18: an empty library shows neither the album column nor the search, and the drop hint is centred under the statement", async () => {
     const { p } = await picker("nopictures");
     expect($(p, "af-filter-register")).toBeNull();
     expect($(p, "af-field")).toBeNull();
@@ -204,7 +204,8 @@ describe("frame picker empty states", () => {
       .flat(Infinity)
       .map((s) => (s as { cssText?: string }).cssText ?? "")
       .join(" ");
-    expect(css).toMatch(/\.hint \{[^}]*width: var\(--af-statement-max\)/);
+    // the hint stands on the statement's own centred column, its words centred like the statement's
+    expect(css).toMatch(/\.hint \{[^}]*width: var\(--af-statement-max\)[^}]*margin: var\(--af-space-3\) auto 0[^}]*text-align: center/);
   });
 
   it("B18: the drop zone has no dashed border and takes the shared outline only while dragging", async () => {

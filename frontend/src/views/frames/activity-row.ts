@@ -1,4 +1,4 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { customElement } from "../../define";
 import { FINAL_PHASES, type DeliveryEntry } from "../../api/contract";
@@ -6,6 +6,7 @@ import { formatSpan, phaseLabel, phaseSwatch, phaseText, SEGMENTS, segmentOf, se
 import { errorMessage, StoreController } from "../../data/store";
 import { formatClock, formatNumber, UNIT_GAP, t } from "../../i18n";
 import { AfElement, baseStyles, swatchStyles } from "../../styles/base";
+import { prefersReducedMotion } from "../../styles/motion";
 import "../../components/af-button";
 import "../../components/af-delivery-progress";
 import "../../components/af-help";
@@ -200,6 +201,11 @@ export class AfActivityRow extends AfElement {
     }
   }
 
+  protected override updated(changed: PropertyValues<this>): void {
+    // a ticket's Details opens this row from outside: bring it into view, wherever the page was scrolled to
+    if (changed.has("open") && this.open) this.scrollIntoView?.({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }
+
   private async copyId(): Promise<void> {
     const ok = await copyText(this.delivery.id);
     this.store.value.toast(ok ? t("activity.idCopied") : t("activity.copyFailed"), { tone: ok ? "green" : "red" });
@@ -219,11 +225,12 @@ export class AfActivityRow extends AfElement {
       <af-delivery-progress no-labels .delivery=${d}></af-delivery-progress>
       <div class="cols">
         ${cols.map(
-          (c) => html`<span class=${c.result ? "ends" : ""}
-            >${c.label}${c.seconds !== null ? html` <b>${seconds(c.seconds)}</b>` : nothing}${c.sub.map(
-              (s) => html` <span class="sub">${t(`phase.${s.id}.label`)} ${seconds(s.seconds)}</span>`,
-            )}</span
-          >`,
+          (c) =>
+            html`<span class=${c.result ? "ends" : ""}
+              >${c.label}${c.seconds !== null ? html` <b>${seconds(c.seconds)}</b>` : nothing}${c.sub.map(
+                (s) => html` <span class="sub">${t(`phase.${s.id}.label`)} ${seconds(s.seconds)}</span>`,
+              )}</span
+            >`,
         )}
       </div>
       ${steps.map((s, i) => html`<p class="steps">${t(`phase.${s.id}.label`)}: ${t(`phase.${s.id}.done`)}${i === steps.length - 1 ? html` ${guide}` : nothing}</p>`)}
@@ -274,8 +281,10 @@ export class AfActivityRow extends AfElement {
     if (!this.expandable) {
       return html`<af-list-item static density=${this.compact ? "compact" : "default"}>${thumb}${title}${meta}</af-list-item>`;
     }
+    // a live delivery stays open, its bar is the row's own status: no button and no chevron that would do nothing
     return html`<af-list-item
       expandable
+      ?static=${live}
       .expanded=${expanded}
       density=${this.compact ? "compact" : "default"}
       @af-expand=${(e: CustomEvent<{ expanded: boolean }>) => {
@@ -287,8 +296,7 @@ export class AfActivityRow extends AfElement {
       ${thumb}${title}${meta}
       <div slot="detail" class="detail">
         <div class="inner">
-          ${this.breakdown(d)}
-          ${this.reason(d)}
+          ${this.breakdown(d)} ${this.reason(d)}
           <div class="actions" ?hidden=${live}>
             ${canResend(d) ? html`<af-button size="sm" ?loading=${this.resending} @click=${() => void this.resend()}>${t("action.resend")}</af-button>` : nothing}
             <af-button size="sm" variant="quiet" icon="copy" @click=${() => void this.copyId()}>${t("activity.copyId")}</af-button>

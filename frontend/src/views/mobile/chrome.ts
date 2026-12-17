@@ -20,12 +20,14 @@ export interface ToolbarSpec {
   /** Replaces the page title (the selection count). */
   title?: string;
   actions: ToolbarAction[];
+  /** The wide toolbar's upload icon names its target ("In „Urlaub“ hochladen"); unset it says "Hochladen". */
+  uploadLabel?: string;
 }
 
 /** Stable text of a spec, to dispatch only when something visible changed. */
 export function toolbarSignature(spec: ToolbarSpec | null): string {
   if (!spec) return "";
-  return JSON.stringify([spec.title ?? "", spec.actions.map((a) => [a.id, a.icon, a.label, a.pressed ?? false, a.disabled ?? false, a.text ?? false])]);
+  return JSON.stringify([spec.title ?? "", spec.uploadLabel ?? "", spec.actions.map((a) => [a.id, a.icon, a.label, a.pressed ?? false, a.disabled ?? false, a.text ?? false])]);
 }
 
 /**

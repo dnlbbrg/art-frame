@@ -663,7 +663,25 @@ export class Popups {
    * the close button and the bottom sheet on a phone. `focusTitle`: start on the heading (a list to read, not a
    * question to answer). `size` is the dialog width step.
    */
-  dialog({ title, body, actions, html, onClose, cls, focusTitle, size }: { title: string; body?: string; html?: string; actions: { label: string; kind: string; focus?: boolean; run?: () => void }[]; onClose?: () => void; cls?: string; focusTitle?: boolean; size?: AfDialog["dialogSize"] }): AfDialog {
+  dialog({
+    title,
+    body,
+    actions,
+    html,
+    onClose,
+    cls,
+    focusTitle,
+    size,
+  }: {
+    title: string;
+    body?: string;
+    html?: string;
+    actions: { label: string; kind: string; focus?: boolean; run?: () => void }[];
+    onClose?: () => void;
+    cls?: string;
+    focusTitle?: boolean;
+    size?: AfDialog["dialogSize"];
+  }): AfDialog {
     this.closeDialog();
     const prev = this.env.root.activeElement as HTMLElement | null;
     const dlg = document.createElement("af-dialog") as AfDialog;

@@ -49,15 +49,21 @@ describe("hover gate", () => {
   });
 
   it("fails a hover rule with two cues, a menu without the layer and a link without its underline", () => {
-    expect(hover.checkSource(broken("components/af-button.ts", (s) => s.replace("text-decoration-color: currentColor;", "text-decoration-color: currentColor; background-color: var(--af-layer-hover);"))).join("\n")).toMatch(
-      /af-button\.ts: .*variant="link".* sets underline and fill on hover/,
+    expect(
+      hover
+        .checkSource(broken("components/af-button.ts", (s) => s.replace("text-decoration-color: currentColor;", "text-decoration-color: currentColor; background-color: var(--af-layer-hover);")))
+        .join("\n"),
+    ).toMatch(/af-button\.ts: .*variant="link".* sets underline and fill on hover/);
+    expect(hover.checkSource(broken("components/af-menu.ts", (s) => s.replace("background-color: var(--af-layer-hover);", "color: var(--af-text);")))).toContain(
+      "af-menu: an item does not take the hover layer",
     );
-    expect(hover.checkSource(broken("components/af-menu.ts", (s) => s.replace("background-color: var(--af-layer-hover);", "color: var(--af-text);")))).toContain("af-menu: an item does not take the hover layer");
   });
 
   it("fails an icon button that turns to ink on hover besides its layer, or loses the layer", () => {
     const fail = "af-icon-button: an icon button does not take the hover layer alone";
-    expect(hover.checkSource(broken("components/af-icon-button.ts", (s) => s.replace("background-color: var(--af-layer-hover);", "background-color: var(--af-layer-hover); color: var(--af-text);")))).toContain(fail);
+    expect(
+      hover.checkSource(broken("components/af-icon-button.ts", (s) => s.replace("background-color: var(--af-layer-hover);", "background-color: var(--af-layer-hover); color: var(--af-text);"))),
+    ).toContain(fail);
     expect(hover.checkSource(broken("components/af-icon-button.ts", (s) => s.replace("background-color: var(--af-layer-hover);", "color: var(--af-text);")))).toContain(fail);
   });
 
@@ -84,8 +90,12 @@ describe("fields gate", () => {
   });
 
   it("fails a raw input, a padded hover, an in-place field that does not hang and a value field without a fixed width", () => {
-    expect(fields.checkSource(broken("views/library/lib-viewer.ts", (s) => s.replace('<div class="meta">', '<input class="t" /><div class="meta">')))).toContain("views/library/lib-viewer.ts: a raw <input type=text>, use af-field");
-    expect(fields.checkSource(broken("components/af-field-styles.ts", (s) => s.replace("border-color: var(--af-text-2);", "border-color: var(--af-text-2); padding: 0 var(--af-space-4);"))).join("\n")).toMatch(/changes the box geometry/);
+    expect(fields.checkSource(broken("views/library/lib-viewer.ts", (s) => s.replace('<div class="meta">', '<input class="t" /><div class="meta">')))).toContain(
+      "views/library/lib-viewer.ts: a raw <input type=text>, use af-field",
+    );
+    expect(
+      fields.checkSource(broken("components/af-field-styles.ts", (s) => s.replace("border-color: var(--af-text-2);", "border-color: var(--af-text-2); padding: 0 var(--af-space-4);"))).join("\n"),
+    ).toMatch(/changes the box geometry/);
     expect(fields.checkSource(broken("components/af-field-styles.ts", (s) => s.replace(/margin: calc\(-1 \* \(var\(--af-field-pad-block\)[^;]*;/, "margin: 0;")))).toContain(
       "af-field: the in-place field does not hang by its padding and border, its text leaves the column",
     );
@@ -106,7 +116,11 @@ describe("tooltips gate", () => {
 
   it("passes the shipped source and fails an editor tip that opens below or ignores its neighbours", () => {
     expect(tips.checkSource({ srcDir: src })).toEqual([]);
-    expect(tips.checkSource(broken("editor/controls.ts", (s) => s.replace("[cx, r.top - h - 8],\n      [cx, r.bottom + 8],", "[cx, r.bottom + 8],\n      [cx, r.top - h - 8],")))).toContain("editor tooltip: the tip does not open above its trigger");
-    expect(tips.checkSource(broken("editor/controls.ts", (s) => s.replace("open.find((p) => cover(p) === 0) ?? ", "")))).toContain("editor tooltip: the tip does not keep off the controls beside its trigger");
+    expect(tips.checkSource(broken("editor/controls.ts", (s) => s.replace("[cx, r.top - h - 8],\n      [cx, r.bottom + 8],", "[cx, r.bottom + 8],\n      [cx, r.top - h - 8],")))).toContain(
+      "editor tooltip: the tip does not open above its trigger",
+    );
+    expect(tips.checkSource(broken("editor/controls.ts", (s) => s.replace("open.find((p) => cover(p) === 0) ?? ", "")))).toContain(
+      "editor tooltip: the tip does not keep off the controls beside its trigger",
+    );
   });
 });

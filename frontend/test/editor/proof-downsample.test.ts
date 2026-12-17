@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxDownsample, dither, SPECTRA6 } from "../../src/editor/gl";
+import { boxDownsample, dither, SPECTRA6 } from "../../src/editor/proof-pixels";
 
 describe("proof display downsample", () => {
   it("averages a black and white checkerboard to uniform grey", () => {

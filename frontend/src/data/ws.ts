@@ -1,30 +1,24 @@
 /** Transport against Home Assistant: websocket commands, one live subscription, XHR upload. */
-import {
-  BACKGROUND_UPLOAD_URL,
-  SUBSCRIBE_COMMAND,
-  UPLOAD_URL,
-  type BackgroundEntry,
-  type CommandMap,
-  type CommandName,
-  type HassLike,
-  type LiveEvent,
-  type UploadedEntry,
-} from "../api/contract";
+import { BACKGROUND_UPLOAD_URL, SUBSCRIBE_COMMAND, UPLOAD_URL, type BackgroundEntry, type CommandMap, type CommandName, type HassLike, type LiveEvent, type UploadedEntry } from "../api/contract";
 import { browserDeps, needsShrink, shrink, type Decoded, type ShrinkDeps } from "./shrink";
 import { t } from "../i18n";
 import { ApiError, type ErrorTranslation, type Transport, type UploadOptions } from "./transport";
 
 async function accessToken(hass: HassLike): Promise<string | undefined> {
-  const auth = hass.auth as
-    | { data?: { access_token?: string }; accessToken?: string; expired?: boolean; refreshAccessToken?: () => Promise<void> }
-    | undefined;
+  const auth = hass.auth as { data?: { access_token?: string }; accessToken?: string; expired?: boolean; refreshAccessToken?: () => Promise<void> } | undefined;
   if (auth?.expired && auth.refreshAccessToken) await auth.refreshAccessToken();
   return auth?.data?.access_token ?? auth?.accessToken;
+}
+
+/** A cancelled upload must not start another request: an abort that came before the listener was set never fires. */
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) throw new ApiError(t("transport.cancelled"), "aborted");
 }
 
 /** POST a multipart form by XHR (fetch has no upload progress); resolves with the body once `ok` holds. */
 async function postForm<T>(hass: HassLike, url: string, form: FormData, options: UploadOptions, ok: (body: T) => boolean): Promise<T> {
   const token = await accessToken(hass);
+  throwIfAborted(options.signal);
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", url);
@@ -55,15 +49,20 @@ async function postForm<T>(hass: HassLike, url: string, form: FormData, options:
  * Send `file`, scaled first when the server would refuse it as it is, and once
  * more scaled when the server answers `too_many_pixels`. A scaled copy is never scaled again.
  */
-async function sendFitting<R>(file: File, deps: ShrinkDeps<Decoded>, send: (file: File) => Promise<R>): Promise<{ result: R; scaled?: [number, number] }> {
+async function sendFitting<R>(file: File, deps: ShrinkDeps<Decoded>, send: (file: File) => Promise<R>, signal?: AbortSignal): Promise<{ result: R; scaled?: [number, number] }> {
   let scaled: [number, number] | undefined;
   // a converted HEIC is a copy too, even when it kept its pixels
   const copied = needsShrink(file);
-  if (copied) ({ file, size: scaled } = await shrink(file, deps));
+  throwIfAborted(signal);
+  if (copied) {
+    ({ file, size: scaled } = await shrink(file, deps));
+    throwIfAborted(signal);
+  }
   try {
     return { result: await send(file), scaled };
   } catch (err) {
     if (copied || !(err instanceof ApiError) || err.code !== "too_many_pixels") throw err;
+    throwIfAborted(signal);
     ({ file, size: scaled } = await shrink(file, deps));
     return { result: await send(file), scaled };
   }
@@ -109,28 +108,38 @@ export function createWsTransport(getHass: () => HassLike, shrinkDeps: ShrinkDep
     },
 
     async upload(file: File, options: UploadOptions = {}): Promise<UploadedEntry> {
-      const { result, scaled } = await sendFitting(file, shrinkDeps, async (f) => {
-        const form = new FormData();
-        // The album field goes first: the server files each part as it streams in.
-        if (options.albumId) form.append("album_id", options.albumId);
-        form.append("file", f, f.name);
-        const body = await postForm<{ images?: UploadedEntry[] }>(getHass(), UPLOAD_URL, form, options, (b) => !!b.images?.[0]);
-        return body.images![0]!;
-      });
+      const { result, scaled } = await sendFitting(
+        file,
+        shrinkDeps,
+        async (f) => {
+          const form = new FormData();
+          // The album field goes first: the server files each part as it streams in.
+          if (options.albumId) form.append("album_id", options.albumId);
+          form.append("file", f, f.name);
+          const body = await postForm<{ images?: UploadedEntry[] }>(getHass(), UPLOAD_URL, form, options, (b) => !!b.images?.[0]);
+          return body.images![0]!;
+        },
+        options.signal,
+      );
       // The server names its own scaling (a JPEG above 80 MP); otherwise the browser's counts.
       return result.scaled || !scaled ? result : { ...result, scaled };
     },
 
     async uploadBackground(file: File, name: string, options: UploadOptions & { replace?: string } = {}): Promise<BackgroundEntry> {
-      const { result } = await sendFitting(file, shrinkDeps, async (f) => {
-        const form = new FormData();
-        // The name (or the background to replace) goes first, like the album field above.
-        if (options.replace) form.append("background_id", options.replace);
-        else form.append("name", name);
-        form.append("file", f, f.name);
-        const body = await postForm<{ background?: BackgroundEntry }>(getHass(), BACKGROUND_UPLOAD_URL, form, options, (b) => !!b.background);
-        return body.background!;
-      });
+      const { result } = await sendFitting(
+        file,
+        shrinkDeps,
+        async (f) => {
+          const form = new FormData();
+          // The name (or the background to replace) goes first, like the album field above.
+          if (options.replace) form.append("background_id", options.replace);
+          else form.append("name", name);
+          form.append("file", f, f.name);
+          const body = await postForm<{ background?: BackgroundEntry }>(getHass(), BACKGROUND_UPLOAD_URL, form, options, (b) => !!b.background);
+          return body.background!;
+        },
+        options.signal,
+      );
       return result;
     },
   };

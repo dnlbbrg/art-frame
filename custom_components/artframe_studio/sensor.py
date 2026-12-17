@@ -24,7 +24,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_time_change, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .battery_runtime import Estimate, Status
+from .battery_model import Estimate, Status
 from .entity import (
     ArtFrameConfigEntry,
     ArtFrameEntity,
@@ -35,8 +35,8 @@ from .entity import (
 from .models import Capability, Delivery, DeliveryPhase
 from .runtime import SIGNAL_CHANGED
 
-# The limiter's budget states, in rising order of concern.
-BUDGET_STATES = ["ok", "warning", "exhausted"]
+# The limiter's budget states, in rising order of concern. "blocked" is a refusal by SwitchBot.
+BUDGET_STATES = ["ok", "warning", "exhausted", "blocked"]
 
 type Value = str | int | float | datetime | None
 
@@ -212,6 +212,7 @@ class ArtFrameSensor(ArtFrameEntity, SensorEntity):
         key = self.entity_description.key
         if key == "delivery_state":
             self.async_on_remove(self.frame_rt.queue.async_add_listener(self._handle_any))
+            self.async_on_remove(self.frame_rt.queue.async_add_loaded_listener(self._handle_any))
         if key == "data_age":
             self.async_on_remove(
                 async_track_time_interval(self.hass, self._tick, timedelta(seconds=60))
@@ -310,7 +311,7 @@ class ApiCallsSensor(_UsageSensor):
 
 
 class BudgetSensor(_UsageSensor):
-    """State of today's request budget: within, running low, used up."""
+    """State of today's request budget: within, running low, used up, blocked by SwitchBot."""
 
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = BUDGET_STATES
@@ -321,7 +322,7 @@ class BudgetSensor(_UsageSensor):
 
     @property
     def native_value(self) -> str:
-        """Return ok, warning or exhausted."""
+        """Return ok, warning, exhausted or blocked."""
         return str(self._snapshot["state"])
 
     @property

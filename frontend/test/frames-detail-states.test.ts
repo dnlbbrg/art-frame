@@ -61,7 +61,7 @@ async function mount<T extends HTMLElement & { updateComplete: Promise<unknown> 
   const el = document.createElement(tag) as T;
   Object.assign(el, props);
   r.host.append(el);
-  await el.updateComplete;
+  await el.updateComplete.then(() => new Promise((ok) => requestAnimationFrame(ok))); // the titles are fitted in that frame
   return el;
 }
 
@@ -126,9 +126,19 @@ describe("control bar without a position: the chevrons sit together", () => {
     return el.updateComplete;
   };
   const noneShown = { status: "ready", capacity: 10, entries: [{ image_index: 1, on_frame: false, title: null, proxied_thumb_url: "/a" }] };
-  const shown = { status: "ready", capacity: 10, entries: [{ image_index: 1, on_frame: false, title: null, proxied_thumb_url: "/a" }, { image_index: 2, on_frame: true, title: null, proxied_thumb_url: "/b" }] };
+  const shown = {
+    status: "ready",
+    capacity: 10,
+    entries: [
+      { image_index: 1, on_frame: false, title: null, proxied_thumb_url: "/a" },
+      { image_index: 2, on_frame: true, title: null, proxied_thumb_url: "/b" },
+    ],
+  };
 
-  for (const [layout, width] of [["desktop", 1440], ["mobile", 390]] as const) {
+  for (const [layout, width] of [
+    ["desktop", 1440],
+    ["mobile", 390],
+  ] as const) {
     for (const [name, load] of [
       ["no picture of the list shown", noneShown],
       ["album not available", { status: "error", code: "unknown" }],
@@ -220,7 +230,11 @@ describe("frame card label", () => {
       const sub = u.shadowRoot?.querySelector(".sub");
       expect(text(sub)).toBe(keepCompounds(entry.current_title!));
       expect(sub?.getAttribute("title")).toBe(entry.current_title);
-      expect(rows(u).filter((x) => x !== "state").slice(0, 2)).toEqual(["art", "sub"]);
+      expect(
+        rows(u)
+          .filter((x) => x !== "state")
+          .slice(0, 2),
+      ).toEqual(["art", "sub"]);
     });
 
     it(`${lang}: no picture at all: no empty row under the name`, async () => {
@@ -254,7 +268,10 @@ describe("frame card label", () => {
       expect(u.shadowRoot?.querySelector(".sub")).toBeNull();
     });
 
-    for (const [gen, id] of [[1, GEN1], [2, GEN2]] as const) {
+    for (const [gen, id] of [
+      [1, GEN1],
+      [2, GEN2],
+    ] as const) {
       it(`${lang}, Gen ${gen}: the same rows in the same order, no battery above 20 %`, async () => {
         setLanguage(lang);
         const r = await rig();
@@ -268,7 +285,10 @@ describe("frame card label", () => {
     it(`${lang}: the one fact is the battery at 20 % or below, in the warning ink`, async () => {
       setLanguage(lang);
       const r = await rig();
-      for (const [battery, low] of [[20, true], [21, false]] as const) {
+      for (const [battery, low] of [
+        [20, true],
+        [21, false],
+      ] as const) {
         patchFrame(r, GEN2, (e) => ({ ...e, status: e.status && { ...e.status, online: true, battery } }));
         const u = await unitOf(r, GEN2);
         const fact = u.shadowRoot?.querySelector(".fact");
@@ -290,7 +310,11 @@ describe("frame card label", () => {
     it(`${lang}: the next change and its schedule are two lines, no middle dot`, async () => {
       setLanguage(lang);
       const r = await rig();
-      patchFrame(r, GEN2, (e) => ({ ...e, status: e.status && { ...e.status, online: true }, next_change: { at: new Date(Date.now() + 3_600_000).toISOString(), title: "Natur" } as NonNullable<typeof e.next_change> }));
+      patchFrame(r, GEN2, (e) => ({
+        ...e,
+        status: e.status && { ...e.status, online: true },
+        next_change: { at: new Date(Date.now() + 3_600_000).toISOString(), title: "Natur" } as NonNullable<typeof e.next_change>,
+      }));
       const u = await unitOf(r, GEN2);
       const next = u.shadowRoot?.querySelector(".fact.next");
       expect(text(next)).not.toContain("·");
@@ -314,7 +338,13 @@ describe("frame card label", () => {
         const r = await rig();
         patchFrame(r, GEN2, (e) => ({ ...e, next_change: null, reported_may_lag: lag, status: e.status && { ...e.status, online: true } }));
         const u = await unitOf(r, GEN2);
-        const expected = lag ? (lang === "de" ? "Keine Diashow. Der Rahmen kann selbst wechseln." : "No slideshow. The frame may change the picture itself.") : lang === "de" ? "Bleibt, bis du wechselst" : "Stays until you change it";
+        const expected = lag
+          ? lang === "de"
+            ? "Keine Diashow. Der Rahmen kann selbst wechseln."
+            : "No slideshow. The frame may change the picture itself."
+          : lang === "de"
+            ? "Bleibt, bis du wechselst"
+            : "Stays until you change it";
         expect(text(u.shadowRoot?.querySelector(".fact"))).toBe(expected);
       });
     }
@@ -374,7 +404,7 @@ describe("one freshness wording in both layouts", () => {
           patchFrame(r, GEN2, (e) => ({ ...e, status: e.status && { ...e.status, observed_at: observed } }));
           const el = await mount<HTMLElement & { updateComplete: Promise<unknown> }>(r, tag, { deviceId: GEN2, basePath: "/af" });
           const facts = text(el.shadowRoot?.querySelector(".facts"));
-          const time = formatClock(observed);
+          const time = formatClock(observed).replaceAll("\u00a0", " ");
           expect(facts).toContain(lang === "de" ? `Zuletzt abgefragt um ${time}` : `Last checked at ${time}`);
           expect(facts).not.toMatch(/Gerade aktualisiert|Just updated|Stand vor|Status vor|Status gerade|ago/);
         });
@@ -544,7 +574,7 @@ describe("stuck follows the range the ticket prints, on every surface", () => {
         expect(text(phase)).toBe(lang === "de" ? "Dauert zu lang" : "Taking too long");
         expect(phase?.classList.contains("stuck")).toBe(true);
         expect(phase?.querySelector(".swatch")).toBeTruthy();
-        expect(text(dock.shadowRoot?.querySelector(".time"))).toBe(lang === "de" ? "seit 2 Std. 0 Min." : "for 2 h 0 min");
+        expect(text(dock.shadowRoot?.querySelector(".time"))).toBe(`${size === "narrow" ? "" : lang === "de" ? "seit " : "for "}${lang === "de" ? "2 Std. 0 Min." : "2 h 0 min"}`);
         // the phase sits under the title on every width, so the long timer never squeezes the title
         expect(dock.shadowRoot?.querySelector(`${size === "narrow" ? ".bar" : ".summary"} .text > .title-row + .phase`)).toBeTruthy();
 
@@ -563,7 +593,10 @@ describe("stuck follows the range the ticket prints, on every surface", () => {
 
 describe("detail without a schedule: Gen 1 never promises the picture stays", () => {
   for (const lang of ["de", "en"] as const) {
-    for (const [gen, id] of [[1, GEN1], [2, GEN2]] as const) {
+    for (const [gen, id] of [
+      [1, GEN1],
+      [2, GEN2],
+    ] as const) {
       it(`${lang}, Gen ${gen}`, async () => {
         setLanguage(lang);
         const r = await rig();
@@ -572,7 +605,10 @@ describe("detail without a schedule: Gen 1 never promises the picture stays", ()
         const el = await detailAt(r, id, 1200);
         const none = text(el.shadowRoot?.querySelector("af-frame-shows")?.shadowRoot?.querySelector(".sentence"));
         const stays = lang === "de" ? "Keine Diashow. Das Bild bleibt, bis du ein anderes schickst." : "No slideshow. The picture stays until you send another one.";
-        const own = lang === "de" ? "Keine Diashow aus Home Assistant. Die eigene Diashow des Rahmens kann das Bild trotzdem wechseln." : "No slideshow from Home Assistant. The frame's own slideshow may still change the picture.";
+        const own =
+          lang === "de"
+            ? "Keine Diashow aus Home Assistant. Die eigene Diashow des Rahmens kann das Bild trotzdem wechseln."
+            : "No slideshow from Home Assistant. The frame's own slideshow may still change the picture.";
         if (gen === 1) {
           expect(none).toContain(own);
           expect(none).not.toContain(stays);
@@ -610,7 +646,10 @@ describe("ticket: the picture title wraps to two lines on whole words", () => {
 /* ------------------------------------------------------------------ FRAMES-TIME-UNITS */
 
 describe("temporary show: the label names what comes back and when", () => {
-  for (const [lang, word] of [["de", "Voriges Bild um"], ["en", "Previous picture at"]] as const) {
+  for (const [lang, word] of [
+    ["de", "Voriges Bild um"],
+    ["en", "Previous picture at"],
+  ] as const) {
     it(lang, async () => {
       setLanguage(lang);
       const r = await rig();
@@ -653,7 +692,11 @@ describe("library tray with an empty library", () => {
       expect(tray(v)?.querySelector(".more")).toBeNull();
       const up = tray(v)?.querySelector("af-empty") as (HTMLElement & { headline: string; tier: string }) | null;
       expect(up?.tier).toBe("section");
-      expect(up?.headline).toBe(lang === "de" ? "Noch keine Bilder in der Bibliothek. Lade welche hoch, dann sendest du sie von hier an einen Rahmen." : "No images in the library yet. Upload some, then send them from here to a frame.");
+      expect(up?.headline).toBe(
+        lang === "de"
+          ? "Noch keine Bilder in der Bibliothek. Lade welche hoch, dann sendest du sie von hier an einen Rahmen."
+          : "No images in the library yet. Upload some, then send them from here to a frame.",
+      );
       expect(tray(v)?.querySelector(".state af-button.upload")?.getAttribute("icon")).toBe("upload");
     });
   }

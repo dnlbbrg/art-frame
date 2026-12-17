@@ -12,7 +12,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 export function checkSource(ctx) {
   const src = ctx?.srcDir ?? join(here, "../../src");
-  const css = readFileSync(join(src, "views/frames/frame-detail.ts"), "utf8");
+  // the page and its header styles (the switcher strip rule lives in the header styles)
+  const css = ["frame-detail.ts", "frame-detail-header-styles.ts"].map((f) => readFileSync(join(src, "views/frames", f), "utf8")).join("\n");
   const fails = [];
   if (!/\.one \.switcher\s*\{[^}]*justify-content:\s*flex-start/.test(css)) fails.push("the one column switcher strip is not left aligned");
   if (!css.includes('class="about"') || !css.includes('class="below"')) fails.push("the one column header has no one line summary above and description under the picture");

@@ -13,9 +13,9 @@ from .api.app import AppClient, token_key
 from .api.errors import ApiAuthError, ApiError
 from .api.limiter import RequestLimiter
 from .const import CONF_APP_EMAIL, CONF_APP_PASSWORD
-from .models import stored_dict
 from .repairs import async_clear_app_auth_failed, async_raise_app_auth_failed
 from .runtime import ArtFrameConfigEntry, async_notify_changed
+from .store_data import stored_dict
 
 _LOGGER = logging.getLogger(__name__)
 

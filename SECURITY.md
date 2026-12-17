@@ -17,4 +17,4 @@ Only the latest release receives security fixes.
 ## Scope
 
 The integration in `custom_components/artframe_studio/` and its panel. Weaknesses of Home Assistant core or the
-SwitchBot cloud belong to those projects. The threat model is in [docs/threat-model.md](docs/threat-model.md).
+SwitchBot cloud belong to those projects.

@@ -28,6 +28,7 @@ import {
   stateSummary,
   whenText,
 } from "../src/views/frames/logic";
+import "../src/views/frames/battery-chart-strings";
 import { DE, EN } from "../src/views/frames/strings";
 
 const NOW = Date.parse("2026-12-10T15:00:00");
@@ -72,7 +73,12 @@ describe("frames wall", () => {
     // B24: the sentence names the count, replaces the state sentence and asks for the action
     expect(headline(steady, NOW)).toMatchObject({ title: "", fact: "Alle 4\u00a0Rahmen online. Keine Diashow läuft, jedes Bild bleibt, bis du es wechselst.", noSchedule: true });
     // one Gen 1 frame among Gen 2 frames is enough to leave the claim out
-    expect(headline(steady.map((f, i) => (i === 0 ? { ...f, reported_may_lag: true } : f)), NOW).fact).toBe("Keine Diashow läuft.");
+    expect(
+      headline(
+        steady.map((f, i) => (i === 0 ? { ...f, reported_may_lag: true } : f)),
+        NOW,
+      ).fact,
+    ).toBe("Keine Diashow läuft.");
     expect(headline([online[0]!], NOW).title).toBe("1 Rahmen, zeigt ein Bild.");
     const low = online.map((f, i) => (i === 1 ? { ...f, status: f.status && { ...f.status, battery: 12 } } : f));
     expect(headline(low, NOW)).toMatchObject({ fact: "Flur hat noch 12\u00a0% Akku. Bald aufladen.", tone: "warning" });
@@ -221,7 +227,8 @@ describe("copy", () => {
     }
     expect(used.size).toBeGreaterThan(60);
     for (const key of used) {
-      const known = key in DE || `${key}.one` in DE || `${key}.other` in DE;
+      // the battery chart keeps its counted sentences in its own module
+      const known = key in DE || `${key}.one` in DE || `${key}.other` in DE || `${key}.other` in dictionaries.de;
       expect(known, key).toBe(true);
     }
     for (const id of ["temporary", "random", "event"]) expect(DE[`activity.auto.${id}`]).toBeTruthy();
@@ -361,7 +368,14 @@ describe("state vocabulary: one word per state on cards, wall and summary", () =
 
   it("names only places the user named: the default place is no Ort of the frame", () => {
     const id = "AA0000000001";
-    const at = (pid: string, name: string, def: boolean) => ({ id: pid, name, order: 0, background_id: "wand-sideboard", default_name: def, placements: [{ device_id: id, x: 0, y: 0, width: 0.1, rotation: 0 }] });
+    const at = (pid: string, name: string, def: boolean) => ({
+      id: pid,
+      name,
+      order: 0,
+      background_id: "wand-sideboard",
+      default_name: def,
+      placements: [{ device_id: id, x: 0, y: 0, width: 0.1, rotation: 0 }],
+    });
     expect(namedPlacesOf(id, [at("p0", "Alle Rahmen", true)])).toEqual([]);
     expect(namedPlacesOf(id, [at("p0", "Alle Rahmen", true), at("p1", "Flur", false)]).map((p) => p.name)).toEqual(["Flur"]);
     expect(namedPlacesOf(id, [])).toEqual([]);

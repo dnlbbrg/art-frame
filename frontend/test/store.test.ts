@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DeliveryEntry, DeliveryPhase, ImageEntry } from "../src/api/contract";
 import { createMockTransport } from "../src/data/mock";
-import { localisePlace, RESIGN_AFTER_MS, Store } from "../src/data/store";
+import { localisePlace, RESIGN_AFTER_MS, SEARCH_REFRESH_MS, Store } from "../src/data/store";
 import { setLanguage } from "../src/i18n";
 import type { Transport } from "../src/data/transport";
 
@@ -274,5 +274,91 @@ describe("default place name", () => {
   it("leaves named places alone", () => {
     setLanguage("de");
     expect(localisePlace({ id: "p", name: "All frames", background_id: "b", placements: [], order: 0 }).name).toBe("All frames");
+  });
+});
+
+describe("library upserts", () => {
+  const key = (i: ImageEntry): string => `${i.created_at}|${i.id}`;
+
+  /** Ten pictures p00 (oldest) to p09 behind a list command with the backend's order, cursor and totals. */
+  async function libraryStore(page = 4): Promise<{ store: Store; all: ImageEntry[] }> {
+    const mock = createMockTransport({ delayScale: 0 });
+    const template = (await mock.call("artframe_studio/library/list", { cursor: null, limit: 1 })).images[0]!;
+    const all = Array.from({ length: 10 }, (_, n): ImageEntry => ({ ...template, id: `p0${n}`, title: `Bild ${n}`, albums: [], created_at: `2026-12-10T10:00:0${n}+00:00` }));
+    const transport: Transport = {
+      ...mock,
+      call: ((type: string, payload: { cursor?: string | null; limit?: number; album?: string | null }) => {
+        if (type !== "artframe_studio/library/list") return mock.call(type as never, payload as never);
+        const rows = all.filter((i) => !payload.album || i.albums.includes(payload.album)).sort((a, b) => (key(a) < key(b) ? 1 : -1));
+        const after = payload.cursor ? rows.filter((i) => key(i) < payload.cursor!) : rows;
+        const images = after.slice(0, payload.limit);
+        return Promise.resolve({ images, next_cursor: images.length && after.length > images.length ? key(images.at(-1)!) : null, total: rows.length });
+      }) as Transport["call"],
+    };
+    const store = new Store();
+    await store.start(transport);
+    await store.loadLibrary({ view: "all" }, false, page);
+    return { store, all };
+  }
+  const ids = (store: Store, q: Parameters<Store["library"]>[0] = { view: "all" }): string[] => store.library(q)!.images.map((i) => i.id);
+
+  it("keeps the total and the order when a picture outside the loaded pages is edited", async () => {
+    const { store, all } = await libraryStore();
+    expect(ids(store)).toEqual(["p09", "p08", "p07", "p06"]);
+    store.applyEvent({ type: "library", change: "upsert", images: [{ ...all[1]!, title: "Umbenannt" }] });
+    expect(ids(store)).toEqual(["p09", "p08", "p07", "p06"]);
+    expect(store.library({ view: "all" })?.total).toBe(10);
+    // the edited picture stays findable by id
+    expect(store.image("p01")?.title).toBe("Umbenannt");
+    store.stop();
+  });
+
+  it("puts a new upload at the front and counts it", async () => {
+    const { store, all } = await libraryStore();
+    store.applyEvent({ type: "library", change: "upsert", images: [{ ...all[0]!, id: "new", created_at: "2026-12-10T11:00:00+00:00" }] });
+    expect(ids(store)).toEqual(["new", "p09", "p08", "p07", "p06"]);
+    expect(store.library({ view: "all" })?.total).toBe(11);
+    store.stop();
+  });
+
+  it("puts an unknown picture at its sorted place once the whole set is loaded", async () => {
+    const { store, all } = await libraryStore(20);
+    store.applyEvent({ type: "library", change: "upsert", images: [{ ...all[0]!, id: "mid", created_at: "2026-12-10T10:00:04.5+00:00" }] });
+    expect(ids(store).slice(4, 8)).toEqual(["p05", "mid", "p04", "p03"]);
+    expect(store.library({ view: "all" })?.total).toBe(11);
+    store.stop();
+  });
+
+  it("drops a picture taken out of an album on another device", async () => {
+    const { store, all } = await libraryStore();
+    for (const i of all.slice(5)) i.albums = ["a1"];
+    const q = { view: "all" as const, album: "a1" };
+    await store.loadLibrary(q, false, 4);
+    expect(ids(store, q)).toEqual(["p09", "p08", "p07", "p06"]);
+    store.applyEvent({ type: "library", change: "upsert", images: [{ ...all[8]!, albums: [] }] });
+    expect(ids(store, q)).toEqual(["p09", "p07", "p06"]);
+    expect(store.library(q)?.total).toBe(4);
+    store.stop();
+  });
+
+  it("asks the server again when an older picture joins an album, and ends with the right total", async () => {
+    const { store, all } = await libraryStore();
+    for (const i of all.slice(5)) i.albums = ["a1"];
+    const q = { view: "all" as const, album: "a1" };
+    await store.loadLibrary(q, false, 4);
+    vi.useFakeTimers();
+    try {
+      all[1]!.albums = ["a1"];
+      store.applyEvent({ type: "library", change: "upsert", images: [all[1]!] });
+      // nothing is guessed: the loaded part and the total stay until the server answered
+      expect(ids(store, q)).toEqual(["p09", "p08", "p07", "p06"]);
+      expect(store.library(q)?.total).toBe(5);
+      await vi.advanceTimersByTimeAsync(SEARCH_REFRESH_MS + 10);
+      expect(store.library(q)?.total).toBe(6);
+      expect(ids(store, q)).toEqual(["p09", "p08", "p07", "p06"]);
+      store.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

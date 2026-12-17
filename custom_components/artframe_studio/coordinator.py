@@ -16,7 +16,6 @@ from homeassistant.util import dt as dt_util
 
 from .api.errors import (
     ApiAuthError,
-    ApiBudgetError,
     ApiClockSkewError,
     ApiError,
     ApiLimitError,
@@ -24,7 +23,8 @@ from .api.errors import (
 )
 from .api.openapi import vendor_url
 from .const import DOMAIN, MAX_UPLOAD_BYTES
-from .imaging import InvalidImageError, cached_upright, matching_turn, same_image
+from .imaging import InvalidImageError, cached_upright
+from .imaging_compare import matching_turn, same_image
 from .models import AlbumEntry, Capability, FrameInfo, FrameStatus, log_id
 from .repairs import async_clear_clock_skew, async_raise_clock_skew
 
@@ -130,6 +130,15 @@ class FrameCoordinator(DataUpdateCoordinator[FrameStatus]):
 
     async def _async_update_data(self) -> FrameStatus:
         try:
+            return await self._poll_status()
+        finally:
+            # Also after a failed poll: Home Assistant keeps the interval of the last poll and
+            # adds no back-off, so an outage that began in the active tier would go on polling
+            # every 5 minutes (each attempt counted) although the limiter now says calm.
+            self.update_interval = self._limiter.idle_interval()
+
+    async def _poll_status(self) -> FrameStatus:
+        try:
             status = await self._openapi.status(self.frame.device_id, kind=self._poll_kind)
         except ApiClockSkewError as err:
             # The token is fine; a reauth would send the user to the SwitchBot app for nothing.
@@ -140,10 +149,10 @@ class FrameCoordinator(DataUpdateCoordinator[FrameStatus]):
         except ApiLimitError as err:
             # SwitchBot blocked the account: wait it out, never ask for a new token.
             raise UpdateFailed(str(err), retry_after=err.retry_after) from err
-        except (ApiBudgetError, ApiUnavailableError) as err:
+        except ApiError as err:
+            # Budget, network or a vendor error code: one line when the state changes, no traceback.
             raise UpdateFailed(str(err)) from err
         async_clear_clock_skew(self.hass)
-        self.update_interval = self._limiter.idle_interval()
         if self._readings is not None and status.battery is not None:
             self._readings.record_poll(self.frame.device_id, status.battery, status.observed_at)
         await self._refresh_cache(status)

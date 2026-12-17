@@ -6,6 +6,7 @@ import { createMockTransport } from "../../src/data/mock";
 import { Store, storeContext } from "../../src/data/store";
 import { setLanguage } from "../../src/i18n";
 import { parseRoute } from "../../src/nav";
+import { mountLibrary } from "../support/library-rig";
 import "../../src/views/library/strings";
 
 beforeAll(async () => {
@@ -57,16 +58,32 @@ describe("empty album", () => {
     expect(list.length).toBe(2);
   });
 
-  it("names the rail as the drop target where the rail shows", async () => {
+  it("names the page as the drop target where a pointer drags", async () => {
     const { view } = await mount("/library/album/album-urlaub", "wide");
-    expect(empty(view).getAttribute("hint")).toContain("auf das Album links");
+    expect(empty(view).getAttribute("hint")).toBe("Du kannst Bilder auch auf die Seite ziehen.");
     expect(buttons(view).some((b) => b.hasAttribute("block"))).toBe(false);
+  });
+
+  it("admin: upload and library side by side, upload first as the one primary, the hint names the page", async () => {
+    const { view } = await mountLibrary("/library/album/album-urlaub");
+    const list = [...view.shadowRoot!.querySelector("af-empty")!.querySelectorAll("af-button")];
+    expect(list.map((b) => [b.textContent!.trim(), b.getAttribute("variant")])).toEqual([
+      ["Hochladen", "primary"],
+      ["Aus der Bibliothek hinzufügen", "secondary"],
+    ]);
+  });
+
+  it("member: the library entry alone, as the primary, and no hint about dragging files", async () => {
+    const { view } = await mountLibrary("/library/album/album-urlaub", { admin: false });
+    const empty = view.shadowRoot!.querySelector("af-empty")!;
+    expect([...empty.querySelectorAll("af-button")].map((b) => [b.textContent!.trim(), b.getAttribute("variant")])).toEqual([["Aus der Bibliothek hinzufügen", "primary"]]);
+    expect(empty.getAttribute("hint")).toBe("");
   });
 
   it("adds pictures already in the library: selection mode in Alle Bilder targets this album", async () => {
     const { store, view, routes } = await mount("/library/album/album-urlaub", "narrow");
     const fill = buttons(view).find((b) => b.dataset.action === "fill")!;
-    expect(fill.textContent).toContain("Bilder aus der Bibliothek hinzufügen");
+    expect(fill.textContent).toContain("Aus der Bibliothek hinzufügen");
     fill.click();
     expect(routes.at(-1)).toBe("/library");
     view.route = parseRoute("/library");
@@ -91,7 +108,9 @@ describe("empty album", () => {
 
   it("fills an album in its own picker mode on wide: context from the start, one add action, cancel returns", async () => {
     const { view, routes } = await mount("/library/album/album-urlaub", "wide");
-    buttons(view).find((b) => b.dataset.action === "fill")!.click();
+    buttons(view)
+      .find((b) => b.dataset.action === "fill")!
+      .click();
     view.route = parseRoute("/library");
     await settle(view);
     const root = view.shadowRoot!;

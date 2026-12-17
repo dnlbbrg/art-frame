@@ -1,4 +1,4 @@
-"""Forecast counting of the rotation scheduler: changes per day under windows, sleep and dwell."""
+"""Forecast counting of the rotation scheduler: changes per day under rules, sleep and dwell."""
 
 from __future__ import annotations
 
@@ -8,11 +8,17 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.util import dt as dt_util
 
-from .models import Rotation
+from .local_zone import local_zone
+from .models_schedule import Rotation
 from .scheduler_windows import LOOKAHEAD, window_source
+from .time_rules_zone import merged_next, next_start
 
 if TYPE_CHECKING:
     from .sleep import SleepManager
+
+
+# The average of a forecast covers this many days: a rule every second week needs more than one.
+PLAN_DAYS = 28
 
 
 class PlanningMixin:
@@ -36,37 +42,54 @@ class PlanningMixin:
     ) -> float:
         """Estimate the changes a day a rotation would make on a frame at an interval.
 
-        Over the next 7 local days: the minutes the windows allow and no sleep plan covers form
+        Over the next 28 local days: the minutes the rules allow and no sleep plan covers form
         runs, and each run changes once at its start and then once per dwell (the battery
-        dwell included). The runs are cached, so every preset costs one scan.
+        dwell included). The runs do not depend on the interval and are cached, so every preset
+        costs one scan.
         """
         draft = replace(rotation, interval_minutes=interval_minutes or rotation.interval_minutes)
         dwell = max(1, int(self._dwell(draft, device_id).total_seconds() // 60))
         today = dt_util.now().date()
-        key = (repr(rotation.windows), device_id, self._sleep.version, today)
+        zone = local_zone()
+        key = (
+            tuple(r.key() for r in rotation.rules),
+            rotation.outside,
+            zone.key,
+            device_id,
+            self._sleep.version,
+            today,
+        )
         runs = self._allowed_cache.get(key)
         if runs is None:
             runs = self._allowed_runs(rotation, device_id)
             if len(self._allowed_cache) > 64:
                 self._allowed_cache.clear()
             self._allowed_cache[key] = runs
-        return sum(1 + (length - 1) // dwell for length in runs) / 7
+        return sum(1 + (length - 1) // dwell for length in runs) / PLAN_DAYS
 
     def _allowed_runs(self, rotation: Rotation, device_id: str) -> list[int]:
-        """Return the lengths in minutes of the uninterrupted allowed spans of the next 7 days."""
-        midnight = dt_util.start_of_local_day()
-        at = dt_util.as_utc(midnight)
+        """Return the lengths in minutes of the uninterrupted allowed spans of the next 28 days."""
+        at = dt_util.as_utc(dt_util.start_of_local_day())
+        end = at + timedelta(days=PLAN_DAYS)
+        zone = local_zone()
         runs: list[int] = []
         length = 0
-        for _ in range(7 * 24 * 60):
+        while at < end:
             local = dt_util.as_local(at)
-            if window_source(rotation, local) is not None and not self._sleep.asleep(
-                device_id, local, plans_only=True
-            ):
-                length += 1
-            elif length:
-                runs.append(length)
+            if window_source(rotation, local) is None:
+                # Closed until the next rule starts: end the run and jump there.
+                if length:
+                    runs.append(length)
+                    length = 0
+                nxt = next_start(rotation.rules, local, zone)
+                at = end if nxt is None else max(nxt, at + timedelta(minutes=1))
+                continue
+            if self._sleep.asleep(device_id, local, plans_only=True):
+                if length:
+                    runs.append(length)
                 length = 0
+            else:
+                length += 1
             at += timedelta(minutes=1)
         if length:
             runs.append(length)
@@ -76,11 +99,11 @@ class PlanningMixin:
         """Return the image changes per day the active rotations really run for a frame.
 
         It is the rate after the low battery rule and the battery dwell, not the interval
-        as set, windows and sleep included: a frame that sleeps every night is forecast at the
-        rate it runs. The week average of planned_changes, so the frame card, the sensor and
+        as set, rules and sleep included: a frame that sleeps every night is forecast at the
+        rate it runs. The 28 day average of planned_changes, so the frame card, the sensor and
         the sleep section read one number.
         """
-        return self.planned_changes(device_id, dt_util.now(), 7) / 7
+        return self.planned_changes(device_id, dt_util.now(), PLAN_DAYS) / PLAN_DAYS
 
     def planned_changes(
         self, device_id: str, start: datetime, days: int = 7, *, ignore_sleep: bool = False
@@ -89,7 +112,7 @@ class PlanningMixin:
 
         The same minute scan as _next_run, with the dwell, the wake rule (one change per
         frame at wake) and sleep. Rotations a plan kills (never_runs) are left out, so the
-        difference with `ignore_sleep` is a real saving. Pauses and only-when are ignored:
+        difference with `ignore_sleep` is a real saving. Pauses and conditions are ignored:
         this is the steady rate, not a prediction of one night.
         """
         rotations = sorted(
@@ -121,8 +144,8 @@ class PlanningMixin:
             local = dt_util.as_local(at)
             ready = [r for r in rotations if due[r.id] <= at and window_source(r, local)]
             if not ready:
-                # Nothing can send yet: jump to the first dwell that ends, else the next minute.
-                at = max(at + step, min(due.values()))
+                # Nothing can send yet: jump to the first dwell that ends with a rule open.
+                at = self._first_ready(rotations, due, at) or end
                 continue
             if not ignore_sleep and self._sleep.asleep(device_id, local):
                 at += step
@@ -139,27 +162,54 @@ class PlanningMixin:
         self._plan_cache[key] = count
         return count
 
-    def never_runs(self, rotation: Rotation, device_id: str) -> bool:
-        """Return True when the sleep plans cover every allowed minute of the next 8 days.
+    @staticmethod
+    def _first_ready(
+        rotations: list[Rotation], due: dict[str, datetime], at: datetime
+    ) -> datetime | None:
+        """Return the first instant after `at` a rotation is due and its rules are open, if any."""
+        zone = local_zone()
+        first: datetime | None = None
+        for rotation in rotations:
+            due_at = max(due[rotation.id], at + timedelta(minutes=1))
+            open_at: datetime | None = due_at
+            if window_source(rotation, dt_util.as_local(due_at)) is None:
+                open_at = next_start(rotation.rules, due_at, zone)
+            if open_at is not None and (first is None or open_at < first):
+                first = open_at
+        return first
 
-        Plans only: a hold ends, a plan repeats. A rotation without windows is allowed all day.
+    def never_runs(self, rotation: Rotation, device_id: str) -> bool:
+        """Return True when the sleep plans cover every allowed minute that is left to look at.
+
+        That is the next 8 spans of the rotation's rules, or 8 days for a rotation without
+        rules or one that keeps running outside them. Plans only: a hold ends, a plan repeats.
+        A rotation whose rules have all ended is not "never": it ended.
         """
         key = (rotation.id, device_id, self._sleep.version, self._rot_version)
         if key in self._dead_cache:
             return self._dead_cache[key]
-        at = dt_util.as_utc(dt_util.now()).replace(second=0, microsecond=0)
-        dead = True
-        # shortcut: minute scan that stops at the first minute the rotation can run, upgrade
-        # if profiling shows the dead case (a scan of the whole range) matters.
-        for _ in range(int(LOOKAHEAD.total_seconds() // 60)):
-            local = dt_util.as_local(at)
-            if window_source(rotation, local) is not None and not self._sleep.asleep(
-                device_id, local, plans_only=True
-            ):
-                dead = False
-                break
-            at += timedelta(minutes=1)
+        now = dt_util.as_utc(dt_util.now()).replace(second=0, microsecond=0)
+        zone = local_zone()
+        if rotation.rules and rotation.outside == "hold":
+            # Ended rules have no span left: not "never".
+            found = merged_next(rotation.rules, now, 8, zone)
+            dead = bool(found) and all(
+                self._covered(device_id, max(s.start, now), s.end) for s in found
+            )
+        else:
+            dead = self._covered(device_id, now, now + LOOKAHEAD)
         if len(self._dead_cache) > 256:
             self._dead_cache.clear()
         self._dead_cache[key] = dead
         return dead
+
+    def _covered(self, device_id: str, start: datetime, end: datetime) -> bool:
+        """Return True when a sleep plan covers every minute of [start, end)."""
+        # shortcut: minute scan that stops at the first minute the frame is awake, upgrade
+        # if profiling shows the dead case (a scan of the whole range) matters.
+        at = start
+        while at < end:
+            if not self._sleep.asleep(device_id, dt_util.as_local(at), plans_only=True):
+                return False
+            at += timedelta(minutes=1)
+        return True

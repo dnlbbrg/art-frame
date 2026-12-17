@@ -1,0 +1,1 @@
+Place names: GeoNames (https://www.geonames.org), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Reduced to places with more than 5,000 inhabitants, coordinates rounded to four decimals.

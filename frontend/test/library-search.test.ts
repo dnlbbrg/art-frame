@@ -54,8 +54,7 @@ async function mount(path = "/library"): Promise<{ store: Store; view: View }> {
 
 const root = (view: View): ShadowRoot => view.shadowRoot!;
 const empty = (view: View): HTMLElement | null => root(view).querySelector("af-empty");
-const tiles = (view: View): string[] =>
-  [...(root(view).querySelector("lib-grid")?.shadowRoot?.querySelectorAll<HTMLElement>(".caption .name") ?? [])].map((n) => n.dataset.title ?? "");
+const tiles = (view: View): string[] => [...(root(view).querySelector("lib-grid")?.shadowRoot?.querySelectorAll<HTMLElement>(".caption .name") ?? [])].map((n) => n.dataset.title ?? "");
 const fact = (view: View): string => root(view).querySelector("af-page-header")?.getAttribute("fact") ?? "";
 const sortLabel = (view: View): string => (root(view).querySelector("af-menu[label='Sortieren'] af-button[slot='trigger']")?.textContent ?? "").trim();
 
@@ -93,9 +92,7 @@ describe("library search", () => {
     const all = tiles(view).length;
     await search(view, "Qwertz");
     expect(empty(view)?.getAttribute("headline")).toBe("Keine Bilder zu „Qwertz“");
-    expect(empty(view)?.getAttribute("text")).toBe(
-      "Gesucht wird in Titeln, Dateinamen, Alben, Fotografen und Rahmennamen. Prüfe die Schreibweise oder nimm weniger Wörter.",
-    );
+    expect(empty(view)?.getAttribute("text")).toBe("Gesucht wird in Titeln, Dateinamen, Alben, Fotografen und Rahmennamen. Prüfe die Schreibweise oder nimm weniger Wörter.");
     const clear = [...empty(view)!.querySelectorAll<HTMLElement>("af-button")].find((b) => b.textContent?.trim() === "Suche löschen")!;
     clear.click();
     await settle(view, 30);

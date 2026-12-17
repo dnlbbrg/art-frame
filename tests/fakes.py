@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 import io
 import random
 from typing import TYPE_CHECKING, Any
@@ -81,7 +82,7 @@ class FakeLimiter:
         """Return the configured interval."""
         return self.interval
 
-    def record_success(self, account: str | None = None) -> None:
+    def record_success(self, account: str | None = None, sent_at: datetime | None = None) -> None:
         """Ignore."""
 
 

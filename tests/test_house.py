@@ -389,7 +389,7 @@ async def test_write_device_needs_a_device(hass: HomeAssistant, rt: FakeRuntime)
 
 
 async def test_migration_moves_the_panel_name_once(hass: HomeAssistant, rt: FakeRuntime) -> None:
-    from custom_components.artframe_studio import _migrate_panel_names  # noqa: PLC0415
+    from custom_components.artframe_studio.migrations import _migrate_panel_names  # noqa: PLC0415
 
     rt.panel_names["F1"] = "Sofa"
     await rt.settings_store.async_save({"F1": {"name": "Sofa", "mat_percent": 2.0}})
@@ -406,7 +406,7 @@ async def test_migration_moves_the_panel_name_once(hass: HomeAssistant, rt: Fake
 async def test_migration_keeps_an_existing_name_by_user(
     hass: HomeAssistant, rt: FakeRuntime
 ) -> None:
-    from custom_components.artframe_studio import _migrate_panel_names  # noqa: PLC0415
+    from custom_components.artframe_studio.migrations import _migrate_panel_names  # noqa: PLC0415
 
     dr.async_get(hass).async_update_device(_device(hass, "F1").id, name_by_user="Kept")
     rt.panel_names["F1"] = "Legacy"

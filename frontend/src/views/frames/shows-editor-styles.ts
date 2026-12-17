@@ -37,6 +37,12 @@ export const showsEditorStyles = css`
   .helper.err {
     color: var(--af-danger-text);
   }
+  .when-value {
+    font: var(--af-type-body);
+  }
+  .when-edit {
+    margin-top: var(--af-space-2);
+  }
   .group {
     border: var(--af-border);
     border-radius: var(--af-radius-md);

@@ -2,7 +2,7 @@
  * Bildstudio recipe: the working model of the editor, its wire form (recipe v2), the
  * migration of the old adjustments and the tone LUT both renderers share.
  */
-import { cropSize, zoomForSize, type Geo } from "./geometry";
+import { clamp, cropSize, zoomForSize, type Geo } from "./geometry";
 
 export type Aspect = "3:4" | "4:3";
 export const ASPECTS: readonly Aspect[] = ["3:4", "4:3"];
@@ -103,6 +103,10 @@ export interface RecipeV2 {
   finish: { fit: Fit; background?: Background; mat: { percent: number; color: MatColor } | null };
 }
 
+/** Narrowest free crop (width over height) and its inverse, the range the server accepts for a stored ratio. */
+const FREE_MIN = 0.2;
+export const freeRatio = (v: number): number => clamp(v, FREE_MIN, 1 / FREE_MIN);
+
 const r5 = (v: number): number => Math.round(v * 1e5) / 1e5;
 const r4 = (v: number): number => Math.round(v * 1e4) / 1e4;
 
@@ -119,7 +123,7 @@ export function toV2(g: Geo, cache?: Map<string, number>): RecipeV2 {
     const c = cropSize(g, key, cache);
     const own = r.fit === "contain" ? r.crops[key]!.ar : undefined;
     crops[key] = { cx: r5(c.cx), cy: r5(c.cy), size: r5(c.size), ar: own ?? "frame", made_for: key === "3:4" ? "portrait" : "landscape" };
-    if (own === "free") crops[key]!.ratio = r4(r.crops[key]!.ratio ?? 1);
+    if (own === "free") crops[key]!.ratio = r4(freeRatio(r.crops[key]!.ratio ?? 1));
   }
   return {
     v: 2,
@@ -145,7 +149,7 @@ export function fromV2(v2: RecipeV2 | null | undefined, w: number, h: number): R
   const rec = defaultRecipe();
   if (!v2 || v2.v !== 2) return rec;
   const gm = v2.geometry;
-  rec.q = ((gm?.rot90 ?? 0) % 4 + 4) % 4;
+  rec.q = (((gm?.rot90 ?? 0) % 4) + 4) % 4;
   const odd = rec.q % 2 === 1;
   rec.fh = odd ? !!gm?.flip_v : !!gm?.flip_h;
   rec.fv = odd ? !!gm?.flip_h : !!gm?.flip_v;
@@ -240,4 +244,23 @@ export function buildLut(tone: Tone, levels: Levels | null = null, amount = 0): 
     }
   }
   return out;
+}
+
+/**
+ * The recipe's tone on RGBA pixels, as the server tones the picture it blurs for Einpassen: the LUT, then saturation
+ * with the ITU-R 601 luma (as Pillow). Sharpness is left out, the blur removes it.
+ */
+export function toneRgba(px: Uint8ClampedArray, rec: Recipe): void {
+  const { tone, levels, amount } = effectiveTone(rec);
+  const lut = buildLut(tone, levels, amount);
+  const sat = Math.max(0, 1 + tone.saturation / 100);
+  for (let i = 0; i < px.length; i += 4) {
+    const r = lut[px[i]!]!;
+    const g = lut[256 + px[i + 1]!]!;
+    const b = lut[512 + px[i + 2]!]!;
+    const l = (r * 299 + g * 587 + b * 114) / 1000;
+    px[i] = l + (r - l) * sat;
+    px[i + 1] = l + (g - l) * sat;
+    px[i + 2] = l + (b - l) * sat;
+  }
 }

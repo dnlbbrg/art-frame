@@ -8,7 +8,7 @@ import { checkPictureRings, checkShot, checkShots, checkTextures, checkTokens, p
 // @ts-expect-error plain ESM script without types
 import { stateFileEntries, uncover } from "../lab/lab-common.mjs";
 
-const tokens = (readFileSync(join(__dirname, "../src/styles/tokens.css"), "utf8") + readFileSync(join(__dirname, "../src/styles/tokens-features.css"), "utf8"));
+const tokens = readFileSync(join(__dirname, "../src/styles/tokens.css"), "utf8") + readFileSync(join(__dirname, "../src/styles/tokens-features.css"), "utf8");
 /** The committed tokens with one light declaration replaced. */
 const withLight = (name: string, value: string): string => tokens.replace(new RegExp(`(:host \\{[\\s\\S]*?${name}:)[^;]+;`), `$1 ${value};`);
 const fails = (css: string): string[] => (checkTokens(css) as { fails: string[] }).fails;
@@ -88,7 +88,7 @@ describe("look gate: rings next to pictures", () => {
   });
 
   it("passes a neutral check on a picture and an accent checkbox in a list row (a class other than .check)", () => {
-    const neutral = ':host([selected]) .check { background: var(--af-picture-select); border-color: var(--af-on-image); }';
+    const neutral = ":host([selected]) .check { background: var(--af-picture-select); border-color: var(--af-on-image); }";
     expect(rings([mod('<div class="pic"><af-image></af-image></div><span class="check"></span>', neutral)])).toEqual([]);
     const row = '[aria-checked="true"] .box { background: var(--af-accent); border-color: var(--af-accent); }';
     expect(rings([mod('<button class="row"><span class="crop"><af-frame></af-frame></span><span class="box"></span></button>', row)])).toEqual([]);
@@ -127,14 +127,28 @@ describe("look gate: no textures", () => {
   });
 
   it("fails on every repeating gradient outside the allow-list, linear, radial or conic", () => {
-    for (const fill of ["repeating-linear-gradient(135deg, red 0 1px, transparent 1px 4px)", "repeating-radial-gradient(red 0 1px, transparent 1px 3px)", "repeating-conic-gradient(red 0 25%, white 0 50%)"]) {
+    for (const fill of [
+      "repeating-linear-gradient(135deg, red 0 1px, transparent 1px 4px)",
+      "repeating-radial-gradient(red 0 1px, transparent 1px 3px)",
+      "repeating-conic-gradient(red 0 25%, white 0 50%)",
+    ]) {
       expect(textures([mod("<i></i>", `.k { background: ${fill}; }`)]), fill).toHaveLength(1);
     }
-    expect(textures([mod("<i></i>", ".guide { background: repeating-linear-gradient(to right, red 0 4px, transparent 4px 8px); }", "src/views/wall/wall-stage.ts")]), "the snap guides are allowed").toEqual([]);
+    expect(
+      textures([mod("<i></i>", ".guide { background: repeating-linear-gradient(to right, red 0 4px, transparent 4px 8px); }", "src/views/wall/wall-stage.ts")]),
+      "the snap guides are allowed",
+    ).toEqual([]);
   });
 
   it("passes flat fills, a plain linear gradient and the words in a comment", () => {
-    expect(textures([mod("<i></i>", "/* no backdrop-filter: blur, no repeating-linear-gradient( here */ .k { background: var(--af-surface-sunken); box-shadow: inset 0 0 0 1px var(--af-line-strong); } .t { background: linear-gradient(90deg, transparent, white); }")])).toEqual([]);
+    expect(
+      textures([
+        mod(
+          "<i></i>",
+          "/* no backdrop-filter: blur, no repeating-linear-gradient( here */ .k { background: var(--af-surface-sunken); box-shadow: inset 0 0 0 1px var(--af-line-strong); } .t { background: linear-gradient(90deg, transparent, white); }",
+        ),
+      ]),
+    ).toEqual([]);
   });
 
   it("finds no frosted glass or stripe fill in src, and no file is pending any more", () => {
@@ -229,7 +243,10 @@ describe("look gate: chrome in screenshots (LABS-LOOK-GATE-PICTURE-REGIONS)", ()
   });
 
   it("uncover cuts the panels of the sheets on top out of the picture boxes, and only those", () => {
-    const sheets = [[0, 81, 390, 844], [0, 480, 390, 844]];
+    const sheets = [
+      [0, 81, 390, 844],
+      [0, 480, 390, 844],
+    ];
     const raw = {
       scale: 1,
       sheets,
@@ -244,7 +261,12 @@ describe("look gate: chrome in screenshots (LABS-LOOK-GATE-PICTURE-REGIONS)", ()
     expect(uncover(raw)).toEqual({
       scale: 1,
       sheets,
-      pictures: [[0, 40, 129, 81], [16, 801, 44, 837], [10, 100, 60, 480], [100, 500, 200, 600]],
+      pictures: [
+        [0, 40, 129, 81],
+        [16, 801, 44, 837],
+        [10, 100, 60, 480],
+        [100, 500, 200, 600],
+      ],
     });
     // a sheet that covers only the middle of a picture leaves the four sides around it
     expect(uncover({ scale: 1, sheets: [[20, 20, 40, 40]], pictures: [{ box: [0, 0, 60, 60], under: [0] }] }).pictures).toEqual([
@@ -259,8 +281,18 @@ describe("look gate: chrome in screenshots (LABS-LOOK-GATE-PICTURE-REGIONS)", ()
     // the grid columns behind both sheets are hidden and span both gutters past the bottom bar;
     // the lower sheet's panel is planted cream
     const img = shot(390, 844).paint(0, 480, 390, 844, CREAM);
-    const grid = [[0, 170, 129, 800], [261, 170, 390, 800]];
-    const raw = { scale: 1, sheets: [[0, 81, 390, 844], [0, 480, 390, 844]], pictures: grid.map((box) => ({ box, under: [0, 1] })) };
+    const grid = [
+      [0, 170, 129, 800],
+      [261, 170, 390, 800],
+    ];
+    const raw = {
+      scale: 1,
+      sheets: [
+        [0, 81, 390, 844],
+        [0, 480, 390, 844],
+      ],
+      pictures: grid.map((box) => ({ box, under: [0, 1] })),
+    };
     expect(shotFails("import-menu-stacked-w390-light-de.png", img, uncover(raw)).join("\n")).toMatch(/left gutter: .* cream \(#f1eadf/);
     expect(shotFails("import-menu-stacked-w390-light-de.png", shot(390, 844), uncover(raw))).toEqual([]);
   });

@@ -7,8 +7,7 @@ the frames that were found.
 
 from __future__ import annotations
 
-import asyncio
-from collections.abc import Callable, Coroutine, Mapping
+from collections.abc import Mapping
 import hashlib
 import logging
 from typing import Any
@@ -18,20 +17,30 @@ from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
-    OptionsFlow,
 )
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.data_entry_flow import section
-from homeassistant.helpers import device_registry as dr, selector
-import probatio
+from homeassistant.core import callback
+from homeassistant.helpers import device_registry as dr
 
-from .api.errors import (
-    ApiClockSkewError,
+from .app_tokens import (
+    async_app_login,
+    async_read_albums,
+    async_save_app_tokens,
 )
 from .config_flow_errors import (
     REAUTH_APP_ERRORS,
     app_error_key,
     openapi_error_key,
+)
+from .config_flow_options import ArtFrameOptionsFlow
+from .config_flow_progress import _ProgressSteps
+from .config_flow_schemas import (
+    APP_PASSWORD_SCHEMA,
+    APP_SCHEMA_OPTIONAL,
+    CREDENTIALS_SCHEMA,
+    EMPTY_SCHEMA,
+    SECTION_ADVANCED,
+    USER_SCHEMA,
+    _share_in_range,
 )
 from .config_flow_text import (  # noqa: F401
     Text,
@@ -49,155 +58,19 @@ from .const import (
     CONF_TOKEN,
     DEFAULT_DAILY_SHARE,
     DOMAIN,
-    MAX_DAILY_SHARE,
-    MIN_DAILY_SHARE,
     PANEL_URL_PATH,
-    SHARE_STEP,
 )
 from .discovery import Discovery, async_discover
-from .help_links import TOKEN_HELP_URL, help_placeholders
-from .runtime import (
-    async_app_login,
-    async_read_albums,
-    async_remove_app_tokens,
-    async_save_app_tokens,
-)
 
 _LOGGER = logging.getLogger(__name__)
 
 ENTRY_TITLE = "SwitchBot Art Frames"
-SECTION_ADVANCED = "advanced"
-# SwitchBot's own help article (Zendesk picks the reader's language). Checked 2026-12-10.
-LOGS_URL = "/config/logs"
-LOGGER_NAME = "custom_components.artframe_studio"
 PANEL_URL = f"/{PANEL_URL_PATH}"
-
-PASSWORD = selector.TextSelector(
-    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
-)
-EMAIL = selector.TextSelector(
-    selector.TextSelectorConfig(type=selector.TextSelectorType.EMAIL, autocomplete="username")
-)
-
-
-class _ShareSelector(selector.NumberSelector):
-    """Number box that shows the range but leaves the range check to the step.
-
-    The core check answers in English only ("Value 500.0 is too small"), so the
-    steps check the range and show share_out_of_range in the viewer's language.
-    """
-
-    def __call__(self, data: Any) -> float:
-        return float(probatio.Coerce(float)(data))
-
-
-def _share_in_range(value: float) -> bool:
-    """Whole hundreds from the minimum to the maximum, as the number box steps."""
-    return MIN_DAILY_SHARE <= value <= MAX_DAILY_SHARE and value % SHARE_STEP == 0
-
-
-SHARE = _ShareSelector(
-    selector.NumberSelectorConfig(
-        min=MIN_DAILY_SHARE,
-        max=MAX_DAILY_SHARE,
-        step=SHARE_STEP,
-        mode=selector.NumberSelectorMode.BOX,
-    )
-)
-
-CREDENTIALS_SCHEMA = probatio.Schema(
-    {
-        probatio.Required(probatio.Secret(CONF_TOKEN)): PASSWORD,
-        probatio.Required(probatio.Secret(CONF_SECRET)): PASSWORD,
-    }
-)
-USER_SCHEMA = CREDENTIALS_SCHEMA.extend(
-    {
-        probatio.Required(SECTION_ADVANCED): section(
-            probatio.Schema(
-                {probatio.Required(CONF_DAILY_SHARE, default=DEFAULT_DAILY_SHARE): SHARE}
-            ),
-            {"collapsed": True},
-        )
-    }
-)
-SHARE_SCHEMA = probatio.Schema({probatio.Required(CONF_DAILY_SHARE): SHARE})
-# Setup: both fields empty means "finish without the app account".
-APP_SCHEMA_OPTIONAL = probatio.Schema(
-    {
-        probatio.Optional(CONF_APP_EMAIL): EMAIL,
-        probatio.Optional(probatio.Secret(CONF_APP_PASSWORD)): PASSWORD,
-    }
-)
-APP_PASSWORD_SCHEMA = probatio.Schema(
-    {probatio.Required(probatio.Secret(CONF_APP_PASSWORD)): PASSWORD}
-)
-APP_SCHEMA = probatio.Schema(
-    {
-        probatio.Required(CONF_APP_EMAIL): EMAIL,
-        probatio.Required(probatio.Secret(CONF_APP_PASSWORD)): PASSWORD,
-    }
-)
-EMPTY_SCHEMA = probatio.Schema({})
 
 
 def unique_id_for(token: str) -> str:
     """Return the stable id of an account: the start of the token's hash."""
     return hashlib.sha256(token.encode()).hexdigest()[:16]
-
-
-def common_placeholders(language: str) -> dict[str, str]:
-    """Placeholders every form offers, so any error message can use them."""
-    return {
-        **help_placeholders(language),
-        "token_help_url": TOKEN_HELP_URL,
-        "logs_url": LOGS_URL,
-        "logger": LOGGER_NAME,
-    }
-
-
-class _ProgressSteps:
-    """Shared plumbing: one background task at a time and the error it left behind."""
-
-    hass: HomeAssistant
-    _task: asyncio.Task[Any] | None = None
-    _error: str | None = None
-    _skew_minutes: int = 0
-
-    def _start(self, make: Callable[[], Coroutine[Any, Any, Any]]) -> asyncio.Task[Any]:
-        if self._task is None:
-            self._task = self.hass.async_create_task(make(), eager_start=False)
-        return self._task
-
-    def _finish(self, to_key: Callable[[BaseException], str]) -> tuple[bool, Any]:
-        """Take the finished task's result. On failure store the error key and return False."""
-        task, self._task = self._task, None
-        assert task is not None
-        try:
-            return True, task.result()
-        except Exception as err:  # every failure becomes an error key
-            key = to_key(err)
-            if key == "unknown":
-                _LOGGER.error("Unexpected error during setup", exc_info=err)
-            if isinstance(err, ApiClockSkewError):
-                self._skew_minutes = err.skew_minutes
-            self._error = key
-            return False, None
-
-    def _take_errors(self) -> dict[str, str]:
-        error, self._error = self._error, None
-        return {"base": error} if error else {}
-
-    def _placeholders(self, **extra: str) -> dict[str, str]:
-        return {
-            **common_placeholders(self.hass.config.language),
-            "skew_minutes": str(self._skew_minutes),
-            **extra,
-        }
-
-    def _cancel(self) -> None:
-        if self._task is not None and not self._task.done():
-            self._task.cancel()
 
 
 def _credentials(user_input: Mapping[str, Any]) -> dict[str, str]:
@@ -551,123 +424,4 @@ class ArtFrameConfigFlow(_ProgressSteps, ConfigFlow, domain=DOMAIN):
                     return self.async_abort(reason="already_configured")
         return self.async_update_reload_and_abort(
             entry, unique_id=unique_id, data_updates=self._input
-        )
-
-
-class ArtFrameOptionsFlow(_ProgressSteps, OptionsFlow):
-    """App account connect, change or disconnect, and the daily request share."""
-
-    def __init__(self) -> None:
-        """Start with no pending login."""
-        self._login: dict[str, str] = {}
-        self._tokens: dict[str, Any] = {}
-
-    @callback
-    def async_remove(self) -> None:
-        """Stop a running login check when the dialog is closed."""
-        self._cancel()
-
-    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> Any:
-        """Menu: what to change. The description shows the current settings."""
-        current = self.config_entry.options
-        share = int(current.get(CONF_DAILY_SHARE, DEFAULT_DAILY_SHARE))
-        placeholders = {
-            **help_placeholders(self.hass.config.language),
-            # The menu sentence comes in the viewer's language but the number is filled here, so
-            # it uses the grouping every language's copy shares: a narrow no-break space.
-            "daily_share": format_count(share),
-            "app_email": str(current.get(CONF_APP_EMAIL, "")),
-        }
-        if current.get(CONF_APP_EMAIL):
-            return self.async_show_menu(
-                step_id="init_app",
-                menu_options=["app_login", "app_disconnect", "daily_share"],
-                description_placeholders=placeholders,
-            )
-        return self.async_show_menu(
-            step_id="init",
-            menu_options=["app_login", "daily_share"],
-            description_placeholders=placeholders,
-        )
-
-    async def async_step_init_app(self, user_input: dict[str, Any] | None = None) -> Any:
-        """Show the menu used while an app account is connected (only its copy differs)."""
-        return await self.async_step_init()
-
-    def _save(self, **changes: Any) -> Any:
-        options = {**self.config_entry.options, **changes}
-        return self.async_create_entry(data={k: v for k, v in options.items() if v is not None})
-
-    async def async_step_daily_share(self, user_input: dict[str, Any] | None = None) -> Any:
-        """How many of the account's daily requests this integration may use."""
-        current = self.config_entry.options.get(CONF_DAILY_SHARE, DEFAULT_DAILY_SHARE)
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            current = user_input[CONF_DAILY_SHARE]
-            if _share_in_range(current):
-                return self._save(**{CONF_DAILY_SHARE: int(current)})
-            errors[CONF_DAILY_SHARE] = "share_out_of_range"
-        return self.async_show_form(
-            step_id="daily_share",
-            data_schema=self.add_suggested_values_to_schema(
-                SHARE_SCHEMA, {CONF_DAILY_SHARE: current}
-            ),
-            errors=errors,
-            description_placeholders=help_placeholders(self.hass.config.language),
-        )
-
-    async def async_step_app_login(self, user_input: dict[str, Any] | None = None) -> Any:
-        """Connect or change the app account; tested live before it is saved."""
-        if user_input is not None:
-            self._login = {
-                CONF_APP_EMAIL: str(user_input[CONF_APP_EMAIL]).strip(),
-                CONF_APP_PASSWORD: str(user_input[CONF_APP_PASSWORD]),
-            }
-            return await self.async_step_app_connect()
-        email = self._login.get(CONF_APP_EMAIL) or self.config_entry.options.get(CONF_APP_EMAIL, "")
-        return self.async_show_form(
-            step_id="app_login",
-            data_schema=self.add_suggested_values_to_schema(APP_SCHEMA, {CONF_APP_EMAIL: email}),
-            errors=self._take_errors(),
-            description_placeholders=self._placeholders(),
-        )
-
-    async def async_step_app_connect(self, user_input: dict[str, Any] | None = None) -> Any:
-        """Progress: one app login with the new values."""
-        task = self._start(
-            lambda: async_app_login(
-                self.hass, self._login[CONF_APP_EMAIL], self._login[CONF_APP_PASSWORD]
-            )
-        )
-        if not task.done():
-            return self.async_show_progress(
-                step_id="app_connect", progress_action="app_connecting", progress_task=task
-            )
-        ok, tokens = self._finish(app_error_key)
-        if ok:
-            self._tokens = tokens
-        return self.async_show_progress_done(next_step_id="app_save" if ok else "app_login")
-
-    async def async_step_app_save(self, user_input: dict[str, Any] | None = None) -> Any:
-        """Save the tested app login: the email only, the tokens are already stored."""
-        email = self._login[CONF_APP_EMAIL]
-        # Stored only now: an abandoned dialog keeps the tokens of the account in use.
-        await async_save_app_tokens(self.hass, email, self._tokens)
-        if email == self.config_entry.options.get(CONF_APP_EMAIL):
-            # Same email, new tokens: the update listener sees no change, so reload here.
-            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
-        return self._save(**{CONF_APP_EMAIL: email, CONF_APP_PASSWORD: None})
-
-    async def async_step_app_disconnect(self, user_input: dict[str, Any] | None = None) -> Any:
-        """Confirm, then forget the app account."""
-        if user_input is not None:
-            await async_remove_app_tokens(self.hass)
-            return self._save(**{CONF_APP_EMAIL: None, CONF_APP_PASSWORD: None})
-        return self.async_show_form(
-            step_id="app_disconnect",
-            data_schema=EMPTY_SCHEMA,
-            description_placeholders={
-                **help_placeholders(self.hass.config.language),
-                "app_email": str(self.config_entry.options.get(CONF_APP_EMAIL, "")),
-            },
         )

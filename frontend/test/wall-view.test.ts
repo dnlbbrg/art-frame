@@ -14,32 +14,17 @@ import { DEFAULT_SHAPE, heightFor, WALL_OBJECTS } from "../src/views/wall/geomet
 import { FakeResizeObserver, all, hosts, mount, settle, toolIcons } from "./helpers/wall-view-rig";
 
 describe("wall view", () => {
-  it("shows a link retry button in the failed save status and retries on click", async () => {
+  it("shows a link retry button in the hint band of a failed save and retries on click", async () => {
     const { view } = await mount("default");
-    const v = view as unknown as { save: string; flush: () => Promise<void> };
-    const flush = vi.spyOn(v, "flush").mockResolvedValue();
-    (view as unknown as { editing: boolean }).editing = true;
+    const v = view as unknown as { save: string; flush: () => Promise<boolean> };
+    const flush = vi.spyOn(v, "flush").mockResolvedValue(true);
+    await (view as unknown as { enterEdit: () => Promise<void> }).enterEdit();
     v.save = "error";
     await settle(view);
-    const retry = view.shadowRoot!.querySelector<HTMLElement>('span.save[role="status"] > af-button[variant="link"]');
+    const retry = view.shadowRoot!.querySelector<HTMLElement>('.stage-hint.failed > af-button[variant="link"]');
     expect(retry).not.toBeNull();
     retry!.click();
     expect(flush).toHaveBeenCalledTimes(1);
-  });
-
-  it.each(["wide", "narrow"] as const)("shows one help mark and the failed save once, in the toolbar, on %s", async (size) => {
-    const { view, store } = await mount("default", size);
-    const toast = vi.spyOn(store, "toast");
-    vi.spyOn(store.actions, "setPlacements").mockRejectedValue(new Error("offline"));
-    (view as unknown as { editing: boolean }).editing = true;
-    const v = view as unknown as { dirty: boolean; flush: () => Promise<void> };
-    v.dirty = true;
-    await v.flush();
-    await settle(view);
-    const bar = view.shadowRoot!.querySelector(size === "narrow" ? ".edit-bar" : ".bar")!;
-    expect(view.shadowRoot!.querySelectorAll(".bar af-help, .edit-bar af-help, .scale af-help")).toHaveLength(1);
-    expect(bar.querySelector("span.save.error af-button")).not.toBeNull();
-    expect(toast).not.toHaveBeenCalled();
   });
 
   it("offers edit, present and the place menu to an admin", async () => {
@@ -95,7 +80,7 @@ describe("wall view", () => {
     expect(card).toContain("width: var(--af-frame-mini)");
     expect(/\n\s*\.bar \{([^}]*)\}/.exec(css)?.[1]).toContain("min-height: var(--af-toolbar-h)");
     expect(css).toMatch(/\.card \.frame-wrap \{[^}]*align-items:\s*flex-end/);
-    expect(css).toMatch(/\.card \.frame-wrap \{[^}]*height:\s*calc\(var\(--af-frame-mini\) \* 33\.5 \/ 26\.7\)/);
+    expect(css).toMatch(/\.card \.frame-wrap \{[^}]*height:\s*var\(--_frame-box\)/);
     // the focus ring and the press scale wrap the frame, never the empty part of the box under a landscape frame
     const box = /\.card \.frame-wrap \{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(box).not.toMatch(/transform|transition/);
@@ -181,11 +166,11 @@ describe("wall view", () => {
     expect(all(view.shadowRoot!, ".row-head af-button")).toHaveLength(1);
   });
 
-  it("keeps the frame row heading and its help mark in one nowrap group", async () => {
+  it("keeps the frame row heading and its help mark in one group that wraps rather than cuts", async () => {
     const { view } = await mount("default", "narrow");
-    expect(view.shadowRoot!.querySelectorAll(".row-head h2 > af-help")).toHaveLength(1);
-    const css = wallViewStylesRows.cssText.replace(/\s+/g, " ");
-    expect(css).toMatch(/\.row-head h2 \{[^}]*display: inline-flex;[^}]*white-space: nowrap;/);
+    expect(view.shadowRoot!.querySelectorAll(".row-head h2 > .tail > af-help")).toHaveLength(1);
+    const rule = wallViewStylesRows.cssText.replace(/\s+/g, " ").match(/\.row-head h2 \.tail \{([^}]*)\}/)![1]!;
+    expect(rule).toContain("white-space: nowrap");
   });
 
   it("puts edit, present and the place menu into the shell toolbar on narrow", async () => {
@@ -204,10 +189,10 @@ describe("wall view", () => {
     await picker.updateComplete;
     const why = picker.shadowRoot!.querySelector(".why");
     expect(why?.classList.contains("alert")).toBe(true);
-    expect(why?.textContent).toMatch(/^Request budget used up\. Sending works again from midnight \(in \d{1,2}:\d{2} h\)$/);
+    expect(why?.textContent).toMatch(/^Request budget used up\. Sending works again from 0:00, in (\d+\u00a0hours?( and \d+\u00a0minutes?)?|\d+\u00a0minutes?)\.$/);
   });
 
-  it("asks for a frame once when none is chosen: no dangling \"For\", no second copy under the button", async () => {
+  it('asks for a frame once when none is chosen: no dangling "For", no second copy under the button', async () => {
     const { view } = await mount("default");
     await settle(view);
     const picker = all(view.shadowRoot!, "af-wall-picker")[0] as HTMLElement & { updateComplete: Promise<boolean>; frameId: string };
@@ -252,14 +237,18 @@ describe("wall tray and delivery dock (WALL-1, WALL-2)", () => {
   const css = async (): Promise<string> => {
     await import("../src/views/wall/wall-picker");
     const ctor = customElements.get("af-wall-picker") as unknown as { elementStyles: { cssText: string }[] };
-    return ctor.elementStyles.map((s) => s.cssText).join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ");
+    return ctor.elementStyles
+      .map((s) => s.cssText)
+      .join("\n")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\s+/g, " ");
   };
   const block = (text: string, selector: string): string => /\{([^}]*)\}/.exec(text.slice(text.indexOf(` ${selector} {`)))?.[1] ?? "";
 
   it("gives the tray the whole row: no width reserved for the dock, the strip keeps at least the tile-max width", async () => {
     const text = await css();
     const tray = block(text, ".tray");
-    expect(tray).toContain("grid-template-columns: minmax(var(--af-tile-min), var(--af-tile-max)) minmax(var(--af-tile-max), 1fr) auto");
+    expect(tray).toContain("grid-template-columns: clamp(var(--af-tile-min), 26%, var(--af-tile-max)) minmax(var(--af-tile-max), 1fr) auto");
     expect(tray).toContain("padding: 0 var(--_inline)");
     expect(text).not.toContain("--wall-dock-reserve");
   });
@@ -549,7 +538,10 @@ describe("narrow place switch slides the stage strip (WALL-4)", () => {
     calls = [];
     await go(to);
     const fades = listFades();
-    expect(fades.map((c) => c.keyframes)).toEqual([[{ opacity: 1 }, { opacity: 0 }], [{ opacity: 0 }, { opacity: 1 }]]);
+    expect(fades.map((c) => c.keyframes)).toEqual([
+      [{ opacity: 1 }, { opacity: 0 }],
+      [{ opacity: 0 }, { opacity: 1 }],
+    ]);
     expect(fades.map((c) => c.options.duration)).toEqual([100, 140]);
     // the list fade starts before the new place renders, ahead of the stage slide
     expect(seen[0]?.stageMoving).toBe(false);

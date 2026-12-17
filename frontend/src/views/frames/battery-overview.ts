@@ -79,8 +79,8 @@ export class AfBatteryOverview extends AfElement {
       }
       .summary {
         display: flex;
-        align-items: baseline;
-        gap: var(--af-space-2);
+        align-items: flex-start;
+        gap: var(--af-space-1);
         max-width: var(--af-measure);
         margin: 0 0 var(--af-space-4);
         font: var(--af-type-body);
@@ -89,7 +89,9 @@ export class AfBatteryOverview extends AfElement {
       .sq.soon {
         --swatch: var(--af-warning);
         outline: var(--af-line-w) solid var(--af-warning-edge);
-        align-self: center;
+        /* beside the first line, and in the hang: the text starts on the rows' left edge, the square stands left of it */
+        margin-top: calc((1lh - var(--af-mark)) / 2);
+        margin-inline-start: calc(-1 * (var(--af-mark) + var(--af-space-1)));
       }
       /* the row: name, percent and the track side by side, the caption under the track; stacked on a phone */
       .row {
@@ -283,12 +285,15 @@ export class AfBatteryOverview extends AfElement {
     const low = r.low;
     if (r.status === "estimate" && !r.capped && low !== null && r.high !== null) {
       const w = (axisX(r.high) - axisX(low)).toFixed(4);
-      marks = html`<span class="solid" style=${this.pos(low)}></span
-        ><span class="range" style="${this.pos(low)};--_w:${w}"></span><span class="tick" style=${this.pos(r.days ?? low)}></span><span class="today"></span>`;
+      marks = html`<span class="solid" style=${this.pos(low)}></span><span class="range" style="${this.pos(low)};--_w:${w}"></span><span class="tick" style=${this.pos(r.days ?? low)}></span
+        ><span class="today"></span>`;
     } else if (low !== null && cap !== null && (r.status === "estimate" || r.status === "lower_bound" || r.status === "stale")) {
       const w = low < cap ? (axisX(cap) - axisX(low)).toFixed(4) : null;
-      marks = html`<span class="solid ${r.status === "stale" ? "held" : ""}" style=${this.pos(low)}></span>
-        ${w ? html`<span class="range" style="${this.pos(low)};--_w:${w}"></span>` : nothing}<span class="capmark" style=${this.pos(cap)}></span><span class="today"></span>`;
+      marks = html`<span class="solid ${r.status === "stale" ? "held" : ""}" style=${this.pos(low)}></span> ${w ? html`<span class="range" style="${this.pos(low)};--_w:${w}"></span>` : nothing}<span
+          class="capmark"
+          style=${this.pos(cap)}
+        ></span
+        ><span class="today"></span>`;
     } else if (low !== null && (r.status === "estimate" || r.status === "lower_bound" || r.status === "stale")) {
       marks = html`<span class="solid ${r.status === "stale" ? "held" : ""}" style=${this.pos(low)}></span><span class="today"></span>`;
     } else {
@@ -299,14 +304,16 @@ export class AfBatteryOverview extends AfElement {
 
   private renderAxis(): TemplateResult {
     const labelled = AXIS_TICKS.filter((tick) => tick.label !== null);
-    return html`<af-list-item static density="compact" aria-hidden="true"><div class="axis">
-      <div class="track">
-        ${labelled.map((tick, i) => {
-          const cls = ["ax", i === 0 ? "first" : "", i === labelled.length - 1 ? "end" : "", [7, 91.3, 365].includes(tick.days) ? "minor" : ""].join(" ");
-          return html`<span class=${cls} style=${this.pos(tick.days)}>${t(`frames.bat.${tick.label}`)}</span>`;
-        })}
-      </div>
-    </div></af-list-item>`;
+    return html`<af-list-item static density="compact" aria-hidden="true"
+      ><div class="axis">
+        <div class="track">
+          ${labelled.map((tick, i) => {
+            const cls = ["ax", i === 0 ? "first" : "", i === labelled.length - 1 ? "end" : "", [7, 91.3, 365].includes(tick.days) ? "minor" : ""].join(" ");
+            return html`<span class=${cls} style=${this.pos(tick.days)}>${t(`frames.bat.${tick.label}`)}</span>`;
+          })}
+        </div>
+      </div></af-list-item
+    >`;
   }
 
   /** `chart`: draw the track (no track while no row has a forecast); `own`: the row's caption (none when the summary says it for all). */
@@ -319,11 +326,8 @@ export class AfBatteryOverview extends AfElement {
     return html`<af-list-item href=${href} aria-label=${rowLabel(row.name, row.level, headline(r, row.gen, this.now))} @click=${(e: MouseEvent) => navClick(e, this, href)}>
       <div class="row ${chart ? "" : "bare"}">
         <span class="nm"><b>${row.name}</b></span>
-        ${row.level === null
-          ? nothing
-          : html`<span class="pc ${tone === "ok" ? "" : tone}"><af-icon name=${batteryIcon(row.level)} size="16"></af-icon>${formatPercent(row.level)}</span>`}
-        ${chart ? this.renderTrack(row) : nothing}
-        ${own ? html`<p class="cap ${soon ? "soon" : ""}">${soon ? html`<i class="sq"></i>${t("frames.bat.soon")} ` : nothing}${text}</p>` : nothing}
+        ${row.level === null ? nothing : html`<span class="pc ${tone === "ok" ? "" : tone}"><af-icon name=${batteryIcon(row.level)} size="16"></af-icon>${formatPercent(row.level)}</span>`}
+        ${chart ? this.renderTrack(row) : nothing} ${own ? html`<p class="cap ${soon ? "soon" : ""}">${soon ? html`<i class="sq"></i>${t("frames.bat.soon")} ` : nothing}${text}</p>` : nothing}
       </div>
     </af-list-item>`;
   }
@@ -340,12 +344,14 @@ export class AfBatteryOverview extends AfElement {
     return html`<section aria-labelledby="akkus">
       <div class="head">
         <h2 id="akkus">${t("frames.bat.title")} <af-help topic="help.battery" about=${t("frames.bat.title")}></af-help></h2>
-        ${drawn
-          ? html`<p class="legend">
-          <span><i></i>${t("frames.bat.legSolid")}</span><span><i class="dot"></i>${t("frames.bat.legRange")}</span
-          ><span><i class="tk"></i>${t("frames.bat.legTick")}</span><span><i class="cm"></i>${t("frames.bat.legCap")}</span>
-        </p>`
-          : nothing}
+        ${
+          drawn
+            ? html`<p class="legend">
+                <span><i></i>${t("frames.bat.legSolid")}</span><span><i class="dot"></i>${t("frames.bat.legRange")}</span><span><i class="tk"></i>${t("frames.bat.legTick")}</span
+                ><span><i class="cm"></i>${t("frames.bat.legCap")}</span>
+              </p>`
+            : nothing
+        }
       </div>
       <p class="summary">${soon ? html`<i class="sq soon"></i>` : nothing}<span>${shared ?? summary(this.rows, this.now)}</span></p>
       <div class="rows">${drawn ? this.renderAxis() : nothing}${sorted.map((row) => this.renderRow(row, drawn, shared === null))}</div>

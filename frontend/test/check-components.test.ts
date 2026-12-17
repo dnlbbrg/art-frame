@@ -65,13 +65,13 @@ describe("check-components", () => {
   });
 
   it("flags a raw search input in a view, the shared af-field search variant passes", () => {
-    const raw = "html`<input class=\"search\" @input=${(e: Event) => this.on(e)} type=\"search\" />`";
+    const raw = 'html`<input class="search" @input=${(e: Event) => this.on(e)} type="search" />`';
     const views = [
       { path: "src/views/library/library-view.ts", source: raw },
       { path: "src/views/frames/activity.ts", source: 'html`<af-field variant="search" label="Suchen"></af-field>`' },
     ];
     const problems: string[] = findViolations(components, views);
-    expect(problems).toEqual([expect.stringContaining("src/views/library/library-view.ts: draws a raw <input type=\"search\">")]);
+    expect(problems).toEqual([expect.stringContaining('src/views/library/library-view.ts: draws a raw <input type="search">')]);
   });
 });
 
@@ -81,5 +81,12 @@ describe("generic last words", () => {
     expect(endings.has("progress-line")).toBe(true);
     expect(endings.has("line")).toBe(false);
     expect(endings.has("button")).toBe(true);
+  });
+
+  it("protects af-entity-picker by its full name, so a frame picker of a view stays allowed", () => {
+    const endings = protectedEndings(["af-entity-picker", "af-month"]);
+    expect(endings.has("entity-picker")).toBe(true);
+    expect(endings.has("picker")).toBe(false);
+    expect(endings.has("month")).toBe(true);
   });
 });

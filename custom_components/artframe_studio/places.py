@@ -5,7 +5,6 @@ from __future__ import annotations
 import builtins
 from collections.abc import Callable, Iterable
 from dataclasses import replace
-import io
 import json
 import logging
 import math
@@ -16,31 +15,27 @@ import uuid
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.storage import Store
-from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .const import DOMAIN
 from .decode_gate import pixel_count, run_gated
-from .frame_specs import outer_mm
-from .imaging import InvalidImageError, fit_intake
-from .models import FrameInfo, Place, Placement, log_id, stored_dict
+from .models import FrameInfo
+from .models_places import Place, Placement
 from .places_geometry import (
-    _SLOT_H,
-    _SLOT_W,
     PHOTO_ASPECT,
-    WHOLE_PHOTO,
-    Box,
-    Slot,
     _areas,
-    _fits,
-    _free_spot,
-    _height,
-    _loose_block,
-    _order,
     _round4,
-    _settle,
-    _size,
+)
+from .places_layout import _at_wall_scale, _default_placements, _join
+from .places_order import OrderMixin
+from .places_photos import (
+    _cut,
+    _prepare_background,
+    _store_files,
+    _unlink,
+    _write,
 )
 from .storage import VersionedStore
+from .store_data import stored_dict
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -49,7 +44,6 @@ DEFAULT_BACKGROUND = "wand-sideboard"
 # The plain wall ("Ohne Foto"): a place without a photo, drawn as the panel's plain wall.
 # It has no file and is not listed among the backgrounds.
 PLAIN_BACKGROUND = "plain"
-CUSTOM_MAX_WIDTH = 2400
 ROTATIONS = (0, 90, 180, 270)
 # Names the fallback place was stored with before it carried default_name; such a place is
 # still untouched and turns back into the localised default on load.
@@ -78,64 +72,6 @@ def _clamp_placement(p: Placement) -> Placement:
         y=_clamp(p.y),
         width=width,
     )
-
-
-def _prepare_background(data: bytes) -> bytes:
-    """Validate an uploaded image and return it upright as a downscaled JPEG (blocking).
-
-    The EXIF orientation is applied and no metadata is kept, so a phone photo stands upright and
-    carries no location. The intake limits are imaging.fit_intake's; its error is the cause of
-    the raised ServiceValidationError, so the upload view can answer with the same codes as uploads.
-    """
-    try:
-        data, _ = fit_intake(data)
-        with Image.open(io.BytesIO(data)) as img:
-            img.load()
-            rgb = ImageOps.exif_transpose(img).convert("RGB")
-    except InvalidImageError as err:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key="invalid_image"
-        ) from err
-    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError) as err:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key="invalid_image"
-        ) from err
-    if rgb.width > CUSTOM_MAX_WIDTH:
-        rgb = rgb.resize((CUSTOM_MAX_WIDTH, round(rgb.height * CUSTOM_MAX_WIDTH / rgb.width)))
-    out = io.BytesIO()
-    rgb.save(out, "JPEG", quality=88)
-    return out.getvalue()
-
-
-def _default_crop(width: int, height: int) -> dict[str, float]:
-    """Return the largest centred 3 : 2 part of a photo in fractions (what the stage shows)."""
-    if width / height > PHOTO_ASPECT:
-        w = height * PHOTO_ASPECT / width
-        return {"x": _round4((1 - w) / 2), "y": 0.0, "w": _round4(w), "h": 1.0}
-    h = width / PHOTO_ASPECT / height
-    return {"x": 0.0, "y": _round4((1 - h) / 2), "w": 1.0, "h": _round4(h)}
-
-
-def _photo_size(path: Path) -> tuple[int, int]:
-    with Image.open(path) as img:
-        size: tuple[int, int] = img.size
-    return size
-
-
-def _cut(original: Path, target: Path, crop: dict[str, float]) -> None:
-    """Write the cropped part of the original as the background the stage shows (blocking)."""
-    with Image.open(original) as img:
-        w, h = img.size
-        box = (
-            round(crop["x"] * w),
-            round(crop["y"] * h),
-            round((crop["x"] + crop["w"]) * w),
-            round((crop["y"] + crop["h"]) * h),
-        )
-        part = img.convert("RGB").crop(box)
-    out = io.BytesIO()
-    part.save(out, "JPEG", quality=88)
-    _write(target, out.getvalue())
 
 
 def _box(value: dict[str, Any], what: str) -> dict[str, float]:
@@ -172,158 +108,19 @@ def measure_width(measure: dict[str, Any]) -> float:
     return round(width)
 
 
-def _write(path: Path, data: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
-
-
-def _unlink(path: Path) -> None:
-    path.unlink(missing_ok=True)
-
-
 def _read_manifest() -> list[dict[str, Any]]:
     backgrounds: list[dict[str, Any]] = json.loads(MANIFEST.read_text())["backgrounds"]
     return backgrounds
 
 
-def _report(device_ids: Iterable[str], found: Iterable[bool]) -> None:
-    for device_id, ok in zip(device_ids, found, strict=True):
-        if not ok:
-            _LOGGER.info(
-                "No free wall for frame %s: it hangs where it covers the least", log_id(device_id)
-            )
-
-
-def _default_placements(
-    members: list[FrameInfo],
-    slots: list[dict[str, Any]],
-    wall_mm: float,
-    areas: tuple[Box, ...] = WHOLE_PHOTO,
-) -> list[Placement]:
-    """Hang every frame at its real size on free wall, the least free frames on the first slots.
-
-    The wall's scale is its photo's width (`wall_mm`), never the frames'. Slots are the wanted
-    centres: the frame with the least room (_order) wants the first slot's centre, the next one the
-    second, frames beyond the slots start on the slots again from the first. In that order each
-    frame hangs on the nearest spot fully inside one free area and clear of the frames before it
-    (_free_spot). A photo without slots gets a centred block. Same rule as slotPlacements in the
-    panel.
-    """
-    if not members:
-        return []
-    cells: list[Slot] = (
-        [(s["x"], s["y"], s["width"]) for s in slots] if slots else _loose_block(len(members))
-    )
-    sizes = [_size(frame, wall_mm) for frame in members]
-    order = _order(sizes, areas)
-    boxes: list[Box] = [(0.0, 0.0, 0.0, 0.0)] * len(members)
-    for rank, i in enumerate(order):
-        x, y, slot_w = cells[rank % len(cells)]
-        w, h = sizes[i]
-        slot_h = _height(slot_w, _SLOT_W, _SLOT_H)
-        boxes[i] = (x + slot_w / 2 - w / 2, y + slot_h / 2 - h / 2, w, h)
-    settled, found = _settle(boxes, [True] * len(boxes), areas)
-    _report((f.device_id for f in members), found)
-    return [
-        Placement(device_id=f.device_id, x=_round4(b[0]), y=_round4(b[1]), width=_round4(b[2]))
-        for f, b in zip(members, settled, strict=True)
-    ]
-
-
-def _at_wall_scale(
-    placements: list[Placement],
-    frames: dict[str, FrameInfo],
-    wall_mm: float,
-    rescaled: bool,
-    areas: tuple[Box, ...] = WHOLE_PHOTO,
-) -> list[Placement]:
-    """Every known frame at its real size on the wall's scale.
-
-    A frame whose width is not its real one (its size, frame or orientation changed), or every
-    known frame with `rescaled` (the wall's scale changed, or the place is fitted to its free
-    areas once), keeps its centre where that spot lies inside a free area and clear of the
-    frames that stay, else moves to the nearest such spot (_free_spot), in _order. A frame
-    this place does not know stays as it is. Same rule as atWallScale in the panel.
-    """
-    boxes: list[Box] = []
-    movable: list[bool] = []
-    for p in placements:
-        frame = frames.get(p.device_id)
-        fw, fh = outer_mm(frame) if frame else (_SLOT_W, _SLOT_H)
-        old_h = _height(p.width, fw, fh)
-        if frame is None:
-            boxes.append((p.x, p.y, p.width, old_h))
-            movable.append(False)
-            continue
-        w, h = _size(frame, wall_mm)
-        move = rescaled or abs(w - p.width) > 1e-4
-        cx, cy = p.x + p.width / 2, p.y + old_h / 2
-        boxes.append((cx - w / 2, cy - h / 2, w, h) if move else (p.x, p.y, p.width, old_h))
-        movable.append(move)
-    settled, found = _settle(boxes, movable, areas)
-    _report((p.device_id for p in placements), found)
-    return [
-        replace(p, x=_round4(b[0]), y=_round4(b[1]), width=_round4(b[2])) if move else p
-        for p, b, move in zip(placements, settled, movable, strict=True)
-    ]
-
-
-def _join(
-    placements: list[Placement],
-    frames: list[FrameInfo],
-    slots: list[dict[str, Any]],
-    wall_mm: float,
-    areas: tuple[Box, ...],
-) -> list[Placement]:
-    """Every frame of the integration on the overview: a gone frame leaves, a new one joins.
-
-    Frames that stay keep their spot. A new frame wants the centre of the first slot it fits on
-    free wall clear of every frame (the photo's slots in order, else the centred block of all
-    frames), else the next slot in turn, and hangs on the nearest free spot from there
-    (_free_spot).
-    """
-    by_id = {f.device_id: f for f in frames}
-    out = [p for p in placements if p.device_id in by_id]
-    here = {p.device_id for p in out}
-    new = [f for f in frames if f.device_id not in here]
-    if not new:
-        return out
-    placed: list[Box] = []
-    for p in out:
-        fw, fh = outer_mm(by_id[p.device_id])
-        placed.append((p.x, p.y, p.width, _height(p.width, fw, fh)))
-    cells: list[Slot] = (
-        [(s["x"], s["y"], s["width"]) for s in slots] if slots else _loose_block(len(frames))
-    )
-    for frame in new:
-        w, h = _size(frame, wall_mm)
-        wanted = [
-            (x + sw / 2 - w / 2, y + _height(sw, _SLOT_W, _SLOT_H) / 2 - h / 2, w, h)
-            for x, y, sw in cells
-        ]
-        start = next((b for b in wanted if _fits(b, areas, placed)), wanted[len(out) % len(cells)])
-        spot, found = _free_spot(start, placed, areas)
-        _report([frame.device_id], [found])
-        placed.append(spot)
-        out.append(
-            Placement(
-                device_id=frame.device_id,
-                x=_round4(spot[0]),
-                y=_round4(spot[1]),
-                width=_round4(spot[2]),
-            )
-        )
-    return out
-
-
-class Places:
+class Places(OrderMixin):
     """Persistent places and backgrounds."""
 
     def __init__(self, hass: HomeAssistant, root: Path) -> None:
         """Set up the store; call load() before use."""
         self._hass = hass
         self._root = root
-        self._store: Store[dict[str, Any]] = VersionedStore(hass, "places")
+        self._store: Store[dict[str, Any]] = VersionedStore(hass, "places", atomic_writes=True)
         self._places: dict[str, Place] = {}
         # own backgrounds: name, crop of the original, measure, free_area and a revision
         self._custom: dict[str, dict[str, Any]] = {}
@@ -565,15 +362,9 @@ class Places:
     async def _store_photo(self, background_id: str, data: bytes) -> dict[str, float]:
         """Store an upload as the original and its default 3 : 2 crop as the background."""
         jpeg = await run_gated(self._hass, pixel_count(data), _prepare_background, data)
-        folder = self._root / "backgrounds"
-        original = folder / f"{background_id}.orig.jpg"
-        await self._hass.async_add_executor_job(_write, original, jpeg)
-        size = await self._hass.async_add_executor_job(_photo_size, original)
-        crop = _default_crop(*size)
-        await self._hass.async_add_executor_job(
-            _cut, original, folder / f"{background_id}.jpg", crop
+        return await self._hass.async_add_executor_job(
+            _store_files, self._root / "backgrounds", background_id, jpeg
         )
-        return crop
 
     def _own(self, background_id: str) -> dict[str, Any]:
         self._background(background_id)
@@ -611,22 +402,24 @@ class Places:
         unknown = set(fields) - {"name", "crop", "measure", "free_area"}
         if unknown:
             raise ServiceValidationError(f"Cannot update {sorted(unknown)}")
+        # Collected apart and applied in one step after the crop is cut: a failing field or
+        # write leaves the stored background as it was.
+        changes: dict[str, Any] = {}
         if "name" in fields:
-            name = str(fields["name"]).strip()
-            if not name:
+            changes["name"] = str(fields["name"]).strip()
+            if not changes["name"]:
                 raise ServiceValidationError(
                     translation_domain=DOMAIN, translation_key="background_needs_name"
                 )
-            own["name"] = name
         if "measure" in fields:
             measure = fields["measure"]
             if measure is not None:
                 measure_width(measure)
                 measure = {k: float(measure[k]) for k in ("x1", "y1", "x2", "y2", "mm")}
-            own["measure"] = measure
+            changes["measure"] = measure
         if "free_area" in fields:
             area = fields["free_area"]
-            own["free_area"] = _box(area, "The free wall") if area is not None else None
+            changes["free_area"] = _box(area, "The free wall") if area is not None else None
         if "crop" in fields:
             crop = _box(fields["crop"], "The crop")
             if crop != own.get("crop"):
@@ -641,8 +434,11 @@ class Places:
                 await self._hass.async_add_executor_job(
                     _cut, original, folder / f"{background_id}.jpg", crop
                 )
-                own["crop"] = crop
-                own["rev"] = own.get("rev", 0) + 1
+                changes["crop"] = crop
+        own = self._own(background_id)  # the cut awaited: it may be gone, its revision moved on
+        if "crop" in changes:
+            changes["rev"] = own.get("rev", 0) + 1
+        own.update(changes)
         if {"measure", "free_area"} & set(fields):
             self._on_new_scale(background_id, refit_areas="free_area" in fields)
         await self._save()

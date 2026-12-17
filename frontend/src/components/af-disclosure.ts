@@ -74,9 +74,18 @@ export class AfDisclosure extends AfElement {
         transition-delay: 0s;
       }
       /* row: a full width header row with a meta line before the chevron */
+      /* the rule under the header is drawn between the row insets: the button hangs by them for its hover layer, the
+         rule stays on the content edges like the hairline above */
       :host([variant="row"]) button {
-        border-bottom: var(--af-border);
+        position: relative;
         border-radius: 0;
+      }
+      :host([variant="row"]) button::after {
+        content: "";
+        position: absolute;
+        inset: auto var(--af-row-inset) 0;
+        border-bottom: var(--af-border);
+        pointer-events: none;
       }
       .meta {
         margin-left: auto;
@@ -86,7 +95,13 @@ export class AfDisclosure extends AfElement {
       .meta + af-icon {
         margin-left: 0;
       }
-      /* inline: a text toggle ("Warum?") in the flow of a sentence */
+      /* inline: a text toggle ("Warum?") in the flow of a sentence, so it draws no rule; its panel keeps a line's air */
+      :host([variant="inline"]) {
+        border-top: 0;
+      }
+      :host([variant="inline"][open]) .inner {
+        padding-top: var(--af-space-2);
+      }
       :host([variant="inline"]) button {
         display: inline-flex;
         width: auto;
@@ -120,7 +135,9 @@ export class AfDisclosure extends AfElement {
     return html`<button type="button" aria-expanded=${String(this.open)} @click=${() => (this.open = !this.open)}>
         <span>${this.heading}</span>${this.variant === "row" ? html`<span class="meta"><slot name="meta"></slot></span>` : nothing}<af-icon name="chevron-down"></af-icon>
       </button>
-      <div class="panel" ?inert=${!this.open}><div class="inner"><slot></slot></div></div>`;
+      <div class="panel" ?inert=${!this.open}>
+        <div class="inner"><slot></slot></div>
+      </div>`;
   }
 }
 

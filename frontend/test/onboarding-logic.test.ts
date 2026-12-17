@@ -2,11 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { FrameEntry } from "../src/api/contract";
 import { houseOf } from "../src/data/house";
 import { shapeOf } from "../src/data/frame-specs";
-import { callsPerDay } from "../src/views/schedules/logic";
 import {
   advance,
   costNote,
-  dailyRotation,
   defaultBackground,
   FRESH,
   hasOwnName,
@@ -107,7 +105,11 @@ describe("first run", () => {
     };
 
     it("opens put off or finished in a new browser when the HA user decided so elsewhere", async () => {
-      for (const decided of [{ later: true, finished: false }, { later: false, finished: true }, { later: true, finished: true }]) {
+      for (const decided of [
+        { later: true, finished: false },
+        { later: false, finished: true },
+        { later: true, finished: true },
+      ]) {
         await primeProgress(userData(decided));
         const browser = memory();
         expect(loadProgress(browser)).toEqual({ ...FRESH, ...decided });
@@ -229,7 +231,12 @@ describe("first run", () => {
   });
 
   it.each([1, 4, 6, 13])("hangs %i frames on a photo without slots in a centred block", (count) => {
-    const placed = slotPlacements(Array.from({ length: count }, (_, i) => `F${i}`), [], unknown, 3000);
+    const placed = slotPlacements(
+      Array.from({ length: count }, (_, i) => `F${i}`),
+      [],
+      unknown,
+      3000,
+    );
     const boxes = placed.map(box);
     for (const [i, a] of boxes.entries()) {
       expect(inside(a, { x: 0, y: 0, r: 1, b: 1 })).toBe(true);
@@ -269,7 +276,14 @@ describe("first run", () => {
     const boxes = place.placements.map((p) => rectOf(p, shapeById(p.device_id)));
     place.placements.forEach((p, i) => {
       expect(p.width).toBeCloseTo(shapeById(p.device_id).w / wall.width_mm!, 4);
-      expect(fitsWall(boxes[i]!, wall.free_areas ?? [], boxes.filter((_, j) => j !== i)), p.device_id).toBe(true);
+      expect(
+        fitsWall(
+          boxes[i]!,
+          wall.free_areas ?? [],
+          boxes.filter((_, j) => j !== i),
+        ),
+        p.device_id,
+      ).toBe(true);
     });
   });
 
@@ -281,13 +295,14 @@ describe("first run", () => {
   });
 
   it("tells wall photo upload errors apart", () => {
-    expect(["too_large", "413", "unreadable", "415", "network", "aborted", "500"].map((code) => wallPhotoProblem({ code }))).toEqual([
+    expect(["too_large", "413", "unreadable", "415", "network", "aborted", "disk_full", "500"].map((code) => wallPhotoProblem({ code }))).toEqual([
       "size",
       "size",
       "unreadable",
       "unreadable",
       "network",
       "aborted",
+      "diskFull",
       "other",
     ]);
     expect(wallPhotoProblem(null)).toBe("other");
@@ -299,12 +314,6 @@ describe("first run", () => {
     expect(imageOutcome("unconfirmed")).toBe("unconfirmed");
     expect(imageOutcome("failed")).toBe("failed");
     expect(imageOutcome("shown")).toBe("shown");
-  });
-
-  it("plans one change a day for the quick schedule", () => {
-    const r = dailyRotation("album-natur", { type: "place", id: "p1" }, 7);
-    expect(r.windows[0]).toMatchObject({ start: "07:00", end: "07:30" });
-    expect(callsPerDay({ ...r, id: "x" }, 4)).toBe(16);
   });
 
   it("tells an exhausted budget apart from a tight one", () => {
@@ -324,12 +333,19 @@ describe("first run", () => {
 });
 
 describe("frames chapter grouping", () => {
-  const frame = (id: string, name: string, area: string | null): FrameEntry => ({ info: { device_id: id, name, area_id: area } } as unknown as FrameEntry);
+  const frame = (id: string, name: string, area: string | null): FrameEntry => ({ info: { device_id: id, name, area_id: area } }) as unknown as FrameEntry;
   const home = { floors: [{ floor_id: "eg", name: "Erdgeschoss", icon: null, level: 0 }], areas: [{ area_id: "a", name: "Büro", icon: null, picture: null, floor_id: "eg" }], labels: [] };
 
   it("groups by room, then the loose frames, and counts rooms and floors", () => {
     const house = houseOf([frame("1", "Links", "a"), frame("2", "Rechts", null)], home, "de");
-    expect(setupGroups(house).flatMap((s) => s.groups).map((g) => [g.title, g.noRoom, g.frames.length])).toEqual([["Büro", false, 1], [null, true, 1]]);
+    expect(
+      setupGroups(house)
+        .flatMap((s) => s.groups)
+        .map((g) => [g.title, g.noRoom, g.frames.length]),
+    ).toEqual([
+      ["Büro", false, 1],
+      [null, true, 1],
+    ]);
     expect(setupFacts(house)).toEqual({ rooms: 1, floors: 1 });
   });
 
@@ -364,7 +380,14 @@ describe("frames chapter grouping", () => {
   });
 
   it("names no floor when the rooms have none", () => {
-    const flat = { floors: [], areas: [{ area_id: "a", name: "Büro", icon: null, picture: null, floor_id: null }, { area_id: "b", name: "Flur", icon: null, picture: null, floor_id: null }], labels: [] };
+    const flat = {
+      floors: [],
+      areas: [
+        { area_id: "a", name: "Büro", icon: null, picture: null, floor_id: null },
+        { area_id: "b", name: "Flur", icon: null, picture: null, floor_id: null },
+      ],
+      labels: [],
+    };
     const house = houseOf([frame("1", "A", "a"), frame("2", "B", "b")], flat, "de");
     expect(setupFacts(house)).toEqual({ rooms: 2, floors: 0 });
     expect(setupGroups(house).map((s) => s.heading)).toEqual([null]);

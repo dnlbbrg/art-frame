@@ -56,6 +56,10 @@ class ApiUnavailableError(ApiError):
     """Network trouble, timeout or a 5xx answer. Safe to retry later."""
 
 
+class ApiNotSentError(ApiUnavailableError):
+    """The request never left the house: no connection was made, so the cloud saw nothing."""
+
+
 class FrameFullError(ApiError):
     """The frame's album is full (statusCode 402, or 190 with "7301" in the message)."""
 

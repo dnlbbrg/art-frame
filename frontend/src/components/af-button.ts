@@ -44,6 +44,7 @@ export class AfButton extends AfElement {
         text-decoration: none;
         cursor: pointer;
         user-select: none;
+        -webkit-user-select: none;
         -webkit-tap-highlight-color: transparent;
         transition: var(--af-state-transition);
       }
@@ -109,6 +110,9 @@ export class AfButton extends AfElement {
       }
       /* link: a text action in the accent ink, no box and no padding, so its label starts exactly on the edge of the
          text above it; the height of the line, a 44 px hit area on touch. Hover underlines the label (the one cue), press dims it; nothing is painted behind it, so it never reads as a chip. */
+      :host([variant="link"]) {
+        vertical-align: baseline;
+      }
       :host([variant="link"]) .btn {
         width: auto;
         height: auto;
@@ -317,11 +321,13 @@ export class AfButton extends AfElement {
     const hasIcon = this.loading || !!this.icon;
     // shortcut: a button without an icon grows by the spinner while busy, give it an icon when that jump matters
     const label = this.loadingLabel
-      ? html`<span class="swap"><span ?hidden=${this.loading}><slot></slot></span><span ?hidden=${!this.loading}>${this.loadingLabel}</span></span>`
+      ? html`<span class="swap"
+          ><span ?hidden=${this.loading}><slot></slot></span><span ?hidden=${!this.loading}>${this.loadingLabel}</span></span
+        >`
       : html`<slot></slot>`;
-    const content = html`${hasIcon ? html`<span class="lead">${lead}</span>` : nothing}<span class="label">${label}</span>${this.trailingIcon
-        ? html`<af-icon class="trail" name=${this.trailingIcon}></af-icon>`
-        : nothing}`;
+    const content = html`${hasIcon ? html`<span class="lead">${lead}</span>` : nothing}<span class="label">${label}</span>${
+        this.trailingIcon ? html`<af-icon class="trail" name=${this.trailingIcon}></af-icon>` : nothing
+      }`;
     const title = this.disabled && this.disabledReason ? this.disabledReason : nothing;
     if (this.href && !inert) {
       return html`<a class="btn" href=${this.href} title=${title}>${content}</a>`;

@@ -103,7 +103,14 @@ export function iconPaths(name: string): string {
   let out = cache.get(name);
   if (out === undefined) {
     const node = NODES[name] ?? [];
-    out = node.map(([tag, attrs]) => `<${tag} ${Object.entries(attrs).map(([k, v]) => `${k}="${String(v)}"`).join(" ")}/>`).join("");
+    out = node
+      .map(
+        ([tag, attrs]) =>
+          `<${tag} ${Object.entries(attrs)
+            .map(([k, v]) => `${k}="${String(v)}"`)
+            .join(" ")}/>`,
+      )
+      .join("");
     cache.set(name, out);
   }
   return out;

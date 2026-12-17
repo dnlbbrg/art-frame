@@ -82,8 +82,28 @@ export const schedulesViewStyles = [
       align-items: center;
       column-gap: var(--af-space-4);
       min-height: var(--af-space-16);
-      padding-right: var(--af-space-2);
       border-bottom: var(--af-border);
+      --_hover: var(--af-layer-hover);
+    }
+    /* the row hangs by its inset: its picture and words start on the page edge, the divider stays on it and the
+         hover fill reaches past it (the activity list does the same). One hover layer for the whole row (words, status,
+         switch and menu), drawn by the list item over the row, never one under the text column alone; the item's own
+         fill is switched off so it paints no second cue */
+    .row > .main {
+      margin-inline-start: calc(-1 * var(--af-row-inset));
+      --af-layer-hover: transparent;
+    }
+    .row > .main::after {
+      content: "";
+      position: absolute;
+      inset: 0 0 0 calc(-1 * var(--af-row-inset));
+      pointer-events: none;
+      transition: var(--af-state-transition);
+    }
+    @media (hover: hover) {
+      .row:hover > .main::after {
+        background-color: var(--_hover);
+      }
     }
     /* The selected row is marked by the list item's own rule, never by a fill behind it. */
     /* a paused row dims its picture only: the title stays readable in the quiet ink (4.5:1 on both grounds) */
@@ -127,7 +147,7 @@ export const schedulesViewStyles = [
       flex-direction: column;
       gap: var(--af-space-0);
       margin-top: calc(-1 * var(--af-space-2));
-      padding: 0 var(--af-space-4) var(--af-space-3) calc(var(--af-space-4) + var(--af-thumb-sm) + var(--af-space-3));
+      padding: 0 0 var(--af-space-3) calc(var(--af-thumb-sm) + var(--af-lead-gap));
     }
     .note-action {
       padding-bottom: var(--af-space-3);
@@ -136,18 +156,22 @@ export const schedulesViewStyles = [
       font: var(--af-type-meta);
       color: var(--af-text-2);
     }
+    /* the right column says what comes next or why it waits: it wraps to two or three short lines instead of pushing the row wide */
     .run {
       font: var(--af-type-ui);
       font-variant-numeric: tabular-nums;
       text-align: right;
-      white-space: nowrap;
+      max-inline-size: var(--af-measure-when);
+      text-wrap: balance;
       min-width: var(--af-thumb-md);
     }
     .run.paused {
       color: var(--af-text-2);
     }
     .run.spent,
-    .run-inline.spent {
+    .run.broken,
+    .run-inline.spent,
+    .run-inline.broken {
       color: var(--af-danger-text);
     }
     .run-inline {
@@ -161,9 +185,9 @@ export const schedulesViewStyles = [
       .row > .run {
         display: none;
       }
-      /* notice and button share the row's inset on both sides, the picture's left edge */
+      /* notice and button take the page's whole width, from the picture's left edge to the menu's right one */
       .notes {
-        padding-inline: var(--af-row-inset);
+        padding-inline: 0;
       }
       /* the status is its own line under the place, never glued on with a colon */
       .run-inline {

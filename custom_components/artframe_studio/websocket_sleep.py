@@ -6,7 +6,7 @@ from typing import Any
 import uuid
 
 from homeassistant.components import websocket_api
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant, callback, valid_entity_id
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -14,7 +14,7 @@ import probatio
 
 from . import wire
 from .const import DOMAIN
-from .models import SleepPlan
+from .models_schedule import SleepPlan
 from .runtime import ArtFrameRuntime
 from .sleep import HOME
 from .websocket_common import Connection, _require_frame, _require_place, _rt
@@ -153,6 +153,33 @@ async def ws_sleep_wake(hass: HomeAssistant, connection: Connection, msg: dict[s
     else:
         await rt.scheduler.sleep.wake(HOME)
     connection.send_result(msg["id"], {})
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/sleep/nobody_home",
+        probatio.Optional("device_ids"): [str],
+        probatio.Optional("persons"): [str],
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_sleep_nobody_home(
+    hass: HomeAssistant, connection: Connection, msg: dict[str, Any]
+) -> None:
+    """Set which frames pause while nobody is home and which persons count; each list replaces."""
+    rt = _rt(hass)
+    for device_id in msg.get("device_ids", []):
+        _require_frame(rt, device_id)
+    for person in msg.get("persons", []):
+        if not valid_entity_id(person) or not person.startswith("person."):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_person",
+                translation_placeholders={"person": person},
+            )
+    await rt.scheduler.sleep.set_nobody_home(msg.get("device_ids"), msg.get("persons"))
+    connection.send_result(msg["id"], wire.nobody_home_record(rt, admin=True))
 
 
 @websocket_api.websocket_command({probatio.Required("type"): f"{DOMAIN}/sleep/entity_ids"})

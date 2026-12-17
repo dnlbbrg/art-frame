@@ -108,14 +108,22 @@ describe("send dialog layout", () => {
     expect(note()).toBe("Das ganze Bild bleibt zu sehen. Die freie Fläche bekommt den Hintergrund aus den Einstellungen.");
   });
 
-  it("shows the temporary note while the switch is off and the durations only after it is on", async () => {
+  it("shows the temporary note while the checkbox is off and the durations only after it is on", async () => {
     const send = await mount();
-    const sw = root(send).querySelector("af-switch")!;
+    const sw = root(send).querySelector("af-checkbox")!;
     expect(sw.getAttribute("description")).toBe("Danach kehrt der Rahmen zum vorherigen Bild zurück.");
     expect(root(send).querySelector(".reveal")).toBeNull();
     sw.dispatchEvent(new CustomEvent("af-change", { detail: true }));
     await send.updateComplete;
     expect(root(send).querySelector(".reveal af-segmented")).not.toBeNull();
+  });
+
+  it("offers 'Nur vorübergehend' as a checkbox with its note, not a switch", async () => {
+    const send = await mount();
+    const box = root(send).querySelector("af-checkbox")!;
+    expect(box.textContent?.trim()).toBe("Nur vorübergehend");
+    expect(box.getAttribute("description")).toBe("Danach kehrt der Rahmen zum vorherigen Bild zurück.");
+    expect(root(send).querySelector("af-switch")).toBeNull();
   });
 
   it("crops the preview to the one chosen frame and shows the whole picture otherwise", async () => {
@@ -127,6 +135,17 @@ describe("send dialog layout", () => {
     expect(root(send).querySelector(".stage .caption")!.textContent!.trim()).toBe("So erscheint es auf Sofa.");
     await click(send, "b");
     expect(ar(send)).toBeCloseTo(4 / 3, 5);
+  });
+
+  it("starts the preview and its caption on the column's edge like the labels under it", async () => {
+    const { LibSend } = await import("../src/views/library/lib-send");
+    const css = [LibSend.styles]
+      .flat(Infinity)
+      .map((x) => (x as { cssText?: string }).cssText ?? "")
+      .join(" ")
+      .replace(/\s+/g, " ");
+    expect(css).toMatch(/\.stage \{[^}]*justify-items: start/);
+    expect(css).not.toMatch(/\.stage \{[^}]*justify-items: center/);
   });
 
   it("lists the pairings of several pictures once the plan is ok", async () => {

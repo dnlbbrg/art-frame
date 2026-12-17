@@ -299,7 +299,8 @@
         "state": {
           "ok": "Within budget",
           "warning": "Running low",
-          "exhausted": "Used up"
+          "exhausted": "Used up",
+          "blocked": "Blocked by SwitchBot"
         },
         "state_attributes": {
           "used": {
@@ -321,6 +322,9 @@
       "rotation": {
         "name": "Rotation"
       },
+      "nobody_home": {
+        "name": "Pause when nobody is home"
+      },
       "sleep": {
         "name": "Sleep mode"
       },
@@ -329,6 +333,15 @@
       },
       "sleep_plan": {
         "name": "Sleep time {name}"
+      },
+      "sleep_plan_migrated": {
+        "name": "Sleep time from \"{name}\""
+      },
+      "sleep_plan_home": {
+        "name": "Sleep time all frames"
+      },
+      "sleep_plan_unnamed": {
+        "name": "Sleep time"
       }
     }
   },
@@ -384,6 +397,33 @@
     "api_error": {
       "message": "SwitchBot reported a problem: {error}"
     },
+    "frames_failed": {
+      "message": "A frame could not be reached: {error}. Finished: {done}. Not finished: {failed}."
+    },
+    "frames_stopped": {
+      "message": "The action was stopped. Finished: {done}. Not finished: {failed}."
+    },
+    "backup_failed_some_done": {
+      "message": "Finished: {done}. Not finished: {failed}. Not all images could be saved first."
+    },
+    "disk_full_some_done": {
+      "message": "Finished: {done}. Not finished: {failed}. The server has too little free space."
+    },
+    "image_in_trash_some_done": {
+      "message": "Finished: {done}. Not finished: {failed}. The image is in the trash."
+    },
+    "image_not_found_some_done": {
+      "message": "Finished: {done}. Not finished: {failed}. The image is no longer in the library."
+    },
+    "cannot_receive_some_done": {
+      "message": "Finished: {done}. Not finished: {failed}. {frame} cannot receive images."
+    },
+    "not_loaded_some_done": {
+      "message": "Finished: {done}. Not finished: {failed}. Art Frame Studio was reloaded meanwhile."
+    },
+    "frames_failed_none_done": {
+      "message": "A frame could not be reached: {error}. Nothing was finished. Not finished: {failed}."
+    },
     "delete_needs_app": {
       "message": "Deleting on a frame needs the app account, so every other image can be saved first."
     },
@@ -433,7 +473,7 @@
       "message": "status not readable right now"
     },
     "setup_battery": {
-      "message": "battery {battery}\u00a0%"
+      "message": "battery {battery}%"
     },
     "setup_other_one": {
       "message": "1 other SwitchBot device is not used here."
@@ -470,6 +510,15 @@
     },
     "store_too_new": {
       "message": "The saved data {store} comes from a newer version of Art Frame Studio. Install that version again or restore a backup."
+    },
+    "setup_clock_skew": {
+      "message": "The clock of Home Assistant is off by about {minutes} minutes, so SwitchBot rejects every request. Art Frame Studio tries again by itself."
+    },
+    "setup_no_requests": {
+      "message": "The request budget is used up for now. Art Frame Studio tries again later."
+    },
+    "setup_cloud_unreachable": {
+      "message": "SwitchBot is not reachable right now. Art Frame Studio tries again later."
     },
     "cannot_receive": {
       "message": "{frame} cannot receive images."
@@ -543,8 +592,56 @@
     "invalid_time": {
       "message": "The time {value} is not valid. Use a date and time such as 2026-12-24T18:00:00."
     },
-    "invalid_only_when": {
-      "message": "The entity {entity} cannot be used as a condition."
+    "interval_too_short": {
+      "message": "At least 15 minutes between two pictures."
+    },
+    "interval_too_long": {
+      "message": "At most 7 days between two pictures."
+    },
+    "rule_invalid": {
+      "message": "The schedule {rule} is incomplete: {error}"
+    },
+    "rule_no_days": {
+      "message": "Choose at least one day."
+    },
+    "rule_empty": {
+      "message": "From and to are the same. Choose another end time."
+    },
+    "rule_ends_before_start": {
+      "message": "To is before from. Choose a later end day."
+    },
+    "rule_too_long": {
+      "message": "A schedule lasts at most 7 days in a row."
+    },
+    "rule_dates": {
+      "message": "The end date is before the start date."
+    },
+    "rule_far": {
+      "message": "A date is more than a year ahead. Choose an earlier one."
+    },
+    "rule_never": {
+      "message": "This schedule never comes up."
+    },
+    "rule_too_many": {
+      "message": "At most 10 schedules per slideshow."
+    },
+    "rule_exceptions": {
+      "message": "At most 100 exceptions per schedule."
+    },
+    "rule_album_source": {
+      "message": "A schedule's own album needs pictures from albums or the library."
+    },
+    "rule_outside_needs_album": {
+      "message": "Running outside the times needs a schedule with its own album."
+    },
+    "condition_duplicate": {
+      "message": "Each kind of condition can be used once per slideshow."
+    },
+    "invalid_condition": {
+      "message": "The condition {kind} is incomplete: {error}"
+    },
+    "condition_entity_domain": {
+      "message": "{entity} does not fit this condition. For persons use “Home”."
     },
     "media_all": {
       "message": "All images"
@@ -575,6 +672,12 @@
     },
     "logbook_slept_skipped": {
       "message": "slept, {skipped} planned changes skipped"
+    },
+    "logbook_held_nobody_home": {
+      "message": "Held back because nobody is home"
+    },
+    "invalid_person": {
+      "message": "{person} is not a person."
     }
   },
   "options": {
@@ -664,6 +767,9 @@
           "app_two_factor": "This app account cannot be connected: it signs in with a verification code, which the integration cannot enter. Everything else keeps running without it.",
           "app_cannot_connect": "The SwitchBot app's sign-in service does not answer right now. Try again in a minute.",
           "unknown": "Something unexpected happened. The details are in the Home Assistant log. Please try again.\n\n[More on this]({help_something_unexpected_happened})"
+        },
+        "abort": {
+          "entry_removed": "The integration was removed, so there is nothing left to sign in for. Nothing was saved."
         }
       }
     },
@@ -689,7 +795,11 @@
     },
     "rotation_never_runs": {
       "title": "Slideshow “{rotation}” never changes the picture",
-      "description": "The sleep times of {frames} cover every time window of this slideshow. Shorten a sleep time or change the time windows.\n\n[A slideshow never changes]({help_a_schedule_never_changes})"
+      "description": "The sleep times of {frames} cover every time of this slideshow. Shorten a sleep time or change the slideshow's times under “When?”.\n\n[A slideshow never changes]({help_a_schedule_never_changes})"
+    },
+    "condition_missing": {
+      "title": "A slideshow condition is missing",
+      "description": "The slideshow “{rotation}” is waiting because {entity} is missing in Home Assistant. Open the slideshow in Art Frame Studio and choose something else or remove the condition."
     },
     "quiet_hours_widened": {
       "title": "Sleep times now apply to more than one slideshow",
@@ -715,6 +825,13 @@
       "options": {
         "shuffle": "Shuffle",
         "sequential": "In order"
+      }
+    },
+    "tidy_action": {
+      "options": {
+        "check": "Check only",
+        "apply": "Tidy now",
+        "stop": "Pause"
       }
     },
     "which": {
@@ -796,7 +913,7 @@
         },
         "duration": {
           "name": "Duration",
-          "description": "How long the image stays."
+          "description": "How long the image stays, between 10 seconds and 24 hours."
         }
       }
     },
@@ -906,6 +1023,16 @@
         }
       }
     },
+    "tidy_library": {
+      "name": "Tidy the library",
+      "description": "Store photos smaller, give them place and date titles and merge duplicates. “check” only reports what would change.",
+      "fields": {
+        "action": {
+          "name": "Action",
+          "description": "check: report only. apply: tidy now. stop: pause a running tidy."
+        }
+      }
+    },
     "sleep": {
       "name": "Sleep",
       "description": "Put frames, places or the whole home to sleep: no scheduled image change happens until the end time, or until woken when none is given. Sending an image by hand still works.",
@@ -922,7 +1049,7 @@
     },
     "wake": {
       "name": "Wake",
-      "description": "End every sleep hold that reaches these frames. Weekly sleep times stay as they are.",
+      "description": "End every sleep hold that reaches these frames. Weekly sleep times and the pause while nobody is home stay as they are.",
       "fields": {
         "place_id": {
           "name": "Place",

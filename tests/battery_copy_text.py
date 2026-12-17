@@ -11,14 +11,9 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 import math
 
-from custom_components.artframe_studio.battery_runtime import (
-    MIN_DROP_STEPS,
-    VENDOR,
-    Estimate,
-    Reason,
-    Status,
-    WhatIf,
-)
+from custom_components.artframe_studio.battery_fit import MIN_DROP_STEPS
+from custom_components.artframe_studio.battery_model import VENDOR, Estimate, Reason, Status
+from custom_components.artframe_studio.battery_what_if import WhatIf
 
 NB = " "
 MONTHS_DE = [

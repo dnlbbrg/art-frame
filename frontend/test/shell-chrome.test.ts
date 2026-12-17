@@ -10,7 +10,7 @@ import { ArtframeStudioPanel } from "../src/app-shell";
 import { AfThemeHint, hintAllowedOn, openThemeSetup } from "../src/components/af-theme-hint";
 import { AfField } from "../src/components/af-fields";
 import { AfTooltip } from "../src/components/af-tooltip";
-import { sizeContext } from "../src/data/layout";
+import { MODAL_EVENT, sizeContext } from "../src/data/layout";
 import { storeContext } from "../src/data/store";
 import { THEME_HINT_KEY } from "../src/data/theme-hint";
 import { setLanguage, t } from "../src/i18n";
@@ -18,7 +18,11 @@ import { parseRoute } from "../src/nav";
 import { baseStyles } from "../src/styles/base";
 
 const cssOf = (styles: unknown): string =>
-  [styles].flat(Infinity).map((x) => (x as { cssText?: string }).cssText ?? "").join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  [styles]
+    .flat(Infinity)
+    .map((x) => (x as { cssText?: string }).cssText ?? "")
+    .join("\n")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
 const tokens = readFileSync(join(__dirname, "../src/styles/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 const HA = { themes: { theme: "default" } };
@@ -76,21 +80,10 @@ describe("theme hint: the shell keeps it out of focused modes", () => {
     expect(suppressed(shell(path, hiddenNav, focus))).toBe(expected);
   });
 
-  it.each([
-    ["/frames", ""],
-    ["/library", ""],
-    ["/activity", ""],
-    ["/wall", "own-dock"],
-    ["/frames/AA0000000001", "own-dock"],
-  ])("main on %s keeps the dock strip free unless the page runs under the dock (class '%s')", (path, cls) => {
-    expect(shell(path).querySelector("main")?.className).toBe(cls);
-  });
-
-  it("a page that runs under the dock gets the strip as --af-dock-h, every other page none", () => {
+  it("main takes no part in the dock: no class, no padding, no custom property that flips with the page", () => {
+    for (const path of ["/frames", "/wall", "/frames/AA0000000001"]) expect(shell(path).querySelector("main")?.className).toBe("");
     const css = (ArtframeStudioPanel.styles as unknown as { cssText: string }[]).map((s) => s.cssText).join("\n");
-    expect(css).toMatch(/main\s*\{[^}]*padding-bottom:\s*var\(--af-dock-reserve, 0px\)/);
-    expect(css).toMatch(/main\.own-dock\s*\{[^}]*--af-dock-h:\s*var\(--af-dock-reserve, 0px\);[^}]*padding-bottom:\s*0/);
-    expect(css).not.toMatch(/:host[^{]*\{[^}]*--af-dock-h:/);
+    expect(css).not.toMatch(/main[^{]*\{[^}]*(dock|padding-bottom)/);
   });
 });
 
@@ -280,5 +273,22 @@ describe("theme hint copy", () => {
       setLanguage(lang);
       expect(t("theme.hintShort")).toBe(t("theme.hint"));
     }
+  });
+});
+
+describe("shell chrome counters", () => {
+  it("start from zero again when the panel element is attached anew", () => {
+    const panel = new ArtframeStudioPanel();
+    document.body.append(panel);
+    const lower = (detail: boolean) => panel.dispatchEvent(new CustomEvent("af-chrome-hide", { detail }));
+    lower(true);
+    panel.dispatchEvent(new CustomEvent(MODAL_EVENT, { detail: 1 }));
+    expect(panel).toMatchObject({ hiddenNav: 1, modals: 1 });
+    // the children disconnect after the shell dropped its listeners, so their lowering never arrives
+    panel.remove();
+    expect(panel).toMatchObject({ hiddenNav: 0, modals: 0, focusMode: 0 });
+    document.body.append(panel);
+    lower(true);
+    expect(panel).toMatchObject({ hiddenNav: 1 });
   });
 });

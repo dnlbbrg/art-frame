@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import { ContextProvider } from "@lit/context";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ImageEntry } from "../../src/api/contract";
@@ -16,7 +15,7 @@ import { defaultRecipe } from "../../src/editor/recipe";
 import { studioTargets } from "../../src/editor/targets";
 import type { AfStudio } from "../../src/editor/af-studio";
 import "../../src/editor/af-studio";
-
+import { readFlatCss } from "../support/css-text";
 
 vi.mock("../../src/editor/gl", async (orig) => ({ ...(await orig<typeof import("../../src/editor/gl")>()), analyseTilt: () => ({ found: false, angle: 0 }) }));
 
@@ -59,14 +58,26 @@ function mount(): { root: ShadowRoot; api: StudioApi; $: (q: string) => HTMLElem
   const tpl = document.createElement("template");
   tpl.innerHTML = studioMarkup();
   root.append(tpl.content);
-  const { targets, active } = studioTargets(
-    [{ info: { device_id: "AA1", name: "Büro links", mounting: 0, mat_percent: 0 } } as never],
-    ["AA1"],
-  );
+  const { targets, active } = studioTargets([{ info: { device_id: "AA1", name: "Büro links", mounting: 0, mat_percent: 0 } } as never], ["AA1"]);
   const h: StudioHost = {
-    root, id: "i", title: "Titel", src: "x.jpg", origW: 400, origH: 300, targets, target: active, recipe: defaultRecipe(), draft: null, rev: 0,
-    save: async () => 1, latest: async () => ({ recipe: defaultRecipe(), rev: 1, by: null }), send: () => sendImpl(),
-    close: () => hostCalls.push("close"), discarded() {}, openFrame() {}, chooseImage: () => hostCalls.push("choose"),
+    root,
+    id: "i",
+    title: "Titel",
+    src: "x.jpg",
+    origW: 400,
+    origH: 300,
+    targets,
+    target: active,
+    recipe: defaultRecipe(),
+    draft: null,
+    rev: 0,
+    save: async () => 1,
+    latest: async () => ({ recipe: defaultRecipe(), rev: 1, by: null }),
+    send: () => sendImpl(),
+    close: () => hostCalls.push("close"),
+    discarded() {},
+    openFrame() {},
+    chooseImage: () => hostCalls.push("choose"),
   };
   const api = mountStudio(h);
   return { root, api, $: (q) => root.querySelector<HTMLElement>(q)! };
@@ -77,7 +88,13 @@ beforeEach(() => {
   imageMode = "load";
   hostCalls = [];
   sendImpl = async () => undefined;
-  vi.stubGlobal("ResizeObserver", class { observe(): void {} disconnect(): void {} });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe(): void {}
+      disconnect(): void {}
+    },
+  );
   vi.stubGlobal(
     "Image",
     class {
@@ -149,7 +166,7 @@ describe("I1 to I3: no picture to judge", () => {
     b.click();
     expect(hostCalls).toEqual(["choose"]);
     // no filled overlay and no grey stage behind the statement
-    const css = readFileSync(join(__dirname, "../../src/editor/studio.css"), "utf8");
+    const css = readFlatCss(join(__dirname, "../../src/editor"), "studio.css");
     expect(css).not.toMatch(/\.stage-err[^{]*\{[^}]*background/);
     expect(css).toMatch(/#app\.no-img \.console, #app\.no-img \.ground, [^{]*\.frame-box[^{]*\{ display: none; \}/);
     // the header keeps no format, size, undo, redo or orphan divider for a picture that never opened
@@ -264,7 +281,10 @@ describe("I4 to I9: notices, toasts and buttons", () => {
   it("I9: undo and redo stay focusable while empty and do nothing", async () => {
     const { $ } = mount();
     await tick();
-    for (const [id, tip] of [["#btnUndo", "Nichts rückgängig zu machen"], ["#btnRedo", "Nichts zu wiederholen"]] as const) {
+    for (const [id, tip] of [
+      ["#btnUndo", "Nichts rückgängig zu machen"],
+      ["#btnRedo", "Nichts zu wiederholen"],
+    ] as const) {
       const b = $(id);
       await (b as unknown as { updateComplete: Promise<unknown> }).updateComplete;
       const inner = b.shadowRoot!.querySelector("button")!;

@@ -3,13 +3,28 @@
 // which counts in the shot's consoleErrors and fails the run. A control that is missing throws (an act error).
 import { liveFails } from "../gates/sleep.mjs";
 
-const press = async (locator) => locator.first().evaluate((el) => el.click(), null, { timeout: 5000 });
+// a list row activates from its inner button, so the press goes there; a button host takes the click itself
+const press = async (locator) => locator.first().evaluate((el) => (el.shadowRoot?.querySelector("button.row") ?? el).click(), null, { timeout: 5000 });
+/** Whether a sheet is open anywhere on the page, through every shadow root. */
+const sheetOpen = (page) =>
+  page.waitForFunction(
+    () => {
+      const deep = (root) => [...root.querySelectorAll("*")].some((el) => (el.localName === "af-sheet" && el.hasAttribute("open")) || (el.shadowRoot && deep(el.shadowRoot)));
+      return deep(document);
+    },
+    null,
+    { timeout: 5000 },
+  );
 const check = async (page) => {
   await page.waitForTimeout(700);
   for (const f of await liveFails(page)) await page.evaluate((m) => console.error(`lab check: ${m}`), f);
 };
 const open = (selector, text) => async (page) => {
-  if (selector) await press(text ? page.locator(selector, { hasText: text }) : page.locator(selector));
+  if (selector) {
+    await press(text ? page.locator(selector, { hasText: text }) : page.locator(selector));
+    // a press that opened no sheet throws, so a picture of the plain page is never taken for the sheet
+    await sheetOpen(page);
+  }
   await check(page);
 };
 

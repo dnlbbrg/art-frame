@@ -33,6 +33,8 @@ export class AfConfirm extends AfElement {
   @property() text = "";
   /** The verb on the danger button, for example "Endgültig löschen". */
   @property({ attribute: "confirm-label" }) confirmLabel = "";
+  /** The label of the button that keeps things as they are; "Abbrechen" when empty. */
+  @property({ attribute: "cancel-label" }) cancelLabel = "";
   /** When set, the user must type this value (a count) before the danger button works. */
   @property() typed = "";
   @property({ type: Boolean }) busy = false;
@@ -43,21 +45,20 @@ export class AfConfirm extends AfElement {
   }
 
   override render(): TemplateResult {
-    return html`<af-dialog heading=${this.heading} ?open=${this.open} @af-close=${() => emit(this, "af-cancel")}>
-      <p>${this.text}</p>
+    return html`<af-dialog
+      heading=${this.heading}
+      ?open=${this.open}
+      @af-close=${(e: Event) => {
+        // Escape and the scrim answer "no" here, they must not close whatever stands around this question
+        e.stopPropagation();
+        emit(this, "af-cancel");
+      }}
+    >
+      ${this.text ? html`<p>${this.text}</p>` : nothing}
       <slot></slot>
-      ${this.typed
-        ? html`<af-field label=${this.typed} .value=${this.entry} @af-input=${(e: CustomEvent<string>) => (this.entry = e.detail)}></af-field>`
-        : nothing}
-      <af-button slot="footer" variant="quiet" @click=${() => emit(this, "af-cancel")} autofocus>${t("action.cancel")}</af-button>
-      <af-button
-        slot="footer"
-        variant="destructive"
-        ?disabled=${!this.ready()}
-        ?loading=${this.busy}
-        @click=${() => this.ready() && emit(this, "af-confirm")}
-        >${this.confirmLabel}</af-button
-      >
+      ${this.typed ? html`<af-field label=${this.typed} .value=${this.entry} @af-input=${(e: CustomEvent<string>) => (this.entry = e.detail)}></af-field>` : nothing}
+      <af-button slot="footer" variant="quiet" @click=${() => emit(this, "af-cancel")} autofocus>${this.cancelLabel || t("action.cancel")}</af-button>
+      <af-button slot="footer" variant="destructive" ?disabled=${!this.ready()} ?loading=${this.busy} @click=${() => this.ready() && emit(this, "af-confirm")}>${this.confirmLabel}</af-button>
     </af-dialog>`;
   }
 }

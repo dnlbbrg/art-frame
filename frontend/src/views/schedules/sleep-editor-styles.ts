@@ -30,6 +30,13 @@ export const sleepEditorStyles = [
       flex-wrap: wrap;
       gap: var(--af-space-1);
     }
+    .form > af-button {
+      align-self: flex-start;
+    }
+    /* the scope choice is a row of the menu: it hangs by the row inset, its words start on the content edge */
+    .scope {
+      margin-inline: calc(-1 * var(--af-row-inset));
+    }
     .times {
       display: grid;
       /* a text input has a min-content width of about 20 characters: plain 1fr pushed Bis past the sheet at 390 */

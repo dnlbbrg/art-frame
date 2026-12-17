@@ -1,5 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
 import { customElement } from "../../define";
 import type { FrameColor, FrameInfo, SizeClass } from "../../api/contract";
 import { colorsFor, FACTORY_COLOR, frameGeometry, frameLook, geometryOf, SIZE_CLASSES, takesUpload, type FrameGen } from "../../data/frame-specs";
@@ -71,6 +72,8 @@ export class AfFramePhysical extends AfElement {
   @property({ type: Boolean, reflect: true }) readonly = false;
   /** The readable minimum draws this frame larger than the home's one scale: said under the size. */
   @property({ type: Boolean, attribute: "scale-raised" }) scaleRaised = false;
+  /** The choices whose save is running; a control shows them only until the page has answered, so a refusal puts it back. */
+  @property({ attribute: false }) wanted: { size_class?: SizeClass; frame_color?: FrameColor } = {};
 
   private patch(patch: { size_class?: SizeClass; frame_color?: FrameColor }): void {
     emit(this, "af-patch", patch);
@@ -111,7 +114,7 @@ export class AfFramePhysical extends AfElement {
         <af-segmented
           label=${t("frames.size")}
           .options=${SIZE_CLASSES[look.gen].map((z) => ({ id: z, label: sizeLabel(z) }))}
-          value=${look.size}
+          .value=${live(this.wanted.size_class ?? look.size)}
           @af-change=${(e: CustomEvent<SizeClass>) => this.patch({ size_class: e.detail })}
         ></af-segmented>
         ${sizeFacts}
@@ -123,7 +126,7 @@ export class AfFramePhysical extends AfElement {
         <af-segmented
           label=${t("frames.frame")}
           .options=${colorsFor(look.gen).map((c) => ({ id: c, label: t(`frames.color.${c}`) }))}
-          value=${look.color}
+          .value=${live(this.wanted.frame_color ?? look.color)}
           @af-change=${(e: CustomEvent<FrameColor>) => this.patch({ frame_color: e.detail })}
         ></af-segmented>
         <!-- the factory state as its own line: in a segment "Walnuss (Werkszustand)" is cut off on a phone -->
@@ -133,8 +136,7 @@ export class AfFramePhysical extends AfElement {
       <div class="sub-group">
         <span class="sub-heading">${t("frames.mat")}</span>
         <span class="value">${mat}</span>
-        ${digital}
-        ${g.faceEstimated && g.board ? html`<span class="helper">${t("frames.mat.faceEstimated", { face: g.face })}</span>` : nothing}
+        ${digital} ${g.faceEstimated && g.board ? html`<span class="helper">${t("frames.mat.faceEstimated", { face: g.face })}</span>` : nothing}
       </div>`;
   }
 }

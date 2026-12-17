@@ -64,9 +64,10 @@ const COMMON_IN = 3;
 
 /**
  * Last words too generic to name a primitive on their own: `af-progress-line` protects "progress-line",
- * not every view tag ending in "line" (`af-sleep-day-line` is a timeline, no progress line).
+ * not every view tag ending in "line" (`af-sleep-day-line` is a timeline, no progress line), and `af-entity-picker`
+ * protects "entity-picker", not the frame and wall pickers of the views.
  */
-export const GENERIC_LAST_WORDS = new Set(["line"]);
+export const GENERIC_LAST_WORDS = new Set(["line", "picker"]);
 
 /** Tag endings that mark a primitive: the list above, every component tag without `af-`, and its last word. */
 export function protectedEndings(tags) {
@@ -110,28 +111,23 @@ export function findViolations(components, others) {
   const lineSets = components.map((f) => ({ path: f.path, lines: contentLines(f.source) }));
   const usedBy = new Map();
   for (const { lines } of lineSets) for (const l of lines) usedBy.set(l, (usedBy.get(l) ?? 0) + 1);
-  const own = lineSets
-    .map(({ path, lines }) => ({ path, lines: [...lines].filter((l) => usedBy.get(l) < COMMON_IN) }))
-    .filter((c) => c.lines.length >= MIN_OWN_LINES);
+  const own = lineSets.map(({ path, lines }) => ({ path, lines: [...lines].filter((l) => usedBy.get(l) < COMMON_IN) })).filter((c) => c.lines.length >= MIN_OWN_LINES);
   const out = [];
   for (const f of others) {
     if (names.has(basename(f.path))) out.push(`${f.path}: copies the file ${basename(f.path)} from src/components`);
     for (const m of f.source.matchAll(TAG)) {
       const tag = m[1];
       if (tags.has(tag)) out.push(`${f.path}: defines <${tag}>, which src/components already defines`);
-      else if ([...endings].some((p) => tag === p || tag.endsWith(`-${p}`)))
-        out.push(`${f.path}: defines <${tag}>, a base primitive; add it to src/components (or extend the existing one there)`);
+      else if ([...endings].some((p) => tag === p || tag.endsWith(`-${p}`))) out.push(`${f.path}: defines <${tag}>, a base primitive; add it to src/components (or extend the existing one there)`);
     }
     for (const m of f.source.matchAll(EXTENDS)) {
       if (classes.has(m[2])) out.push(`${f.path}: class ${m[1]} forks ${m[2]} from src/components; give the component an option instead`);
     }
-    if (/(^|\/)src\/views\//.test(f.path) && RAW_SEARCH.test(f.source))
-      out.push(`${f.path}: draws a raw <input type="search">; use <af-field variant="search"> from src/components`);
+    if (/(^|\/)src\/views\//.test(f.path) && RAW_SEARCH.test(f.source)) out.push(`${f.path}: draws a raw <input type="search">; use <af-field variant="search"> from src/components`);
     const lines = contentLines(f.source);
     for (const c of own) {
       const shared = c.lines.filter((l) => lines.has(l)).length;
-      if (shared / c.lines.length >= COPY_SHARE)
-        out.push(`${f.path}: repeats ${shared} of ${c.lines.length} lines of ${c.path}; import the component instead of copying it`);
+      if (shared / c.lines.length >= COPY_SHARE) out.push(`${f.path}: repeats ${shared} of ${c.lines.length} lines of ${c.path}; import the component instead of copying it`);
     }
   }
   return out;

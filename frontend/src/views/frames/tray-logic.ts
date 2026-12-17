@@ -3,7 +3,7 @@
  * picture. No DOM in here. Re-exported by `frames-tray.ts`.
  */
 import type { Album, FrameEntry, ImageEntry } from "../../api/contract";
-import { currentLanguage, t } from "../../i18n";
+import { dateFormat, dateLocale, t } from "../../i18n";
 import { orientationOf } from "./frame-picker";
 import "./strings";
 
@@ -23,14 +23,14 @@ export function trayRatio(frames: readonly FrameEntry[]): { css: string; value: 
 }
 
 /** When a picture arrived, in words: today, yesterday, or the date (with the year when it is not this one). */
-export function addedLine(createdAt: string, nowMs: number, lang: "de" | "en" = currentLanguage()): string {
+export function addedLine(createdAt: string, nowMs: number): string {
   const at = new Date(createdAt);
   const start = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const days = Math.round((start(new Date(nowMs)) - start(at)) / DAY_MS);
   if (days <= 0) return t("frames.tray.addedToday");
   if (days === 1) return t("frames.tray.addedYesterday");
   const sameYear = at.getFullYear() === new Date(nowMs).getFullYear();
-  const date = new Intl.DateTimeFormat(lang === "de" ? "de-DE" : "en-GB", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) }).format(at);
+  const date = dateFormat(dateLocale(), { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) }).format(at);
   return t("frames.tray.addedOn", { date });
 }
 

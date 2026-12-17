@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { dictionaries } from "../../src/i18n";
 import "../../src/views/library/strings";
+import "../../src/views/library/album-upload";
+import "../../src/views/library/load-strings";
+import "../../src/views/library/trash-outcome";
 
 const DIR = join(__dirname, "../../src/views/library");
 const source = readdirSync(DIR)
@@ -23,7 +26,10 @@ describe("library strings", () => {
   });
 
   it("has the same keys in German and English", () => {
-    const keys = (lang: "de" | "en"): string[] => Object.keys(dictionaries[lang]).filter((k) => k.startsWith("lib.")).sort();
+    const keys = (lang: "de" | "en"): string[] =>
+      Object.keys(dictionaries[lang])
+        .filter((k) => k.startsWith("lib."))
+        .sort();
     expect(keys("de")).toEqual(keys("en"));
   });
 

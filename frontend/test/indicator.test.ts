@@ -94,7 +94,10 @@ describe("sliding indicator", () => {
     const rule = document.createElement("i");
     const a = document.createElement("b");
     const b = document.createElement("b");
-    const lefts = new Map<Element, number>([[a, 10], [b, 110]]);
+    const lefts = new Map<Element, number>([
+      [a, 10],
+      [b, 110],
+    ]);
     for (const el of [a, b]) el.getBoundingClientRect = () => rect(lefts.get(el)!);
     box.getBoundingClientRect = () => rect(0);
     rule.animate = vi.fn(() => ({ cancel() {}, playState: "running", finished: Promise.resolve() }) as unknown as Animation);

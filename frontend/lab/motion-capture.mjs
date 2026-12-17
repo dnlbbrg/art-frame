@@ -39,12 +39,20 @@ mkdirSync(SHEETS, { recursive: true });
 const FIND = ({ path, pick, text, anywhere }) => {
   const { deepAll, visible: inView } = window.__probe;
   // setup steps may reach below the fold (they scroll the element into view before clicking)
-  const visible = anywhere ? (e) => { const r = e.getBoundingClientRect(); return r.width >= 1 && r.height >= 1; } : inView;
+  const visible = anywhere
+    ? (e) => {
+        const r = e.getBoundingClientRect();
+        return r.width >= 1 && r.height >= 1;
+      }
+    : inView;
   // each step looks in the element before it: its shadow tree and its light children (slotted triggers)
   let scopes = [document.querySelector("artframe-studio-panel").shadowRoot];
   let el = null;
   for (let i = 0; i < path.length; i += 1) {
-    const all = scopes.flatMap((scope) => deepAll(scope, path[i])).filter(visible).filter((e) => i < path.length - 1 || !text || text.some((x) => (e.textContent ?? "").includes(x)));
+    const all = scopes
+      .flatMap((scope) => deepAll(scope, path[i]))
+      .filter(visible)
+      .filter((e) => i < path.length - 1 || !text || text.some((x) => (e.textContent ?? "").includes(x)));
     const last = i === path.length - 1;
     const p = last ? (pick ?? 0) : 0;
     el = p === "last" ? all.at(-1) : p === "last2" ? all.at(-2) : all[p];
@@ -72,10 +80,13 @@ const menuOpen = async (page) => {
 };
 const picker = { path: ["af-frame-detail", "af-button[variant=primary]"] };
 const reveal = (target) => async (page) => {
-  await page.evaluate(({ t, FIND }) => {
-    const el = (0, eval)(`(${FIND})`)({ ...t, anywhere: true });
-    if (typeof el !== "string") el.scrollIntoView({ block: "center" });
-  }, { t: target, FIND: FIND.toString() });
+  await page.evaluate(
+    ({ t, FIND }) => {
+      const el = (0, eval)(`(${FIND})`)({ ...t, anywhere: true });
+      if (typeof el !== "string") el.scrollIntoView({ block: "center" });
+    },
+    { t: target, FIND: FIND.toString() },
+  );
   await page.waitForTimeout(300);
 };
 const pickerOpen = async (page) => {
@@ -89,7 +100,10 @@ const pickerOpen = async (page) => {
 const dragHold = async (page) => {
   await pickerOpen(page);
   const at = await page.evaluate(() => {
-    const sheet = window.__probe.deepAll(document.querySelector("artframe-studio-panel").shadowRoot, "af-sheet, af-dialog").filter((el) => el.open).at(-1);
+    const sheet = window.__probe
+      .deepAll(document.querySelector("artframe-studio-panel").shadowRoot, "af-sheet, af-dialog")
+      .filter((el) => el.open)
+      .at(-1);
     const grip = sheet?.shadowRoot?.querySelector(".grip");
     if (!grip) return "missing an open sheet's .grip";
     const r = grip.getBoundingClientRect();
@@ -127,7 +141,14 @@ const DESKTOP = [
   { name: "wall-tab-place-2-to-1", kind: "tab", target: { path: ["af-wall-tabs", "button.tab"], pick: 0 } },
   { name: "sheet-side-open", kind: "sheet", opening: true, route: "/frames/AA0000000003", setup: menuOpen, target: { path: ["af-frame-detail", "af-menu", ".item"], text: ["Rahmeneinstellungen"] } },
   { name: "sheet-side-close", kind: "sheet", act: escape },
-  { name: "dialog-confirm-open", kind: "sheet", opening: true, route: "/frames/AA0000000003", setup: menuOpen, target: { path: ["af-frame-detail", "af-menu", ".item"], text: ["Ältestes Bild vom Rahmen löschen"] } },
+  {
+    name: "dialog-confirm-open",
+    kind: "sheet",
+    opening: true,
+    route: "/frames/AA0000000003",
+    setup: menuOpen,
+    target: { path: ["af-frame-detail", "af-menu", ".item"], text: ["Ältestes Bild vom Rahmen löschen"] },
+  },
   { name: "dialog-confirm-close", kind: "sheet", act: escape },
 ];
 
@@ -176,13 +197,16 @@ const budgetFor = (vp, kind) =>
 
 /** Click the element a FIND path names (a programmatic click, like the measured ones), for unmeasured setup steps. */
 async function clickPath(page, target) {
-  const found = await page.evaluate(({ t, FIND }) => {
-    const el = (0, eval)(`(${FIND})`)(t);
-    if (typeof el === "string") return el;
-    el.scrollIntoView({ block: "nearest" });
-    el.click();
-    return null;
-  }, { t: target, FIND: FIND.toString() });
+  const found = await page.evaluate(
+    ({ t, FIND }) => {
+      const el = (0, eval)(`(${FIND})`)(t);
+      if (typeof el === "string") return el;
+      el.scrollIntoView({ block: "nearest" });
+      el.click();
+      return null;
+    },
+    { t: target, FIND: FIND.toString() },
+  );
   if (found) throw new Error(found);
 }
 
@@ -197,12 +221,22 @@ async function open(page, path) {
 /* ------------------------------------------------------------------ sheet page: decode, diff, compose */
 const SHEET = async ({ frames, title, cols, thumbW, blankTop, blankBottom, helpers }) => {
   // the gate's own frame stats and dip check (motion-checks.mjs), handed in as source: this runs in the sheet page
-  const { frameStats, panelDips, shrink, ghostScores, pixelGhosts, GHOST_PX } = (0, eval)(`(() => { const DIP = ${helpers.dip}; const GHOST_PX = ${helpers.ghostPx}; ${helpers.fns}; return { frameStats, panelDips, shrink, ghostScores, pixelGhosts, GHOST_PX }; })()`);
-  const load = (b64) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = `data:image/jpeg;base64,${b64}`; });
+  const { frameStats, panelDips, shrink, ghostScores, pixelGhosts, GHOST_PX } = (0, eval)(
+    `(() => { const DIP = ${helpers.dip}; const GHOST_PX = ${helpers.ghostPx}; ${helpers.fns}; return { frameStats, panelDips, shrink, ghostScores, pixelGhosts, GHOST_PX }; })()`,
+  );
+  const load = (b64) =>
+    new Promise((ok) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.src = `data:image/jpeg;base64,${b64}`;
+    });
   const imgs = [];
   for (const f of frames) imgs.push(await load(f.data));
-  const w = imgs[0]?.naturalWidth ?? 10, h = imgs[0]?.naturalHeight ?? 10;
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const w = imgs[0]?.naturalWidth ?? 10,
+    h = imgs[0]?.naturalHeight ?? 10;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
   const ctx = c.getContext("2d", { willReadFrequently: true });
   let prev = null;
   const stats = [];
@@ -210,10 +244,16 @@ const SHEET = async ({ frames, title, cols, thumbW, blankTop, blankBottom, helpe
   for (const img of imgs) {
     ctx.drawImage(img, 0, 0);
     const d = ctx.getImageData(0, 0, w, h).data;
-    let changed = 0, n = 0, sum = 0, sum2 = 0, cn = 0;
-    const sw = Math.ceil(w / 2), sh = Math.ceil(h / 2);
+    let changed = 0,
+      n = 0,
+      sum = 0,
+      sum2 = 0,
+      cn = 0;
+    const sw = Math.ceil(w / 2),
+      sh = Math.ceil(h / 2);
     const lums = new Float32Array(sw * sh);
-    const y0 = Math.floor(h * blankTop), y1 = Math.floor(h * blankBottom);
+    const y0 = Math.floor(h * blankTop),
+      y1 = Math.floor(h * blankBottom);
     for (let y = 0; y < h; y += 2) {
       for (let x = 0; x < w; x += 2) {
         const i = (y * w + x) * 4;
@@ -221,7 +261,11 @@ const SHEET = async ({ frames, title, cols, thumbW, blankTop, blankBottom, helpe
         if (prev && Math.abs(d[i] - prev[i]) + Math.abs(d[i + 1] - prev[i + 1]) + Math.abs(d[i + 2] - prev[i + 2]) > 24) changed += 1;
         n += 1;
         lums[(y / 2) * sw + x / 2] = lum;
-        if (y >= y0 && y < y1) { sum += lum; sum2 += lum * lum; cn += 1; }
+        if (y >= y0 && y < y1) {
+          sum += lum;
+          sum2 += lum * lum;
+          cn += 1;
+        }
       }
     }
     const mean = sum / cn;
@@ -235,20 +279,30 @@ const SHEET = async ({ frames, title, cols, thumbW, blankTop, blankBottom, helpe
   const grid = frames.map((f, k) => ({ t: f.t, ...grids[k] }));
   const ghostPx = { frames: pixelGhosts(grid), scores: ghostScores(grid) };
   const scale = thumbW / w;
-  const tw = Math.round(w * scale), th = Math.round(h * scale);
+  const tw = Math.round(w * scale),
+    th = Math.round(h * scale);
   const rows = Math.ceil(imgs.length / cols);
-  const lab = 22, pad = 6, head = 34;
+  const lab = 22,
+    pad = 6,
+    head = 34;
   const sheet = document.createElement("canvas");
-  sheet.width = cols * (tw + pad) + pad; sheet.height = head + rows * (th + lab + pad) + pad;
+  sheet.width = cols * (tw + pad) + pad;
+  sheet.height = head + rows * (th + lab + pad) + pad;
   const s = sheet.getContext("2d");
-  s.fillStyle = "#333"; s.fillRect(0, 0, sheet.width, sheet.height);
-  s.fillStyle = "#fff"; s.font = "bold 18px sans-serif"; s.fillText(title, pad, 24);
+  s.fillStyle = "#333";
+  s.fillRect(0, 0, sheet.width, sheet.height);
+  s.fillStyle = "#fff";
+  s.font = "bold 18px sans-serif";
+  s.fillText(title, pad, 24);
   imgs.forEach((img, k) => {
-    const x = pad + (k % cols) * (tw + pad), y = head + Math.floor(k / cols) * (th + lab + pad);
-    const st = stats[k], f = frames[k];
+    const x = pad + (k % cols) * (tw + pad),
+      y = head + Math.floor(k / cols) * (th + lab + pad);
+    const st = stats[k],
+      f = frames[k];
     s.fillStyle = st.contentSd < 4 || dips.includes(f.t) || ghostPx.frames.includes(f.t) ? "#c33" : st.changed > 0.5 ? "#2a6" : "#555";
     s.fillRect(x, y, tw, lab);
-    s.fillStyle = "#fff"; s.font = "13px monospace";
+    s.fillStyle = "#fff";
+    s.font = "13px monospace";
     s.fillText(`${f.t}ms  Δ${st.changed}%  sd${st.contentSd}/${st.fullSd}`, x + 4, y + 15);
     s.drawImage(img, x, y + lab, tw, th);
   });
@@ -257,16 +311,26 @@ const SHEET = async ({ frames, title, cols, thumbW, blankTop, blankBottom, helpe
 
 /** Baseline sheet above the new one, labelled, as one PNG. */
 const PAIR = async ({ a, b }) => {
-  const load = (b64) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = `data:image/png;base64,${b64}`; });
+  const load = (b64) =>
+    new Promise((ok) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.src = `data:image/png;base64,${b64}`;
+    });
   const [ia, ib] = [await load(a), await load(b)];
   const lab = 30;
   const c = document.createElement("canvas");
-  c.width = Math.max(ia.width, ib.width); c.height = ia.height + ib.height + 2 * lab;
+  c.width = Math.max(ia.width, ib.width);
+  c.height = ia.height + ib.height + 2 * lab;
   const s = c.getContext("2d");
-  s.fillStyle = "#111"; s.fillRect(0, 0, c.width, c.height);
-  s.fillStyle = "#fc6"; s.font = "bold 20px sans-serif";
-  s.fillText("BEFORE (baseline)", 8, 22); s.drawImage(ia, 0, lab);
-  s.fillText("AFTER (this build)", 8, ia.height + lab + 22); s.drawImage(ib, 0, ia.height + 2 * lab);
+  s.fillStyle = "#111";
+  s.fillRect(0, 0, c.width, c.height);
+  s.fillStyle = "#fc6";
+  s.font = "bold 20px sans-serif";
+  s.fillText("BEFORE (baseline)", 8, 22);
+  s.drawImage(ia, 0, lab);
+  s.fillText("AFTER (this build)", 8, ia.height + lab + 22);
+  s.drawImage(ib, 0, ia.height + 2 * lab);
   return c.toDataURL("image/png").split(",")[1];
 };
 
@@ -297,16 +361,22 @@ try {
         if (tr.route) await open(page, tr.route);
         if (tr.setup) await tr.setup(page);
         if (tr.preScroll) {
-          await page.evaluate((y) => { const l = window.__probe.activeLayer(); if (l) l.scrollTop = y; }, tr.preScroll);
+          await page.evaluate((y) => {
+            const l = window.__probe.activeLayer();
+            if (l) l.scrollTop = y;
+          }, tr.preScroll);
           await page.waitForTimeout(200);
         }
         if (tr.target) {
-          const found = await page.evaluate(({ t, FIND }) => {
-            const el = (0, eval)(`(${FIND})`)(t);
-            if (typeof el === "string") return el;
-            window.__target = el;
-            return null;
-          }, { t: tr.target, FIND: FIND.toString() });
+          const found = await page.evaluate(
+            ({ t, FIND }) => {
+              const el = (0, eval)(`(${FIND})`)(t);
+              if (typeof el === "string") return el;
+              window.__target = el;
+              return null;
+            },
+            { t: tr.target, FIND: FIND.toString() },
+          );
           if (found) throw new Error(found);
         }
         const frames = [];
@@ -319,8 +389,15 @@ try {
         await page.waitForTimeout(250);
         const reqFrom = requests.length;
         const clickWall = tr.target
-          ? await page.evaluate(() => { window.__probe.start(); window.__target.click(); return window.__wall0; })
-          : await page.evaluate(() => { window.__probe.start(); return window.__wall0; });
+          ? await page.evaluate(() => {
+              window.__probe.start();
+              window.__target.click();
+              return window.__wall0;
+            })
+          : await page.evaluate(() => {
+              window.__probe.start();
+              return window.__wall0;
+            });
         if (tr.act) await tr.act(page);
         await page.waitForTimeout(WINDOW_MS + 150);
         const probe = await page.evaluate(() => window.__probe.stop());
@@ -331,12 +408,17 @@ try {
         const before = frames.filter((f) => f.ts < clickWall);
         const after = frames.filter((f) => f.ts >= clickWall && f.ts <= clickWall + WINDOW_MS);
         const seq = [...(before.length ? [before.at(-1)] : []), ...after].map((f) => ({ t: Math.round(f.ts - clickWall), data: f.data }));
-        const sheet = await sheetPage.evaluate(`(${SHEET.toString()})(${JSON.stringify({ frames: seq, title: `${vp.name} ${tr.name}  (cpu x${vp.cpu}, ${seq.length - 1} new frames in ${WINDOW_MS} ms, load ${loadavg()[0].toFixed(1)}; sd content/panel; red = blank or panel dip, green = >0.5% pixels changed)`, cols: vp.mobile ? 8 : 5, thumbW: vp.thumb, blankTop: vp.mobile ? 0.1 : 0.12, blankBottom: vp.mobile ? 0.85 : 0.95, helpers: HELPERS })})`);
+        const sheet = await sheetPage.evaluate(
+          `(${SHEET.toString()})(${JSON.stringify({ frames: seq, title: `${vp.name} ${tr.name}  (cpu x${vp.cpu}, ${seq.length - 1} new frames in ${WINDOW_MS} ms, load ${loadavg()[0].toFixed(1)}; sd content/panel; red = blank or panel dip, green = >0.5% pixels changed)`, cols: vp.mobile ? 8 : 5, thumbW: vp.thumb, blankTop: vp.mobile ? 0.1 : 0.12, blankBottom: vp.mobile ? 0.85 : 0.95, helpers: HELPERS })})`,
+        );
         writeFileSync(join(SHEETS, `${vp.name}-${tr.name}.png`), Buffer.from(sheet.png, "base64"));
         rec.frames = seq.map((f, i) => ({ t: f.t, ...sheet.stats[i] }));
         // a modal sheet or dialog fades over a page that stays (no second page), a tab changes in place: no ghost check there
         rec.ghostPx = tr.kind === "tab" ? null : sheet.ghostPx;
-        const reqs = requests.slice(reqFrom).map((r) => ({ t: r.at - clickWall, url: r.url })).filter((r) => r.t <= WINDOW_MS + 200);
+        const reqs = requests
+          .slice(reqFrom)
+          .map((r) => ({ t: r.at - clickWall, url: r.url }))
+          .filter((r) => r.t <= WINDOW_MS + 200);
         rec.chunkLoads = reqs.filter((r) => r.url.includes("/chunks/")).map((c) => `${c.url.split("/").pop()}@${c.t}ms`);
         rec.layoutShifts = probe.shifts;
         rec.longTasks = probe.long;
@@ -361,7 +443,8 @@ try {
     cpu: "desktop unthrottled, mobile CPU x4",
     blank: "content area luminance standard deviation < 4 on the frame",
     panelDips: "whole panel luminance sd below 15, or below 40 % of the rest contrast (lower of the frame before the click and the last frame)",
-    pixelGhost: "frames (shrunk to GHOST_PX.width columns) that show at least GHOST_PX.limit of the edges only the frame before the click had and of the edges only the last frame has, at their places (page, push, pop and non-modal sheet changes)",
+    pixelGhost:
+      "frames (shrunk to GHOST_PX.width columns) that show at least GHOST_PX.limit of the edges only the frame before the click had and of the edges only the last frame has, at their places (page, push, pop and non-modal sheet changes)",
     doubleExposure: "two toolbar titles above 0.05 opacity in one sample, or a leaving layer fading to 0 that rests visible (the compositor shows it when the fade ends before the outlet hides it)",
     load: "load average (1 min) of the machine at each transition, in rec.load and the sheet title",
     commitTap: "page changes: in the first frame after the click, a hit test at the old page's centre must not land in the old page's layer (it turns inert only after that frame painted)",
@@ -387,11 +470,21 @@ try {
     measure.compare = [];
     for (const rec of measure.transitions) {
       const old = base.transitions.find((b) => b.viewport === rec.viewport && b.name === rec.name);
-      const pick = (s) => s && { blankFrames: s.blankFramesMs?.length ?? null, firstChangeMs: s.firstVisualChangeMs, settledMs: s.lastVisualChangeMs, newContentVisibleMs: s.newContentVisibleMs, maxFrameGapMs: s.maxFrameGapMs, cls: s.cls };
+      const pick = (s) =>
+        s && {
+          blankFrames: s.blankFramesMs?.length ?? null,
+          firstChangeMs: s.firstVisualChangeMs,
+          settledMs: s.lastVisualChangeMs,
+          newContentVisibleMs: s.newContentVisibleMs,
+          maxFrameGapMs: s.maxFrameGapMs,
+          cls: s.cls,
+        };
       measure.compare.push({ transition: `${rec.viewport}-${rec.name}`, before: pick(old?.summary), after: pick(rec.summary) });
       const file = `${rec.viewport}-${rec.name}.png`;
       if (!old || rec.error || !existsSync(join(BASELINE, "sheets", file))) continue;
-      const png = await sheetPage.evaluate(`(${PAIR.toString()})(${JSON.stringify({ a: readFileSync(join(BASELINE, "sheets", file)).toString("base64"), b: readFileSync(join(SHEETS, file)).toString("base64") })})`);
+      const png = await sheetPage.evaluate(
+        `(${PAIR.toString()})(${JSON.stringify({ a: readFileSync(join(BASELINE, "sheets", file)).toString("base64"), b: readFileSync(join(SHEETS, file)).toString("base64") })})`,
+      );
       writeFileSync(join(pairs, file), Buffer.from(png, "base64"));
     }
   }
@@ -415,8 +508,8 @@ function summarize(rec) {
   // a page sliding in counts once a tenth of it is on screen; a page sliding out once a tenth is uncovered
   const slid = (px, x) => px !== null && px !== undefined && x.w && Math.abs(px) >= 0.1 * x.w;
   const shown = (x) => x.key === fin.key && (x.outKey === null || (x.inZ > x.outZ ? x.inOp > 0.05 && !(x.inX !== null && x.inX > 0.9 * x.w) : x.outOp < 0.95 || slid(x.outX, x)));
-  const newVisible = pageChange ? s.find((x) => !x.pre && shown(x))?.t ?? null : null;
-  const newSettled = pageChange ? s.find((x) => !x.pre && x.key === fin.key && x.state === "active")?.t ?? null : null;
+  const newVisible = pageChange ? (s.find((x) => !x.pre && shown(x))?.t ?? null) : null;
+  const newSettled = pageChange ? (s.find((x) => !x.pre && x.key === fin.key && x.state === "active")?.t ?? null) : null;
   // a layer that stays on screen must never jump in scroll position; only an exact restore of its own mark is exempt
   const jumps = scrollJumps(s);
   const ind = {};
@@ -434,7 +527,10 @@ function summarize(rec) {
   let open = null;
   for (const x of s) {
     if (x.skeletons > 0 && open === null) open = x.t;
-    if (x.skeletons === 0 && open !== null) { spans.push([open, x.t]); open = null; }
+    if (x.skeletons === 0 && open !== null) {
+      spans.push([open, x.t]);
+      open = null;
+    }
   }
   if (open !== null) spans.push([open, "end"]);
   const anim = fr.filter((f) => f.t >= 0 && (lastChange === null || f.t <= lastChange + 34));
@@ -488,7 +584,8 @@ function verdict(rec, budget) {
   if (s.newContentVisibleMs !== null && s.newContentVisibleMs > firstBudget) fails.push(`first content ${s.newContentVisibleMs} > ${firstBudget} ms`);
   if (s.from !== s.to && s.newContentVisibleMs === null) fails.push("new page never shown");
   // the page left in the click: a tap in the commit frame lands on the shield, never on it
-  if (s.from !== s.to && s.commitTap && s.commitTap.left !== "active" && s.commitTap.hit === s.commitTap.old) fails.push(`a tap in the commit frame (${s.commitTap.t} ms) reached the old page ${s.commitTap.old}`);
+  if (s.from !== s.to && s.commitTap && s.commitTap.left !== "active" && s.commitTap.hit === s.commitTap.old)
+    fails.push(`a tap in the commit frame (${s.commitTap.t} ms) reached the old page ${s.commitTap.old}`);
   if (s.scrollJumps.length) fails.push(`${s.scrollJumps.length} scroll jumps`);
   if (s.maxFrameGapMs > budget.maxFrameGapMs) fails.push(`frame gap ${s.maxFrameGapMs} > ${budget.maxFrameGapMs} ms`);
   if (s.cls > budget.cls) fails.push(`CLS ${s.cls} > ${budget.cls}`);

@@ -52,7 +52,9 @@ export class AfBottomNav extends AfElement {
       nav {
         position: relative;
         display: grid;
-        grid-template-columns: repeat(5, 1fr);
+        /* equal items, until a word needs more than its share (320 px: "Bibliothek", "Slideshows" at 360): then that column grows
+           and the others give way, so no label is ever cut */
+        grid-template-columns: repeat(5, minmax(max-content, 1fr));
         height: var(--af-bottom-nav-h);
       }
       /* the red mark sits on the bar's top border and slides to the current label */
@@ -111,6 +113,11 @@ export class AfBottomNav extends AfElement {
       @media (hover: hover) {
         a:hover:not([aria-current="page"]) {
           color: var(--af-text);
+        }
+        /* an action is ink already and the bar paints nothing behind an item: its cue is the line under the label */
+        button:hover:not(:disabled) .label {
+          text-decoration: underline var(--af-line-w);
+          text-underline-offset: var(--af-underline-offset);
         }
       }
       a:active:not([aria-current="page"]) {
@@ -201,25 +208,20 @@ export class AfBottomNav extends AfElement {
     if (this.mode === "actions") {
       return html`<nav aria-label=${this.label} style="grid-template-columns: repeat(${this.items.length}, minmax(0, 1fr))">
         ${this.items.map(
-          (item) => html`<button type="button" class=${item.tone ?? ""} data-action=${item.id} ?disabled=${item.disabled} @click=${() => emit(this, "af-select", item.id)}>
-            <span class="ring"><af-icon name=${item.icon}></af-icon><span class="label" data-text=${item.label}>${item.label}</span></span>
-          </button>`,
+          (item) =>
+            html`<button type="button" class=${item.tone ?? ""} data-action=${item.id} ?disabled=${item.disabled} @click=${() => emit(this, "af-select", item.id)}>
+              <span class="ring"><af-icon name=${item.icon}></af-icon><span class="label" data-text=${item.label}>${item.label}</span></span>
+            </button>`,
         )}
       </nav>`;
     }
     return html`<nav aria-label=${this.label}>
       <span class="mark" aria-hidden="true"></span>
       ${this.items.map(
-        (item) => html`<a
-          href=${item.href}
-          aria-current=${item.id === this.current ? "page" : "false"}
-          @click=${(e: MouseEvent) => this.onClick(e, item)}
-          @pointerdown=${() => prefetchNow(this, item.href)}
-        >
-          <span class="ring"
-            ><af-icon name=${item.icon} ?filled=${item.id === this.current}></af-icon><span class="label" data-text=${item.label}>${item.label}</span></span
-          >
-        </a>`,
+        (item) =>
+          html`<a href=${item.href} aria-current=${item.id === this.current ? "page" : "false"} @click=${(e: MouseEvent) => this.onClick(e, item)} @pointerdown=${() => prefetchNow(this, item.href)}>
+            <span class="ring"><af-icon name=${item.icon} ?filled=${item.id === this.current}></af-icon><span class="label" data-text=${item.label}>${item.label}</span></span>
+          </a>`,
       )}
     </nav>`;
   }

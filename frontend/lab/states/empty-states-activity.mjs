@@ -18,18 +18,18 @@ const deep = (page, fn, arg) =>
     { fn, arg },
   );
 
-// Pick an option of the result (0) or frame (1) register; the labels follow the language, the order does not.
+// Pick an option of the result (0) or frame (1) filter: the wide toolbar has selects, the narrow sheet registers; the labels follow the language, the order does not.
 const pick = (register, option) => async (page) => {
   await page.waitForTimeout(1200);
   const ok = await deep(
     page,
-    `const reg = el.shadowRoot.querySelectorAll('af-filter-register')[arg.register];
+    `const reg = el.shadowRoot.querySelectorAll('af-filter-select, af-filter-register')[arg.register];
      if (!reg) return false;
      reg.dispatchEvent(new CustomEvent('af-change', { detail: arg.option, bubbles: true, composed: true }));
      return true;`,
     { register, option },
   );
-  if (!ok) throw new Error(`activity state: register ${register} not found`);
+  if (!ok) throw new Error(`activity state: filter ${register} not found`);
   await page.waitForTimeout(500);
 };
 

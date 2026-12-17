@@ -195,3 +195,25 @@ def test_every_enum_state_has_copy() -> None:
         states = entity["sensor"]["delivery_state"]["state"]
         assert set(states) == {phase.value for phase in DeliveryPhase}, name
         assert all(states.values()), name
+
+
+def test_show_temporarily_duration_states_its_limits() -> None:
+    from custom_components.artframe_studio.const import MAX_TEMPORARY_SECONDS  # noqa: PLC0415
+
+    assert MAX_TEMPORARY_SECONDS == 24 * 3600
+    for name, words in (("en", ("10 seconds", "24 hours")), ("de", ("10 Sekunden", "24 Stunden"))):
+        tree = _load(BASE / "translations" / f"{name}.json")
+        text = tree["services"]["show_temporarily"]["fields"]["duration"]["description"]
+        assert all(word in text for word in words), text
+
+
+def test_wake_names_what_it_leaves_standing_in_both_languages() -> None:
+    """Aufwecken ends holds only: weekly times and the nobody home pause both stay, said twice.
+
+    Seen failing: the German text said "jede Ruhe" and named only the weekly times.
+    """
+    en = _load(BASE / "translations" / "en.json")["services"]["wake"]["description"]
+    de = _load(BASE / "translations" / "de.json")["services"]["wake"]["description"]
+    assert "sleep hold" in en and "nobody is home" in en
+    assert "Ruhehalt" in de and "niemand zu Hause" in de
+    assert "jede Ruhe" not in de

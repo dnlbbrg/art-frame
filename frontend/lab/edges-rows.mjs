@@ -147,8 +147,12 @@ export const inPage = `() => {${INK}
           ? { left: Math.min(...inked.map((i) => i.left)), right: Math.max(...inked.map((i) => i.right)) }
           : r;
       // a block that ends in running words has a ragged right side: its words wrap where they wrap
-      const ragged = !pic && inked.length > 0 && inked.reduce((a, b) => (b.right > a.right ? b : a)).kind === "text";
-      blocks.push({ lane, tag: c.localName, top: r.top, bottom: r.bottom, left: box.left, right: box.right, what: label(c) + (pic ? " (picture)" : ""), picture: pic ? { kind: pic.kind, height: pic.height, room: r.height } : null, ragged });
+      // (a help mark after its words is part of the line: it wraps with them)
+      const words = inked.filter((i) => !/^af-help /.test(i.what));
+      const ragged = !pic && words.length > 0 && words.reduce((a, b) => (b.right > a.right ? b : a)).kind === "text";
+      // an empty state's statement (af-empty, tier page) is one centred column by design: the block holds it
+      const statement = !pic && [c, ...deep(c.shadowRoot || c)].some((e) => e.localName === "af-empty" && e.getAttribute("tier") !== "section" && shown(e));
+      blocks.push({ lane, tag: c.localName, top: r.top, bottom: r.bottom, left: box.left, right: box.right, what: label(c) + (pic ? " (picture)" : ""), picture: pic ? { kind: pic.kind, height: pic.height, room: r.height } : null, ragged, statement });
     }
   };
     visit(root, 0);
@@ -167,12 +171,20 @@ export const inPage = `() => {${INK}
     const r = w.blocks.reduce((a, b) => (b.right > a.right ? b : a));
     const only = w.blocks.length === 1 ? w.blocks[0] : null;
     // repeated items (cards, tiles, columns): two blocks of one kind side by side in one box, not running words
-    const items = w.blocks.filter((b) => !b.ragged);
+    // controls of different kinds side by side (a search field beside selects) are a toolbar at their own width, not a
+    // grid that should fill the row; controls of one kind (a row of identical buttons or fields) stay repeated items
+    const CONTROL = /^af-(filter-select|filter-register|field|button|icon-button|segmented|checkbox|switch)$/;
+    const toolbar = new Set(w.blocks.filter((b) => CONTROL.test(b.tag)).map((b) => b.tag)).size > 1;
+    const items = w.blocks.filter((b) => !b.ragged && !(toolbar && CONTROL.test(b.tag)));
     const twin = items.find((b) => items.some((o) => o !== b && o.lane === b.lane && o.tag === b.tag));
     const repeated = !!twin;
     // a strip that scrolls sideways keeps its items at their size and starts at the left edge, full or not
     const strip = !!twin && [...lanes.values()].some((v) => v.id === twin.lane && v.strip);
-    return { top: w.top, left: l.left, leftWhat: l.what, right: r.right, rightWhat: r.what, ragged: !!r.ragged, count: w.blocks.length, lane: w.blocks.every((b) => b.lane === w.blocks[0].lane) ? w.blocks[0].lane : null, repeated, strip, picture: only ? only.picture : null };
+    // a grid whose columns fill the box (auto-fill) and that holds fewer items than columns: the items keep their width
+    const grid = twin && [...lanes.entries()].find(([, v]) => v.id === twin.lane)?.[0];
+    const tracks = grid?.nodeType === 1 && getComputedStyle(grid).display === "grid" ? getComputedStyle(grid).gridTemplateColumns.split(" ").filter((v) => parseFloat(v) > 0).length : 0;
+    const open = tracks > w.blocks.length;
+    return { top: w.top, left: l.left, leftWhat: l.what, right: r.right, rightWhat: r.what, ragged: !!r.ragged, count: w.blocks.length, lane: w.blocks.every((b) => b.lane === w.blocks[0].lane) ? w.blocks[0].lane : null, repeated, strip, open, picture: only ? only.picture : null, statement: !!only?.statement };
   });
     return { rows: rowBoxes, stages };
   };

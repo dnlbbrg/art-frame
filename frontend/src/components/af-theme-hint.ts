@@ -294,14 +294,16 @@ export class AfThemeHint extends AfElement {
     const show = !this.suppressed && !this.sheetOpen && shouldShowThemeHint({ hass: this.hass, mock: this.mock, search: globalThis.location?.search ?? "", answered: this.answered });
     // a phone has room for the action and a short sentence only, never an ellipsis
     const narrow = this.size === "narrow";
-    return html`${show
-        ? html`<div class="line" role="status">
-            ${narrow ? nothing : html`<af-icon name="info" size="18"></af-icon>`}
-            <span class="text">${t(narrow ? "theme.hintShort" : "theme.hint")}</span>
-            <button class="take" type="button" @click=${() => this.take()}>${t("theme.take")}</button>
-            <af-icon-button size="sm" icon="close" label=${t("theme.later")} @click=${() => this.answer("later")}></af-icon-button>
-          </div>`
-        : nothing}
+    return html`${
+        show
+          ? html`<div class="line" role="status">
+              ${narrow ? nothing : html`<af-icon name="info" size="18"></af-icon>`}
+              <span class="text">${t(narrow ? "theme.hintShort" : "theme.hint")}</span>
+              <button class="take" type="button" @click=${() => this.take()}>${t("theme.take")}</button>
+              <af-icon-button size="sm" icon="close" label=${t("theme.later")} @click=${() => this.answer("later")}></af-icon-button>
+            </div>`
+          : nothing
+      }
       <af-sheet variant="dialog" size="md" heading=${t("theme.title")} ?open=${this.sheetOpen} @af-close=${() => this.closeSheet()}>
         <div class="pad">
           <p>${themeLoaded(this.hass) ? t("theme.introLoaded") : t("theme.intro")}</p>

@@ -14,7 +14,7 @@ from pytest_homeassistant.common import (
     async_fire_time_changed,
 )
 
-from custom_components.artframe_studio.battery_runtime import Estimate, Reason, Status
+from custom_components.artframe_studio.battery_model import Estimate, Reason, Status
 from custom_components.artframe_studio.sensor import ArtFrameSensor
 from tests.test_entities import GEN2, NOW, no_sidebar_panel, setup_entry
 

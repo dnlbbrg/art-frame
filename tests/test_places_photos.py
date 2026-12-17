@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+import errno
 import io
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from PIL import Image
 import pytest
 
-from custom_components.artframe_studio.models import Placement
+from custom_components.artframe_studio import places_photos
+from custom_components.artframe_studio.library_errors import DiskFullError
+from custom_components.artframe_studio.models_places import Placement
+from tests.sizes_support import _free
 from tests.test_places import (
     SIDEBOARD,
     _assert_hangs_well,
@@ -203,3 +208,113 @@ async def test_an_own_photo_stored_as_a_bare_name_still_loads_and_crops(
         assert original.size == (1500, 1000)
     with Image.open(folder / "custom-old.jpg") as shown:
         assert shown.size == (750, 500)
+
+
+def _fail_writing(name: str, error: OSError):
+    """A ``write_atomic`` that raises ``error`` for the file called ``name`` and writes the rest."""
+    real = places_photos.write_atomic
+
+    def write(path: Path, data: bytes) -> None:
+        if path.name == name:
+            raise error
+        real(path, data)
+
+    return patch.object(places_photos, "write_atomic", write)
+
+
+async def test_a_full_disk_while_replacing_a_photo_keeps_the_old_photo(
+    hass: HomeAssistant, tmp_path: Path
+) -> None:
+    places = await _places(hass, tmp_path)
+    background_id = await places.add_background(_jpeg((3000, 2000)), "Flur")
+    folder = tmp_path / "backgrounds"
+    before = {
+        n: (folder / n).read_bytes() for n in (f"{background_id}.orig.jpg", f"{background_id}.jpg")
+    }
+    entries = places.backgrounds()
+    full = OSError(errno.ENOSPC, "No space left on device")
+    for failing in (f"{background_id}.orig.jpg", f"{background_id}.jpg"):
+        with _fail_writing(failing, full), pytest.raises(DiskFullError):
+            await places.replace_background(background_id, _jpeg((2000, 2000)))
+        assert {n: (folder / n).read_bytes() for n in before} == before
+        assert places.backgrounds() == entries
+    assert sorted(p.name for p in folder.iterdir()) == sorted(before)
+
+
+async def test_a_failed_upload_of_a_new_photo_leaves_no_file(
+    hass: HomeAssistant, tmp_path: Path
+) -> None:
+    places = await _places(hass, tmp_path)
+    full = OSError(errno.ENOSPC, "No space left on device")
+    folder = tmp_path / "backgrounds"
+    with (
+        patch.object(places_photos, "write_atomic", side_effect=full),
+        pytest.raises(DiskFullError),
+    ):
+        await places.add_background(_jpeg((3000, 2000)), "Flur")
+    # the crop fails after the original was written: the original goes again
+    real = places_photos.write_atomic
+
+    def write(path: Path, data: bytes) -> None:
+        if not path.name.endswith(".orig.jpg"):
+            raise full
+        real(path, data)
+
+    with patch.object(places_photos, "write_atomic", write), pytest.raises(DiskFullError):
+        await places.add_background(_jpeg((3000, 2000)), "Flur")
+    assert not list(folder.iterdir())
+    assert all(b["shipped"] for b in places.backgrounds())
+
+
+async def test_a_wall_photo_keeps_a_reserve_of_free_disk_space(
+    hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    places = await _places(hass, tmp_path)
+    _free(monkeypatch, 0)
+    with pytest.raises(DiskFullError):
+        await places.add_background(_jpeg((300, 200)), "Flur")
+    assert not list((tmp_path / "backgrounds").iterdir())
+
+
+async def test_a_failed_crop_leaves_the_name_measure_and_free_wall_as_they_were(
+    hass: HomeAssistant, tmp_path: Path
+) -> None:
+    places = await _places(hass, tmp_path)
+    background_id = await places.add_background(_jpeg((3000, 2000)), "Flur")
+    entries = places.backgrounds()
+    line = {"x1": 0.25, "y1": 0.5, "x2": 0.75, "y2": 0.5, "mm": 1500}
+    full = OSError(errno.ENOSPC, "No space left on device")
+    with _fail_writing(f"{background_id}.jpg", full), pytest.raises(DiskFullError):
+        await places.update_background(
+            background_id,
+            name="Diele",
+            measure=line,
+            free_area={"x": 0.1, "y": 0.05, "w": 0.8, "h": 0.5},
+            crop={"x": 0.1, "y": 0.1, "w": 0.6, "h": 0.6},
+        )
+    assert places.backgrounds() == entries
+
+
+async def test_the_places_are_stored_with_a_flushed_write(
+    hass: HomeAssistant, tmp_path: Path
+) -> None:
+    places = await _places(hass, tmp_path)
+    # shortcut: reads the store's file io, the test storage replaces the write itself; upgrade
+    # when Home Assistant changes that attribute
+    assert places._store._io._atomic_writes is True
+
+
+async def test_a_transparent_png_background_is_flattened_onto_white(
+    hass: HomeAssistant, tmp_path: Path
+) -> None:
+    """Transparent pixels (hiding red) must not turn the wall photo black or red."""
+    image = Image.new("RGBA", (300, 200), (255, 0, 0, 0))
+    image.paste((0, 0, 0, 255), (100, 60, 200, 140))
+    buf = io.BytesIO()
+    image.save(buf, "PNG")
+    places = await _places(hass, tmp_path)
+    background_id = await places.add_background(buf.getvalue(), "Flur")
+    with Image.open(tmp_path / "backgrounds" / f"{background_id}.jpg") as saved:
+        rgb = saved.convert("RGB")
+    assert min(rgb.getpixel((5, 5))) > 250  # type: ignore[arg-type]
+    assert max(rgb.getpixel((150, 100))) < 10  # type: ignore[arg-type]

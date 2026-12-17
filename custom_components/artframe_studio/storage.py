@@ -5,6 +5,10 @@ version can still read; its migration is a pure function of the stored data, run
 Home Assistant's ``Store`` when it loads data with an older minor version. A file written
 by a newer major version (after a downgrade) raises ``UnsupportedStorageVersionError``;
 the setup turns that into a repair instead of a crash.
+
+A change an older version cannot survive needs a major bump, so that version stops at its
+first read and overwrites nothing. A major bump here is such a guard: the data keeps its
+layout and the migration from the older major is the minor migration of the same name.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
+from .storage_rotations import migrate_rotation_1_3
 
 # Migrates the data of one store from an older minor version: (old_minor, data) -> data.
 Migration = Callable[[int, Any], Any]
@@ -23,21 +28,30 @@ Migration = Callable[[int, Any], Any]
 # Names that are a prefix: one file per frame, the slug follows.
 PER_FRAME_PREFIXES: Final = ("deliveries_", "frame_sync_")
 
-# Store name -> (major, minor). Bump the minor with a migration below, the major never
-# without a plan for older versions that would then refuse the file.
+# Store name -> (major, minor). Bump the minor with a migration below. Bump the major only
+# to make an older version refuse the file; the older versions then do not start.
+#
+# Released 0.1.7 reads (1, 1) frame_settings and (1, 2) rotations. It cannot read the
+# rotations of this version (no `windows`) and, once it fails there, its shutdown empties
+# every deliveries file, because that happens after its queues exist but before they load.
+# frame_settings is the first store 0.1.7 reads (it holds the saved frame list of every
+# good start, so the file exists on every install), before any queue is built: the major 2
+# there stops it with its repair. rotations gets the same major as a second guard.
 STORE_VERSIONS: Final[dict[str, tuple[int, int]]] = {
     "app_tokens": (1, 1),
     "battery_readings": (1, 1),
     "deliveries_": (1, 1),
     "frame_dedupe": (1, 1),
-    "frame_settings": (1, 1),
+    "frame_settings": (2, 1),
     "frame_sync_": (1, 1),
     "frame_sync_downloads": (1, 1),
-    "library_index": (1, 1),
+    "library_index": (1, 2),
+    "library_tidy": (1, 1),
     "offline_since": (1, 1),
     "limiter": (1, 2),
     "places": (1, 2),
-    "rotations": (1, 2),
+    "presence": (1, 1),
+    "rotations": (2, 3),
     "shown_since": (1, 1),
     # The quiet hours move into sleep plans is no data-only migration (it reads and
     # rewrites the rotation store); the stored "migrated_quiet_hours" flag marks it.
@@ -104,12 +118,15 @@ def _migrate_places(old_minor: int, data: Any) -> Any:
 
 
 def _migrate_rotations(old_minor: int, data: Any) -> Any:
-    """1.1 -> 1.2: a rotation gets source, album_ids, mode and replaces_place (same behaviour)."""
-    if old_minor >= 2 or not isinstance(data, dict) or not isinstance(data.get("rotations"), list):
+    """1.1 -> 1.2: source, album_ids, mode and replaces_place. 1.2 -> 1.3: rules and conditions.
+
+    Both keep the behaviour: the windows become weekly rules, `only_when` an entity condition.
+    """
+    if old_minor >= 3 or not isinstance(data, dict) or not isinstance(data.get("rotations"), list):
         return data
-    return {
-        **data,
-        "rotations": [
+    rotations = data["rotations"]
+    if old_minor < 2:
+        rotations = [
             {
                 "source": "albums",
                 "album_ids": [r["album_id"]] if r.get("album_id") else [],
@@ -119,12 +136,23 @@ def _migrate_rotations(old_minor: int, data: Any) -> Any:
             }
             if isinstance(r, dict)
             else r
-            for r in data["rotations"]
-        ],
+            for r in rotations
+        ]
+    return {
+        **data,
+        "rotations": [migrate_rotation_1_3(r) if isinstance(r, dict) else r for r in rotations],
     }
 
 
+def _migrate_library_index(old_minor: int, data: Any) -> Any:
+    """1.1 -> 1.2: the index gains the pairs kept apart and the journal of merges in flight."""
+    if old_minor >= 2 or not isinstance(data, dict):
+        return data
+    return {"apart": [], "merging": {}, **data}
+
+
 MIGRATIONS: Final[dict[str, Migration]] = {
+    "library_index": _migrate_library_index,
     "limiter": _migrate_limiter,
     "places": _migrate_places,
     "rotations": _migrate_rotations,
@@ -158,8 +186,8 @@ class VersionedStore(Store[Any]):
     async def _async_migrate_func(
         self, old_major_version: int, old_minor_version: int, old_data: Any
     ) -> Any:
-        """Run this store's minor migration; an older major has none (there was none)."""
-        if old_major_version != self.version:
+        """Run this store's minor migration; an older major has the same layout (see above)."""
+        if old_major_version > self.version:
             raise NotImplementedError
         prefix = next((p for p in PER_FRAME_PREFIXES if self.name.startswith(p)), self.name)
         migrate = MIGRATIONS.get(prefix)

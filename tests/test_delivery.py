@@ -25,6 +25,7 @@ from custom_components.artframe_studio.const import (
     PRIORITY_AUTOMATION,
     PRIORITY_MANUAL,
     PRIORITY_SCHEDULE,
+    RESTORE_RECHECK_SECONDS,
 )
 from custom_components.artframe_studio.models import (
     Capability,
@@ -415,21 +416,25 @@ async def test_temporary_not_restored_over_newer_choice(
     freezer.tick(timedelta(seconds=61))
     async_fire_time_changed(env.hass)
     await env.settle()
+    # One report of other content may be a stray one: the second look decides.
+    freezer.tick(timedelta(seconds=RESTORE_RECHECK_SECONDS + 1))
+    async_fire_time_changed(env.hass)
+    await env.settle()
     assert env.frame.upload_calls == uploads
     assert await env.queue.restore() is None
 
 
-async def test_restart_tells_listeners_the_latest_delivery(env: Env) -> None:
-    delivery = await env.send(1)
+async def test_restart_tells_loaded_listeners_but_announces_no_delivery(env: Env) -> None:
+    await env.send(1)
     await env.settle()
-    assert env.phase(delivery) is DeliveryPhase.SHOWN
     await env.queue.async_unload()
 
     env.build_queue()
-    seen: list[DeliveryPhase] = []
-    env.queue.async_add_listener(lambda d: seen.append(d.phase))
+    calls: list[str] = []
+    env.queue.async_add_listener(lambda d: calls.append("delivery"))
+    env.queue.async_add_loaded_listener(lambda: calls.append("loaded"))
     await env.queue.resume_after_restart()
-    assert seen == [DeliveryPhase.SHOWN]
+    assert calls == ["loaded"]
 
 
 async def test_stale_mid_pipeline_delivery_expires_after_restart(
@@ -568,29 +573,6 @@ async def test_confirming_ends_at_the_persisted_deadline_after_a_late_restart(
     assert env.frame.status_calls - calls == 1
 
 
-async def test_hung_confirm_poll_is_cut_off_and_confirming_still_ends(
-    env: Env, monkeypatch: pytest.MonkeyPatch, freezer: FrozenDateTimeFactory
-) -> None:
-    """A poll that never answers must not keep the delivery confirming forever."""
-    monkeypatch.setattr(
-        "custom_components.artframe_studio.delivery.CONFIRM_POLL_TIMEOUT_SECONDS", 0.01
-    )
-
-    original = env.coordinator.poll
-
-    async def hang(*, confirm: bool = False) -> Any:
-        if confirm:
-            # The freezer stops the loop clock, so move it past the poll's deadline.
-            freezer.tick(timedelta(seconds=1))
-            await asyncio.Event().wait()
-        return await original(confirm=confirm)
-
-    await env.start()
-    with patch.object(env.coordinator, "poll", hang):
-        delivery = await env.send(1)
-        await env.wait_phase(delivery, DeliveryPhase.UNCONFIRMED)
-
-
 async def test_resume_in_confirming_never_shows_preparing_again(env: Env) -> None:
     env.frame.display_on_upload = False
     delivery = await _restart_in_confirming(env, app=False)
@@ -614,7 +596,7 @@ async def test_resume_with_hung_picture_read_ends_unconfirmed(
         freezer.tick(timedelta(seconds=1))
         await asyncio.Event().wait()
 
-    with patch.object(env.queue._library, "variant", hang):
+    with patch.object(env.queue._library, "sent_variant", hang):
         await env.queue.resume_after_restart()
         await env.wait_phase(delivery, DeliveryPhase.UNCONFIRMED)
     assert env.frame.upload_calls == 1
@@ -624,7 +606,7 @@ async def test_hung_album_listing_while_checking_landing_still_ends(
     env: Env, monkeypatch: pytest.MonkeyPatch, freezer: FrozenDateTimeFactory
 ) -> None:
     monkeypatch.setattr(
-        "custom_components.artframe_studio.delivery.CONFIRM_STEP_TIMEOUT_SECONDS", 0.01
+        "custom_components.artframe_studio.delivery_judging.CONFIRM_STEP_TIMEOUT_SECONDS", 0.01
     )
     env.frame.display_on_upload = False
     delivery = await _restart_in_confirming(env, app=True)

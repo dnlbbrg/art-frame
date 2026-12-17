@@ -12,6 +12,22 @@ Store.prototype.start = function (this: Store, ...args: Parameters<Store["start"
   return start.apply(this, args);
 };
 
+// happy-dom's ShadowRoot.activeElement climbs past the document and throws when the focus is not inside that root, for
+// example when the focused element's own root is asked. A browser answers null there.
+if (typeof ShadowRoot !== "undefined") {
+  const native = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, "activeElement")!.get!;
+  Object.defineProperty(ShadowRoot.prototype, "activeElement", {
+    configurable: true,
+    get(this: ShadowRoot) {
+      try {
+        return native.call(this) as Element | null;
+      } catch {
+        return null;
+      }
+    },
+  });
+}
+
 afterEach(async () => {
   for (const store of started) store.stop();
   started.clear();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLut, defaultRecipe, effectiveTone, fromV2, migrateV1, toV2, type Recipe } from "../../src/editor/recipe";
+import { buildLut, defaultRecipe, effectiveTone, fromV2, migrateV1, toneRgba, toV2, type Recipe } from "../../src/editor/recipe";
 import { setCrop } from "../../src/editor/geometry";
 
 const lutAt = (lut: Uint8Array, ch: number, i: number): number => lut[ch * 256 + i]!;
@@ -84,3 +84,30 @@ describe("editor recipe: tone", () => {
 
 // Shared with tests/test_imaging_recipe.py (the server LUT must give the same entries).
 const GOLDEN = { red: [18, 86, 163, 219, 230], blue: [18, 82, 156, 213, 230] };
+
+describe("tone on the blurred Einpassen background", () => {
+  // values from the server's apply_tone (imaging_recipe.py) on the pixel (200, 60, 30)
+  const toned = (set: (r: Recipe) => void): number[] => {
+    const rec = defaultRecipe();
+    set(rec);
+    const px = new Uint8ClampedArray([200, 60, 30, 255]);
+    toneRgba(px, rec);
+    return [...px];
+  };
+  it("turns a picture grey at saturation -100, like the server", () => {
+    expect(toned((r) => (r.tone.saturation = -100))).toEqual([98, 98, 98, 255]);
+  });
+  it("follows exposure and saturation together within one level of the server", () => {
+    const [r, g, b, a] = toned((x) => Object.assign(x.tone, { saturation: -50, exposure: 30 }));
+    for (const [v, want] of [
+      [r, 180],
+      [g, 97],
+      [b, 79],
+    ] as const)
+      expect(Math.abs(v! - want)).toBeLessThanOrEqual(1);
+    expect(a).toBe(255);
+  });
+  it("leaves a picture without tone changes as it is", () => {
+    expect(toned(() => undefined)).toEqual([200, 60, 30, 255]);
+  });
+});

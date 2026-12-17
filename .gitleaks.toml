@@ -1,7 +1,7 @@
 # Gitleaks configuration: the default rules plus reviewed false positives.
 # Every allowlist names a reason, an owner and an expiry. Past the expiry the entry is reviewed again
 # (scripts/check-allowlist-expiry.mjs fails the gate). Never allowlist a real credential: rotate it instead.
-title = "artframe-studio"
+title = "art-frame-studio"
 
 [extend]
 useDefault = true
@@ -21,11 +21,12 @@ description = "Invented test login for the redaction test"
 paths = ['''^frontend/test/live-ha-core\.test\.ts$''']
 
 [[allowlists]]
-# reason: the generic-api-key rule reads "object_key=key, observed_at=" as a key assignment; no secret on the line
+# reason: the generic-api-key rule reads "object_key=key, observed_at=" as a key assignment; no secret on the line;
+# the second path is the name the file had in earlier commits
 # owner: dnlbbrg
 # expires: 2027-06-30
 description = "object_key keyword argument in the entity matrix test"
 condition = "AND"
-paths = ['''^tests/test_matrix_entities\.py$''']
+paths = ['''^tests/test_entities_combinations\.py$''', '''^tests/test_matrix_entities\.py$''']
 regexTarget = "line"
 regexes = ['''object_key=key, observed_at=''']

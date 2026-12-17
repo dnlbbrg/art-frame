@@ -5,7 +5,7 @@
  * Days follow the contract (0 = Monday), times are minutes since midnight, local.
  */
 import type { FrameEntry, FrameSleep, Place, Rotation, SleepHold, SleepPlan, SleepState, SleepWindow } from "../../api/contract";
-import { currentLanguage, formatClock, t } from "../../i18n";
+import { currentLanguage, dateFormat, dateLocale, formatClock, listFormat, t } from "../../i18n";
 import { activeSpans, DAY_MIN, isRunning, minutesOf, parseClock, plannedChanges, subtractSpans, targetFrameIds, weekdayOf, WEEK, type Span } from "./logic";
 import "./strings";
 
@@ -83,7 +83,7 @@ export interface Names {
   rotation(id: string): string;
 }
 
-const weekdayName = (day: number, style: "long" | "short" = "long"): string => new Intl.DateTimeFormat(currentLanguage(), { weekday: style }).format(new Date(2024, 0, 1 + day));
+const weekdayName = (day: number, style: "long" | "short" = "long"): string => dateFormat(dateLocale(), { weekday: style }).format(new Date(2024, 0, 1 + day));
 const upperFirst = (s: string): string => s.charAt(0).toLocaleUpperCase(currentLanguage()) + s.slice(1);
 
 /** "Jede Nacht", "Werktags", "Sonntag bis Donnerstag nachts", "Montags, Mittwochs und Freitags": the days of one window. */
@@ -101,7 +101,7 @@ export function daysPhrase(days: number[], crossing: boolean): string {
     if (n === set.length && n >= 3) return t(`sched.sleep.days.span${night}`, { a: weekdayName(start), b: weekdayName((start + n - 1) % 7) });
   }
   const names = set.map((d) => (currentLanguage() === "de" ? `${weekdayName(d).toLowerCase()}s` : weekdayName(d)));
-  const list = new Intl.ListFormat(currentLanguage(), { style: "long", type: "conjunction" }).format(names);
+  const list = listFormat(dateLocale(), { style: "long", type: "conjunction" }).format(names);
   return upperFirst(t(`sched.sleep.days.list${night}`, { list }));
 }
 
@@ -126,7 +126,8 @@ export function planSentence(plan: SleepPlan, names: Names): string {
 
 export function scopeText(plan: Pick<SleepPlan, "target_type" | "target_id">, names: Names, places: Place[]): string {
   if (plan.target_type === "home") return t("sched.sleep.scopeHome");
-  if (plan.target_type === "place") return t("sched.sleep.scopePlace", { name: names.place(plan.target_id ?? ""), n: new Set(places.find((p) => p.id === plan.target_id)?.placements.map((x) => x.device_id)).size });
+  if (plan.target_type === "place")
+    return t("sched.sleep.scopePlace", { name: names.place(plan.target_id ?? ""), n: new Set(places.find((p) => p.id === plan.target_id)?.placements.map((x) => x.device_id)).size });
   return names.frame(plan.target_id ?? "");
 }
 
@@ -317,11 +318,11 @@ export function totals(rows: DayLineRow[]): Totals {
   return { skipped, planned };
 }
 
-const dayMonth = (d: Date): string => new Intl.DateTimeFormat(currentLanguage(), { day: "numeric", month: "long" }).format(d);
+const dayMonth = (d: Date): string => dateFormat(dateLocale(), { day: "numeric", month: "long" }).format(d);
 
 /** A return date as the banner and the wall line name it: "Sonntag, 28. Dezember". */
 export function holdDate(until: Date): string {
-  return new Intl.DateTimeFormat(currentLanguage(), { weekday: "long", day: "numeric", month: "long" }).format(until);
+  return dateFormat(dateLocale(), { weekday: "long", day: "numeric", month: "long" }).format(until);
 }
 
 /** Date of the away return: "28. Dezember". */
@@ -334,7 +335,7 @@ export function summaryLine(mode: SleepMode, rows: DayLineRow[], sleep: SleepSta
   const sum = totals(rows);
   if (mode === "away") return t("sched.sleep.totalAway", { date: returnDate(awayHold(sleep, now)!), n: sum.skipped });
   if (mode === "hold") return t("sched.sleep.totalHoldSince", { time: formatClock(openHold(sleep, now)!.created_at), n: sum.skipped });
-  return t(sum.skipped === 0 ? "sched.sleep.totalNone" : "sched.sleep.total", { skipped: sum.skipped, planned: sum.planned });
+  return t(sum.skipped === 0 ? "sched.sleep.totalNone" : "sched.sleep.total", { skipped: sum.skipped, n: sum.planned });
 }
 
 /** Coarse unit of a number of days: months from two, weeks from two (so 58 days read "8 Wochen", never "1 Monat"), else days. */
@@ -356,7 +357,7 @@ export function spanText(low: number, high: number | null): string {
 /** "Mitte Februar 2027": the third of the month, the year only when it differs from the current one. */
 export function thirdText(date: Date, now: Date): string {
   const d = date.getDate();
-  const month = new Intl.DateTimeFormat(currentLanguage(), { month: "long" }).format(date);
+  const month = dateFormat(dateLocale(), { month: "long" }).format(date);
   const text = t(`sched.sleep.third.${d <= 10 ? 0 : d <= 20 ? 1 : 2}`, { month });
   return date.getFullYear() === now.getFullYear() ? text : `${text} ${date.getFullYear()}`;
 }
@@ -396,7 +397,13 @@ export function batteryLines(rows: DayLineRow[], sleep: SleepState, frames: Fram
 
 /** True when the rotation has an awake minute on the frame under these plans. */
 export function rotationRuns(r: Rotation, deviceId: string, plans: SleepPlan[], places: Place[]): boolean {
-  return WEEK.some((d) => subtractSpans(activeSpans(r, d).map((a) => a.span), planSpansOn(plans, deviceId, places, d)).length > 0);
+  return WEEK.some(
+    (d) =>
+      subtractSpans(
+        activeSpans(r, d).map((a) => a.span),
+        planSpansOn(plans, deviceId, places, d),
+      ).length > 0,
+  );
 }
 
 export interface NeverWarning {
@@ -416,7 +423,15 @@ export function neverWarning(sleep: SleepState, rotations: Rotation[], places: P
   const rot = rotations.find((r) => r.id === first.rotationId);
   if (!rot) return null;
   const culprits = sleep.plans.filter((p) => p.enabled && reaches(p, first.deviceId, places));
-  const culprit = culprits.find((p) => rotationRuns(rot, first.deviceId, sleep.plans.filter((x) => x !== p), places)) ?? culprits[culprits.length - 1];
+  const culprit =
+    culprits.find((p) =>
+      rotationRuns(
+        rot,
+        first.deviceId,
+        sleep.plans.filter((x) => x !== p),
+        places,
+      ),
+    ) ?? culprits[culprits.length - 1];
   if (!culprit) return null;
   const starts = [...new Set(WEEK.flatMap((d) => activeSpans(rot, d).map((a) => a.span.start)))].sort((a, b) => a - b);
   for (const [windowIndex, w] of culprit.windows.entries()) {
@@ -430,46 +445,6 @@ export function neverWarning(sleep: SleepState, rotations: Rotation[], places: P
     }
   }
   return { rotationId: rot.id, planId: culprit.id, fix: null };
-}
-
-/** The next change of a rotation on one frame, with sleep taken out; `after` skips changes before a return or wake. */
-export function nextChangeFor(r: Rotation, deviceId: string, now: Date, plans: SleepPlan[], places: Place[], after?: Date): { at: Date; albumId: string } | null {
-  if (!isRunning(r)) return null;
-  for (let offset = 0; offset <= 8; offset++) {
-    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
-    const floor = offset === 0 ? minutesOf(now) : -1;
-    const hit = plannedChanges(r, weekdayOf(date), planSpansOn(plans, deviceId, places, weekdayOf(date))).find((c) => {
-      const at = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, c.at);
-      return c.at > floor && (!after || at >= after);
-    });
-    if (hit) return { at: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, hit.at), albumId: hit.albumId };
-  }
-  return null;
-}
-
-export interface NextGroup {
-  albumId: string;
-  deviceIds: string[];
-}
-
-/** The next change of any frame, the frames due at that minute grouped by the album that changes them. Null while away or on hold. */
-export function nextChanges(rotations: Rotation[], places: Place[], sleep: SleepState, now: Date): { at: Date; groups: NextGroup[] } | null {
-  if (sleepMode(sleep, now) === "away" || sleepMode(sleep, now) === "hold") return null;
-  const hits = rotations.flatMap((r) =>
-    targetFrameIds(r, places).flatMap((deviceId) => {
-      const next = nextChangeFor(r, deviceId, now, sleep.plans, places);
-      return next ? [{ ...next, deviceId }] : [];
-    }),
-  );
-  if (hits.length === 0) return null;
-  const at = Math.min(...hits.map((h) => h.at.getTime()));
-  const groups: NextGroup[] = [];
-  for (const h of hits.filter((x) => x.at.getTime() === at)) {
-    const group = groups.find((g) => g.albumId === h.albumId);
-    if (group) group.deviceIds.push(h.deviceId);
-    else groups.push({ albumId: h.albumId, deviceIds: [h.deviceId] });
-  }
-  return { at: new Date(at), groups };
 }
 
 export interface Gap {

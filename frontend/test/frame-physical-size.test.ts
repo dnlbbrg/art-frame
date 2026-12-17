@@ -9,7 +9,7 @@ setLanguage("de", "24");
 
 describe("Größe und Rahmen carries the details the heading dropped", () => {
   it("the size section names the outer size and, when raised, that the drawing is larger", async () => {
-    const [factory] = buildFixture("qaframes", NOW).bootstrap.frames;
+    const [factory] = buildFixture("framescoverage", NOW).bootstrap.frames;
     for (const readonly of [false, true]) {
       const el = new AfFramePhysical();
       el.info = factory!.info;

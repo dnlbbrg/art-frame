@@ -7,6 +7,7 @@ import { SizeController } from "../../data/layout";
 import { StoreController, errorMessage } from "../../data/store";
 import { TickController } from "../../data/ticker";
 import { formatClock, formatPercent, t } from "../../i18n";
+import { withFrom } from "../../return-path";
 import { AfElement, baseStyles, emit } from "../../styles/base";
 import { batteryIcon } from "../../components/af-icon";
 import "../../components/af-button";
@@ -102,10 +103,15 @@ export class AfWallFrameDetail extends AfElement {
         text-overflow: ellipsis;
         white-space: nowrap;
       }
+      /* a flex box on the figure's baseline: the icon has none of its own, so it is centred and takes no part in it */
       .battery {
-        display: inline-flex;
-        align-items: center;
+        display: flex;
+        align-items: baseline;
+        justify-content: flex-end;
         gap: var(--af-space-1);
+      }
+      .battery af-icon {
+        align-self: center;
       }
       .battery.low {
         color: var(--af-danger-text);
@@ -134,6 +140,8 @@ export class AfWallFrameDetail extends AfElement {
 
   @property({ attribute: "device-id" }) deviceId = "";
   @property({ attribute: "base-path" }) basePath = "";
+  /** The wall's address: the frame page goes back to it. */
+  @property() from = "";
   @property({ type: Boolean, reflect: true }) narrow = false;
   /** Set where "Bild wählen" is the way to change the image (no tray next to the sheet). */
   @property({ type: Boolean, attribute: "can-pick" }) canPick = false;
@@ -157,6 +165,7 @@ export class AfWallFrameDetail extends AfElement {
     const entry = store.frame(this.deviceId);
     if (!entry) return nothing;
     const info = entry.info;
+    const page = withFrom(`${this.basePath}/frames/${encodeURIComponent(info.device_id)}`, this.from);
     const now = this.tick.now;
     const delivery = store.activeDelivery(info.device_id);
     const state = frameState({ entry, delivery, externalAt: store.state.externalChange[info.device_id], nowMs: now });
@@ -190,50 +199,83 @@ export class AfWallFrameDetail extends AfElement {
       </div>
       <af-frame-label class="state" device-id=${info.device_id}></af-frame-label>
       ${delivery ? html`<af-ticket narrow static no-status .delivery=${delivery}></af-ticket>` : nothing}
-      ${online === false && entry.status
-        ? html`<af-notice tone="danger" text=${t("wall.offlineNote", { frame: info.name, time: formatClock(offlineSince(entry.status)) })}></af-notice>`
-        : nothing}
+      ${online === false && entry.status ? html`<af-notice tone="danger" text=${t("wall.offlineNote", { frame: info.name, time: formatClock(offlineSince(entry.status)) })}></af-notice>` : nothing}
       <dl class="rows">
-        ${entry.current_url
-          ? html`<div class="row"><dt>${t("wall.showingNow")}</dt><dd class=${entry.current_title ? "picture-title" : ""}>${entry.current_title ?? t("common.untitled")}</dd></div>`
-          : nothing}
-        ${resting
-          ? html`<div class="row"><dt><span class="rest"><af-icon name="moon" size="16"></af-icon>${restWords(resting)}</span></dt><dd></dd></div>`
-          : entry.next_change
-          ? html`<div class="row"><dt>${t("frame.next", { time: formatClock(entry.next_change.at), title: "" }).trim()}</dt><dd class="picture-title">${entry.next_change.title ?? ""}</dd></div>`
-          : nothing}
-        ${shows ? html`<div class="row"><dt>${t("shows.title")}</dt><dd>${shows}</dd></div>` : nothing}
-        ${showBattery
-          ? html`<div class="row"><dt>${t("wall.battery")}</dt><dd><span class="battery ${battery < 15 ? "low" : ""}"><af-icon name=${batteryIcon(battery)} size="16"></af-icon>${formatPercent(battery)}</span></dd></div>`
-          : nothing}
+        ${
+          entry.current_url
+            ? html`<div class="row">
+                <dt>${t("wall.showingNow")}</dt>
+                <dd class=${entry.current_title ? "picture-title" : ""}>${entry.current_title ?? t("common.untitled")}</dd>
+              </div>`
+            : nothing
+        }
+        ${
+          resting
+            ? html`<div class="row">
+                <dt>
+                  <span class="rest"><af-icon name="moon" size="16"></af-icon>${restWords(resting)}</span>
+                </dt>
+                <dd></dd>
+              </div>`
+            : entry.next_change
+              ? html`<div class="row">
+                  <dt>${t("frame.next", { time: formatClock(entry.next_change.at), title: "" }).trim()}</dt>
+                  <dd class="picture-title">${entry.next_change.title ?? ""}</dd>
+                </div>`
+              : nothing
+        }
+        ${
+          shows
+            ? html`<div class="row">
+                <dt>${t("shows.title")}</dt>
+                <dd>${shows}</dd>
+              </div>`
+            : nothing
+        }
+        ${
+          showBattery
+            ? html`<div class="row">
+                <dt>${t("wall.battery")}</dt>
+                <dd>
+                  <span class="battery ${battery < 15 ? "low" : ""}"><af-icon name=${batteryIcon(battery)} size="16"></af-icon>${formatPercent(battery)}</span>
+                </dd>
+              </div>`
+            : nothing
+        }
       </dl>
       <div class="actions">
-        ${this.canPick
-          ? html`<af-button class="grow" variant="primary" icon="library" @click=${() => emit(this, "wall-pick", { deviceId: info.device_id })}>${t("frame.pickImage")}</af-button>`
-          : nothing}
+        ${
+          this.canPick
+            ? html`<af-button class="grow" variant="primary" icon="library" @click=${() => emit(this, "wall-pick", { deviceId: info.device_id })}>${t("frame.pickImage")}</af-button>`
+            : nothing
+        }
         ${entry.temporary ? html`<af-button icon="restore" @click=${() => void this.command("restore")}>${t("wall.restore")}</af-button>` : nothing}
         ${stale ? html`<af-button @click=${() => void this.command("recheck")}>${t("wall.recheck")}</af-button>` : nothing}
-        ${canStep
-          ? html`<span class="nav">
-              <af-icon-button icon="previous" label=${t("wall.prevImage")} @click=${() => void this.command("previous")}></af-icon-button>
-              <af-icon-button icon="next" label=${t("wall.nextImage")} @click=${() => void this.command("next")}></af-icon-button>
-            </span>`
-          : nothing}
+        ${
+          canStep
+            ? html`<span class="nav">
+                <af-icon-button icon="previous" label=${t("wall.prevImage")} @click=${() => void this.command("previous")}></af-icon-button>
+                <af-icon-button icon="next" label=${t("wall.nextImage")} @click=${() => void this.command("next")}></af-icon-button>
+              </span>`
+            : nothing
+        }
         <af-button
           variant="quiet"
-          href=${`${this.basePath}/frames/${encodeURIComponent(info.device_id)}`}
+          href=${page}
           @click=${(e: MouseEvent) => {
             e.preventDefault();
-            emit(this, "af-navigate", `${this.basePath}/frames/${encodeURIComponent(info.device_id)}`);
+            emit(this, "af-navigate", page);
           }}
           >${t("wall.openFrame")}</af-button
         >
       </div>
-      ${this.canRemove && store.state.isAdmin
-        ? html`<div class="remove">
-            <af-button variant="destructive-quiet" size="sm" icon="trash" @click=${() => emit(this, "wall-action", { action: "remove", id: info.device_id })}>${t("wall.removeFromPlace")}</af-button>
-          </div>`
-        : nothing}
+      ${
+        this.canRemove && store.state.isAdmin
+          ? html`<div class="remove">
+              <af-button variant="destructive-quiet" size="sm" icon="trash" @click=${() => emit(this, "wall-action", { action: "remove", id: info.device_id })}>${t("wall.removeFromPlace")}</af-button>
+            </div>`
+          : nothing
+      }
     </div>`;
   }
 }

@@ -67,9 +67,27 @@ const states = [
     }),
   },
   { name: "d1-import-no-source", fixture: "default", route: "library", gate: { dead: true }, act: importWith("d1", browses.none) },
-  { name: "d2-import-empty-folder", fixture: "default", route: "library", gate: { dead: true }, act: importWith("d2", browses.emptyFolder, { title: "Urlaub 2024", media_content_id: "media-source://media_source/local/urlaub" }) },
-  { name: "d3-import-no-bytes", fixture: "default", route: "library", gate: { dead: true }, act: importWith("d3", browses.noBytes, { title: "Kamera Eingang", media_content_id: "media-source://camera/entrance" }) },
-  { name: "d4-import-folder-fails", fixture: "default", route: "library", gate: { dead: true }, act: importWith("d4", browses.failing, { title: "Urlaub 2024", media_content_id: "media-source://media_source/local/urlaub" }) },
+  {
+    name: "d2-import-empty-folder",
+    fixture: "default",
+    route: "library",
+    gate: { dead: true },
+    act: importWith("d2", browses.emptyFolder, { title: "Urlaub 2024", media_content_id: "media-source://media_source/local/urlaub" }),
+  },
+  {
+    name: "d3-import-no-bytes",
+    fixture: "default",
+    route: "library",
+    gate: { dead: true },
+    act: importWith("d3", browses.noBytes, { title: "Kamera Eingang", media_content_id: "media-source://camera/entrance" }),
+  },
+  {
+    name: "d4-import-folder-fails",
+    fixture: "default",
+    route: "library",
+    gate: { dead: true },
+    act: importWith("d4", browses.failing, { title: "Urlaub 2024", media_content_id: "media-source://media_source/local/urlaub" }),
+  },
 ];
 
 export default [...states, ...states.map((e) => ({ ...e, name: `${e.name}-en`, lang: "en" }))];

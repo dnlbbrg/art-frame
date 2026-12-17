@@ -18,9 +18,7 @@ const orientationOf = (f: FrameEntry): "portrait" | "landscape" => f.info.orient
 /** Frames in the order of the house (floor, room, name), one list per aspect, portrait first. */
 export function targetGroups(house: House): { aspect: "portrait" | "landscape"; frames: FrameEntry[] }[] {
   const ordered = house.hasRooms ? house.sections.flatMap((s) => [...s.rooms.flatMap((r) => r.frames), ...s.frames]) : house.flat;
-  return (["portrait", "landscape"] as const)
-    .map((aspect) => ({ aspect, frames: ordered.filter((f) => orientationOf(f) === aspect) }))
-    .filter((g) => g.frames.length > 0);
+  return (["portrait", "landscape"] as const).map((aspect) => ({ aspect, frames: ordered.filter((f) => orientationOf(f) === aspect) })).filter((g) => g.frames.length > 0);
 }
 
 /**

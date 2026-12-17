@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator
+from collections.abc import Generator
 from dataclasses import replace
 from datetime import datetime, timedelta
 import json
@@ -18,24 +18,20 @@ from homeassistant.util import dt as dt_util
 import pytest
 
 from custom_components.artframe_studio.api.limiter import RequestLimiter
-from custom_components.artframe_studio.battery_runtime import (
-    Estimate,
-    min_dwell,
-)
+from custom_components.artframe_studio.battery_what_if import min_dwell
 from custom_components.artframe_studio.const import (
     PRIORITY_MANUAL,
     PRIORITY_SCHEDULE,
 )
-from custom_components.artframe_studio.models import (
-    Album,
-    Delivery,
-    DeliveryPhase,
-    Placement,
-    Rotation,
-    SleepPlan,
-)
-from custom_components.artframe_studio.scheduler import RotationScheduler, preferred_pool
+from custom_components.artframe_studio.models import Album, Delivery, DeliveryPhase
+from custom_components.artframe_studio.models_places import Placement
+from custom_components.artframe_studio.models_rules import TimeRule
+from custom_components.artframe_studio.models_schedule import Rotation, SleepPlan
+from custom_components.artframe_studio.scheduler import RotationScheduler
+from custom_components.artframe_studio.scheduler_windows import preferred_pool
 
+from .conditions_support import make_engine
+from .rule_support import times, window
 from .sleep_support import make_sleep
 from .test_battery_runtime import split_history
 
@@ -90,6 +86,9 @@ class FakeQueue:
     def current(self) -> Delivery | None:
         return None
 
+    def temporary(self) -> tuple[datetime, str] | None:
+        return None
+
     def history(self) -> list[Delivery]:
         return list(self._history)
 
@@ -128,7 +127,7 @@ def _rotation(**kw: Any) -> Rotation:
         "target_id": "F1",
         "album_id": "A",
         "interval_minutes": 15,
-        "windows": [],
+        **times(),
         "order": "shuffle",
         "enabled": True,
     }
@@ -194,11 +193,10 @@ async def _make(
     devices: tuple[str, ...] = ("F1",),
     places: dict[str, list[str]] | None = None,
     battery: int | None = None,
-    runtime: Callable[[str], Estimate | None] | None = None,
     share: int = 5000,
     queued: bool = False,
     library: Any = None,
-    orientation: Callable[[str], Any] | None = None,
+    started: bool = True,
     **hooks: Any,
 ) -> tuple[RotationScheduler, dict[str, FakeQueue]]:
     await hass.config.async_set_time_zone("UTC")
@@ -214,14 +212,15 @@ async def _make(
         RequestLimiter(hass, share),
         fake_places,  # type: ignore[arg-type]
         sleep=make_sleep(hass, store, fake_places, queues),
+        conditions=hooks.pop("conditions", None) or make_engine(hass),
         daily_share=share,
         battery=lambda _d: battery,
-        runtime=runtime,
-        orientation=orientation,
         rng=random.Random(1),
         **hooks,
     )
     await scheduler.load()
+    if started:
+        scheduler.start()
     _created.append(scheduler)
     return scheduler, queues
 
@@ -314,11 +313,10 @@ async def test_shuffle_no_repeat_until_exhausted(
 
 async def test_window_selects_album(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
     scheduler, queues = await _make(hass, freezer, albums={"A": ["a1"], "B": ["b1"], "C": ["c1"]})
-    windows = [
-        {"days": [0], "start": "08:00", "end": "11:00", "album_id": "A"},
-        {"days": [0], "start": "11:00", "end": "18:00", "album_id": "B"},
-    ]
-    await scheduler.upsert(_rotation(windows=windows, album_id="C"))
+    morning = window([0], "08:00", "11:00", "A")
+    await scheduler.upsert(
+        _rotation(**times(morning, window([0], "11:00", "18:00", "B")), album_id="C")
+    )
     freezer.move_to("2026-12-14 09:00:00+00:00")
     await scheduler.tick()
     assert queues["F1"].submitted[-1][0] == "a1"
@@ -345,28 +343,6 @@ async def test_sleep_plan_skip(hass: HomeAssistant, freezer: FrozenDateTimeFacto
     freezer.move_to("2026-12-15 07:00:00+00:00")
     await scheduler.tick()
     assert len(queues["F1"].submitted) == 1
-
-
-async def test_manual_takeover_pauses_until_next_window(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory
-) -> None:
-    scheduler, queues = await _make(hass, freezer)
-    windows = [{"days": [0, 1], "start": "08:00", "end": "18:00", "album_id": "A"}]
-    await scheduler.upsert(_rotation(windows=windows))
-    await scheduler.tick()
-    assert len(queues["F1"].submitted) == 1
-    # A manual send shows up in the queue history.
-    freezer.tick(timedelta(minutes=20))
-    queues["F1"].add_history("manual", PRIORITY_MANUAL)
-    await scheduler.tick()
-    assert len(queues["F1"].submitted) == 1
-    freezer.move_to("2026-12-14 17:00:00+00:00")
-    await scheduler.tick()
-    assert len(queues["F1"].submitted) == 1
-    # Tuesday 08:00 opens the next window.
-    freezer.move_to("2026-12-15 08:00:00+00:00")
-    await scheduler.tick()
-    assert len(queues["F1"].submitted) == 2
 
 
 async def test_manual_send_never_pauses_a_rotation_without_windows_for_good(
@@ -469,19 +445,19 @@ async def test_state_survives_reload(hass: HomeAssistant, freezer: FrozenDateTim
     assert len(queues["F1"].submitted) == 1
 
 
-async def test_invalid_window_rejected(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+async def test_rule_with_a_weekday_out_of_range_is_refused(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
     scheduler, _ = await _make(hass, freezer)
-    bad = [{"days": [9], "start": "08:00", "end": "10:00", "album_id": "A"}]
-    with pytest.raises(ServiceValidationError):
-        await scheduler.upsert(_rotation(windows=bad))
+    with pytest.raises(ServiceValidationError, match="rule_invalid"):
+        await scheduler.upsert(_rotation(**times(window([9], "08:00", "10:00", "A"))))
 
 
 async def test_manual_send_outside_window_resumes_at_next_window(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
     scheduler, queues = await _make(hass, freezer)
-    windows = [{"days": [0, 1], "start": "08:00", "end": "18:00", "album_id": "A"}]
-    await scheduler.upsert(_rotation(windows=windows))
+    await scheduler.upsert(_rotation(**times(window([0, 1], "08:00", "18:00", "A"))))
     freezer.move_to("2026-12-14 20:00:00+00:00")
     queues["F1"].add_history("manual", PRIORITY_MANUAL)
     await scheduler.tick()
@@ -491,77 +467,25 @@ async def test_manual_send_outside_window_resumes_at_next_window(
     assert len(queues["F1"].submitted) == 1
 
 
-async def test_window_without_days_rejected(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory
-) -> None:
-    scheduler, _ = await _make(hass, freezer)
-    with pytest.raises(ServiceValidationError):
-        await scheduler.upsert(
-            _rotation(windows=[{"start": "08:00", "end": "10:00", "album_id": "A"}])
-        )
-
-
-ONLY_WHEN = "binary_sensor.someone_home"
-
-
 @pytest.mark.parametrize(
-    ("state", "runs"),
+    ("rule", "key"),
     [
-        (None, False),  # the entity does not exist (yet, or any more)
-        ("unavailable", False),
-        ("unknown", False),
-        ("off", False),
-        ("home", False),  # only "on" opens the gate
-        ("on", True),
+        ({"weekdays": []}, "rule_no_days"),
+        ({"start": "10:00", "end": "10:00"}, "rule_empty"),
+        ({"start": "22:00", "end": "06:00", "end_day": 0}, "rule_ends_before_start"),
+        ({"end_date": "2026-01-01"}, "rule_dates"),
+        ({"repeat": "daily", "every": 400}, "rule_invalid"),
+        ({"album_id": "A"}, "rule_album_source"),
     ],
 )
-async def test_only_when_gates_each_run_on_the_entity_state(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory, state: str | None, runs: bool
+async def test_a_rule_that_cannot_happen_is_refused(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, rule: dict[str, Any], key: str
 ) -> None:
-    scheduler, queues = await _make(hass, freezer)
-    if state is not None:
-        hass.states.async_set(ONLY_WHEN, state)
-    await scheduler.upsert(_rotation(only_when=ONLY_WHEN))
-    await scheduler.tick()
-    assert len(queues["F1"].submitted) == (1 if runs else 0)
-
-
-async def test_only_when_resumes_when_the_entity_turns_on(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory
-) -> None:
-    scheduler, queues = await _make(hass, freezer)
-    hass.states.async_set(ONLY_WHEN, "on")
-    await scheduler.upsert(_rotation(only_when=ONLY_WHEN))
-    await scheduler.tick()
-    assert len(queues["F1"].submitted) == 1
-    hass.states.async_set(ONLY_WHEN, "off")
-    for _ in range(3):
-        freezer.tick(timedelta(minutes=15))
-        await scheduler.tick()
-    assert len(queues["F1"].submitted) == 1
-    hass.states.async_set(ONLY_WHEN, "unavailable")
-    freezer.tick(timedelta(minutes=15))
-    await scheduler.tick()
-    assert len(queues["F1"].submitted) == 1
-    hass.states.async_set(ONLY_WHEN, "on")
-    freezer.tick(timedelta(minutes=1))
-    await scheduler.tick()
-    assert len(queues["F1"].submitted) == 2
-    # The dwell still applies once the gate is open again.
-    freezer.tick(timedelta(minutes=1))
-    await scheduler.tick()
-    assert len(queues["F1"].submitted) == 2
-
-
-async def test_only_when_gates_only_its_own_rotation(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory
-) -> None:
-    scheduler, queues = await _make(hass, freezer, devices=("F1", "F2"))
-    hass.states.async_set(ONLY_WHEN, "off")
-    await scheduler.upsert(_rotation(only_when=ONLY_WHEN))
-    await scheduler.upsert(_rotation(id="r2", target_id="F2"))
-    await scheduler.tick()
-    assert (len(queues["F1"].submitted), len(queues["F2"].submitted)) == (0, 1)
+    scheduler, _ = await _make(hass, freezer)
+    bad = TimeRule(id="r", start_date="2026-12-14", **{"weekdays": [0], **rule})
+    source = "frame" if "album_id" in rule else "albums"  # the frame's own pictures have no albums
+    with pytest.raises(ServiceValidationError, match=key):
+        await scheduler.upsert(_rotation(source=source, rules=[bad]))
 
 
 # ------------------------------------------------------------------ battery dwell

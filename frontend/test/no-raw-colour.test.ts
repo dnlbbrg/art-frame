@@ -65,7 +65,7 @@ export function isBlue(hex: string): boolean {
 describe("no raw colours in views and components", () => {
   it("finds the planted cases in the detector itself", () => {
     expect(rawColours("color: #fff; background: rgb(0 0 0 / .2); border-color: white;")).toEqual(["#fff", "rgb(", "white"]);
-    expect(rawColours("white-space: nowrap; .note.red {} [tone=\"yellow\"] var(--af-text)")).toEqual([]);
+    expect(rawColours('white-space: nowrap; .note.red {} [tone="yellow"] var(--af-text)')).toEqual([]);
     expect(isBlue("#1d4f9e")).toBe(true);
     expect(isBlue("#009ac7")).toBe(true);
     expect(isBlue("#8a2430")).toBe(false);
@@ -87,9 +87,7 @@ describe("no raw colours in views and components", () => {
   it("tokens.css holds no blue hue, light or dark", () => {
     const tokens = readFileSync(join(root, "src/styles/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const hex = [...tokens.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0]);
-    const rgb = [...tokens.matchAll(/rgb\((\d+) (\d+) (\d+)/g)].map(
-      (m) => `#${[m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, "0")).join("")}`,
-    );
+    const rgb = [...tokens.matchAll(/rgb\((\d+) (\d+) (\d+)/g)].map((m) => `#${[m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, "0")).join("")}`);
     expect(hex.length).toBeGreaterThan(40);
     expect([...hex, ...rgb].filter(isBlue)).toEqual([]);
   });

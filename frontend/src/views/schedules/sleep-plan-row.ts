@@ -1,5 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
 import { customElement } from "../../define";
 import "../../components/af-button";
 import "../../components/af-fields";
@@ -30,7 +31,10 @@ export class AfSleepPlanRow extends AfElement {
         align-items: center;
         column-gap: var(--af-space-4);
         min-height: var(--af-space-16);
-        padding-right: var(--af-space-2);
+      }
+      /* the row hangs by its inset like a slideshow's: the words start on the page edge, the menu ends on it */
+      .main {
+        margin-inline-start: calc(-1 * var(--af-row-inset));
       }
       .main b {
         font: var(--af-type-ui-strong);
@@ -48,15 +52,16 @@ export class AfSleepPlanRow extends AfElement {
       .status.active {
         color: var(--af-text);
       }
-      .off .main {
-        opacity: var(--af-dim-stale);
+      /* off: quieter words that still read at 4.5:1, never a fade over them */
+      .off .main :is(b, .sentence) {
+        color: var(--af-text-3);
       }
       .extra {
         display: flex;
         flex-direction: column;
         align-items: flex-start;
         gap: var(--af-space-1);
-        padding: 0 var(--af-space-4) var(--af-space-3);
+        padding: 0 0 var(--af-space-3);
         font: var(--af-type-meta);
         color: var(--af-text-2);
         max-width: var(--af-measure);
@@ -97,7 +102,11 @@ export class AfSleepPlanRow extends AfElement {
   /** The status on the right: "ab 22:00", "bis 17:00", "Aus". */
   @property() status = "";
   @property({ type: Boolean }) active = false;
-  @property({ type: Boolean }) enabled = true;
+  @property({ type: Boolean }) enabled = false;
+  /** The switch is being saved: it shows the spinner and ignores input. */
+  @property({ type: Boolean }) busy = false;
+  /** The last change of the switch was not saved. */
+  @property({ type: Boolean }) failed = false;
   @property({ type: Boolean }) admin = false;
   @property({ type: Boolean, reflect: true }) narrow = false;
   /** The short gap before a window: its sentence and the action that closes it. */
@@ -107,17 +116,27 @@ export class AfSleepPlanRow extends AfElement {
   /** The edit sheet shows the gap and the warning, so the row leaves them out. */
   @property({ type: Boolean }) suppress = false;
 
+  /** The host is the list item: the row and its gap and warning lines are one entry of the list. */
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.setAttribute("role", "listitem");
+  }
+
   override render(): TemplateResult {
-    return html`<div class="row ${this.enabled ? "" : "off"}" role="listitem">
+    return html`<div class="row ${this.enabled ? "" : "off"}">
         <af-list-item class="main" ?static=${!this.admin} @af-activate=${() => emit(this, "af-edit")}>
           <b>${this.name}</b>
           <span slot="meta" class="sentence">${this.sentence}</span>
           ${this.narrow ? html`<span slot="meta" class="inline-status">${this.status}</span>` : nothing}
         </af-list-item>
         <span class="status ${this.active ? "active" : ""}">${this.status}</span>
-        ${this.admin
-          ? html`<af-switch .checked=${this.enabled} @af-change=${(e: CustomEvent<boolean>) => emit(this, "af-toggle", e.detail)}><span class="sr-only">${t("sched.sleep.planEnable", { name: this.name })}</span></af-switch>`
-          : html`<span></span>`}
+        ${
+          this.admin
+            ? html`<af-switch .checked=${live(this.enabled)} ?busy=${this.busy} ?error=${this.failed} @af-change=${(e: CustomEvent<boolean>) => emit(this, "af-toggle", e.detail)}
+                ><span class="sr-only">${t("sched.sleep.planEnable", { name: this.name })}</span></af-switch
+              >`
+            : html`<span></span>`
+        }
       </div>
       ${this.suppress ? nothing : this.renderExtras()}`;
   }
@@ -125,14 +144,18 @@ export class AfSleepPlanRow extends AfElement {
   private renderExtras(): TemplateResult | typeof nothing {
     if (!this.gap && !this.warning) return nothing;
     return html`<div class="extra">
-      ${this.gap
-        ? html`<p>${this.gap.text}</p>
-            ${this.admin ? html`<af-button variant="quiet" size="sm" @click=${() => emit(this, "af-gap-fix")}>${this.gap.fix}</af-button>` : nothing}`
-        : nothing}
-      ${this.warning
-        ? html`<div class="warn" role="alert"><af-icon name="alert" size="16"></af-icon><span>${this.warning.text}</span></div>
-            ${this.warning.fix && this.admin ? html`<af-button variant="quiet" size="sm" @click=${() => emit(this, "af-warning-fix")}>${this.warning.fix}</af-button>` : nothing}`
-        : nothing}
+      ${
+        this.gap
+          ? html`<p>${this.gap.text}</p>
+              ${this.admin ? html`<af-button variant="quiet" size="sm" @click=${() => emit(this, "af-gap-fix")}>${this.gap.fix}</af-button>` : nothing}`
+          : nothing
+      }
+      ${
+        this.warning
+          ? html`<div class="warn" role="alert"><af-icon name="alert"></af-icon><span>${this.warning.text}</span></div>
+              ${this.warning.fix && this.admin ? html`<af-button variant="quiet" size="sm" @click=${() => emit(this, "af-warning-fix")}>${this.warning.fix}</af-button>` : nothing}`
+          : nothing
+      }
     </div>`;
   }
 }

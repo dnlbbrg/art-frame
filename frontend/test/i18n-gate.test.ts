@@ -29,11 +29,20 @@ beforeAll(async () => {
   };
   await Promise.all([
     import("../src/views/frames/strings"),
+    import("../src/views/frames/nobody-home-strings"),
+    import("../src/views/frames/battery-chart-strings"),
     import("../src/views/library/strings"),
+    import("../src/views/library/album-upload"),
+    import("../src/views/library/tidy-strings"),
+    import("../src/views/library/trash-outcome"),
+    import("../src/views/library/load-strings"),
     import("../src/views/onboarding/strings"),
     import("../src/views/schedules/strings"),
+    import("../src/views/schedules/rules-strings"),
+    import("../src/views/schedules/conditions-strings"),
     import("../src/views/wall/strings"),
     import("../src/editor/strings"),
+    import("../src/editor/load-strings"),
     // the three views that register their own pairs
     import("../src/components/af-ticket"),
     import("../src/views/frames/frame-picker"),

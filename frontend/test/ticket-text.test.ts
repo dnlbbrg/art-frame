@@ -23,9 +23,22 @@ async function mount(title: string): Promise<AfTicket> {
   document.body.append(host);
   const el = document.createElement("af-ticket") as AfTicket;
   el.delivery = {
-    id: "d1", device_id: "AA0000000001", image_id: "i1", variant_key: "v", priority: 0, phase: "preparing",
-    created_at: new Date(Date.now() - 20_000).toISOString(), updated_at: new Date().toISOString(), source: "manual",
-    fit: "cover", temporary_seconds: null, error: null, timings: {}, image_title: title, image_thumb_url: null, image_avg_color: null,
+    id: "d1",
+    device_id: "AA0000000001",
+    image_id: "i1",
+    variant_key: "v",
+    priority: 0,
+    phase: "preparing",
+    created_at: new Date(Date.now() - 20_000).toISOString(),
+    updated_at: new Date().toISOString(),
+    source: "manual",
+    fit: "cover",
+    temporary_seconds: null,
+    error: null,
+    timings: {},
+    image_title: title,
+    image_thumb_url: null,
+    image_avg_color: null,
   } as DeliveryEntry;
   host.append(el);
   await el.updateComplete;

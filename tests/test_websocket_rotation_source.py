@@ -6,16 +6,15 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 import pytest
 
 from custom_components.artframe_studio import wire
-from custom_components.artframe_studio.models import (
-    Capability,
-    Rotation,
-    Support,
-)
+from custom_components.artframe_studio.models import Capability, Support
+from custom_components.artframe_studio.models_schedule import Rotation
 from tests.panel_support import FakeRuntime, setup_panel
+from tests.rule_support import times
 from tests.test_websocket import call
 
 
@@ -33,7 +32,7 @@ ROTATION = {
     "target_id": "F1",
     "album_id": "",
     "interval_minutes": 60,
-    "windows": [],
+    **times(),
     "order": "shuffle",
     "enabled": True,
 }
@@ -190,9 +189,9 @@ async def test_preview_frame_source_costs_two_calls_a_change(
             "rotation": {**ROTATION, "source": "frame", "order": "sequential"},
         },
     )
-    assert reply["result"]["calls_per_change"] == 2
+    assert reply["result"]["calls_per_change"] == 3
     row = next(r for r in reply["result"]["per_interval"] if r["minutes"] == 60)
-    assert row["requests_per_day"] == 24 * 2
+    assert row["requests_per_day"] == 24 * 3
 
 
 async def test_never_runs_ignores_static(hass: HomeAssistant, rt: FakeRuntime) -> None:
@@ -203,3 +202,57 @@ async def test_never_runs_ignores_static(hass: HomeAssistant, rt: FakeRuntime) -
     assert wire.frame_sleep(rt, "F1")["dead_rotation_ids"] == []
     await rt.scheduler.upsert(replace(static, mode="rotate"))
     assert wire.never_runs(rt) == [{"rotation_id": "r1", "device_ids": ["F1"]}]
+
+
+async def test_rotation_upsert_and_preview(
+    hass: HomeAssistant, rt: FakeRuntime, hass_ws_client, freezer: FrozenDateTimeFactory
+) -> None:
+    album = await rt.library.create_album("A")
+    client = await hass_ws_client(hass)
+    freezer.move_to("2026-12-14 12:00:00+00:00")
+    rotation = {
+        "id": "r1",
+        "target_type": "frame",
+        "target_id": "F1",
+        "album_id": album.id,
+        "interval_minutes": 60,
+        **times(),
+        "order": "shuffle",
+        "enabled": True,
+    }
+    preview = await call(
+        client, {"type": "artframe_studio/rotation/preview_usage", "rotation": rotation}
+    )
+    per_interval = preview["result"].pop("per_interval")
+    assert preview["result"] == {
+        "projected": 192 + 24 * 11,
+        "base_load": 192,
+        "limit": 4500,
+        "share": 5000,
+        "battery": {},
+        "calls_per_change": 11,
+        "upper_bound": False,
+        "peak_day": "2026-12-14",
+    }
+    assert [row["minutes"] for row in per_interval] == [15, 30, 60, 180, 360, 720, 1440]
+    saved = await call(client, {"type": "artframe_studio/rotation/upsert", "rotation": rotation})
+    assert saved["success"]
+    assert rt.scheduler.rotations()[0].interval_minutes == 60
+    unknown = {**rotation, "target_id": "ghost"}
+    assert not (
+        await call(client, {"type": "artframe_studio/rotation/upsert", "rotation": unknown})
+    )["success"]
+    enabled = await call(
+        client,
+        {"type": "artframe_studio/rotation/enable", "rotation_id": "r1", "enabled": False},
+    )
+    assert enabled["result"]["enabled"] is False
+    fresh = await call(
+        client,
+        {"type": "artframe_studio/rotation/upsert", "rotation": {**rotation, "id": None}},
+    )
+    assert fresh["result"]["id"] not in ("r1", None)
+    assert not rt.scheduler.rotations()[0].enabled
+    assert (await call(client, {"type": "artframe_studio/rotation/delete", "rotation_id": "r1"}))[
+        "success"
+    ]

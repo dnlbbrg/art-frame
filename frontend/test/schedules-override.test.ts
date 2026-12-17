@@ -4,6 +4,7 @@ import { buildFixture } from "../src/data/fixtures";
 import { setLanguage } from "../src/i18n";
 import { factOf } from "../src/views/frames/logic";
 import { isRunning, ownFrameIds, targetFrameIds, validationProblem } from "../src/views/schedules/logic";
+import { times } from "./support/rules";
 
 const NOW = Date.UTC(2026, 11, 10, 12);
 const data = buildFixture("default", NOW);
@@ -20,7 +21,7 @@ const own: Rotation = {
   mode: "static",
   replaces_place: true,
   interval_minutes: 60,
-  windows: [],
+  ...times(),
   order: "shuffle",
   enabled: true,
 };

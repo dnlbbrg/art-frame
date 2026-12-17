@@ -72,7 +72,7 @@ export default [
   { name: "e3-no-frames", fixture: "empty", route: "wall", gate: { dead: true } },
   { name: "e3-no-frames-nonadmin", fixture: "wallNoFramesNonAdmin", route: "wall", gate: { dead: true } },
   { name: "e4-wall-without-frames", fixture: "wallBare", route: "wall" },
-  { name: "e5-photo-missing", fixture: "wallPhotoMissing", route: "wall" },
+  { name: "e5-photo-missing", fixture: "wallPhotoMissing", route: "wall", expectFailed: ["/verschwunden.jpg"] },
   { name: "e6-picker-no-images", fixture: "nopictures", route: "wall", act: picker },
   { name: "e7-picker-no-match", fixture: "default", route: "wall", act: searchNothing },
   { name: "e8-picker-load-failed", fixture: "default", route: "wall", act: libraryDown },

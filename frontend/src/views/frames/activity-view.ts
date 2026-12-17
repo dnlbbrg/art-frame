@@ -3,6 +3,7 @@ import { property, query, state } from "lit/decorators.js";
 import { customElement } from "../../define";
 import { repeat } from "lit/directives/repeat.js";
 import type { DeliveryEntry, FrameEntry } from "../../api/contract";
+import { ActivityController } from "../../data/activity";
 import { frameLook, homeLongest, slotScale } from "../../data/frame-specs";
 import { arrivalFor, orientationFor } from "../../data/delivery";
 import { SizeController } from "../../data/layout";
@@ -28,17 +29,7 @@ import "../../components/af-page-header";
 import "../../components/af-sheet";
 import "./activity-row";
 import { automationStyles } from "./activity-styles";
-import {
-  activityFact,
-  automationExamples,
-  countByResult,
-  filterDeliveries,
-  groupByDay,
-  RESULT_FILTERS,
-  resultOf,
-  type ActivityFilter,
-  type ResultFilter,
-} from "./logic";
+import { activityFact, automationExamples, countByResult, filterDeliveries, groupByDay, RESULT_FILTERS, resultOf, type ActivityFilter, type ResultFilter } from "./logic";
 import { copyText, scrollHost } from "./ui";
 import "./strings";
 
@@ -219,6 +210,8 @@ export class AfViewActivity extends AfElement {
   private seen = new Set<string>();
   private first = true;
   private routeFrame = "";
+  /** A page left by back or a link does not keep its filter sheet open for the way back. */
+  private readonly activity = new ActivityController(this, { deactivate: () => (this.filtersOpen = false) });
 
   private fillObserver?: ResizeObserver;
 
@@ -269,7 +262,14 @@ export class AfViewActivity extends AfElement {
     } else if (!this.first) {
       // a live delivery arrives at the top of its day: it unfolds and fades in
       for (const r of fresh) {
-        void animate(r, [{ opacity: 0, transform: `translateY(${-SHIFT.under}px)` }, { opacity: 1, transform: "none" }], { duration: DUR.slow, easing: EASE.out, fill: "backwards" });
+        void animate(
+          r,
+          [
+            { opacity: 0, transform: `translateY(${-SHIFT.under}px)` },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: DUR.slow, easing: EASE.out, fill: "backwards" },
+        );
       }
     }
   }
@@ -294,17 +294,37 @@ export class AfViewActivity extends AfElement {
 
   /** Narrow: the registers as lists, each named by the sheet heading above it. */
   private registers(counts: Record<ResultFilter, number>): TemplateResult {
-    const group = (label: string, register: TemplateResult): TemplateResult => html`<div class="sheet-group"><h3 aria-hidden="true">${label}</h3>${register}</div>`;
+    const group = (label: string, register: TemplateResult): TemplateResult =>
+      html`<div class="sheet-group">
+        <h3 aria-hidden="true">${label}</h3>
+        ${register}
+      </div>`;
     return html`${group(
       t("activity.filter.result"),
-      html`<af-filter-register variant="list" hide-legend label=${t("activity.filter.result")} .options=${this.resultOptions(counts)} value=${this.result} @af-change=${(e: CustomEvent<string>) => (this.result = e.detail as ResultFilter)}></af-filter-register>`,
+      html`<af-filter-register
+        variant="list"
+        hide-legend
+        label=${t("activity.filter.result")}
+        .options=${this.resultOptions(counts)}
+        value=${this.result}
+        @af-change=${(e: CustomEvent<string>) => (this.result = e.detail as ResultFilter)}
+      ></af-filter-register>`,
     )}
-      ${this.store.value.house().flat.length > 1
+    ${
+      this.store.value.house().flat.length > 1
         ? group(
             t("activity.filter.frame"),
-            html`<af-filter-register variant="list" hide-legend label=${t("activity.filter.frame")} .options=${this.frameOptions()} value=${this.frame} @af-change=${(e: CustomEvent<string>) => (this.frame = e.detail)}></af-filter-register>`,
+            html`<af-filter-register
+              variant="list"
+              hide-legend
+              label=${t("activity.filter.frame")}
+              .options=${this.frameOptions()}
+              value=${this.frame}
+              @af-change=${(e: CustomEvent<string>) => (this.frame = e.detail)}
+            ></af-filter-register>`,
           )
-        : nothing}`;
+        : nothing
+    }`;
   }
 
   /** Wide: the labelled selects and, while any filter or search is active, the quiet reset link. */
@@ -312,10 +332,23 @@ export class AfViewActivity extends AfElement {
     const dirty = this.result !== "all" || this.frame !== "all" || this.search.trim() !== "";
     return html`<div class="toolbar">
       ${search}
-      <af-filter-select label=${t("activity.filter.result")} .options=${this.resultOptions(counts)} .value=${this.result} @af-change=${(e: CustomEvent<string>) => (this.result = e.detail as ResultFilter)}></af-filter-select>
-      ${this.store.value.house().flat.length > 1
-        ? html`<af-filter-select class="frame" label=${t("activity.filter.frame")} .options=${this.frameOptions()} .value=${this.frame} @af-change=${(e: CustomEvent<string>) => (this.frame = e.detail)}></af-filter-select>`
-        : nothing}
+      <af-filter-select
+        label=${t("activity.filter.result")}
+        .options=${this.resultOptions(counts)}
+        .value=${this.result}
+        @af-change=${(e: CustomEvent<string>) => (this.result = e.detail as ResultFilter)}
+      ></af-filter-select>
+      ${
+        this.store.value.house().flat.length > 1
+          ? html`<af-filter-select
+              class="frame"
+              label=${t("activity.filter.frame")}
+              .options=${this.frameOptions()}
+              .value=${this.frame}
+              @af-change=${(e: CustomEvent<string>) => (this.frame = e.detail)}
+            ></af-filter-select>`
+          : nothing
+      }
       ${dirty ? html`<af-button class="reset" variant="link" @click=${() => this.resetFromToolbar()}>${t("activity.reset")}</af-button>` : nothing}
     </div>`;
   }
@@ -345,9 +378,7 @@ export class AfViewActivity extends AfElement {
     const entry = this.frame === "all" ? undefined : store.frame(this.frame);
     // the claim "no image went there" holds only when the frame had no job in the period
     const text = entry && week.length === 0 ? t("activity.noMatch.text", { frame: store.frameName(this.frame) }) : "";
-    return html`<af-empty headline=${t("activity.noMatch.title")} text=${text}>
-      ${entry?.current_url ? this.lastImage(entry) : nothing}${reset}
-    </af-empty>`;
+    return html`<af-empty headline=${t("activity.noMatch.title")} text=${text}> ${entry?.current_url ? this.lastImage(entry) : nothing}${reset} </af-empty>`;
   }
 
   /** The filtered frame as it is, still showing its last image (real content for the object slot). */
@@ -404,9 +435,7 @@ export class AfViewActivity extends AfElement {
           </li>`;
         })}
       </ul>
-      ${isAdmin
-        ? html`<af-button variant="primary" icon="send" @click=${() => emit(this, "af-navigate", `${this.basePath}/frames`)}>${t("activity.empty.send")}</af-button>`
-        : nothing}
+      ${isAdmin ? html`<af-button variant="primary" icon="send" @click=${() => emit(this, "af-navigate", `${this.basePath}/frames`)}>${t("activity.empty.send")}</af-button>` : nothing}
       <span slot="after">${t("activity.now.sub")}</span>
     </af-empty>`;
   }
@@ -420,16 +449,25 @@ export class AfViewActivity extends AfElement {
       <p>${t("activity.auto.text")} <af-help topic="help.automation.show"></af-help></p>
       <div class="examples">
         ${list.map(
-          (ex) => html`<div class="example">
-            <div class="example-head">
-              <h3>${t(`activity.auto.${ex.id}`)} <af-help topic=${ex.id === "temporary" ? "help.automation.temporary" : ex.id === "random" ? "help.automation.random" : "help.automation.events"} about=${t(`activity.auto.${ex.id}`)}></af-help></h3>
-              <div class="copy">
-                <span class="done ${this.copied === ex.id ? "on" : ""}" aria-live="polite">${this.copied === ex.id ? t("activity.copied") : ""}</span>
-                <af-icon-button size="sm" icon=${this.copied === ex.id ? "check" : "copy"} label=${t("action.copy")} @click=${() => void this.copy(ex.id, ex.yaml)}></af-icon-button>
+          (ex) =>
+            html`<div class="example">
+              <div class="example-head">
+                <h3>
+                  ${t(`activity.auto.${ex.id}`)}
+                  <af-help
+                    topic=${ex.id === "temporary" ? "help.automation.temporary" : ex.id === "random" ? "help.automation.random" : "help.automation.events"}
+                    about=${t(`activity.auto.${ex.id}`)}
+                  ></af-help>
+                </h3>
+                <div class="copy">
+                  <span class="done ${this.copied === ex.id ? "on" : ""}" aria-live="polite">${this.copied === ex.id ? t("activity.copied") : ""}</span>
+                  <af-icon-button size="sm" icon=${this.copied === ex.id ? "check" : "copy"} label=${t("action.copy")} @click=${() => void this.copy(ex.id, ex.yaml)}></af-icon-button>
+                </div>
               </div>
-            </div>
-            <div class="code"><pre><code>${ex.yaml}</code></pre></div>
-          </div>`,
+              <div class="code">
+                <pre><code>${ex.yaml}</code></pre>
+              </div>
+            </div>`,
         )}
       </div>
     </af-disclosure>`;
@@ -449,7 +487,14 @@ export class AfViewActivity extends AfElement {
     const active = (this.result !== "all" ? 1 : 0) + (this.frame !== "all" ? 1 : 0);
     const counts = countByResult(forFrame);
 
-    const search = html`<af-field class="search" variant="search" label=${t("activity.search")} placeholder=${t("activity.search")} .value=${this.search} @af-input=${(e: CustomEvent<string>) => (this.search = e.detail)}></af-field>`;
+    const search = html`<af-field
+      class="search"
+      variant="search"
+      label=${t("activity.search")}
+      placeholder=${t("activity.search")}
+      .value=${this.search}
+      @af-input=${(e: CustomEvent<string>) => (this.search = e.detail)}
+    ></af-field>`;
     // narrow: the search takes the line, the filter is an icon button with the count of active filters; the registers sit in a sheet
     const filters = narrow
       ? html`<div class="tools">
@@ -469,29 +514,31 @@ export class AfViewActivity extends AfElement {
     return html`<div class="page">
       <af-page-header heading=${t("nav.activity")} fact=${fact.text} ?problem=${fact.problem}><af-help slot="help" topic="help.activity" about=${t("nav.activity")}></af-help></af-page-header>
       <div class="wrap ${all.length === 0 ? "empty" : ""}">
-        ${all.length === 0 && this.store.value.state.frames.length > 0
-          ? this.firstSend()
-          : all.length === 0
-          ? html`<af-empty headline=${t("activity.empty.title")} text=${t("activity.empty.text")}>
-              <af-button variant="primary" @click=${() => emit(this, "af-navigate", `${this.basePath}/frames`)}>${t("activity.empty.action")}</af-button>
-              <af-help slot="help" text topic="help.send"></af-help>
-            </af-empty>`
-          : html`${filters}
-              ${narrow
-                ? nothing
-                : this.toolbar(search, counts)}
-              ${groups.length === 0
-                ? this.noMatch(forFrame, counts, now)
-                : groups.map(
-                    (g) => html`<h2 class="day">${g.label}</h2>
-                      <div class="group">
-                        ${repeat(
-                          g.items,
-                          (d) => d.id,
-                          (d) => html`<af-activity-row data-id=${d.id} expandable show-frame ?open=${d.id === this.route?.query.delivery} .delivery=${d}></af-activity-row>`,
-                        )}
-                      </div>`,
-                  )}`}
+        ${
+          all.length === 0 && this.store.value.state.frames.length > 0
+            ? this.firstSend()
+            : all.length === 0
+              ? html`<af-empty headline=${t("activity.empty.title")} text=${t("activity.empty.text")}>
+                  <af-button variant="primary" @click=${() => emit(this, "af-navigate", `${this.basePath}/frames`)}>${t("activity.empty.action")}</af-button>
+                  <af-help slot="help" text topic="help.send"></af-help>
+                </af-empty>`
+              : html`${filters} ${narrow ? nothing : this.toolbar(search, counts)}
+                ${
+                  groups.length === 0
+                    ? this.noMatch(forFrame, counts, now)
+                    : groups.map(
+                        (g) =>
+                          html`<h2 class="day">${g.label}</h2>
+                            <div class="group">
+                              ${repeat(
+                                g.items,
+                                (d) => d.id,
+                                (d) => html`<af-activity-row data-id=${d.id} expandable show-frame ?open=${d.id === this.route?.query.delivery} .delivery=${d}></af-activity-row>`,
+                              )}
+                            </div>`,
+                      )
+                }`
+        }
         ${this.examples()}
       </div>
     </div>`;

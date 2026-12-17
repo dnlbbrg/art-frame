@@ -22,8 +22,7 @@ const inPanel = (page, fn, arg) =>
     [fn, arg],
   );
 
-const select = (n) => (page) =>
-  inPanel(page, `const v = find("af-view-library"); Object.assign(v, { selecting: true, selected: new Set(v.images().slice(0, a).map((i) => i.id)) });`, n);
+const select = (n) => (page) => inPanel(page, `const v = find("af-view-library"); Object.assign(v, { selecting: true, selected: new Set(v.images().slice(0, a).map((i) => i.id)) });`, n);
 
 const open = async (page) => {
   await inPanel(

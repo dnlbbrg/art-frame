@@ -19,20 +19,21 @@ import {
   type UploadedEntry,
   type LiveEvent,
   type Place,
-  type Placement,
   type Rotation,
   type RotationDraft,
+  type RotationStatus,
   type SendRequest,
   type SleepState,
   type SystemInfo,
+  type TidyStatus,
   type Usage,
   type FrameSyncStatus,
   type AppConnectionState,
   type BackgroundEntry,
 } from "../api/contract";
 import { primeProgress } from "../views/onboarding/logic";
-import { wallMm } from "../views/wall/geometry";
 import {
+  appConnectionPatch,
   DEFAULT_PLACE_NAMES,
   DISMISS_MAX,
   errorMessage,
@@ -45,35 +46,18 @@ import {
   shouldApplyDelivery,
   sortDeliveries,
 } from "./store-helpers";
-import { shapeOf } from "./frame-specs";
-import { frameOnly } from "./frame-copies";
+import { wallActions } from "./store-walls";
+import { sleepPlanActions } from "./store-sleep";
+import { haToday, rulesActions } from "./store-rules";
+import { changeCache, emptyCache, fetchLoaded, goneOf, libraryKey, listRequest, queryOfKey, RecentImages, type LibraryCache, type LibraryQuery } from "./store-library";
+import { tidyActions } from "./store-tidy";
 import { EMPTY_HOME, frameRef, houseOf, longRef, type House } from "./house";
 import { ApiError, type Transport, type UploadOptions } from "./transport";
 import { budgetExhaustedText, currentLanguage, onLanguageChange, t } from "../i18n";
 
 /** `starting`: Home Assistant answered, but the integration is still setting up (code `not_ready`); the store asks again by itself. */
 type StoreStatus = "booting" | "starting" | "ready" | "failed" | "not-set-up";
-export type LibraryView = "all" | "imports" | "trash";
-
-export interface LibraryQuery {
-  view?: LibraryView;
-  /** Album id, or null for the whole library. */
-  album?: string | null;
-  query?: string;
-  /** Only with the imports view: the pictures found on this frame (device id). */
-  frame?: string | null;
-}
-
-export interface LibraryCache {
-  key: string;
-  images: ImageEntry[];
-  cursor: string | null;
-  total: number | null;
-  loading: boolean;
-  /** True once the last page has arrived. */
-  done: boolean;
-  error: string | null;
-}
+export type { LibraryCache, LibraryQuery, LibraryView } from "./store-library";
 
 export type ToastTone = "neutral" | "green" | "red" | "yellow" | "blue";
 export interface Toast {
@@ -111,13 +95,21 @@ export interface StoreState {
   albums: Album[];
   backgrounds: BackgroundEntry[];
   rotations: Rotation[];
+  /** Home Assistant's time zone (IANA name) as the bootstrap reported it; undefined reads the browser's. */
+  timeZone: string | undefined;
+  /** How the conditions of each rotation stand, by rotation id; the live events keep it current. */
+  rotationStatus: Record<string, RotationStatus>;
   /** Sleep plans, holds and every frame's sleep figures; empty until the bootstrap arrived. */
   sleep: SleepState;
   usage: Usage;
   /** Per frame: copying its pictures into the library; empty until the bootstrap arrived. */
   frameSync: Record<string, FrameSyncStatus>;
+  /** The one-time library tidy; null until asked or told. */
+  tidy: TidyStatus | null;
   system: SystemInfo | null;
   libraries: Record<string, LibraryCache>;
+  /** What this session saw happen to a picture since the bootstrap, newer than any list fetched before it. */
+  fates: Record<string, "trashed" | "restored" | "deleted">;
   toasts: Toast[];
   /** Delivery ids the user dismissed (persisted). */
   dismissed: string[];
@@ -137,16 +129,6 @@ const DELIVERY_KEEP = 50;
 /** A shown ticket collapses to a receipt after 4 s and leaves after another 6 s. */
 export const RECEIPT_MS = 10_000;
 
-function libraryKey(q: LibraryQuery): string {
-  return `${q.view ?? "all"}|${q.album ?? ""}|${q.frame ?? ""}|${(q.query ?? "").trim().toLowerCase()}`;
-}
-
-/** The query a cache key was made from (inverse of `libraryKey`, the search text stays lower case). */
-function queryOfKey(key: string): LibraryQuery {
-  const [view, album, frame, ...rest] = key.split("|");
-  return { view: (view || "all") as LibraryView, album: album || null, frame: frame || null, query: rest.join("|") };
-}
-
 /** The bootstrap turns into "failed" after this long without an answer (also the longest a rescan waits). */
 export const BOOTSTRAP_TIMEOUT_MS = 10_000;
 const RESCAN_POLL_MS = 500;
@@ -162,10 +144,10 @@ export const STARTING_RETRY_MS = [1_000, 2_000, 4_000, 8_000, 15_000] as const;
 export const RESIGN_AFTER_MS = 30 * 60 * 1000;
 /** How often an open panel checks whether its links are due. */
 const RESIGN_CHECK_MS = 60 * 1000;
-/** Largest page the backend serves (`websocket.MAX_PAGE`). */
-const MAX_PAGE = 200;
+/** The integration is still loading (`not_ready`) or has not registered its commands yet (`unknown_command`): routine on every restart. */
+const isStarting = (err: unknown): boolean => err instanceof ApiError && (err.code === "not_ready" || err.code === "unknown_command");
 
-export { DEFAULT_PLACE_NAMES, errorMessage, errorReason, localisePlace, renameIsNoop };
+export { DEFAULT_PLACE_NAMES, errorMessage, errorReason, haToday, localisePlace, renameIsNoop };
 
 let toastSeq = 0;
 
@@ -177,6 +159,12 @@ export class Store {
   private userDataPrimed: Promise<void> | null = null;
   private unsubscribe: (() => void) | null = null;
   private started = false;
+  /** Counts the stops and restarts: an attempt that began under an older number ends without touching anything. */
+  private run = 0;
+  /** True from a reconnect until the live subscription is in place again (Home Assistant's own resubscribe may have missed the integration). */
+  private renew = false;
+  /** Pictures edited lately, for `image()` when no page set holds them (an edit outside the loaded pages). */
+  private readonly recent = new RecentImages();
   /** The store's clock: the wall clock, a fixed time in tests. Views read "now" from it, so a page and its data agree. */
   readonly now: () => number;
   private resigning: Promise<void> | null = null;
@@ -204,22 +192,29 @@ export class Store {
       albums: [],
       backgrounds: [],
       rotations: [],
+      timeZone: undefined,
+      rotationStatus: {},
       sleep: EMPTY_SLEEP,
       usage: EMPTY_USAGE,
       frameSync: {},
+      tidy: null,
       system: null,
       libraries: {},
+      fates: {},
       toasts: [],
       dismissed: loadDismissed(),
       hosted: "",
       externalChange: {},
       signedAt: 0,
     };
-    // the default place's name follows a live language switch (it is resolved on ingest)
-    onLanguageChange(() => {
-      if (this.state.places.some((p) => p.default_name)) this.set({ places: this.state.places.map(localisePlace) });
-    });
   }
+
+  /** Ends the language listener while the store runs: a stopped store must not stay reachable through it. */
+  private offLanguage: (() => void) | null = null;
+  /** The default place's name follows a live language switch (it is resolved on ingest). */
+  private readonly followLanguage = (): void => {
+    if (this.state.places.some((p) => p.default_name)) this.set({ places: this.state.places.map(localisePlace) });
+  };
 
   /* ------------------------------------------------------------ plumbing */
 
@@ -240,20 +235,33 @@ export class Store {
 
   /** Connect a transport, load bootstrap data and subscribe to live updates. Safe to call again to resync. */
   async start(transport: Transport): Promise<void> {
+    const run = this.run;
     this.transport = transport;
     // the first run's per-user decisions arrive with the first bootstrap, before the panel turns ready
     this.userDataPrimed ??= primeProgress({
       get: async (key) => (await transport.call("frontend/get_user_data", { key })).value,
       set: (key, value) => transport.call("frontend/set_user_data", { key, value }),
     });
+    this.offLanguage ??= onLanguageChange(this.followLanguage);
+    // The subscription goes first: what happens after the bootstrap's snapshot is never lost, and an event
+    // that arrives before the answer is older than the snapshot, which replaces it.
+    const subscribing = transport
+      .subscribe((e) => this.applyEvent(e))
+      .then(
+        (off) => ({ off, error: null }),
+        (error: unknown) => ({ off: null, error }),
+      );
     await this.bootstrap();
-    if (this.started || this.state.status !== "ready") return;
+    const live = await subscribing;
+    if (run !== this.run || this.started || this.state.status !== "ready") return live.off?.(); // nobody would end it later
     this.started = true;
-    try {
-      this.unsubscribe = await transport.subscribe((e) => this.applyEvent(e));
-    } catch (err) {
+    if (live.off) this.adopt(live.off);
+    else if (isStarting(live.error)) {
+      this.renew = true; // the integration came up between the two answers: subscribe again with the next bootstrap
+      this.retryWhenStarted();
+    } else {
       this.started = false;
-      this.set({ status: "failed", error: errorMessage(err) });
+      this.set({ status: "failed", error: errorMessage(live.error) });
       return;
     }
     globalThis.document?.addEventListener("visibilitychange", this.onVisibility);
@@ -261,6 +269,10 @@ export class Store {
   }
 
   stop(): void {
+    this.run++;
+    this.renew = false;
+    this.offLanguage?.();
+    this.offLanguage = null;
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.started = false;
@@ -292,9 +304,13 @@ export class Store {
    */
   refreshSigned(): Promise<void> {
     this.resigning ??= (async () => {
+      const run = this.run;
       try {
-        await this.bootstrap();
+        if (!(await this.bootstrap())) return;
         await Promise.all(Object.values(this.state.libraries).map((cache) => this.reloadLibrary(cache)));
+        // the preview of the tidy shows pictures too; a status that fails keeps the old one, the sheet asks again
+        if (this.state.tidy?.plan) await this.actions.tidy("status").catch(() => undefined);
+        if (this.renew && this.started && run === this.run) await this.renewSubscription(run);
       } finally {
         this.resigning = null;
       }
@@ -305,33 +321,11 @@ export class Store {
   /** Load a cached page set again up to the length it had, so its links are fresh. */
   private async reloadLibrary(cache: LibraryCache): Promise<void> {
     if (cache.loading || cache.images.length === 0) return;
-    const q = queryOfKey(cache.key);
-    const want = cache.images.length;
-    const images: ImageEntry[] = [];
-    let cursor: string | null = null;
-    let total: typeof cache.total;
-    try {
-      do {
-        const page: CommandMap["artframe_studio/library/list"]["res"] = await this.api.call("artframe_studio/library/list", {
-          cursor,
-          limit: Math.min(MAX_PAGE, want - images.length),
-          album: q.album ?? null,
-          query: q.query || null,
-          view: q.view ?? "all",
-          ...(q.frame ? { frame: q.frame } : {}),
-        });
-        const have = new Set(images.map((i) => i.id));
-        images.push(...page.images.filter((i) => !have.has(i.id)));
-        cursor = page.next_cursor;
-        total = page.total;
-        if (page.images.length === 0) break;
-      } while (cursor !== null && images.length < want);
-    } catch {
-      return; // keep the old page set; the next check tries again
-    }
+    const pages = await fetchLoaded(this.api, cache);
+    if (!pages) return; // keep the old page set; the next check tries again
     const current = this.state.libraries[cache.key];
     if (!current || current.loading) return; // changed meanwhile: its own load has fresh links
-    this.putLibrary({ ...current, images, cursor, total, done: cursor === null, error: null });
+    this.putLibrary({ ...current, ...pages, done: pages.cursor === null, error: null });
   }
 
   /** Resolves true when the integration answered, false when it did not (within `BOOTSTRAP_TIMEOUT_MS`). */
@@ -340,20 +334,20 @@ export class Store {
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new ApiError("Bootstrap got no answer in time", "timeout")), BOOTSTRAP_TIMEOUT_MS);
     });
+    const run = this.run;
     try {
       const [data] = await Promise.race([Promise.all([this.api.call("artframe_studio/bootstrap", {}), this.userDataPrimed]), timeout]);
-      this.startingAttempt = 0;
+      if (!this.renew) this.startingAttempt = 0;
       this.applyBootstrap(data);
       return true;
     } catch (err) {
-      if (err instanceof ApiError && err.code === "not_ready") {
-        // Home Assistant restarts and the integration sets up after the panel asked: routine, not a failure
-        if (this.state.status !== "ready") this.set({ status: "starting", error: null });
-        this.retryWhenStarted();
-        return false;
-      }
-      // The technical message stays in state.error for the log, never in copy.
-      if (this.state.status !== "ready") this.set({ status: "failed", error: errorMessage(err) }); // a ready panel keeps serving the last good data
+      if (run !== this.run) return false; // stopped or restarted meanwhile: the newer attempt decides
+      // Home Assistant restarts and the integration sets up after the panel asked: its HTTP server is up
+      // while the commands are not registered yet (`unknown_command`) or the integration is loading (`not_ready`). Routine, not a failure.
+      const starting = isStarting(err);
+      // The technical message stays in state.error for the log, never in copy. A ready panel keeps serving the last good data.
+      if (this.state.status !== "ready") this.set(starting ? { status: "starting", error: null } : { status: "failed", error: errorMessage(err) });
+      if (starting || this.renew) this.retryWhenStarted();
       return false;
     } finally {
       clearTimeout(timer);
@@ -365,10 +359,30 @@ export class Store {
     if (this.startingTimer !== null) return;
     const wait = STARTING_RETRY_MS[Math.min(this.startingAttempt, STARTING_RETRY_MS.length - 1)]!;
     this.startingAttempt++;
+    const run = this.run;
     this.startingTimer = setTimeout(() => {
       this.startingTimer = null;
-      void this.resumeAfterStart();
+      if (run === this.run) void this.resumeAfterStart();
     }, wait);
+  }
+
+  /** Put a new live subscription in place of the old one; the old one ends after, so no event is missed. */
+  private adopt(off: () => void): void {
+    const old = this.unsubscribe;
+    this.unsubscribe = off;
+    this.renew = false;
+    this.startingAttempt = 0;
+    old?.();
+  }
+
+  private async renewSubscription(run: number): Promise<void> {
+    try {
+      const off = await this.api.subscribe((e) => this.applyEvent(e));
+      if (run === this.run) this.adopt(off);
+      else off();
+    } catch {
+      if (run === this.run) this.retryWhenStarted();
+    }
   }
 
   private async resumeAfterStart(): Promise<void> {
@@ -377,14 +391,8 @@ export class Store {
     if (!this.started) return this.start(transport);
     // A ready panel met the restart while reconnecting: Home Assistant's own resubscribe hit the
     // starting integration and is gone, so the links and the live subscription are renewed here.
-    if (!(await this.bootstrap())) return;
-    await Promise.all(Object.values(this.state.libraries).map((cache) => this.reloadLibrary(cache)));
-    try {
-      this.unsubscribe?.();
-      this.unsubscribe = await transport.subscribe((e) => this.applyEvent(e));
-    } catch {
-      this.retryWhenStarted();
-    }
+    this.renew = true;
+    await this.refreshSigned();
   }
 
   /**
@@ -401,6 +409,8 @@ export class Store {
     }
     const end = this.now() + BOOTSTRAP_TIMEOUT_MS;
     while (!(await this.bootstrap()) && this.now() < end) await new Promise((r) => setTimeout(r, RESCAN_POLL_MS));
+    // a panel that opened before the integration was set up has no live subscription yet
+    if (this.state.status === "ready" && !this.started) await this.start(this.api);
     return this.state.frames.length > 0;
   }
 
@@ -413,7 +423,20 @@ export class Store {
   setConnected(connected: boolean): void {
     if (connected === this.state.connected) return;
     this.set({ connected });
-    if (connected && this.transport && this.state.status === "ready") void this.refreshSigned();
+    if (!connected || !this.transport) return;
+    if (this.state.status === "ready") {
+      this.renew ||= this.started;
+      void this.refreshSigned();
+    } else void this.restart(); // a panel opened or retrying while the link was down starts again at once
+  }
+
+  /** Start over without waiting for the next retry; the run number retires an attempt still in flight (its late timeout must not fail the new one). */
+  private restart(): Promise<void> {
+    this.run++;
+    if (this.startingTimer !== null) clearTimeout(this.startingTimer);
+    this.startingTimer = null;
+    this.startingAttempt = 0;
+    return this.state.status === "failed" ? this.retry() : this.start(this.api);
   }
 
   private applyBootstrap(data: Bootstrap): void {
@@ -435,10 +458,13 @@ export class Store {
       albums: data.albums,
       backgrounds: data.backgrounds,
       rotations: data.rotations,
+      timeZone: data.time_zone,
+      rotationStatus: data.rotation_status ?? {},
       sleep: data.sleep ?? EMPTY_SLEEP,
       usage: data.usage,
       frameSync: data.frame_sync ?? {},
       system: data.system ?? null,
+      fates: {},
       deliveries: sortDeliveries(data.deliveries).slice(0, DELIVERY_KEEP * 2),
     });
   }
@@ -465,8 +491,14 @@ export class Store {
       case "places":
         this.set({ places: ingestPlaces(event.places) });
         break;
+      case "backgrounds":
+        this.set({ backgrounds: event.backgrounds });
+        break;
       case "rotations":
-        this.set({ rotations: event.rotations });
+        this.set({ rotations: event.rotations, ...(event.status ? { rotationStatus: event.status } : {}) });
+        break;
+      case "rotation_status":
+        this.set({ rotationStatus: event.status });
         break;
       case "sleep":
         this.set({ sleep: event.sleep });
@@ -474,15 +506,12 @@ export class Store {
       case "usage":
         this.set({ usage: event.usage });
         break;
-      case "app_auth":
-        // one source: a lost login is `needs_login` whichever event reports it; a restored one is `ok`
-        this.set({
-          appAuthFailed: event.failed,
-          appConnection: event.failed ? "needs_login" : this.state.appConnection === "needs_login" ? "ok" : this.state.appConnection,
-        });
+      case "tidy":
+        this.set({ tidy: event.status });
         break;
+      case "app_auth":
       case "app_connection":
-        this.set({ appConnection: event.state, appAuthFailed: event.state === "needs_login" });
+        this.set(appConnectionPatch(event, this.state.appConnection));
         break;
       case "frame_sync":
         this.set({ frameSync: { ...this.state.frameSync, [event.device_id]: event.status } });
@@ -490,22 +519,22 @@ export class Store {
       case "home":
         this.set({ home: event.home });
         break;
+      case "reloaded":
+        // the integration reloaded (rescan, reconfigure, a new login): its new runtime starts from its own data
+        void this.refreshSigned();
+        break;
     }
   }
 
   applyFrame(entry: FrameEntry): void {
     const id = entry.info.device_id;
     const previous = this.state.frames.find((f) => f.info.device_id === id);
-    const frames = previous
-      ? this.state.frames.map((f) => (f.info.device_id === id ? entry : f))
-      : [...this.state.frames, entry];
+    const frames = previous ? this.state.frames.map((f) => (f.info.device_id === id ? entry : f)) : [...this.state.frames, entry];
     let externalChange = this.state.externalChange;
     const before = previous?.status?.reported?.object_key;
     const after = entry.status?.reported?.object_key;
     if (before && after && before !== after) {
-      const waiting = this.state.deliveries.some(
-        (d) => d.device_id === id && (d.phase === "confirming" || d.phase === "uploading"),
-      );
+      const waiting = this.state.deliveries.some((d) => d.device_id === id && (d.phase === "confirming" || d.phase === "uploading"));
       if (!waiting) externalChange = { ...externalChange, [id]: this.now() };
     }
     this.set({ frames, externalChange });
@@ -525,43 +554,18 @@ export class Store {
   }
 
   /** `refresh: "now"` reloads touched searches at once (the user's own edit), otherwise after the debounce. */
-  private applyLibrary(
-    change: "upsert" | "trashed" | "restored" | "deleted",
-    images: ImageEntry[],
-    gone: readonly { id: string }[] = images,
-    refresh: "now" | "debounced" = "debounced",
-  ): void {
+  private applyLibrary(change: "upsert" | "trashed" | "restored" | "deleted", images: ImageEntry[], gone: readonly { id: string }[] = images, refresh: "now" | "debounced" = "debounced"): void {
     const ids = new Set(gone.map((i) => i.id));
     const libraries: Record<string, LibraryCache> = {};
     const searches: string[] = [];
     for (const [key, cache] of Object.entries(this.state.libraries)) {
-      const { view = "all", album, frame, query } = queryOfKey(key);
-      let list = cache.images;
-      if (change === "upsert") {
-        const known = new Set(list.map((i) => i.id));
-        list = list.map((i) => images.find((n) => n.id === i.id) ?? i);
-        // New pictures join the views they belong to: all images (or their album), and the frames'
-        // pictures as their copies arrive.
-        const fresh = images.filter(
-          (i) =>
-            !known.has(i.id) &&
-            !query &&
-            ((view === "all" && (!album || i.albums.includes(album))) || (view === "imports" && frameOnly(i, frame))),
-        );
-        list = [...fresh, ...list];
-        libraries[key] = { ...cache, images: list, total: cache.total === null ? null : cache.total + fresh.length };
-        if (query) searches.push(key);
-      } else if (change === "trashed") {
-        if (view === "trash") continue; // reloaded on next visit
-        libraries[key] = removeFrom(cache, ids);
-      } else if (change === "restored") {
-        if (view === "trash") libraries[key] = removeFrom(cache, ids);
-        // other views reload lazily: drop the cache
-      } else {
-        libraries[key] = removeFrom(cache, ids);
-      }
+      const changed = changeCache(change, cache, queryOfKey(key), images, ids);
+      if (changed.cache) libraries[key] = changed.cache;
+      if (changed.search) searches.push(key);
     }
-    this.set({ libraries });
+    this.recent.apply(change === "upsert" ? images : [], ids);
+    const fates = change === "upsert" ? this.state.fates : { ...this.state.fates, ...Object.fromEntries([...ids].map((id) => [id, change])) };
+    this.set({ libraries, fates });
     // A changed title, album or name can add a search hit or take one away: ask the server again.
     if (refresh === "now") {
       for (const key of searches) this.pendingSearches.delete(key);
@@ -624,7 +628,7 @@ export class Store {
       const hit = cache.images.find((i) => i.id === imageId);
       if (hit) return hit;
     }
-    return undefined;
+    return this.recent.get(imageId);
   }
 
   album(albumId: string): Album | undefined {
@@ -725,6 +729,14 @@ export class Store {
     return this.state.libraries[libraryKey(q)];
   }
 
+  /**
+   * True when a list without a search has no cache (another view dropped it, e.g. after a restore).
+   * shortcut: a missing search cache is not reported, because loadLibrary drops it for another search on purpose and two views would reload each other forever; upgrade when the store can tell a restore from an eviction.
+   */
+  libraryDropped(q: LibraryQuery): boolean {
+    return !q.query?.trim() && !this.library(q);
+  }
+
   /** Load the first page, or the next one when `more` is set. A page already loading is not requested twice. */
   async loadLibrary(q: LibraryQuery, more = false, limit = 60): Promise<LibraryCache> {
     const key = libraryKey(q);
@@ -732,29 +744,14 @@ export class Store {
     if (cache && (cache.loading || (cache.done && more) || (!more && cache.images.length > 0 && !cache.error))) {
       return cache;
     }
-    const base: LibraryCache = cache ?? {
-      key,
-      images: [],
-      cursor: null,
-      total: null,
-      loading: false,
-      done: false,
-      error: null,
-    };
+    const base: LibraryCache = cache ?? emptyCache(key);
     if (q.query?.trim()) {
       // One search result is kept: an older one would list stale hits when its words are typed again.
       this.set({ libraries: Object.fromEntries(Object.entries(this.state.libraries).filter(([k]) => k === key || !queryOfKey(k).query)) });
     }
     this.putLibrary({ ...base, loading: true, error: null });
     try {
-      const page = await this.api.call("artframe_studio/library/list", {
-        cursor: more ? base.cursor : null,
-        limit,
-        album: q.album ?? null,
-        query: q.query || null,
-        view: q.view ?? "all",
-        ...(q.frame ? { frame: q.frame } : {}),
-      });
+      const page = await this.api.call("artframe_studio/library/list", listRequest(q, more ? base.cursor : null, limit));
       const prev = this.state.libraries[key] ?? base;
       const have = new Set((more ? prev.images : []).map((i) => i.id));
       const images = [...(more ? prev.images : []), ...page.images.filter((i) => !have.has(i.id))];
@@ -774,6 +771,14 @@ export class Store {
       this.putLibrary(failed);
       return failed;
     }
+  }
+
+  /** Ask for one picture by id, for a link to a picture no loaded page holds. Rejects with `not_found` when it is gone for good. */
+  async fetchImage(imageId: string): Promise<ImageEntry> {
+    const image = await this.api.call("artframe_studio/library/get", { image_id: imageId });
+    this.recent.apply([image], []);
+    this.set({});
+    return image;
   }
 
   /** Forget a cached page set so the next `loadLibrary` fetches again. */
@@ -804,27 +809,25 @@ export class Store {
       if (!res.cancelled) throw new ApiError(t("delivery.cancelRefused"), "cancel_refused");
       return res;
     },
-    frameCommand: (deviceId: string, command: CommandMap["artframe_studio/frame/command"]["req"]["command"]) =>
-      this.api.call("artframe_studio/frame/command", { device_id: deviceId, command }),
+    frameCommand: (deviceId: string, command: CommandMap["artframe_studio/frame/command"]["req"]["command"]) => this.api.call("artframe_studio/frame/command", { device_id: deviceId, command }),
     updateFrame: async (deviceId: string, patch: Omit<CommandMap["artframe_studio/frame/update"]["req"], "device_id">) => {
       const entry = await this.api.call("artframe_studio/frame/update", { device_id: deviceId, ...patch });
       this.applyFrame(entry);
+      if (entry.turn_resend) this.toast(t(`frame.turnResend.${entry.turn_resend}`));
       return entry;
     },
     /** The battery forecast of one frame with its readings; answered from stored data, never from the cloud. */
     batteryRuntime: (deviceId: string) => this.api.call("artframe_studio/battery_runtime", { device_id: deviceId }),
     /** Read the frame's album; `fresh: false` signs the album the backend holds anew without an app request. */
     frameAlbum: (deviceId: string, fresh = true) => this.api.call("artframe_studio/frame/album", { device_id: deviceId, fresh }),
-    /** Delete one image on the frame; the backend backs the frame's album up to the library first. */
     /** Copy the frames' pictures again now (admin), after a failure or a reached daily limit. */
     retryFrameSync: async (deviceId?: string) => {
       const res = await this.api.call("artframe_studio/frame_sync/retry", deviceId ? { device_id: deviceId } : {});
       this.set({ frameSync: { ...this.state.frameSync, ...res.frame_sync } });
       return res.frame_sync;
     },
-    deleteOnFrame: (deviceId: string, which: CommandMap["artframe_studio/frame/delete"]["req"]["which"] = "oldest") =>
-      this.api.call("artframe_studio/frame/delete", { device_id: deviceId, which }),
-
+    /** Delete one image on the frame; the backend backs the frame's album up to the library first. */
+    deleteOnFrame: (deviceId: string, which: CommandMap["artframe_studio/frame/delete"]["req"]["which"] = "oldest") => this.api.call("artframe_studio/frame/delete", { device_id: deviceId, which }),
     updateImage: async (imageId: string, patch: Omit<CommandMap["artframe_studio/library/update"]["req"], "image_id">) => {
       const image = await this.api.call("artframe_studio/library/update", { image_id: imageId, ...patch });
       // the user's own rename shows in a kept search at once; live bursts wait for the debounce
@@ -838,16 +841,14 @@ export class Store {
       this.api.call("artframe_studio/library/save_edit", { image_id: imageId, recipe, base_rev: baseRev }),
     clearEdit: (imageId: string) => this.api.call("artframe_studio/library/clear_edit", { image_id: imageId }),
     trashImages: async (imageIds: string[]) => {
-      const before = imageIds.map((id) => this.image(id)).filter((i): i is ImageEntry => !!i);
       const res = await this.api.call("artframe_studio/library/trash", { image_ids: imageIds });
-      this.applyLibrary("trashed", before);
+      this.applyLibrary("trashed", [], goneOf(res.trashed));
       this.invalidateTrash();
       return res;
     },
     restoreImages: async (imageIds: string[]) => {
-      const before = imageIds.map((id) => this.image(id)).filter((i): i is ImageEntry => !!i);
       const res = await this.api.call("artframe_studio/library/restore", { image_ids: imageIds });
-      this.applyLibrary("restored", before);
+      this.applyLibrary("restored", [], goneOf(res.restored));
       this.invalidateAllExceptTrash();
       return res;
     },
@@ -893,69 +894,9 @@ export class Store {
       this.invalidateLibrary();
     },
 
-    /** An own wall photo becomes a background every wall can use (`replace`: the new photo of that own background). */
-    uploadBackground: async (file: File, name: string, options?: UploadOptions & { replace?: string }): Promise<BackgroundEntry> => {
-      const entry = await this.api.uploadBackground(file, name, options);
-      const list = this.state.backgrounds;
-      this.set({ backgrounds: list.some((b) => b.id === entry.id) ? list.map((b) => (b.id === entry.id ? entry : b)) : [...list, entry] });
-      return entry;
-    },
-    /** Rename, crop, measure or mark the free wall of an own wall photo. */
-    updateBackground: async (backgroundId: string, patch: Omit<CommandMap["artframe_studio/background/update"]["req"], "background_id">): Promise<BackgroundEntry> => {
-      const { background } = await this.api.call("artframe_studio/background/update", { background_id: backgroundId, ...patch });
-      this.set({ backgrounds: this.state.backgrounds.map((b) => (b.id === background.id ? background : b)) });
-      return background;
-    },
-    /** Delete an own wall photo; answers the ids of the places that moved to the default wall. */
-    deleteBackground: async (backgroundId: string): Promise<string[]> => {
-      const { moved, places } = await this.api.call("artframe_studio/background/delete", { background_id: backgroundId });
-      this.set({ backgrounds: this.state.backgrounds.filter((b) => b.id !== backgroundId), places: places.map(localisePlace).sort((a, b) => a.order - b.order) });
-      return moved;
-    },
-
-    createPlace: async (name: string, backgroundId: string) => {
-      const place = localisePlace(await this.api.call("artframe_studio/place/create", { name, background_id: backgroundId }));
-      // The live "places" event can arrive before this answer and already hold the new place.
-      this.set({ places: [...this.state.places.filter((p) => p.id !== place.id), place].sort((a, b) => a.order - b.order) });
-      return place;
-    },
-    updatePlace: async (placeId: string, patch: Omit<CommandMap["artframe_studio/place/update"]["req"], "place_id">) => {
-      const place = localisePlace(await this.api.call("artframe_studio/place/update", { place_id: placeId, ...patch }));
-      this.replacePlace(place);
-      return place;
-    },
-    deletePlace: async (placeId: string) => {
-      await this.api.call("artframe_studio/place/delete", { place_id: placeId });
-      this.set({ places: this.state.places.filter((p) => p.id !== placeId) });
-    },
-    /**
-     * Optimistic: placements are saved while the user drags; a failed save restores the previous ones. The wall's one
-     * scale travels with them: `wallWidthMm` when the user set it, else the placements'. A
-     * scale within half a percent of the stored one is rounding and keeps the stored one, so it never reads as a
-     * width the user set.
-     */
-    setPlacements: async (placeId: string, placements: Placement[], wallWidthMm?: number) => {
-      const prev = this.place(placeId);
-      if (!prev) throw new ApiError("Unknown place", "not_found");
-      const drawn =
-        wallWidthMm ??
-        wallMm(placements, (id) => {
-          const info = this.frame(id)?.info;
-          return info ? shapeOf(info) : undefined;
-        });
-      const kept = prev.wall_width_mm;
-      const wall_width_mm = drawn && kept && Math.abs(drawn / kept - 1) < 0.005 ? kept : drawn;
-      this.replacePlace({ ...prev, placements, ...(wall_width_mm ? { wall_width_mm } : {}) });
-      try {
-        const req = { place_id: placeId, placements, ...(wall_width_mm ? { wall_width_mm: Math.round(wall_width_mm * 10) / 10 } : {}) };
-        const place = localisePlace(await this.api.call("artframe_studio/place/placements", req));
-        this.replacePlace(place);
-        return place;
-      } catch (err) {
-        this.replacePlace(prev);
-        throw err;
-      }
-    },
+    ...wallActions({ api: () => this.api, state: () => this.state, set: (patch) => this.set(patch), replacePlace: (place) => this.replacePlace(place) }),
+    ...sleepPlanActions({ api: () => this.api, state: () => this.state, set: (patch) => this.set(patch) }),
+    ...rulesActions({ api: () => this.api, state: () => this.state, set: (patch) => this.set(patch) }),
 
     upsertRotation: async (rotation: RotationDraft) => {
       const saved = await this.api.call("artframe_studio/rotation/upsert", { rotation });
@@ -997,25 +938,6 @@ export class Store {
       this.set({ rotations: this.state.rotations.map((r) => (r.id === saved.id ? saved : r)) });
       return saved;
     },
-    /** Create or replace a sleep plan (admin); the answer names the rotations the plans leave no minute to run. */
-    upsertSleepPlan: async (plan: CommandMap["artframe_studio/sleep/plan_upsert"]["req"]["plan"]) => {
-      const saved = await this.api.call("artframe_studio/sleep/plan_upsert", { plan });
-      const plans = this.state.sleep.plans;
-      this.set({
-        sleep: { ...this.state.sleep, plans: plans.some((p) => p.id === saved.plan.id) ? plans.map((p) => (p.id === saved.plan.id ? saved.plan : p)) : [...plans, saved.plan] },
-      });
-      return saved;
-    },
-    /** The sleep figures as if the plan were stored (admin); nothing is stored. */
-    previewSleepPlan: (plan: CommandMap["artframe_studio/sleep/plan_preview"]["req"]["plan"]) => this.api.call("artframe_studio/sleep/plan_preview", { plan }),
-    deleteSleepPlan: async (planId: string) => {
-      await this.api.call("artframe_studio/sleep/plan_delete", { plan_id: planId });
-      this.set({ sleep: { ...this.state.sleep, plans: this.state.sleep.plans.filter((p) => p.id !== planId) } });
-    },
-    setSleepPlanEnabled: async (planId: string, enabled: boolean) => {
-      await this.api.call("artframe_studio/sleep/plan_enable", { plan_id: planId, enabled });
-      this.set({ sleep: { ...this.state.sleep, plans: this.state.sleep.plans.map((p) => (p.id === planId ? { ...p, enabled } : p)) } });
-    },
     /** The whole home away until `until` (an ISO time), or null to end it; the live event brings the new figures. */
     setAway: (until: string | null) => this.api.call("artframe_studio/sleep/away", { until }),
     /** End every hold that reaches the frame or place, the whole home with neither; plans stay. */
@@ -1028,8 +950,11 @@ export class Store {
       this.set({ usage });
       return usage;
     },
-    previewRotationUsage: (rotation: RotationDraft) =>
-      this.api.call("artframe_studio/rotation/preview_usage", { rotation }),
+    previewRotationUsage: (rotation: RotationDraft) => this.api.call("artframe_studio/rotation/preview_usage", { rotation }),
+    ...tidyActions(
+      () => this.api,
+      (tidy) => this.set({ tidy }),
+    ),
   };
 
   private replacePlace(place: Place): void {
@@ -1046,12 +971,6 @@ export class Store {
     const libraries = Object.fromEntries(Object.entries(this.state.libraries).filter(([k]) => k.startsWith("trash|")));
     this.set({ libraries });
   }
-}
-
-function removeFrom(cache: LibraryCache, ids: Set<string>): LibraryCache {
-  const images = cache.images.filter((i) => !ids.has(i.id));
-  const removed = cache.images.length - images.length;
-  return { ...cache, images, total: cache.total === null ? null : Math.max(0, cache.total - removed) };
 }
 
 /* ------------------------------------------------------------------ Lit wiring */

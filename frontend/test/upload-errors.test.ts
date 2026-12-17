@@ -31,11 +31,12 @@ describe("local delivery failures", () => {
   it("never read like a cloud refusal", () => {
     setLanguage("de");
     const cloud = t("phase.failed.text", { reason: "" }).split(":")[0]!;
-    for (const error of ["variant_too_large", "disk_full"]) {
+    for (const error of ["variant_too_large", "disk_full", "unreachable"]) {
       expect(phaseText(failed(error), ctx)).not.toContain(cloud);
       expect(phaseText(failed(error), ctx)).toBe(failureReason(error, "Flur"));
     }
     expect(phaseText(failed("variant_too_large"), ctx)).toBe("Das Bild ließ sich nicht klein genug für den Rahmen speichern. Es wurde nichts gesendet.");
+    expect(phaseText(failed("unreachable"), ctx)).toBe("Die SwitchBot-Cloud war nicht erreichbar. Es wurde nichts gesendet. Flur zeigt weiter das vorige Bild.");
   });
 
   it("still quote a reason the cloud gave", () => {

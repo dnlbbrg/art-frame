@@ -43,13 +43,15 @@ const ownPhotoMidway = (file) => async (page, vp) => {
 };
 
 /** Pick shipped walls in the walls chapter by their names in the shot's language, one after the other. */
-const pickWalls = (...names) => async (page, vp) => {
-  await at("walls")(page, vp);
-  for (const name of names) {
-    await press(page.locator("af-view-onboarding af-wall-backgrounds button[role=radio]", { hasText: name }));
-    await page.waitForTimeout(1200);
-  }
-};
+const pickWalls =
+  (...names) =>
+  async (page, vp) => {
+    await at("walls")(page, vp);
+    for (const name of names) {
+      await press(page.locator("af-view-onboarding af-wall-backgrounds button[role=radio]", { hasText: name }));
+      await page.waitForTimeout(1200);
+    }
+  };
 
 const WALLS = {
   de: { akustik: "Akustikwand", sideboard: "Sideboard mit Spiegel", regal: "Regal an der Küche", dach: "Dachschräge" },

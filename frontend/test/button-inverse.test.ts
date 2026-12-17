@@ -16,7 +16,11 @@ async function button(set: Partial<AfButton>): Promise<AfButton> {
   return el;
 }
 
-const css = AfButton.styles.flat().map((s) => ("cssText" in s ? s.cssText : "")).join("\n").replace(/\s+/g, " ");
+const css = AfButton.styles
+  .flat()
+  .map((s) => ("cssText" in s ? s.cssText : ""))
+  .join("\n")
+  .replace(/\s+/g, " ");
 
 describe("af-button expanded", () => {
   it("puts aria-expanded on the real button, and leaves it off without the property", async () => {
@@ -29,7 +33,6 @@ describe("af-button expanded", () => {
     expect(el.getAttribute("expanded")).toBe("true");
     expect((await button({ variant: "link" })).shadowRoot!.querySelector("button")!.hasAttribute("aria-expanded")).toBe(false);
   });
-
 });
 
 describe("af-button inverse", () => {

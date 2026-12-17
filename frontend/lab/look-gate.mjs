@@ -148,7 +148,7 @@ function literals(value, vars) {
 }
 
 export function themes(css = readFileSync(join(here, "../src/styles/tokens.css"), "utf8") + readFileSync(join(here, "../src/styles/tokens-features.css"), "utf8")) {
-  const light = declarations([...css.matchAll(/^:host \{/gm)].map((m) => block(css.slice(m.index), ":host")).join("\n")) /* tokens.css and tokens-features.css share the light theme */;
+  const light = declarations([...css.matchAll(/^:host \{/gm)].map((m) => block(css.slice(m.index), ":host")).join("\n")); /* tokens.css and tokens-features.css share the light theme */
   const dark = new Map([...light, ...declarations(block(css, ":host([dark])"))]);
   return { light, dark };
 }
@@ -187,7 +187,7 @@ export function checkTokens(css) {
 const PICTURE = new Set(["af-image", "img", "af-frame"]);
 const VOID = new Set(["img", "input", "br", "hr", "meta", "link", "source", "wbr", "col", "area", "embed", "track"]);
 /** Accent tokens that must not draw an outline, border or ring next to a picture. */
-const ACCENT_REF = /var\(--af-(accent(-[\w-]+)?|focus|focus-ring|focus-halo|selected-rule|switch-on)(?![\w-])/;
+const ACCENT_REF = /var\(--af-(accent(-[\w-]+)?|focus|focus-ring|focus-halo|selected-rule)(?![\w-])/;
 const CHECK_FILL_PROP = /(?:^|;|\s)(background(?:-color)?|border(?:-color)?)\s*:\s*([^;]+)/g;
 const RING_PROP = /(?:^|;|\s)(outline(?:-color)?|border(?:-(?:top|right|bottom|left|color|block|inline)[\w-]*)?|box-shadow)\s*:\s*([^;]+)/g;
 
@@ -299,11 +299,15 @@ function cssRules(source, isCss) {
 }
 
 /** The compound a rule styles: the part after its last combinator. */
-const lastCompound = (sel) => sel.trim().split(/\s*[>+~]\s*|\s+(?![^(]*\))/).pop() ?? "";
+const lastCompound = (sel) =>
+  sel
+    .trim()
+    .split(/\s*[>+~]\s*|\s+(?![^(]*\))/)
+    .pop() ?? "";
 
 /**
  * Fails when a rule draws an outline, border or box-shadow in an accent token (red: --af-accent*,
- * --af-focus*, --af-selected-rule, --af-switch-on) on a picture or on one of its two nearest
+ * --af-focus*, --af-selected-rule) on a picture or on one of its two nearest
  * ancestors, and when a .check in a module with a picture fills or borders in an accent token. Pictures
  * take --af-picture-select and --af-picture-focus-ring.
  * `files`: [{ path, source }]; .css files pair with the .ts modules of the same folder.
@@ -339,7 +343,8 @@ export function checkPictureRings(files) {
           // fill is neutral too; a list-row checkbox away from it uses another class
           if (/\.check(?![\w-])/.test(comp)) {
             for (const d of rule.body.matchAll(CHECK_FILL_PROP)) {
-              if (ACCENT_REF.test(d[2])) fails.push(`${sheet.path}: ${sel.trim()} { ${d[1]}: ${d[2].trim().replace(/\s+/g, " ")} } fills a check on a picture with the accent; use --af-picture-select`);
+              if (ACCENT_REF.test(d[2]))
+                fails.push(`${sheet.path}: ${sel.trim()} { ${d[1]}: ${d[2].trim().replace(/\s+/g, " ")} } fills a check on a picture with the accent; use --af-picture-select`);
             }
           }
           const hit = [...near].find((n) =>
@@ -347,7 +352,10 @@ export function checkPictureRings(files) {
           );
           if (!hit) continue;
           for (const d of rule.body.matchAll(RING_PROP)) {
-            if (ACCENT_REF.test(d[2])) fails.push(`${sheet.path}: ${sel.trim()} { ${d[1]}: ${d[2].trim().replace(/\s+/g, " ")} } puts the accent next to a picture (${hit}); use --af-picture-select or --af-picture-focus-ring`);
+            if (ACCENT_REF.test(d[2]))
+              fails.push(
+                `${sheet.path}: ${sel.trim()} { ${d[1]}: ${d[2].trim().replace(/\s+/g, " ")} } puts the accent next to a picture (${hit}); use --af-picture-select or --af-picture-focus-ring`,
+              );
           }
         }
       }
@@ -437,7 +445,12 @@ export function checkShot(file, img, regions = null) {
   }
   const inside = (boxes, x, y) => boxes.some(([x0, y0, x1, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1);
   const solid = (x, y, c) =>
-    [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].every(([nx, ny]) => {
+    [
+      [x - 1, y],
+      [x + 1, y],
+      [x, y - 1],
+      [x, y + 1],
+    ].every(([nx, ny]) => {
       if (nx < 0 || ny < 0 || nx >= img.width || ny >= img.height) return true;
       const o = img.at(nx, ny);
       return Math.abs(o[0] - c[0]) <= SOLID && Math.abs(o[1] - c[1]) <= SOLID && Math.abs(o[2] - c[2]) <= SOLID;
@@ -544,7 +557,9 @@ function table() {
 export async function runGates(page, ctx, dir = join(here, "gates")) {
   if (!existsSync(dir)) return [];
   const out = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith(".mjs")).sort()) {
+  for (const file of readdirSync(dir)
+    .filter((f) => f.endsWith(".mjs"))
+    .sort()) {
     const mod = await import(/* @vite-ignore */ pathToFileURL(join(dir, file)).href);
     const gate = mod.default ?? mod;
     if (typeof gate.name !== "string" || typeof gate.run !== "function") {

@@ -1,3 +1,11 @@
+import type { Placement } from "../../api/contract";
+
+/** One undo step: the placements plus the mountings of the frames on them (turning changes both). */
+export interface WallSnapshot {
+  placements: Placement[];
+  mountings: Record<string, number>;
+}
+
 /** Undo and redo for the wall editor: snapshots of the placement list, 50 steps per session. */
 export class History<T> {
   private past: T[] = [];
@@ -35,5 +43,29 @@ export class History<T> {
   clear(): void {
     this.past = [];
     this.future = [];
+  }
+}
+
+/**
+ * The mountings the wall itself wrote. Undo and redo take back only what a wall step changed:
+ * a frame turned in its settings meanwhile keeps its new orientation.
+ */
+export class WallTurns {
+  private readonly written = new Map<string, number>();
+
+  /** The wall turned this frame to `mounting`. */
+  wrote(id: string, mounting: number): void {
+    this.written.set(id, mounting);
+  }
+
+  /**
+   * The mountings of a snapshot to set now: those that differ from the frame and that the wall wrote last.
+   * A frame whose mounting is not the one the wall wrote was changed elsewhere since, so it stays.
+   */
+  restorable(snapshot: Record<string, number>, current: (id: string) => number | undefined): [string, number][] {
+    return Object.entries(snapshot).filter(([id, mounting]) => {
+      const now = current(id);
+      return now !== undefined && now !== mounting && this.written.get(id) === now;
+    });
   }
 }

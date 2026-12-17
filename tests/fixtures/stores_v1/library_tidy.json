@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "artframe_studio.library_tidy",
+  "data": {
+    "state": "idle",
+    "phase": null,
+    "done": 0,
+    "total": 0,
+    "started_at": null,
+    "finished_at": null,
+    "error": null,
+    "plan": null,
+    "progress": {
+      "merged": [],
+      "encoded": [],
+      "titled": [],
+      "held": [],
+      "failed": []
+    },
+    "result": null
+  }
+}

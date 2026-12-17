@@ -30,7 +30,7 @@ const declarations = (body) => new Map([...body.replace(/\/\*[\s\S]*?\*\//g, "")
 
 /** The tokens of tokens.css per theme: the dark map holds the light values it does not override. */
 export function themes(css = readFileSync(join(here, "../src/styles/tokens.css"), "utf8") + readFileSync(join(here, "../src/styles/tokens-features.css"), "utf8")) {
-  const light = declarations([...css.matchAll(/^:host \{/gm)].map((m) => block(css.slice(m.index), ":host")).join("\n")) /* tokens.css and tokens-features.css share the light theme */;
+  const light = declarations([...css.matchAll(/^:host \{/gm)].map((m) => block(css.slice(m.index), ":host")).join("\n")); /* tokens.css and tokens-features.css share the light theme */
   return { light, dark: new Map([...light, ...declarations(block(css, ":host([dark])"))]) };
 }
 
@@ -61,7 +61,10 @@ export function ratios(a, b) {
 /** `[{ selector, body }]` of the CSS inside the css`` templates of a component source, comments removed. */
 export function cssRules(file) {
   const src = readFileSync(file, "utf8");
-  const css = [...src.matchAll(/css`([\s\S]*?)`/g)].map((m) => m[1]).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = [...src.matchAll(/css`([\s\S]*?)`/g)]
+    .map((m) => m[1])
+    .join("\n")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
   return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1].trim().replace(/\s+/g, " "), body: m[2].replace(/\s+/g, " ").trim() }));
 }
 

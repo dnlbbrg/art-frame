@@ -12,7 +12,13 @@ const tabs = [
 
 beforeEach(() => {
   HTMLElement.prototype.scrollIntoView = () => {};
-  vi.stubGlobal("ResizeObserver", class { observe(): void {} disconnect(): void {} });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe(): void {}
+      disconnect(): void {}
+    },
+  );
 });
 
 afterEach(() => {
@@ -69,7 +75,10 @@ describe("wall tabs on the shared tab register", () => {
 
   it("fades the pressed tab with the press opacity token instead of scaling it", async () => {
     const { AfSegmentedNav: Nav } = await import("../src/components/af-segmented-nav");
-    const css = ([] as unknown[]).concat(Nav.styles).map((x) => (x as { cssText?: string }).cssText ?? "").join("");
+    const css = ([] as unknown[])
+      .concat(Nav.styles)
+      .map((x) => (x as { cssText?: string }).cssText ?? "")
+      .join("");
     const rule = /button:active:not\(\[aria-selected="true"\]\)\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(rule).toContain("opacity: var(--af-press-opacity)");
     expect(rule).not.toContain("transform");

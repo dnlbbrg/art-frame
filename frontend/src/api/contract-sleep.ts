@@ -1,4 +1,5 @@
 /** Battery and sleep wire types, split from contract.ts (re-exported there). */
+import type { NobodyHome } from "./contract-conditions";
 
 type BatteryStatus = "estimate" | "lower_bound" | "collecting" | "rising" | "not_draining" | "stale" | "no_history";
 type BatteryReason = "few_points" | "wide_range" | "schedule_changed";
@@ -97,7 +98,7 @@ interface SleepGain {
 export interface FrameSleep {
   device_id: string;
   asleep: boolean;
-  reasons: ("plan" | "away" | "hold")[];
+  reasons: ("plan" | "away" | "hold" | "nobody_home")[];
   plan_ids: string[];
   /** The first time no source holds the frame; null for an open hold or beyond eight days. */
   until: string | null;
@@ -120,6 +121,8 @@ export interface SleepState {
   plans: SleepPlan[];
   holds: SleepHold[];
   frames: FrameSleep[];
+  /** Which frames pause while nobody is home; optional only for fixtures that predate it, the backend always sends it. */
+  nobody_home?: NobodyHome;
 }
 
 /** Real entity ids of the sleep entities, read from Home Assistant's entity registry (named in the server's language). */

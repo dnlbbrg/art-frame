@@ -56,9 +56,7 @@ export class AfBrandMark extends AfElement {
       <path class="ink" d="M7 17V15.25L11.5 10L13.75 12.5L15 11.5L21 15.75V17Z" />
       <path class="mat" d="M7 16.25Q11.5 15 15.5 17H17.5Q12.5 14.25 7 15.5Z" />
       <rect class="ink" x="9.75" y="19.75" width="12.5" height="2.5" />
-      <g class="strip" shape-rendering="crispEdges">
-        ${BRAND_STRIP.map((ink, i) => svg`<rect x=${10 + 2 * i} y="20" width="2" height="2" fill=${ink} />`)}
-      </g>
+      <g class="strip" shape-rendering="crispEdges">${BRAND_STRIP.map((ink, i) => svg`<rect x=${10 + 2 * i} y="20" width="2" height="2" fill=${ink} />`)}</g>
     </svg>`;
   }
 }

@@ -222,9 +222,7 @@ export class AfSendButton extends AfElement {
     const w = this.compact ? t(busy ? "send.busyShort" : "send.short") : this.words(busy);
     const off = busy !== this.busy;
     return html`<span ?data-off=${off} aria-hidden=${off ? "true" : nothing}
-      >${typeof w === "string"
-        ? w
-        : html`<span class="words">${w.before}</span><span class="name">${w.name}</span><span class="words">${w.after}</span>`}</span
+      >${typeof w === "string" ? w : html`<span class="words">${w.before}</span><span class="name">${w.name}</span><span class="words">${w.after}</span>`}</span
     >`;
   }
 
@@ -276,18 +274,22 @@ export class AfSendButton extends AfElement {
         <span class="lead">${this.busy ? html`<af-spinner></af-spinner>` : this.glyph()}</span>
         <span class="cell">${this.layer(false)}${this.layer(true)}</span>
       </button>
-${this.single ? nothing : html`<button
-        class="door"
-        type="button"
-        aria-label=${t("send.chooseFrames")}
-        aria-haspopup="dialog"
-        aria-expanded=${this.expanded ? "true" : "false"}
-        aria-disabled=${inert ? "true" : "false"}
-        aria-describedby=${reason ? "reason" : nothing}
-        @click=${(e: Event) => (this.swallow(e) ? undefined : emit(this, "af-pick"))}
-      >
-        <af-icon name="chevron-down"></af-icon>
-      </button>`}
+      ${
+        this.single
+          ? nothing
+          : html`<button
+              class="door"
+              type="button"
+              aria-label=${t("send.chooseFrames")}
+              aria-haspopup="dialog"
+              aria-expanded=${this.expanded ? "true" : "false"}
+              aria-disabled=${inert ? "true" : "false"}
+              aria-describedby=${reason ? "reason" : nothing}
+              @click=${(e: Event) => (this.swallow(e) ? undefined : emit(this, "af-pick"))}
+            >
+              <af-icon name="chevron-down"></af-icon>
+            </button>`
+      }
       ${reason ? html`<span class="sr" id="reason">${reason}</span>` : nothing}
     </div>`;
     return reason ? html`<af-tooltip text=${reason}>${split}</af-tooltip>` : split;

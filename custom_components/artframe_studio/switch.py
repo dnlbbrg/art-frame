@@ -1,10 +1,12 @@
-"""Switch platform: automatic rotation on or off, and sleep mode."""
+"""Switch platform: automatic rotation on or off, sleep mode and pausing while nobody is home."""
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -19,8 +21,10 @@ from .entity import (
     async_update_rotation,
     rotation_needs_album,
 )
-from .models import Capability, SleepPlan
+from .models import Capability
+from .models_schedule import SleepPlan
 from .sleep import HOME, SleepManager, Target
+from .sleep_labels import PlanLabel, plan_label
 
 # A hold the switch (or the service) set; an away date is the panel's and stays when it turns off.
 SWITCH_SOURCES = ("switch", "service")
@@ -33,38 +37,54 @@ async def async_setup_entry(
 ) -> None:
     """Set up the rotation and sleep switches of every frame, the home and the plan switches."""
     async_setup_frame_entities(
-        entry, async_add_entities, lambda e, rt: [RotationSwitch(e, rt), FrameSleepSwitch(e, rt)]
+        entry,
+        async_add_entities,
+        lambda e, rt: [
+            RotationSwitch(e, rt),
+            FrameSleepSwitch(e, rt),
+            FrameNobodyHomeSwitch(e, rt),
+        ],
     )
     async_add_entities([HomeSleepSwitch(entry)])
-    _follow_plans(hass, entry, async_add_entities)
+    await _follow_plans(hass, entry, async_add_entities)
 
 
-def _follow_plans(
+async def _follow_plans(
     hass: HomeAssistant,
     entry: ArtFrameConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Give every sleep plan its switch, now and when plans come and go."""
-    sleep = entry.runtime_data.scheduler.sleep
-    known: set[str] = set()
+    runtime = entry.runtime_data
+    sleep = runtime.scheduler.sleep
+    known: dict[str, PlanSwitch] = {}
+    # A change that comes in while a name is looked up waits for it.
+    lock = asyncio.Lock()
+
+    async def sync() -> None:
+        async with lock:
+            plans = {p.id: p for p in sleep.plans()}
+            labels = {plan_id: await plan_label(runtime, plan) for plan_id, plan in plans.items()}
+            registry = er.async_get(hass)
+            for plan_id in known.keys() - plans.keys():
+                del known[plan_id]
+                if entity_id := registry.async_get_entity_id(
+                    "switch", DOMAIN, f"{entry.entry_id}_plan_{plan_id}"
+                ):
+                    registry.async_remove(entity_id)
+            for plan_id, switch in known.items():
+                switch.async_relabel(labels[plan_id])
+            added = [PlanSwitch(entry, plans[i], labels[i]) for i in plans.keys() - known.keys()]
+            known.update({switch.plan_id: switch for switch in added})
+            if added:
+                async_add_entities(added)
 
     @callback
-    def sync() -> None:
-        plans = {p.id: p for p in sleep.plans()}
-        registry = er.async_get(hass)
-        for plan_id in known - plans.keys():
-            if entity_id := registry.async_get_entity_id(
-                "switch", DOMAIN, f"{entry.entry_id}_plan_{plan_id}"
-            ):
-                registry.async_remove(entity_id)
-        added = [PlanSwitch(entry, plans[i]) for i in plans.keys() - known]
-        known.clear()
-        known.update(plans)
-        if added:
-            async_add_entities(added)
+    def changed() -> None:
+        entry.async_create_task(hass, sync())
 
-    sync()
-    entry.async_on_unload(sleep.async_add_listener(sync))
+    await sync()
+    entry.async_on_unload(sleep.async_add_listener(changed))
 
 
 class _SleepSwitch(SwitchEntity):
@@ -122,6 +142,43 @@ class FrameSleepSwitch(ArtFrameEntity, _SleepSwitch):
         return True
 
 
+class FrameNobodyHomeSwitch(ArtFrameEntity, SwitchEntity):
+    """Pause this frame while nobody is home; the persons that count are the household's."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, entry: ArtFrameConfigEntry, frame_rt: FrameRuntime) -> None:
+        """Initialize the switch."""
+        super().__init__(entry, frame_rt, "nobody_home", Capability.UPLOAD)
+        self._attr_unique_id = f"{entry.entry_id}_{frame_rt.frame.device_id}_nobody_home"
+        self.sleep = entry.runtime_data.scheduler.sleep
+
+    @property
+    def available(self) -> bool:
+        """The choice is local, so the switch works while the cloud cannot be reached."""
+        return True
+
+    @property
+    def is_on(self) -> bool:
+        """Return True while this frame pauses when nobody is home."""
+        return self.device_id in self.sleep.nobody_home()[0]
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Pause this frame whenever nobody is home."""
+        await self.sleep.set_nobody_home([*self.sleep.nobody_home()[0], self.device_id])
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Let this frame run while nobody is home."""
+        await self.sleep.set_nobody_home(
+            [d for d in self.sleep.nobody_home()[0] if d != self.device_id]
+        )
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the sleep manager."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self.sleep.async_add_listener(self._handle_any))
+
+
 class _ServiceSwitch(_SleepSwitch):
     """A sleep switch on the integration's service device."""
 
@@ -146,11 +203,25 @@ class HomeSleepSwitch(_ServiceSwitch):
 class PlanSwitch(_ServiceSwitch):
     """Turns a sleep plan on or off, like the plan's switch in the panel."""
 
-    def __init__(self, entry: ArtFrameConfigEntry, plan: SleepPlan) -> None:
+    def __init__(self, entry: ArtFrameConfigEntry, plan: SleepPlan, label: PlanLabel) -> None:
         """Initialize the switch."""
-        super().__init__(entry, "sleep_plan", f"{entry.entry_id}_plan_{plan.id}")
+        super().__init__(entry, label[0], f"{entry.entry_id}_plan_{plan.id}")
         self.plan_id = plan.id
-        self._attr_translation_placeholders = {"name": plan.name or plan.id}
+        self._attr_translation_placeholders = label[1]
+
+    @callback
+    def async_relabel(self, label: PlanLabel) -> None:
+        """Take a new name when the plan was renamed; the entity id and unique id stay."""
+        key, placeholders = label
+        if (key, placeholders) == (self._attr_translation_key, self._attr_translation_placeholders):
+            return
+        self._attr_translation_key = key
+        self._attr_translation_placeholders = placeholders
+        # Setting the attributes clears their own cache only, not the name built from them.
+        for cached in ("name", "_name_translation_key"):
+            self.__dict__.pop(cached, None)
+        if self.hass is not None:
+            self.async_write_ha_state()
 
     @property
     def is_on(self) -> bool:

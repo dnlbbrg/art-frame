@@ -46,8 +46,7 @@ const words = (el: Element | null | undefined): string => el?.textContent?.repla
 const COPY = "img-frame-1";
 
 /** The element that carries the app picture label in each view. */
-const labelOf = (el: HTMLElement, tag: string): Element | null | undefined =>
-  el.shadowRoot?.querySelector(".caption .source");
+const labelOf = (el: HTMLElement, tag: string): Element | null | undefined => el.shadowRoot?.querySelector(".caption .source");
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -65,7 +64,7 @@ describe("Rahmen page links an untitled picture to its library copy", () => {
       const label = labelOf(el, tag);
       expect(words(label)).toBe(LABEL);
       const link = label?.querySelector("a");
-      expect(link?.getAttribute("href")).toBe(`/af/library/image/${COPY}`);
+      expect(link?.getAttribute("href")).toBe(`/af/library/image/${COPY}?from=${encodeURIComponent(`/frames/${id}`)}`);
       expect(words(link)).toBe(LABEL);
     });
 

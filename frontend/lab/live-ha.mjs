@@ -23,7 +23,7 @@ if (!["chromium", "webkit"].includes(engine) || !out || views.some((v) => !ALL_V
 }
 mkdirSync(out, { recursive: true });
 
-const login = readLogin(`${homedir()}/.config/artframe-studio/dev_ha_login`);
+const login = readLogin(`${homedir()}/.config/art-frame-studio/dev_ha_login`);
 const base = login.url.replace(/\/$/, "");
 const say = (text) => console.log(redact(text, login));
 
@@ -62,7 +62,18 @@ function collect() {
       const clips = s.overflowX !== "visible" || s.overflowY !== "visible";
       const lineClamp = s.webkitLineClamp && s.webkitLineClamp !== "none";
       if (ownText && clips && s.textOverflow !== "ellipsis" && !lineClamp) {
-        clipped.push({ name: name(el), text: el.textContent.trim().slice(0, 40), scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, clip: s.clip, clipPath: s.clipPath, width: r.width, height: r.height });
+        clipped.push({
+          name: name(el),
+          text: el.textContent.trim().slice(0, 40),
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+          scrollHeight: el.scrollHeight,
+          clientHeight: el.clientHeight,
+          clip: s.clip,
+          clipPath: s.clipPath,
+          width: r.width,
+          height: r.height,
+        });
       }
     }
   };
@@ -156,14 +167,19 @@ try {
         const deep = (r) => {
           const f = r.querySelector("lib-grid");
           if (f) return f;
-          for (const e of r.querySelectorAll("*")) if (e.shadowRoot) { const x = deep(e.shadowRoot); if (x) return x; }
+          for (const e of r.querySelectorAll("*"))
+            if (e.shadowRoot) {
+              const x = deep(e.shadowRoot);
+              if (x) return x;
+            }
           return null;
         };
         const g = deep(document);
         const r = g?.getBoundingClientRect();
         return { path: location.pathname, size: g ? [Math.round(r.width), Math.round(r.height)] : null };
       });
-      if (!grid.size || !grid.size[0] || !grid.size[1]) records.push({ kind: "check", view: `${tag} ${view}`, name: "lib-grid after reload", detail: `${grid.path} grid ${JSON.stringify(grid.size)}` });
+      if (!grid.size || !grid.size[0] || !grid.size[1])
+        records.push({ kind: "check", view: `${tag} ${view}`, name: "lib-grid after reload", detail: `${grid.path} grid ${JSON.stringify(grid.size)}` });
       await ctx.close();
       say(`${tag}: done`);
     }
@@ -178,5 +194,7 @@ try {
 const report = buildReport(records, login);
 writeFileSync(`${out}/report.json`, `${JSON.stringify(report, null, 2)}\n`);
 const code = Math.max(exitCode(report), process.exitCode ?? 0);
-say(`console ${report.console.length}, requests ${report.requests.length}, overflow ${report.overflow.length}, outside ${report.outside.length}, clipped ${report.clipped.length}, checks ${report.checks.length}: exit ${code}`);
+say(
+  `console ${report.console.length}, requests ${report.requests.length}, overflow ${report.overflow.length}, outside ${report.outside.length}, clipped ${report.clipped.length}, checks ${report.checks.length}: exit ${code}`,
+);
 process.exit(code);

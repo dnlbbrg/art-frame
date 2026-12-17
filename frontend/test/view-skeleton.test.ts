@@ -5,7 +5,11 @@ import { AfFrame } from "../src/components/af-frame";
 import { AfViewSkeleton } from "../src/components/af-view-skeleton";
 import { shimmerStyles } from "../src/styles/base";
 
-const cssOf = (c: unknown): string => [(c as { styles: unknown }).styles].flat(Infinity).map((x) => (x as { cssText: string }).cssText).join("\n");
+const cssOf = (c: unknown): string =>
+  [(c as { styles: unknown }).styles]
+    .flat(Infinity)
+    .map((x) => (x as { cssText: string }).cssText)
+    .join("\n");
 
 describe("view skeleton", () => {
   it("draws the narrow wall too: section header with its button and two frame cards", async () => {

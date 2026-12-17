@@ -228,18 +228,30 @@ class _Crop:
 
 
 def crop_rect(
-    size: tuple[int, int], effective: dict[str, Any], ratio: float
+    size: tuple[int, int],
+    effective: dict[str, Any],
+    ratio: float,
+    frame_ratio: float | None = None,
 ) -> tuple[Vec, float, float]:
     """Return centre, width and height in O px of the crop for an output of `ratio` (w / h).
 
     An explicit crop keeps its size unless it would show an empty corner; an automatic one is the
     largest crop at the focal point. Either way the result covers only photo.
+
+    The stored size is the crop width for the frame's own shape. With `frame_ratio` (the frame's
+    plain width over height, no mat) a crop of the frame's aspect reads it as a zoom over fill, so
+    a mat around the output shows the same zoom the editor showed, not a wider crop.
     """
     crop = _Crop(size, effective["geometry"])
     fill = min(crop.W, crop.H * ratio)
     if "crop" in effective:
         c = (effective["crop"]["cx"] * crop.W, effective["crop"]["cy"] * crop.H)
-        w = min(fill, effective["crop"]["size"] * crop.W)
+        stored = effective["crop"]["size"] * crop.W
+        if frame_ratio is None or "ar" in effective["crop"]:
+            w = min(fill, stored)
+        else:
+            frame_fill = min(crop.W, crop.H * frame_ratio)
+            w = fill * min(1.0, stored / frame_fill)
     else:
         c = (effective["focal_o"][0] * crop.W, effective["focal_o"][1] * crop.H)
         w = fill
@@ -269,7 +281,10 @@ def crop_ratio(size: tuple[int, int], effective: dict[str, Any], frame: float) -
 
 
 def render_contained(
-    oriented: Image.Image, effective: dict[str, Any], inner: tuple[int, int]
+    oriented: Image.Image,
+    effective: dict[str, Any],
+    inner: tuple[int, int],
+    frame_ratio: float | None = None,
 ) -> Image.Image:
     """Einpassen: the crop at its own aspect, centred on the background."""
     iw, ih = inner
@@ -292,7 +307,7 @@ def render_contained(
         )
     else:
         canvas = Image.new("RGB", inner, MAT_RGB.get(background, MAT_RGB["black"]))
-    canvas.paste(render(oriented, effective, (w, h)), ((iw - w) // 2, (ih - h) // 2))
+    canvas.paste(render(oriented, effective, (w, h), frame_ratio), ((iw - w) // 2, (ih - h) // 2))
     return canvas
 
 
@@ -324,13 +339,18 @@ def _perspective_data(
     )
 
 
-def render(oriented: Image.Image, effective: dict[str, Any], out: tuple[int, int]) -> Image.Image:
+def render(
+    oriented: Image.Image,
+    effective: dict[str, Any],
+    out: tuple[int, int],
+    frame_ratio: float | None = None,
+) -> Image.Image:
     """Render the crop of an oriented RGB photo to exactly `out` pixels, with tone.
 
-    Tone, geometry and crop steps.
+    Tone, geometry and crop steps. `frame_ratio` is passed on to crop_rect.
     """
     geometry = effective["geometry"]
-    centre, w, h = crop_rect(oriented.size, effective, out[0] / out[1])
+    centre, w, h = crop_rect(oriented.size, effective, out[0] / out[1], frame_ratio)
     if (
         not geometry["straighten"]
         and not geometry["perspective"]["v"]
@@ -339,12 +359,18 @@ def render(oriented: Image.Image, effective: dict[str, Any], out: tuple[int, int
         box = (centre[0] - w / 2, centre[1] - h / 2, centre[0] + w / 2, centre[1] + h / 2)
         picture = oriented.resize(out, Image.Resampling.LANCZOS, box=box)
     else:
-        # shortcut: no integer pre-reduce of huge originals before the transform, fine
-        # for the library's upload limit; add Image.reduce when originals above 40 MP are allowed.
         crop = _Crop(oriented.size, geometry)
         big = (out[0] * 2, out[1] * 2)
         data = _perspective_data(crop, centre, w, h, big)
-        picture = oriented.transform(
+        # Image.transform does not filter when it shrinks, so reduce the source by whole steps
+        # first (spec 14.2 step 3). Reduced pixel i covers source pixels n*i to n*(i+1), so the
+        # coordinates divide by exactly n, however reduce() rounds the size.
+        n = math.floor(min(w / big[0], h / big[1]))
+        source = oriented
+        if n >= 2:
+            source = oriented.reduce(n)
+            data = (*(v / n for v in data[:6]), *data[6:])
+        picture = source.transform(
             big, Image.Transform.PERSPECTIVE, data, Image.Resampling.BICUBIC
         ).resize(out, Image.Resampling.LANCZOS)
     return apply_tone(picture, effective)

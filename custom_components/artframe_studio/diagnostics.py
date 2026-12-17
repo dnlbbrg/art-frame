@@ -60,8 +60,21 @@ def _scrub(value: Any, aliases: dict[str, str]) -> Any:
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ArtFrameConfigEntry
 ) -> dict[str, Any]:
-    """Return the entry, budget, frames, deliveries and library usage."""
-    runtime = entry.runtime_data
+    """Return the entry, budget, frames, deliveries and library usage.
+
+    An entry that is not loaded (a retry, a setup error) has no runtime: the report then holds
+    the entry, its state and the reason, which is what a bug report needs.
+    """
+    runtime = getattr(entry, "runtime_data", None)
+    if runtime is None:
+        down = {
+            "versions": await async_versions(hass),
+            "entry": {"data": dict(entry.data), "options": dict(entry.options)},
+            "state": entry.state.value,
+            "reason": entry.reason,
+        }
+        unloaded: dict[str, Any] = _scrub(async_redact_data(down, TO_REDACT), {})
+        return unloaded
     frames = []
     for device_id, frame in runtime.frames.items():
         coordinator = runtime.coordinators.get(device_id)

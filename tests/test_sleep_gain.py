@@ -5,12 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 import unittest
 
-from custom_components.artframe_studio.battery_runtime import (
-    Gain,
-    estimate,
-    sleep_gain,
-    what_if,
-)
+from custom_components.artframe_studio.battery_runtime import estimate
+from custom_components.artframe_studio.battery_what_if import Gain, sleep_gain, what_if
 
 from .battery_copy_text import span
 from .battery_synthetic import simulate

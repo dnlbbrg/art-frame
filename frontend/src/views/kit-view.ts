@@ -38,20 +38,9 @@ import "../components/af-skeleton";
 import "../components/af-spinner";
 import "../components/af-ticket";
 import "./frames/frame-unit";
+import { forced, FORCES, type Force } from "./kit-force";
+import { renderSwitches, switchStateRows, switchStyles } from "./kit-switches";
 import "./wall/wall-tabs";
-
-type Force = "rest" | "hover" | "pressed" | "focus" | "selected" | "disabled" | "loading";
-const FORCES: { id: Force; label: string }[] = [
-  { id: "rest", label: "Ruhe" },
-  { id: "hover", label: "Hover" },
-  { id: "pressed", label: "Gedrückt" },
-  { id: "focus", label: "Fokus" },
-  { id: "selected", label: "Gewählt" },
-  { id: "disabled", label: "Gesperrt" },
-  { id: "loading", label: "Lädt" },
-];
-/** Interactive states the lab forces through CDP: `data-force` on the host, `data-force-target` the shadow part. */
-const forced = (f: Force): string | typeof nothing => (f === "hover" || f === "pressed" || f === "focus" ? f : nothing);
 
 /** The picture a frame shows, as the library entry a tile takes (the gallery has no library). */
 const pictureOf = (f: { current_url?: string | null; avg_color?: string | null }): ImageEntry =>
@@ -72,6 +61,7 @@ const REAL_SCALE = viewScale(
 export class AfKitView extends AfElement {
   static override styles = [
     baseStyles,
+    switchStyles,
     css`
       :host {
         display: block;
@@ -228,7 +218,10 @@ export class AfKitView extends AfElement {
     return html`<af-page-header heading="Kit" fact="Alle Bausteine in allen Zuständen"></af-page-header>
       <section>
         <h2>Buttons</h2>
-        <p class="rule">Eine Höhe je Kontext: 36 px am Desktop, 44 px schmal, sm 28 px nur in Zeilen. Fünf Stufen, pro Fläche höchstens eine gefüllte (Primär oder Senden). Löschen als gefüllte Stufe gibt es nur in einer Bestätigung.</p>
+        <p class="rule">
+          Eine Höhe je Kontext: 36 px am Desktop, 44 px schmal, sm 28 px nur in Zeilen. Fünf Stufen, pro Fläche höchstens eine gefüllte (Primär oder Senden). Löschen als gefüllte Stufe gibt es nur in
+          einer Bestätigung.
+        </p>
         <div class="row">
           <af-send-button .targets=${SEND_ONE}></af-send-button>
           <af-send-button .targets=${SEND_MIXED}></af-send-button>
@@ -280,14 +273,21 @@ export class AfKitView extends AfElement {
         <div class="row narrow">
           <af-segmented
             label="Modus"
-            .options=${[{ id: "a", label: "Kachel" }, { id: "b", label: "Liste" }]}
+            .options=${[
+              { id: "a", label: "Kachel" },
+              { id: "b", label: "Liste" },
+            ]}
             .value=${this.seg}
             @af-change=${(e: CustomEvent<string>) => (this.seg = e.detail)}
           ></af-segmented>
         </div>
         <af-filter-register
           label="Zeigen"
-          .options=${[{ id: "all", label: "Alle", count: 24 }, { id: "fav", label: "Favoriten", count: 3 }, { id: "new", label: "Neu" }]}
+          .options=${[
+            { id: "all", label: "Alle", count: 24 },
+            { id: "fav", label: "Favoriten", count: 3 },
+            { id: "new", label: "Neu" },
+          ]}
           .value=${this.reg}
           @af-change=${(e: CustomEvent<string>) => (this.reg = e.detail)}
         ></af-filter-register>
@@ -295,7 +295,13 @@ export class AfKitView extends AfElement {
       <section>
         <h2>Menü, Bestätigung</h2>
         <div class="row">
-          <af-menu label="Aktionen" .items=${[{ id: "a", label: "Umbenennen", icon: "edit" }, { id: "b", label: "Löschen", destructive: true }]}>
+          <af-menu
+            label="Aktionen"
+            .items=${[
+              { id: "a", label: "Umbenennen", icon: "edit" },
+              { id: "b", label: "Löschen", destructive: true },
+            ]}
+          >
             <af-button slot="trigger">Menü</af-button>
           </af-menu>
           <af-button @click=${() => (this.confirmOpen = true)}>Bestätigung</af-button>
@@ -318,7 +324,10 @@ export class AfKitView extends AfElement {
           </af-list-item>
           <af-list-item><af-icon slot="leading" name="library"></af-icon>Bibliothek<span slot="meta">Eine Zeile als Knopf</span></af-list-item>
           <af-list-item checkable checked>Ein Haken am Rand</af-list-item>
-          <af-list-item expandable><span slot="meta">Mit Detail</span>Aufklappbar<div slot="detail">Das Detail erscheint unter der Zeile.</div></af-list-item>
+          <af-list-item expandable
+            ><span slot="meta">Mit Detail</span>Aufklappbar
+            <div slot="detail">Das Detail erscheint unter der Zeile.</div></af-list-item
+          >
           <af-list-item static>Nur Information<span slot="trailing">42</span></af-list-item>
           <af-list-item disabled>Gesperrt</af-list-item>
         </div>
@@ -331,9 +340,13 @@ export class AfKitView extends AfElement {
           <af-chip icon="lock">Gesperrt</af-chip>
         </div>
         <div class="row">
-          ${tile ? html`<af-thumb class="thumb" .image=${tile} label="Bild" ratio="3/4" selectable selecting>
-                <af-chip slot="overlay" on-image icon="lock">Gesperrt</af-chip>
-              </af-thumb>` : nothing}
+          ${
+            tile
+              ? html`<af-thumb class="thumb" .image=${tile} label="Bild" ratio="3/4" selectable selecting>
+                  <af-chip slot="overlay" on-image icon="lock">Gesperrt</af-chip>
+                </af-thumb>`
+              : nothing
+          }
           <af-button variant="link">Mehr anzeigen</af-button>
           <af-banner variant="inline" tone="neutral" icon="info" open text="Ein Hinweis im Fluss der Seite."></af-banner>
         </div>
@@ -341,7 +354,10 @@ export class AfKitView extends AfElement {
           <af-segmented
             variant="cards"
             label="Ziel"
-            .options=${[{ id: "a", label: "Rahmen", icon: "frames", meta: "Direkt senden" }, { id: "b", label: "Ort", icon: "library", meta: "Alle Rahmen dort" }]}
+            .options=${[
+              { id: "a", label: "Rahmen", icon: "frames", meta: "Direkt senden" },
+              { id: "b", label: "Ort", icon: "library", meta: "Alle Rahmen dort" },
+            ]}
             .value=${this.seg}
             @af-change=${(e: CustomEvent<string>) => (this.seg = e.detail)}
           ></af-segmented>
@@ -352,8 +368,17 @@ export class AfKitView extends AfElement {
             .values=${this.days}
             @af-change=${(e: CustomEvent<string[]>) => (this.days = e.detail)}
           ></af-segmented>
-          <af-segmented-nav mode="tabs" label="Orte" .items=${[{ id: "a", label: "Büro", href: "", count: 3 }, { id: "b", label: "Flur", href: "", count: 2 }]} .value=${this.tab} @af-change=${(e: CustomEvent<string>) => (this.tab = e.detail)}></af-segmented-nav>
-          <af-field variant="inline" value="Name direkt ändern"></af-field>
+          <af-segmented-nav
+            mode="tabs"
+            label="Orte"
+            .items=${[
+              { id: "a", label: "Büro", href: "", count: 3 },
+              { id: "b", label: "Flur", href: "", count: 2 },
+            ]}
+            .value=${this.tab}
+            @af-change=${(e: CustomEvent<string>) => (this.tab = e.detail)}
+          ></af-segmented-nav>
+          <af-field variant="inline" value="Name direkt ändern" accessible-name="Name"></af-field>
           <af-field variant="value" chars="2" type="number" stepper min="0" max="60" step="5" unit="min" value="15" label="Pause"></af-field>
           <af-field variant="value" chars="3" type="decimal" unit="%" value="100" menu menu-label="Zoomstufen" label="Zoom"></af-field>
           <af-switch label="Mit Beschreibung" description="Eine zweite Zeile unter dem Namen"></af-switch>
@@ -361,19 +386,25 @@ export class AfKitView extends AfElement {
           <af-disclosure variant="inline" heading="Warum?">Weil es so ist.</af-disclosure>
         </div>
       </section>
+      ${renderSwitches()}
       <section>
         <h2>Wahl, Orte, Griffe</h2>
-        <p class="rule">Eine Kachel (af-thumb) für jede Wahl aus Bildern oder Rahmen: radio in einer Gruppe, gedrückt als Schalter, bare um fremden Inhalt. Die Pfeiltasten wählen, ein Tabstopp je Gruppe.</p>
+        <p class="rule">
+          Eine Kachel (af-thumb) für jede Wahl aus Bildern oder Rahmen: radio in einer Gruppe, gedrückt als Schalter, bare um fremden Inhalt. Die Pfeiltasten wählen, ein Tabstopp je Gruppe.
+        </p>
         <div class="choices" role="radiogroup" aria-label="Wand">
           ${["a", "b", "c"].map(
-            (id) => html`<af-thumb radio ratio="3/4" label=${`Wand ${id}`} ?selected=${this.choice === id} @click=${() => (this.choice = id)}>
-              ${tile ? html`<af-image slot="media" thumb=${tile.thumb_url} avg-color=${tile.avg_color ?? ""} alt=""></af-image>` : html`<af-icon slot="media" name="frames"></af-icon>`}
-              <span slot="caption">Wand ${id}</span><span slot="meta">Bereit</span>
-            </af-thumb>`,
+            (id) =>
+              html`<af-thumb radio ratio="3/4" label=${`Wand ${id}`} ?selected=${this.choice === id} @click=${() => (this.choice = id)}>
+                ${tile ? html`<af-image slot="media" thumb=${tile.thumb_url} avg-color=${tile.avg_color ?? ""} alt=""></af-image>` : html`<af-icon slot="media" name="frames"></af-icon>`}
+                <span slot="caption">Wand ${id}</span><span slot="meta">Bereit</span>
+              </af-thumb>`,
           )}
         </div>
         <div class="row">
-          <af-thumb pressed ?selected=${this.why} label="Gedrückt" ratio="1" @click=${() => (this.why = !this.why)}><af-icon slot="media" name="frames"></af-icon><span slot="caption">Als Schalter</span></af-thumb>
+          <af-thumb pressed ?selected=${this.why} label="Gedrückt" ratio="1" @click=${() => (this.why = !this.why)}
+            ><af-icon slot="media" name="frames"></af-icon><span slot="caption">Als Schalter</span></af-thumb
+          >
           <af-thumb pressed bare label="Nur die Fläche" @click=${() => (this.why = !this.why)}><af-chip slot="media">Bare</af-chip></af-thumb>
           <af-thumb disabled ratio="1" label="Gesperrt"><af-icon slot="media" name="library"></af-icon><span slot="caption">Gesperrt</span></af-thumb>
         </div>
@@ -398,7 +429,12 @@ export class AfKitView extends AfElement {
             mode="steps"
             label="Kapitel"
             done-label="erledigt"
-            .items=${[{ id: "a", label: "Rahmen", href: "", done: true }, { id: "b", label: "Wand", href: "" }, { id: "c", label: "Bild", href: "" }, { id: "d", label: "Diashow", href: "" }]}
+            .items=${[
+              { id: "a", label: "Rahmen", href: "", done: true },
+              { id: "b", label: "Wand", href: "" },
+              { id: "c", label: "Bild", href: "" },
+              { id: "d", label: "Diashow", href: "" },
+            ]}
             .value=${"b"}
           ></af-segmented-nav>
         </div>
@@ -435,9 +471,7 @@ export class AfKitView extends AfElement {
         <h2>Banner und leere Zustände</h2>
         <af-banner open tone="yellow" text="Beispielhinweis"></af-banner>
         <af-empty headline="Nichts da" text="Hier erscheint, was du anlegst."></af-empty>
-        <af-empty headline="Noch keine Bilder" text="Lade Bilder hoch oder hole sie aus den Medien."
-          ><af-icon slot="art" name="library"></af-icon
-        ></af-empty>
+        <af-empty headline="Noch keine Bilder" text="Lade Bilder hoch oder hole sie aus den Medien."><af-icon slot="art" name="library"></af-icon></af-empty>
         <p class="cap">Leerer Zustand: Seite mit Objekt, Ursachen und Folgeaktion</p>
         <af-empty
           headline="Kein Rahmen gefunden"
@@ -470,20 +504,21 @@ export class AfKitView extends AfElement {
         <h2>Echte Rahmen, ein Maßstab</h2>
         <div class="real">
           ${REAL_FRAMES.map(
-            ([gen, size, color]) => html`<figure>
-              <af-frame
-                gen=${gen}
-                size=${size}
-                color=${color}
-                orientation="landscape"
-                .scale=${REAL_SCALE}
-                src=${sample?.current_url ?? ""}
-                avg-color=${sample?.avg_color ?? ""}
-                alt=""
-                .sweep=${false}
-              ></af-frame>
-              <figcaption class="cap">Gen ${gen}, ${sizeLabel(size)}, ${t(`frames.color.${color}`)}</figcaption>
-            </figure>`,
+            ([gen, size, color]) =>
+              html`<figure>
+                <af-frame
+                  gen=${gen}
+                  size=${size}
+                  color=${color}
+                  orientation="landscape"
+                  .scale=${REAL_SCALE}
+                  src=${sample?.current_url ?? ""}
+                  avg-color=${sample?.avg_color ?? ""}
+                  alt=""
+                  .sweep=${false}
+                ></af-frame>
+                <figcaption class="cap">Gen ${gen}, ${sizeLabel(size)}, ${t(`frames.color.${color}`)}</figcaption>
+              </figure>`,
           )}
         </div>
       </section>
@@ -500,20 +535,22 @@ export class AfKitView extends AfElement {
     const picture = store.frames.find((f) => f.current_url);
     const look = picture && frameLook(picture.info);
     /** A button cell: buttons have no selected state; loading shows the spinner and the progressive label. */
-    const button = (variant: string, label: string, busy: string, icon = "") => (f: Force) =>
-      f === "selected"
-        ? null
-        : html`<af-button
-            variant=${variant}
-            icon=${icon}
-            data-force=${forced(f)}
-            data-force-target="button"
-            ?disabled=${f === "disabled"}
-            ?loading=${f === "loading"}
-            loading-label=${busy}
-            disabled-reason="Erst ein Bild wählen"
-            >${label}</af-button
-          >`;
+    const button =
+      (variant: string, label: string, busy: string, icon = "") =>
+      (f: Force) =>
+        f === "selected"
+          ? null
+          : html`<af-button
+              variant=${variant}
+              icon=${icon}
+              data-force=${forced(f)}
+              data-force-target="button"
+              ?disabled=${f === "disabled"}
+              ?loading=${f === "loading"}
+              loading-label=${busy}
+              disabled-reason="Erst ein Bild wählen"
+              >${label}</af-button
+            >`;
     const rows: { name: string; loads?: boolean; cell: (f: Force) => TemplateResult | null }[] = [
       { name: "Primär", loads: true, cell: button("primary", "Bild wählen", "Wählt …") },
       { name: "Sekundär", loads: true, cell: button("secondary", "Hochladen", "Lädt hoch …") },
@@ -543,14 +580,9 @@ export class AfKitView extends AfElement {
       {
         name: "Seite",
         cell: (f) =>
-          f === "disabled"
-            ? null
-            : html`<af-icon-button icon="settings" label="Einstellungen" ?current=${f === "selected"} data-force=${forced(f)} data-force-target="button"></af-icon-button>`,
+          f === "disabled" ? null : html`<af-icon-button icon="settings" label="Einstellungen" ?current=${f === "selected"} data-force=${forced(f)} data-force-target="button"></af-icon-button>`,
       },
-      {
-        name: "Schalter",
-        cell: (f) => html`<af-switch label="Aktiv" ?checked=${f === "selected"} data-force=${forced(f)} data-force-target="button" ?disabled=${f === "disabled"}></af-switch>`,
-      },
+      ...switchStateRows,
       {
         name: "Segmente",
         cell: (f) =>
@@ -558,7 +590,10 @@ export class AfKitView extends AfElement {
             ? null
             : html`<af-segmented
                 label="Modus"
-                .options=${[{ id: "a", label: "Kachel" }, { id: "b", label: "Liste" }]}
+                .options=${[
+                  { id: "a", label: "Kachel" },
+                  { id: "b", label: "Liste" },
+                ]}
                 value=${f === "selected" ? "b" : "a"}
                 data-force=${forced(f)}
                 data-force-target="button:nth-of-type(2)"
@@ -571,7 +606,10 @@ export class AfKitView extends AfElement {
             ? null
             : html`<af-filter-register
                 label="Zeigen"
-                .options=${[{ id: "all", label: "Alle" }, { id: "fav", label: "Favoriten" }]}
+                .options=${[
+                  { id: "all", label: "Alle" },
+                  { id: "fav", label: "Favoriten" },
+                ]}
                 value=${f === "selected" ? "fav" : "all"}
                 data-force=${forced(f)}
                 data-force-target="button:nth-of-type(2)"
@@ -585,7 +623,10 @@ export class AfKitView extends AfElement {
             : html`<af-segmented-nav
                 class="nav"
                 label="Bereiche"
-                .items=${[{ id: "a", label: "Wand", href: "#a" }, { id: "b", label: "Rahmen", href: "#b" }]}
+                .items=${[
+                  { id: "a", label: "Wand", href: "#a" },
+                  { id: "b", label: "Rahmen", href: "#b" },
+                ]}
                 current=${f === "selected" ? "b" : "a"}
                 data-force=${forced(f)}
                 data-force-target="a:nth-of-type(2)"
@@ -599,7 +640,10 @@ export class AfKitView extends AfElement {
             : html`<af-wall-tabs
                 class="tabs"
                 label="Orte"
-                .tabs=${[{ id: "a", label: "Büro", count: 3 }, { id: "b", label: "Flur", count: 2 }]}
+                .tabs=${[
+                  { id: "a", label: "Büro", count: 3 },
+                  { id: "b", label: "Flur", count: 2 },
+                ]}
                 value=${f === "selected" ? "b" : "a"}
                 data-force=${forced(f)}
                 data-force-target=".tab:nth-of-type(2)"
@@ -621,31 +665,17 @@ export class AfKitView extends AfElement {
       },
       {
         name: "Regler",
-        cell: (f) =>
-          f === "selected"
-            ? null
-            : html`<af-slider class="slider" label="Rand" value="40" data-force=${forced(f)} data-force-target="input" ?disabled=${f === "disabled"}></af-slider>`,
+        cell: (f) => (f === "selected" ? null : html`<af-slider class="slider" label="Rand" value="40" data-force=${forced(f)} data-force-target="input" ?disabled=${f === "disabled"}></af-slider>`),
       },
       {
         name: "Feld",
         cell: (f) =>
-          f === "selected" || f === "pressed"
-            ? null
-            : html`<af-field label="Name" placeholder="Wohnzimmer" data-force=${forced(f)} data-force-target=".box" ?disabled=${f === "disabled"}></af-field>`,
+          f === "selected" || f === "pressed" ? null : html`<af-field label="Name" placeholder="Wohnzimmer" data-force=${forced(f)} data-force-target=".box" ?disabled=${f === "disabled"}></af-field>`,
       },
       {
         name: "Bild",
         cell: (f) =>
-          f === "disabled" || !picture
-            ? null
-            : html`<af-thumb
-                .image=${pictureOf(picture)}
-                label="Bild"
-                selectable
-                ratio="3/4"
-                ?selected=${f === "selected"}
-                data-lab-force=${forced(f)}
-              ></af-thumb>`,
+          f === "disabled" || !picture ? null : html`<af-thumb .image=${pictureOf(picture)} label="Bild" selectable ratio="3/4" ?selected=${f === "selected"} data-lab-force=${forced(f)}></af-thumb>`,
       },
       {
         name: "Rahmen allein",
@@ -681,22 +711,25 @@ export class AfKitView extends AfElement {
     return html`<section id="states">
       <h2>Zustände</h2>
       <p class="rule">
-        Ein System für alle Bedienelemente: nichts wird hinter ein Element gemalt. Hover und Gedrückt ändern Schrift, Rand oder Markierung, ein Ring zeigt den Fokus, Tinte oder Rot mit Fettschrift und gefülltem Symbol zeigt Gewählt. Am Bild bleiben Auswahl und Fokus neutral. Gesperrte Knöpfe sind grau und gedimmt, ladende behalten ihre Farbe und zeigen den Kreisel. Übergänge 120 ms, nur Deckkraft, Bewegung und Farbe, ohne Layoutsprung.
+        Ein System für alle Bedienelemente: nichts wird hinter ein Element gemalt. Hover und Gedrückt ändern Schrift, Rand oder Markierung, ein Ring zeigt den Fokus, Tinte oder Rot mit Fettschrift und
+        gefülltem Symbol zeigt Gewählt. Am Bild bleiben Auswahl und Fokus neutral. Gesperrte Knöpfe sind grau und gedimmt, ladende behalten ihre Farbe und zeigen den Kreisel. Übergänge 120 ms, nur
+        Deckkraft, Bewegung und Farbe, ohne Layoutsprung.
       </p>
       <div class="states">
         ${rows.map(
-          (r) => html`<div>
-            <h3>${r.name}</h3>
-            <div class="cells">
-              ${FORCES.map((f) => {
-                const cell = f.id === "loading" && !r.loads ? null : r.cell(f.id);
-                return html`<figure>
-                  <figcaption>${f.label}</figcaption>
-                  ${cell ?? html`<span class="none">entfällt</span>`}
-                </figure>`;
-              })}
-            </div>
-          </div>`,
+          (r) =>
+            html`<div>
+              <h3>${r.name}</h3>
+              <div class="cells">
+                ${FORCES.map((f) => {
+                  const cell = f.id === "loading" && !r.loads ? null : r.cell(f.id);
+                  return html`<figure>
+                    <figcaption>${f.label}</figcaption>
+                    ${cell ?? html`<span class="none">entfällt</span>`}
+                  </figure>`;
+                })}
+              </div>
+            </div>`,
         )}
       </div>
     </section>`;

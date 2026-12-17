@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AfBanner, BANNER_EVENT, bannerBottom } from "../src/components/af-banner";
-import { AfSheet, raisesKeyboard, returnTarget } from "../src/components/af-sheet";
+import { AfSheet } from "../src/components/af-sheet";
+import { raisesKeyboard, returnTarget } from "../src/components/sheet-focus";
 import { AfButton } from "../src/components/af-button";
 import "../src/components/af-banner";
 import "../src/components/af-sheet";
@@ -42,7 +43,12 @@ async function openSheet(size: PanelSize, setup: (s: AfSheet) => void = () => {}
   return { sheet, layer };
 }
 
-const cssText = [AfSheet.styles].flat(Infinity).map((s) => (s as { cssText?: string }).cssText ?? "").join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ");
+const cssText = [AfSheet.styles]
+  .flat(Infinity)
+  .map((s) => (s as { cssText?: string }).cssText ?? "")
+  .join("\n")
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .replace(/\s+/g, " ");
 const rule = (selector: string): string => {
   const at = cssText.indexOf(`${selector} {`);
   expect(at, selector).toBeGreaterThanOrEqual(0);
@@ -161,7 +167,10 @@ describe("sheet modes (DIALOGS-1)", () => {
   });
 
   it("gives a quiet button its line only where a footer asks for it", () => {
-    const own = ([AfButton.styles].flat(Infinity) as { cssText?: string }[]).map((x) => x.cssText ?? "").join(" ").replace(/\s+/g, " ");
+    const own = ([AfButton.styles].flat(Infinity) as { cssText?: string }[])
+      .map((x) => x.cssText ?? "")
+      .join(" ")
+      .replace(/\s+/g, " ");
     expect(own).toMatch(/:host\(:is\(\[variant="quiet"\][^)]*\)\) \.btn \{[^}]*border-color: var\(--af-button-quiet-line, transparent\);/);
   });
 
@@ -283,7 +292,9 @@ describe("banner and sheets (DIALOGS-2)", () => {
       expect(layer.style.getPropertyValue("--_bt")).toBe("56px");
       expect(layer.style.getPropertyValue("--_top")).toBe("96px");
       expect(rule(".scrim::before")).toContain("background: var(--af-scrim)");
-      expect(rule(".scrim::before").replace(/\s+/g, "")).toContain("polygon(evenodd,00,100%0,100%100%,0100%,00,0var(--_bt,0px),100%var(--_bt,0px),100%var(--_top,0px),0var(--_top,0px),0var(--_bt,0px))");
+      expect(rule(".scrim::before").replace(/\s+/g, "")).toContain(
+        "polygon(evenodd,00,100%0,100%100%,0100%,00,0var(--_bt,0px),100%var(--_bt,0px),100%var(--_top,0px),0var(--_top,0px),0var(--_bt,0px))",
+      );
       // the scrim itself stays whole and clickable: a click on the banner band closes the sheet, as anywhere outside
       expect(rule(".scrim")).toContain("pointer-events: var(--_hit, auto)");
       expect(rule(".scrim")).not.toContain("background");

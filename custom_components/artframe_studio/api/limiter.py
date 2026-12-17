@@ -14,8 +14,9 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from ..const import BUDGET_RESERVE
-from ..models import Rotation, stored_dict
+from ..models_schedule import Rotation
 from ..storage import VersionedStore
+from ..store_data import stored_dict
 from .errors import (
     ApiAuthError,
     ApiBudgetError,
@@ -43,6 +44,7 @@ from .limiter_budget import (  # noqa: F401
     SAVE_DELAY,
     TIGHT_FRACTION,
     TRUSTED_FOR,
+    LoadEstimates,
     calls_per_change,
     changes_upper_bound,
 )
@@ -53,7 +55,7 @@ _LOGGER = logging.getLogger(__name__)
 Kind = Literal["status", "command", "confirm", "app"]
 
 
-class RequestLimiter:
+class RequestLimiter(LoadEstimates):
     """Count OpenAPI calls per local day and refuse them once our share is used."""
 
     def __init__(
@@ -81,6 +83,7 @@ class RequestLimiter:
         self._first_401_at: datetime | None = None
         self._blocked_until: datetime | None = None
         self._refusals = 0
+        self._blocked_at: datetime | None = None
         self._app_blocked_until: datetime | None = None
         # The share the running integration saved today; a throwaway limiter (config flow)
         # judges "heavy use" against it, not against its own account-wide share.
@@ -267,11 +270,23 @@ class RequestLimiter:
         """
         return build_usage_snapshot(self)
 
-    def record_success(self, account: str | None = None) -> None:
-        """Note an accepted call: the token works, any upstream block is over."""
+    def record_success(self, account: str | None = None, sent_at: datetime | None = None) -> None:
+        """Note an accepted call: the token works, any upstream block is over.
+
+        A call sent before the running block began says nothing about the block: it only
+        refreshes the success stamp (``sent_at`` is when the call went out).
+        """
         if account is not None:
             self._run_successes.add(account)
             self._successes[account] = dt_util.utcnow()
+        if (
+            sent_at is not None
+            and self._blocked_at is not None
+            and sent_at <= self._blocked_at
+            and self.blocked_for() is not None
+        ):
+            self._store.async_delay_save(self._data, SAVE_DELAY)
+            return
         changed = self._blocked_until is not None or self._first_401_at is not None
         self._first_401_at = None
         self._blocked_until = None
@@ -324,6 +339,18 @@ class RequestLimiter:
         midnight plus a buffer. Status, confirm and command calls are refused until then.
         """
         now = dt_util.utcnow()
+        if (left := self.blocked_for()) is not None and self._blocked_until is not None:
+            # Sent before the block began (acquire refuses new calls): not a new refusal, so
+            # the ladder stays put; only a longer Retry-After moves the end.
+            if (
+                retry_after is not None
+                and now + timedelta(seconds=retry_after) > self._blocked_until
+            ):
+                self._blocked_until = now + timedelta(seconds=retry_after)
+                self._store.async_delay_save(self._data, SAVE_DELAY)
+                self._notify(force=True)
+                return retry_after
+            return left
         self._refusals += 1
         if retry_after is not None and retry_after > 0:
             until = now + timedelta(seconds=retry_after)
@@ -332,6 +359,7 @@ class RequestLimiter:
         else:
             until = self.block_window_end(self._first_401_at or now)
         self._blocked_until = until
+        self._blocked_at = now
         _LOGGER.warning(
             "SwitchBot refused the account (%s), no requests until %s", kind, until.isoformat()
         )
@@ -359,28 +387,6 @@ class RequestLimiter:
     def reserve(self) -> int:
         """Calls of the share kept back for commands."""
         return self._reserve
-
-    @staticmethod
-    def base_load(frames: int) -> int:
-        """Estimate the idle status polls of ``frames`` frames in one day (calm interval)."""
-        return frames * IDLE_POLLS_PER_FRAME
-
-    @staticmethod
-    def rotation_load(rotations: list[Rotation], frames: int) -> int:
-        """Estimate daily calls if every running rotation runs on ``frames`` frames.
-
-        One change is a status read, the upload, the confirmation polls and the delete of
-        the image it replaces (two calls for a step on the frame's own pictures). Windows
-        count, plus the change at each window opening; sleep and the battery dwell are
-        ignored (an upper bound). A static rotation costs nothing.
-        """
-        return sum(
-            changes_upper_bound(r) * calls_per_change(r) * frames for r in rotations if r.runs
-        )
-
-    def projected(self, rotations: list[Rotation], frames: int) -> int:
-        """Estimate the day's calls: idle polls of ``frames`` frames plus the rotations on them."""
-        return self.base_load(frames) + self.rotation_load(rotations, frames)
 
     def idle_interval(self) -> timedelta:
         """Return how often idle frames should be polled right now."""

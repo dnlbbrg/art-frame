@@ -1,6 +1,6 @@
 // Lab states of the library tile's send action and its overlay corners: the grid at rest,
 // a hovered tile (protected, on a frame, cropped where possible), a tile with keyboard focus on its send action, the
-// tile menu, and the send flow with one frame (sent at once, the toast), several frames (the dialog with its picker)
+// tile menu, and the send flow with one frame (sent at once, the toast), several frames (the dialog with its frame rows)
 // and none (no send action). Every hover and focus state runs the library-grid gate in the page: a finding (two
 // overlays sharing a corner, an overlay off its picture) fails the act.
 // Run: LAB_BUNDLE=<dir> npm run lab -- --state-file tile-send
@@ -45,11 +45,15 @@ async function hoverTile(page) {
   await page.waitForTimeout(700);
   const key = await inGrid(page, pickTile);
   if (!key) throw new Error("tile-send: no tile");
-  const box = await inGrid(page, (grid, deep, key) => {
-    const cell = grid.shadowRoot.querySelector(`.cell[data-key="${CSS.escape(key)}"] .pic`);
-    const r = cell?.getBoundingClientRect();
-    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
-  }, key);
+  const box = await inGrid(
+    page,
+    (grid, deep, key) => {
+      const cell = grid.shadowRoot.querySelector(`.cell[data-key="${CSS.escape(key)}"] .pic`);
+      const r = cell?.getBoundingClientRect();
+      return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    },
+    key,
+  );
   if (!box) throw new Error("tile-send: tile not rendered");
   await page.mouse.move(box.x, box.y);
   await page.waitForTimeout(400);
@@ -63,12 +67,16 @@ async function gate(page, name) {
 
 /** Clicks a control of the hovered tile by selector. */
 async function clickInTile(page, key, selector) {
-  const ok = await inGrid(page, (grid, deep, [key, selector]) => {
-    const el = grid.shadowRoot.querySelector(`.cell[data-key="${CSS.escape(key)}"] ${selector}`);
-    if (!el) return false;
-    el.click();
-    return true;
-  }, [key, selector]);
+  const ok = await inGrid(
+    page,
+    (grid, deep, [key, selector]) => {
+      const el = grid.shadowRoot.querySelector(`.cell[data-key="${CSS.escape(key)}"] ${selector}`);
+      if (!el) return false;
+      el.click();
+      return true;
+    },
+    [key, selector],
+  );
   if (!ok) throw new Error(`tile-send: ${selector} not found`);
   await page.waitForTimeout(800);
 }
@@ -98,29 +106,39 @@ const menu = (name) => async (page) => {
 /** The send action: the step the tile shows (whole words, "Senden" or the icon), else the menu's first item. */
 const send = () => async (page) => {
   const key = await hoverTile(page);
-  const step = await inGrid(page, (grid, deep, key) => {
-    const steps = [".actions af-button.send", ".actions .send-mid af-button", ".actions .send-short"];
-    return steps.find((sel) => {
-      const el = grid.shadowRoot.querySelector(`.cell[data-key="${CSS.escape(key)}"] ${sel}`);
-      return !!el && el.getBoundingClientRect().width > 0;
-    }) ?? null;
-  }, key);
+  const step = await inGrid(
+    page,
+    (grid, deep, key) => {
+      const steps = [".actions af-button.send", ".actions .send-mid af-button", ".actions .send-short"];
+      return (
+        steps.find((sel) => {
+          const el = grid.shadowRoot.querySelector(`.cell[data-key="${CSS.escape(key)}"] ${sel}`);
+          return !!el && el.getBoundingClientRect().width > 0;
+        }) ?? null
+      );
+    },
+    key,
+  );
   if (step) {
     await clickInTile(page, key, step);
     return;
   }
   await clickInTile(page, key, ".actions af-menu.end af-icon-button");
-  const ok = await inGrid(page, (grid, deep, key) => {
-    const menu = grid.shadowRoot.querySelector(`.cell[data-key="${CSS.escape(key)}"] af-menu.end`);
-    const item = menu?.shadowRoot?.querySelector('[role="menuitem"]');
-    item?.click();
-    return !!item;
-  }, key);
+  const ok = await inGrid(
+    page,
+    (grid, deep, key) => {
+      const menu = grid.shadowRoot.querySelector(`.cell[data-key="${CSS.escape(key)}"] af-menu.end`);
+      const item = menu?.shadowRoot?.querySelector('[role="menuitem"]');
+      item?.click();
+      return !!item;
+    },
+    key,
+  );
   if (!ok) throw new Error("tile-send: no send item in the menu");
   await page.waitForTimeout(800);
 };
 
-/** Several frames: the dialog opens; "Rahmen wählen" shows the picker with each frame's fit word. */
+/** Several frames: the dialog opens and lists every frame as a row with its fit word, ready to tick. */
 const sendSeveral = () => async (page) => {
   await send()(page);
   await page.waitForTimeout(400);
@@ -134,11 +152,9 @@ const sendSeveral = () => async (page) => {
       return null;
     };
     const dialog = deep(document.querySelector("artframe-studio-panel").shadowRoot, (el) => el.localName === "lib-send");
-    const pick = dialog && [...dialog.shadowRoot.querySelectorAll("af-button")].find((b) => b.getAttribute("variant") === "secondary");
-    pick?.click();
-    return !!pick;
+    return !!dialog && dialog.shadowRoot.querySelectorAll(".list af-list-item").length > 1;
   });
-  if (!ok) throw new Error("tile-send send-several: no Rahmen wählen");
+  if (!ok) throw new Error("tile-send send-several: the dialog lists no frames to pick");
   await page.waitForTimeout(700);
 };
 

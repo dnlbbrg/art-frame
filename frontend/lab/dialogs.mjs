@@ -79,7 +79,10 @@ const MEASURE = () => {
   const s = scrim?.getBoundingClientRect();
   const cs = getComputedStyle(box);
   const mode = [...layer.classList].find((c) => c.startsWith("mode-"))?.slice(5);
-  const banners = els.filter((el) => el.localName === "af-banner" && el.open).map((b) => b.getBoundingClientRect()).filter((b) => b.height > 2);
+  const banners = els
+    .filter((el) => el.localName === "af-banner" && el.open)
+    .map((b) => b.getBoundingClientRect())
+    .filter((b) => b.height > 2);
   const bannerBottom = Math.max(0, ...banners.map((b) => b.bottom));
   // cut text: an ellipsis in use, or text running out of the panel sideways
   const cut = [];
@@ -99,7 +102,8 @@ const MEASURE = () => {
     if (ecs.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1) cut.push(`ellipsis: ${el.localName}.${el.className} "${el.textContent.trim().slice(0, 40)}"`);
     const er = el.getBoundingClientRect();
     // a register scrolls sideways on purpose: what runs out of it can be scrolled to
-    if (er.width > 0 && (er.right > r.right + 1 || er.left < r.left - 1) && el.getRootNode().host?.localName !== "af-filter-register") cut.push(`outside: ${el.localName}.${el.className} "${el.textContent.trim().slice(0, 40)}"`);
+    if (er.width > 0 && (er.right > r.right + 1 || er.left < r.left - 1) && el.getRootNode().host?.localName !== "af-filter-register")
+      cut.push(`outside: ${el.localName}.${el.className} "${el.textContent.trim().slice(0, 40)}"`);
     // flush: the glyphs themselves (not a padded row box) sit closer to the panel's side than EDGE_INSET
     else if (el.getRootNode().host?.localName !== "af-filter-register") {
       for (const n of el.childNodes) {
@@ -135,12 +139,10 @@ const MEASURE = () => {
   // a bottom sheet keeps its 64 px top inset (BOTTOM_INSET), any other panel its 24 px gap
   const roomAbove = r.top - ceiling - (mode === "bottom" ? 64 : 24);
   const scrolls = body && body.scrollHeight > body.clientHeight + 1;
-  if (scrolls && !peek && !sized && roomAbove > 8)
-    cut.push(`below: body shows ${body.clientHeight} of ${body.scrollHeight}px with ${Math.round(roomAbove)}px free above the panel`);
+  if (scrolls && !peek && !sized && roomAbove > 8) cut.push(`below: body shows ${body.clientHeight} of ${body.scrollHeight}px with ${Math.round(roomAbove)}px free above the panel`);
   // whatever the detent: a body never scrolls while more than a quarter of the screen above it is empty
   const empty = r.top - Math.max(view.top, bannerBottom);
-  if (scrolls && empty > 0.25 * (view.bottom - view.top))
-    cut.push(`peek: body scrolls with ${Math.round(empty)}px (${Math.round((100 * empty) / (view.bottom - view.top))} %) empty above the panel`);
+  if (scrolls && empty > 0.25 * (view.bottom - view.top)) cut.push(`peek: body scrolls with ${Math.round(empty)}px (${Math.round((100 * empty) / (view.bottom - view.top))} %) empty above the panel`);
   // the banner band: the scrim's dimming leaves it out (--_bt to --_top on the layer)
   let bannerDimmed = false;
   if (banners.length && scrim) {
@@ -150,7 +152,10 @@ const MEASURE = () => {
     const clip = getComputedStyle(scrim, "::before").clipPath;
     // only a banner a person can see counts (a full-screen view such as the library viewer may lie over it);
     // the sheets' scrims leave the hit test for that look, as in the panel itself
-    const layers = els.filter((el) => (el.localName === "af-sheet" || el.localName === "af-dialog") && el.open).map((el) => el.shadowRoot.querySelector(".layer")).filter(Boolean);
+    const layers = els
+      .filter((el) => (el.localName === "af-sheet" || el.localName === "af-dialog") && el.open)
+      .map((el) => el.shadowRoot.querySelector(".layer"))
+      .filter(Boolean);
     for (const l of layers) l.style.setProperty("--_hit", "none");
     const seen = (b, x, y) => {
       let hit = document.elementFromPoint(x, y);
@@ -174,7 +179,9 @@ const MEASURE = () => {
   const footer = [];
   if (mode === "bottom") {
     const slot = sheet.shadowRoot.querySelector("footer slot");
-    const buttons = (slot?.assignedElements() ?? []).flatMap((el) => (el.localName === "af-button" || el.localName === "af-send-button" ? [el] : [...el.querySelectorAll("af-button, af-send-button")])).filter((b) => b.getClientRects().length && !b.closest("af-menu, af-segmented"));
+    const buttons = (slot?.assignedElements() ?? [])
+      .flatMap((el) => (el.localName === "af-button" || el.localName === "af-send-button" ? [el] : [...el.querySelectorAll("af-button, af-send-button")]))
+      .filter((b) => b.getClientRects().length && !b.closest("af-menu, af-segmented"));
     const rows = new Map();
     for (const b of buttons) {
       const br = b.getBoundingClientRect();
@@ -190,7 +197,9 @@ const MEASURE = () => {
   // list options of a filter register in a bottom sheet are touch targets
   const targets = [];
   if (mode === "bottom") {
-    for (const reg of all(sheet).concat(all(sheet.shadowRoot)).filter((el) => el.localName === "af-filter-register" && el.getAttribute("variant") === "list")) {
+    for (const reg of all(sheet)
+      .concat(all(sheet.shadowRoot))
+      .filter((el) => el.localName === "af-filter-register" && el.getAttribute("variant") === "list")) {
       for (const btn of reg.shadowRoot.querySelectorAll(".list button")) {
         const h = btn.getBoundingClientRect().height;
         if (h < 44 - 0.5) targets.push(`register option "${btn.textContent.trim().slice(0, 20)}" ${h}px`);
@@ -199,12 +208,14 @@ const MEASURE = () => {
   }
   // an inline register that runs out of its box fades at each edge it continues on
   const fades = [];
-  for (const reg of all(sheet).concat(all(sheet.shadowRoot)).filter((el) => el.localName === "af-filter-register" && el.getAttribute("variant") !== "list")) {
+  for (const reg of all(sheet)
+    .concat(all(sheet.shadowRoot))
+    .filter((el) => el.localName === "af-filter-register" && el.getAttribute("variant") !== "list")) {
     const row = reg.shadowRoot.querySelector(".inline");
     if (!row || row.scrollWidth <= row.clientWidth + 1) continue;
     const mask = getComputedStyle(row).maskImage || getComputedStyle(row).webkitMaskImage;
     const more = { left: row.scrollLeft > 1, right: row.scrollLeft + row.clientWidth < row.scrollWidth - 1 };
-    const stops = mask === "none" ? [] : mask.match(/rgba?\([^)]*\)|transparent/g) ?? [];
+    const stops = mask === "none" ? [] : (mask.match(/rgba?\([^)]*\)|transparent/g) ?? []);
     const leftFade = mask !== "none" && /transparent|rgba\(0, 0, 0, 0\)/.test(stops[0] ?? "");
     const rightFade = mask !== "none" && /transparent|rgba\(0, 0, 0, 0\)/.test(stops.at(-1) ?? "");
     if (more.left !== leftFade || more.right !== rightFade) fades.push(`register fades left ${leftFade} right ${rightFade}, more left ${more.left} right ${more.right}`);
@@ -216,7 +227,10 @@ const MEASURE = () => {
     .map((b) => ({ text: b.textContent.trim(), variant: b.localName === "af-send-button" ? "send" : b.getAttribute("variant") || "secondary" }));
   // case expectations: the upload in place, and the reason a disabled Senden gives
   const uploads = all(sheet).filter((el) => el.localName === "af-picker-upload" && el.getClientRects().length).length;
-  const reasonText = all(sheet).filter((el) => el.matches?.("p.summary") && el.getClientRects().length).map((el) => el.textContent.trim()).join(" ");
+  const reasonText = all(sheet)
+    .filter((el) => el.matches?.("p.summary") && el.getClientRects().length)
+    .map((el) => el.textContent.trim())
+    .join(" ");
   return {
     open: true,
     heading: sheet.heading,
@@ -284,7 +298,8 @@ function check(m, vp, sheet) {
   for (const c of m.cut) fails.push(`cut text ${c}`);
   // no panel touches the top edge: the same 24 px a bottom sheet keeps at full height
   if (p.top - top < GAP - 1) fails.push(`panel touches the top edge: ${Math.round(p.top - top)}px below ${m.bannerBottom ? "the banner" : "the top"}`);
-  else if (m.mode === "bottom" && p.top - top < BOTTOM_INSET - 1) fails.push(`bottom sheet only ${Math.round(p.top - top)}px below ${m.bannerBottom ? "the banner" : "the top"} (at least ${BOTTOM_INSET})`);
+  else if (m.mode === "bottom" && p.top - top < BOTTOM_INSET - 1)
+    fails.push(`bottom sheet only ${Math.round(p.top - top)}px below ${m.bannerBottom ? "the banner" : "the top"} (at least ${BOTTOM_INSET})`);
   if (m.bannerDimmed) fails.push("the banner is dimmed by the scrim");
   fails.push(...m.footer, ...m.targets, ...m.fades);
   for (const e of sheet.expect ?? []) {
@@ -327,17 +342,31 @@ try {
               page.on("pageerror", (e) => errors.push(String(e)));
               page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
               // without HA's frame (the theme hint needs ?ha=default) the panel still sits beside HA's sidebar on wide screens
-              const q = new URLSearchParams({ mock: "1", fixture: sheet.fixture ?? "default", dark: theme === "dark" ? "1" : "0", path: `/${sheet.route}`, lang, ...(sheet.noFrame ? (width >= 870 ? { sidebar: "1" } : {}) : { ha: "1" }), ...(sheet.query ?? {}) });
+              const q = new URLSearchParams({
+                mock: "1",
+                fixture: sheet.fixture ?? "default",
+                dark: theme === "dark" ? "1" : "0",
+                path: `/${sheet.route}`,
+                lang,
+                ...(sheet.noFrame ? (width >= 870 ? { sidebar: "1" } : {}) : { ha: "1" }),
+                ...(sheet.query ?? {}),
+              });
               const file = `${sheet.name}-w${width}-${theme}-${lang}${banner === "on" ? "-banner" : ""}.png`;
               let fails = [];
               let measured = null;
               try {
                 await page.goto(`http://127.0.0.1:${port}/?${q}`, { waitUntil: "networkidle" });
                 await page.evaluate(() => document.fonts.ready);
-                await page.waitForFunction(() => {
-                  const o = document.querySelector("artframe-studio-panel")?.shadowRoot?.querySelector("af-router-outlet");
-                  return !!o?.shadowRoot?.querySelector('section.layer[data-state="active"] .column > :not(af-skeleton-gate)');
-                }, null, { timeout: 8000 }).catch(() => {});
+                await page
+                  .waitForFunction(
+                    () => {
+                      const o = document.querySelector("artframe-studio-panel")?.shadowRoot?.querySelector("af-router-outlet");
+                      return !!o?.shadowRoot?.querySelector('section.layer[data-state="active"] .column > :not(af-skeleton-gate)');
+                    },
+                    null,
+                    { timeout: 8000 },
+                  )
+                  .catch(() => {});
                 await page.waitForTimeout(900);
                 if (banner === "on") {
                   await page.evaluate(() => document.querySelector("artframe-studio-panel").store.setConnected(false));

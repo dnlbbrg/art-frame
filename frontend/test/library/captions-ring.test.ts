@@ -92,7 +92,10 @@ describe("selection ring, check and focus come from af-thumb; the grid adds only
   });
 
   it("library grid: selected and unselected tiles carry their state class, a pulse only on the highlight", async () => {
-    const grid = await mountGrid([0, 1, 2].map((n) => ({ kind: "image", key: `img-${n}`, image: image(n, `Bild ${n}`) })), ["img-1"]);
+    const grid = await mountGrid(
+      [0, 1, 2].map((n) => ({ kind: "image", key: `img-${n}`, image: image(n, `Bild ${n}`) })),
+      ["img-1"],
+    );
     expect(cell(grid, "img-0").classList.contains("selected")).toBe(false);
     expect(cell(grid, "img-1").classList.contains("selected")).toBe(true);
     grid.selected = new Set(["img-0"]);
@@ -126,7 +129,7 @@ describe("picture captions wrap to two lines in every library grid", () => {
       expect(d).toMatch(/font: var\(--af-type-picture\)/);
       expect(d).toMatch(/(^|; ?)(max-)?height: 2lh/);
       expect(d).toMatch(/overflow: hidden/);
-      expect(d).toMatch(/hyphens: auto/);
+      expect(d).toMatch(/hyphens: auto; ?hyphenate-limit-chars: 14 4 4/); // Safari broke "Re-staurant"
       expect(d).toMatch(/overflow-wrap: normal/);
       // a line clamp puts its ellipsis wherever the second line runs out of room ("über de…")
       expect(d).not.toMatch(/line-clamp|nowrap|text-overflow|overflow-wrap: anywhere|word-break/);
@@ -206,7 +209,14 @@ describe("import sheet thumbnails", () => {
 describe("import sheet picks follow the tile's own toggle", () => {
   it("a tile that toggled itself is picked, whatever the order of click listeners", async () => {
     const sheet = document.createElement("lib-import") as LibImport;
-    sheet.browse = async () => ({ title: "root", media_content_id: "root", media_class: "directory", can_expand: true, can_play: false, children: [{ title: "Hafen.png", media_content_id: "media-source://local/1", media_class: "image", can_expand: false, can_play: true, thumbnail: null }] });
+    sheet.browse = async () => ({
+      title: "root",
+      media_content_id: "root",
+      media_class: "directory",
+      can_expand: true,
+      can_play: false,
+      children: [{ title: "Hafen.png", media_content_id: "media-source://local/1", media_class: "image", can_expand: false, can_play: true, thumbnail: null }],
+    });
     document.body.append(sheet);
     sheet.open = true;
     for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0));
@@ -284,11 +294,31 @@ describe("long titles end on a whole word plus an ellipsis, never cut inside one
   const saved = (["scrollHeight", "clientHeight", "clientWidth", "scrollWidth"] as const).map((k) => [k, Object.getOwnPropertyDescriptor(Element.prototype, k)] as const);
   beforeAll(() => {
     const box = (el: HTMLElement): boolean => el.dataset.title !== undefined;
-    Object.defineProperty(proto, "scrollHeight", { configurable: true, get(this: HTMLElement) { return box(this) ? lines(this.textContent ?? "") * LINE : 0; } });
-    Object.defineProperty(proto, "clientHeight", { configurable: true, get(this: HTMLElement) { return box(this) ? Math.min(2, lines(this.textContent ?? "")) * LINE : 0; } });
-    Object.defineProperty(proto, "clientWidth", { configurable: true, get(this: HTMLElement) { return box(this) ? CHARS * 8 : 0; } });
+    Object.defineProperty(proto, "scrollHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return box(this) ? lines(this.textContent ?? "") * LINE : 0;
+      },
+    });
+    Object.defineProperty(proto, "clientHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return box(this) ? Math.min(2, lines(this.textContent ?? "")) * LINE : 0;
+      },
+    });
+    Object.defineProperty(proto, "clientWidth", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return box(this) ? CHARS * 8 : 0;
+      },
+    });
     // a word wider than the line does not wrap (overflow-wrap: normal), it sticks out sideways
-    Object.defineProperty(proto, "scrollWidth", { configurable: true, get(this: HTMLElement) { return box(this) ? Math.max(0, ...(this.textContent ?? "").split(/\s+/).map((w) => w.length)) * 8 : 0; } });
+    Object.defineProperty(proto, "scrollWidth", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return box(this) ? Math.max(0, ...(this.textContent ?? "").split(/\s+/).map((w) => w.length)) * 8 : 0;
+      },
+    });
   });
   afterAll(() => {
     for (const [k] of saved) delete (proto as unknown as Record<string, unknown>)[k];
@@ -389,7 +419,14 @@ describe("long titles end on a whole word plus an ellipsis, never cut inside one
 
   it("import sheet: captions fit on open and refit when the window resizes", async () => {
     const sheet = document.createElement("lib-import") as LibImport;
-    sheet.browse = async () => ({ title: "root", media_content_id: "root", media_class: "directory", can_expand: true, can_play: false, children: [ROOF, "Hafen"].map((title, n) => ({ title: `${title}.jpg`, media_content_id: `m/${n}`, media_class: "image", can_expand: false, can_play: true, thumbnail: null })) });
+    sheet.browse = async () => ({
+      title: "root",
+      media_content_id: "root",
+      media_class: "directory",
+      can_expand: true,
+      can_play: false,
+      children: [ROOF, "Hafen"].map((title, n) => ({ title: `${title}.jpg`, media_content_id: `m/${n}`, media_class: "image", can_expand: false, can_play: true, thumbnail: null })),
+    });
     document.body.append(sheet);
     sheet.open = true;
     for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0));

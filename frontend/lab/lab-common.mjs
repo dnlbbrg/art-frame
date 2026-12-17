@@ -187,7 +187,10 @@ export const inspect = () => {
     for (let n = el; n; n = n.getRootNode()?.host ?? null) if (resting.some((l) => l.contains(n))) return true;
     return false;
   };
-  const all = (panel?.shadowRoot ? deep(panel.shadowRoot) : []).filter((el) => !atRest(el));
+  const onScreen = (panel?.shadowRoot ? deep(panel.shadowRoot) : []).filter((el) => !atRest(el));
+  // the presentation fills the screen: the page under it is not seen, so nothing there can overlap
+  const present = onScreen.find((el) => el.localName === "af-wall-present");
+  const all = present?.shadowRoot ? deep(present.shadowRoot) : onScreen;
   const vw = document.documentElement.clientWidth;
   const problems = { overflow: [], overlap: [], images: [] };
   const name = (el) => `${el.localName}${el.className && typeof el.className === "string" ? "." + el.className.split(" ")[0] : ""}`;
@@ -253,11 +256,22 @@ export const inspect = () => {
     const cs = getComputedStyle(el);
     return (cs.clip && cs.clip !== "auto") || (cs.clipPath && cs.clipPath !== "none") || el.getBoundingClientRect().width <= 1;
   };
+  // The dock, sheets, dialogs, menus, toasts and the library's selection bar float over the page by design: their text is compared only within the same layer.
+  // the skip link shows over the bar while the keyboard is on it;
+  // the image studio floats its own toasts, popovers and menus (classes toast, popover and menu) over its canvas like af-toast and af-menu do
+  const LAYERS = new Set(["af-dock", "af-sheet", "af-dialog", "af-confirm", "af-menu", "af-toast", "af-tooltip"]);
+  const layerOf = (el) => {
+    for (let n = el; n; n = up(n)) if (n instanceof Element && (LAYERS.has(n.localName) || ["selbar", "toast", "popover", "menu", "skip"].some((c) => n.classList.contains(c)))) return n;
+    return null;
+  };
   const cards = all.filter((el) => visible(el) && bordered(el) && !el.closest?.("[inert], .stage") && el.getBoundingClientRect().width > 40);
   for (const card of cards) {
     const c = card.getBoundingClientRect();
     for (const el of all) {
       if (el === card || !visible(el) || hiddenAway(el) || !inside(el, card)) continue;
+      // an open menu or tooltip inside the card floats over the page by design: it may hang past the card
+      const layer = layerOf(el);
+      if (layer && layer !== card && inside(layer, card)) continue;
       const own = el.localName === "img" || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
       if (!own) continue;
       let r;
@@ -292,37 +306,50 @@ export const inspect = () => {
   }
   // Text boxes (elements with their own text) must not intersect each other.
   // Only the top layer counts: an open dialog, sheet or full-screen studio hides what lies below it.
-  const layers = all.filter((el) => ((el.localName === "af-dialog" || el.localName === "af-sheet") && el.hasAttribute("open")) || el.localName === "af-studio" || el.localName === "lib-viewer" || el.matches?.(".drop"));
+  const layers = all.filter(
+    (el) => ((el.localName === "af-dialog" || el.localName === "af-sheet") && el.hasAttribute("open")) || el.localName === "af-studio" || el.localName === "lib-viewer" || el.matches?.(".drop"),
+  );
   const top = layers.at(-1);
   // A mirror (the segmented thumb's label copy, data-mirror) repeats text exactly over its original by design.
   const mirrored = (el) => {
     for (let n = el; n; n = up(n)) if (n instanceof Element && n.hasAttribute("data-mirror")) return true;
     return false;
   };
-  const texts = all.filter((el) => visible(el) && !mirrored(el) && (!top || inside(el, top)) && el.getBoundingClientRect().width > 2 && el.getBoundingClientRect().height > 2 && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && !["style", "script", "title"].includes(el.localName));
+  const texts = all.filter(
+    (el) =>
+      visible(el) &&
+      !mirrored(el) &&
+      (!top || inside(el, top)) &&
+      el.getBoundingClientRect().width > 2 &&
+      el.getBoundingClientRect().height > 2 &&
+      [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) &&
+      !["style", "script", "title"].includes(el.localName),
+  );
   const rects = texts
     .map((el) => {
       const range = document.createRange();
       range.selectNodeContents(el);
       const text = range.getBoundingClientRect();
       // Ellipsised or clipped text only occupies its own box, not the full unclipped run.
-      const own = getComputedStyle(el).overflowX === "visible" ? text : (() => {
-        const box = el.getBoundingClientRect();
-        return { left: Math.max(text.left, box.left), right: Math.min(text.right, box.right), top: Math.max(text.top, box.top), bottom: Math.min(text.bottom, box.bottom) };
-      })();
+      const own =
+        getComputedStyle(el).overflowX === "visible"
+          ? text
+          : (() => {
+              const box = el.getBoundingClientRect();
+              return { left: Math.max(text.left, box.left), right: Math.min(text.right, box.right), top: Math.max(text.top, box.top), bottom: Math.min(text.bottom, box.bottom) };
+            })();
       const r = clipped(el, own);
-      return r && { el, r };
+      // the lines of the text: a headline that wraps and a link after its last word share the union box, not a line
+      const lines = [...range.getClientRects()]
+        .map((q) => ({ left: Math.max(q.left, r?.left ?? 0), right: Math.min(q.right, r?.right ?? 0), top: Math.max(q.top, r?.top ?? 0), bottom: Math.min(q.bottom, r?.bottom ?? 0) }))
+        .filter((q) => q.right - q.left > 0 && q.bottom - q.top > 0);
+      return r && { el, r, lines };
     })
     .filter(Boolean);
-  // The dock, sheets, dialogs, menus, toasts and the library's selection bar float over the page by design: their text is compared only within the same layer.
-  const LAYERS = new Set(["af-dock", "af-sheet", "af-dialog", "af-confirm", "af-menu", "af-toast", "af-tooltip"]);
-  const layerOf = (el) => {
-    for (let n = el; n; n = up(n)) if (n instanceof Element && (LAYERS.has(n.localName) || n.classList.contains("selbar"))) return n;
-    return null;
-  };
-  // The floating ticket stack must not cover page text.
+  // The resting dock (its summary bar, the bar of a phone) must not cover page text. Its popover of tickets opens on
+  // the user's tap and floats over the page like a menu, so it is not measured here.
   const dockEl = all.find((el) => el.localName === "af-dock");
-  const covers = dockEl?.shadowRoot ? [...dockEl.shadowRoot.querySelectorAll("af-ticket, af-button.more, .bar")].filter(visible).map((el) => el.getBoundingClientRect()) : [];
+  const covers = dockEl?.shadowRoot ? [...dockEl.shadowRoot.querySelectorAll(".summary, .bar")].filter(visible).map((el) => el.getBoundingClientRect()) : [];
   for (const { el, r } of rects) {
     if (layerOf(el)) continue;
     for (const c of covers) {
@@ -334,22 +361,33 @@ export const inspect = () => {
   }
   for (let i = 0; i < rects.length; i += 1) {
     for (let j = i + 1; j < rects.length; j += 1) {
-      const a = rects[i], b = rects[j];
-      if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      const a = rects[i],
+        b = rects[j];
+      // a text and what stands inside it, across shadow roots too (an inline link in a paragraph is part of its text)
+      if (inside(a.el, b.el) || inside(b.el, a.el)) continue;
       if (layerOf(a.el) !== layerOf(b.el)) continue;
-      const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
-      const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
-      if (w > 2 && h > 2) problems.overlap.push(`${name(a.el)} "${a.el.textContent.trim().slice(0, 24)}" x ${name(b.el)} "${b.el.textContent.trim().slice(0, 24)}"`);
+      const meet = (p, q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2;
+      if (a.lines.some((p) => b.lines.some((q) => meet(p, q))))
+        problems.overlap.push(`${name(a.el)} "${a.el.textContent.trim().slice(0, 24)}" x ${name(b.el)} "${b.el.textContent.trim().slice(0, 24)}"`);
     }
   }
   // Interactive content must stay clear of the floating delivery dock (wide and medium).
-  const dockCards = dockEl && !dockEl.hasAttribute("narrow") ? [...(dockEl.shadowRoot?.querySelectorAll(".stack > *") ?? [])].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0) : [];
+  const dockCards = dockEl && !dockEl.hasAttribute("narrow") ? [...(dockEl.shadowRoot?.querySelectorAll(".summary") ?? [])].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0) : [];
   if (dockCards.length) {
-    const interactive = all.filter((el) => el.localName !== "main" && visible(el) && (["button", "a", "input", "select", "textarea"].includes(el.localName) || el.getAttribute("role") === "switch" || el.hasAttribute("tabindex")) && !layerOf(el) && (!top || inside(el, top)));
+    const interactive = all.filter(
+      (el) =>
+        el.localName !== "main" &&
+        !el.matches("section.layer") &&
+        visible(el) &&
+        (["button", "a", "input", "select", "textarea"].includes(el.localName) || el.getAttribute("role") === "switch" || el.hasAttribute("tabindex")) &&
+        !layerOf(el) &&
+        (!top || inside(el, top)),
+    );
     for (const el of interactive) {
       // Only the part a scroll container leaves visible counts: tray tiles scrolled out of view are not covered.
       const r = clipped(el, el.getBoundingClientRect());
-      if (r && dockCards.some((d) => Math.min(r.right, d.right) - Math.max(r.left, d.left) > 2 && Math.min(r.bottom, d.bottom) - Math.max(r.top, d.top) > 2)) problems.overlap.push(`${name(el)} under the delivery dock`);
+      if (r && dockCards.some((d) => Math.min(r.right, d.right) - Math.max(r.left, d.left) > 2 && Math.min(r.bottom, d.bottom) - Math.max(r.top, d.top) > 2))
+        problems.overlap.push(`${name(el)} under the delivery dock`);
     }
   }
   // chrome below the scroll area (narrow dock bar, bottom navigation) counts too, or the last lines are cut off

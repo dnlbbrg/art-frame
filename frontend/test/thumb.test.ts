@@ -19,7 +19,11 @@ async function thumb(attrs: Record<string, string> = {}): Promise<AfThumb> {
   return el;
 }
 
-const css = AfThumb.styles.flat().map((s) => ("cssText" in s ? s.cssText : "")).join("\n").replace(/\s+/g, " ");
+const css = AfThumb.styles
+  .flat()
+  .map((s) => ("cssText" in s ? s.cssText : ""))
+  .join("\n")
+  .replace(/\s+/g, " ");
 
 describe("af-thumb", () => {
   it("draws the picture through af-image with its thumbnail and average colour", async () => {

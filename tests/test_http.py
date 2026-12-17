@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 from datetime import timedelta
 import io
@@ -359,3 +360,23 @@ async def test_static_paths_tolerate_missing_bundle(
     assert (await client.get("/artframe_studio_static/artframe-studio.js")).status == 404
     shipped = await client.get("/artframe_studio_static/backgrounds/wand-akustik.jpg")
     assert shipped.status == 200
+
+
+@pytest.mark.parametrize("known", [False, True])
+async def test_upload_into_album_pushes_the_album(
+    hass: HomeAssistant, rt: FakeRuntime, hass_client, hass_ws_client, known: bool
+) -> None:
+    """The album counter in the panel follows an upload, also of a picture the library holds."""
+    album = await rt.library.create_album("Trip")
+    if known:
+        await rt.library.add(png(), title="Am See", source="upload")
+    socket = await hass_ws_client(hass)
+    await socket.send_json_auto_id({"type": "artframe_studio/subscribe"})
+    assert (await socket.receive_json())["success"]
+    client = await hass_client()
+    reply = await client.post(f"{BASE}/upload?album={album.id}", data=form(png()))
+    image_id = (await reply.json())["images"][0]["id"]
+    async with asyncio.timeout(5):
+        while (event := (await socket.receive_json())["event"])["type"] != "albums":
+            pass
+    assert [(a["id"], a["image_ids"]) for a in event["albums"]] == [(album.id, [image_id])]

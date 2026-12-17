@@ -11,7 +11,6 @@ import "../src/components/af-dock";
 import { trackLanding } from "../src/components/drag-landing";
 import { delivery, mount } from "./dock-support";
 
-
 describe("delivery dock", () => {
   it("shows one collapsed 48 px bar on wide, never an open ticket stack", async () => {
     const { dock } = await mount([delivery("a", "uploading")]);
@@ -108,8 +107,9 @@ describe("dock summary on every width", () => {
     const narrow = await read("narrow");
     expect(wide.phase).toBe("Wartet");
     expect(narrow.phase).toBe("Wartet");
-    expect(wide.time).toBe(narrow.time);
     expect(wide.time).toMatch(/^seit \d\u00a0s$/);
+    // the bar of a phone has no room for the word
+    expect(narrow.time).toBe(wide.time.replace("seit ", ""));
   });
 });
 
@@ -153,7 +153,7 @@ describe("ticket", () => {
     host.append(el);
     await el.updateComplete;
     const text = el.shadowRoot!.textContent ?? "";
-    expect(text.match(/10 bis \d+ s/gi)).toHaveLength(1);
+    expect(text.match(/10[\s\u00a0]bis[\s\u00a0]\d+[\s\u00a0]s/gi)).toHaveLength(1);
     expect(el.shadowRoot!.querySelector(".time .usually")).not.toBeNull();
     host.remove();
   });
@@ -183,7 +183,7 @@ describe("dock summary: the same lines on every width, also with long timers", (
       expect(l.title).toBe("Spiegelung im Teich am frühen Morgen");
       expect(l.more).toBe("+2");
       expect(l.phase).toBe("Dauert zu lang");
-      expect(l.time).toMatch(/^seit 2\s+Std\. 19\s+Min\.$/);
+      expect(l.time).toMatch(size === "narrow" ? /^2\s+Std\. 19\s+Min\.$/ : /^seit 2\s+Std\. 19\s+Min\.$/);
       dock.parentElement!.remove();
     });
   }
@@ -215,7 +215,10 @@ describe("dock state colours are readable", () => {
 
   it("never sets the phase text in the warning or danger ink", async () => {
     const { AfDock } = await import("../src/components/af-dock");
-    const css = [AfDock.styles].flat(Infinity).map((x) => (x as { cssText?: string }).cssText ?? "").join("\n");
+    const css = [AfDock.styles]
+      .flat(Infinity)
+      .map((x) => (x as { cssText?: string }).cssText ?? "")
+      .join("\n");
     const rule = /\.phase\.alert,\s*\.phase\.unconfirmed,\s*\.phase\.stuck \{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(rule).toMatch(/color: var\(--af-text\)/);
     expect(css).not.toMatch(/color: var\(--af-(warning|danger)-text\)/);

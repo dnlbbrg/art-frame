@@ -12,13 +12,14 @@ from urllib.parse import urljoin, urlsplit
 import aiohttp
 from homeassistant.components import media_source
 from homeassistant.components.media_player import async_process_play_media_url
+from homeassistant.components.media_source import PlayMedia
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import DOMAIN, MAX_UPLOAD_BYTES
 from .imaging import InvalidImageError
-from .library import DiskFullError
+from .library_errors import DiskFullError
 
 MAX_REDIRECTS = 3
 DOWNLOAD_TIMEOUT = aiohttp.ClientTimeout(total=60)
@@ -81,6 +82,9 @@ async def _resolve(host: str) -> list[str]:
     loop = asyncio.get_running_loop()
     try:
         infos = await loop.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    except UnicodeError as err:
+        # An empty or over-long label in the host name cannot be encoded for the lookup.
+        raise _error("invalid_url") from err
     except OSError as err:
         raise _error("download_failed") from err
     return [str(info[4][0]) for info in infos]
@@ -93,13 +97,17 @@ async def _check_public_url(url: str) -> None:
     attacker could slip through, upgrade by pinning the checked address in a
     custom connector if URL import is ever exposed to untrusted users.
     """
-    parts = urlsplit(url)
-    if parts.scheme not in ("http", "https") or not parts.hostname:
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+    except ValueError as err:
+        raise _error("invalid_url") from err
+    if parts.scheme not in ("http", "https") or not host:
         raise _error("invalid_url")
     try:
-        addresses = [str(ipaddress.ip_address(parts.hostname))]
+        addresses = [str(ipaddress.ip_address(host))]
     except ValueError:
-        addresses = await _resolve(parts.hostname)
+        addresses = await _resolve(host)
     for address in addresses:
         if not ipaddress.ip_address(address.split("%")[0]).is_global:
             raise _error("invalid_url")
@@ -113,7 +121,10 @@ async def _download(session: aiohttp.ClientSession, url: str, *, public_only: bo
         try:
             async with session.get(url, allow_redirects=False, timeout=DOWNLOAD_TIMEOUT) as resp:
                 if resp.status in (301, 302, 303, 307, 308) and resp.headers.get("Location"):
-                    url = urljoin(url, resp.headers["Location"])
+                    try:
+                        url = urljoin(url, resp.headers["Location"])
+                    except ValueError as err:
+                        raise _error("download_failed") from err
                     continue
                 if resp.status != 200:
                     raise _error("download_failed")
@@ -131,6 +142,44 @@ async def _download(session: aiohttp.ClientSession, url: str, *, public_only: bo
     raise _error("download_failed")
 
 
+async def async_read_local_file(hass: HomeAssistant, path: Path) -> bytes:
+    """Read a local media file off the loop; a missing or unreadable file is a readable refusal."""
+    try:
+        return await hass.async_add_executor_job(_read_file, path)
+    except OSError as err:
+        raise _error("file_unreadable") from err
+
+
+async def async_media_still(hass: HomeAssistant, media_content_id: str) -> bytes | None:
+    """Return one picture from a source that can give one (camera, image entity), else None.
+
+    Such items resolve to a stream that never ends, so the caller must not download them.
+    """
+    try:
+        still = await media_source.async_get_media_image(hass, media_content_id)
+    except (media_source.Unresolvable, HomeAssistantError) as err:
+        raise _error("media_unresolvable") from err
+    if still is None:
+        return None
+    if not still.mime_type.startswith("image/"):
+        raise _error("not_an_image")
+    if len(still.content) > MAX_UPLOAD_BYTES:
+        raise too_large_error(len(still.content))
+    return still.content
+
+
+async def async_resolve_image(hass: HomeAssistant, media_content_id: str) -> PlayMedia:
+    """Resolve a media source id and refuse what is not an image."""
+    try:
+        media = await media_source.async_resolve_media(hass, media_content_id, None)
+    except (media_source.Unresolvable, HomeAssistantError, AssertionError) as err:
+        # AssertionError: the local source asserts a known file type for a name without one.
+        raise _error("media_unresolvable") from err
+    if not (media.mime_type or "").startswith("image/"):
+        raise _error("not_an_image")
+    return media
+
+
 async def async_fetch_image(
     hass: HomeAssistant, *, media_content_id: str | None = None, url: str | None = None
 ) -> bytes:
@@ -141,14 +190,11 @@ async def async_fetch_image(
     if url is not None:
         return await _download(session, url, public_only=True)
     assert media_content_id is not None
-    try:
-        media = await media_source.async_resolve_media(hass, media_content_id, None)
-    except media_source.Unresolvable as err:
-        raise _error("media_unresolvable") from err
-    if not media.mime_type.startswith("image/"):
-        raise _error("not_an_image")
+    if (still := await async_media_still(hass, media_content_id)) is not None:
+        return still
+    media = await async_resolve_image(hass, media_content_id)
     if media.path is not None:
-        return await hass.async_add_executor_job(_read_file, media.path)
+        return await async_read_local_file(hass, media.path)
     # The media source vouches for its own URL, so private addresses are fine here.
     return await _download(
         session, async_process_play_media_url(hass, media.url), public_only=False

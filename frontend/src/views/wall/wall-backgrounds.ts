@@ -37,8 +37,9 @@ export class AfWallBackgrounds extends AfElement {
         padding: 0;
         list-style: none;
       }
+      /* compact: smaller tiles, three to a row, so the choice and the button under it stay on one screen */
       :host([compact]) .grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
       }
       li {
         position: relative;
@@ -93,6 +94,8 @@ export class AfWallBackgrounds extends AfElement {
   ];
 
   @property({ attribute: false }) backgrounds: BackgroundEntry[] = [];
+  /** Three tiles to a row instead of two. */
+  @property({ type: Boolean, reflect: true }) compact = false;
   /** Offer "Ohne Foto", the plain wall, after the photos. */
   @property({ type: Boolean }) plain = false;
   /** Whether something sits in the `extra` slot (an own photo tile after the walls). */
@@ -173,7 +176,7 @@ export class AfWallBackgrounds extends AfElement {
         ${
           this.manage
             ? html`<li role="none">
-                <af-thumb class="add" ratio="3/2" label=${t("wall.photo.upload")} ?disabled=${this.uploading} @click=${() => this.photos?.pick()}>
+                <af-thumb class="add" ratio="3/2" ?disabled=${this.uploading} @click=${() => this.photos?.pick()}>
                   <span slot="media" class="add-face"
                     >${this.uploading ? html`<af-spinner></af-spinner>` : html`<af-icon name="upload"></af-icon>`}${this.dropping ? t("wall.photo.drop") : this.uploading ? t("wall.uploading") : t("wall.photo.uploadHint")}</span
                   >
@@ -182,7 +185,7 @@ export class AfWallBackgrounds extends AfElement {
               </li>`
             : nothing
         }
-        <li class="extra" ?hidden=${!this.hasExtra}>
+        <li class="extra" role="none" ?hidden=${!this.hasExtra}>
           <slot name="extra" @slotchange=${(e: Event) => (this.hasExtra = (e.target as HTMLSlotElement).assignedElements().length > 0)}></slot>
         </li>
       </ul>

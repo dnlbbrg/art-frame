@@ -3,24 +3,26 @@
  * the meta line, the cost sentence, the preset rows and the notices of the section. No DOM in here.
  * One setting decides, and that setting is a Rotation: an own one (replaces_place) beats the walls' ones.
  */
-import type { Album, FrameEntry, FrameSleep, ImageEntry, IntervalCost, Place, BatteryWhatIf, Rotation, RotationDraft, RotationPreview, RotationSource, RotationWindow } from "../../api/contract";
+import type { Album, FrameEntry, FrameSleep, ImageEntry, IntervalCost, Place, BatteryWhatIf, Rotation, RotationDraft, RotationPreview, RotationSource } from "../../api/contract";
 import { span } from "../../data/battery-span";
 import type { Orientation } from "../../data/frame-specs";
-import { currentLanguage, formatClock, formatNumber, formatPercent, t } from "../../i18n";
-import { joinNames, whenPhrase } from "../schedules/describe";
-import { parseClock, WEEK } from "../schedules/logic";
+import { currentLanguage, formatNumber, formatPercent, t } from "../../i18n";
+import { intervalLabel, joinNames, whenPhrase } from "../schedules/describe";
+import { MIN_INTERVAL } from "../schedules/logic";
+import { slideshowSentence } from "../schedules/slideshow-sentence";
 import { preferredPool } from "../schedules/suggestion-logic";
 import { placesOf } from "./logic";
 import "./shows-strings";
+import { NO_NAMES, whenWords, type WhenWords } from "./shows-when";
 
 /** The intervals the editor offers as rows (minutes), like the backend's PRESET_INTERVALS. */
 export const PRESET_INTERVALS = [15, 30, 60, 180, 360, 720, 1440] as const;
+/** The longest interval of a slideshow: 7 days, as the number entity and the websocket allow. */
+export const MAX_INTERVAL = 10080;
 /** Requests one step with the frame's next command costs (the command and one status poll). */
 const CALLS_PER_STEP = 2;
 /** Pictures a frame's own album holds at most (`FRAME_ALBUM_LIMIT` in const.py). */
 export const FRAME_ALBUM_LIMIT = 10;
-/** The vendor's default window of a timed slideshow, which "Zwischen" starts from. */
-export const DEFAULT_WINDOW = { start: "07:00", end: "21:00" } as const;
 
 type Normalized<T extends RotationDraft> = Omit<T, "source" | "album_ids" | "mode" | "replaces_place" | "album_id"> & Pick<Rotation, "source" | "album_ids" | "mode" | "replaces_place" | "album_id">;
 
@@ -125,17 +127,9 @@ export function sourcePool(
 
 /* ---------------------------------------------------------------- sentences */
 
-/** "jede Stunde", "alle 90 Minuten", "einmal am Tag": the interval inside a sentence. */
-function showsEvery(minutes: number): string {
-  if (minutes >= 1440 && minutes % 1440 === 0) return t("shows.every.day");
-  if (minutes >= 60 && minutes % 60 === 0) return t("shows.every.hours", { n: minutes / 60 });
-  return t("shows.every.minutes", { n: minutes });
-}
-
-/** "15 Min.", "3 Std.", "1 Tag": the interval as a row label. */
+/** "15 Min.", "3 Std.", "1 Tag", "2 Tage": the interval as a row label. */
 function presetLabel(minutes: number): string {
-  if (minutes >= 1440 && minutes % 1440 === 0) return t("sched.ed.batteryDay");
-  return minutes >= 60 && minutes % 60 === 0 ? t("sched.unit.hLabel", { n: minutes / 60 }) : t("sched.unit.minLabel", { n: minutes });
+  return minutes === 1440 ? t("sched.ed.batteryDay") : intervalLabel(minutes);
 }
 
 export const quote = (name: string): string => t("shows.quote", { name });
@@ -146,7 +140,7 @@ function albumNames(r: Pick<RotationDraft, "album_id" | "album_ids" | "source">,
   return albumIdsOf(r).flatMap((id) => (byId.has(id) ? [byId.get(id)!.name] : []));
 }
 
-function sourceWords(r: Pick<RotationDraft, "album_id" | "album_ids" | "source">, albums: readonly Album[]): string {
+export function sourceWords(r: Pick<RotationDraft, "album_id" | "album_ids" | "source">, albums: readonly Album[]): string {
   if ((r.source ?? "albums") === "library") return t("shows.src.library");
   const names = albumNames(r, albums);
   if (names.length === 0) return t("shows.src.none");
@@ -155,39 +149,21 @@ function sourceWords(r: Pick<RotationDraft, "album_id" | "album_ids" | "source">
   return t("shows.src.many", { n: names.length });
 }
 
-const clock = (time: string): string => {
-  const m = parseClock(time);
-  return Number.isNaN(m) ? time : formatClock(new Date(2000, 0, 1, Math.floor(m / 60), m % 60));
-};
+type Sentenced = Pick<RotationDraft, "interval_minutes" | "order" | "album_id" | "album_ids" | "source" | "mode"> & Partial<Pick<RotationDraft, "rules" | "outside" | "conditions">>;
 
-/** ", täglich von 7:00 bis 21:00": the part of the sentence that limits the time, "" for all day. */
-function whenWords(windows: readonly RotationWindow[]): string {
-  if (windows.length === 0) return "";
-  if (windows.length > 1) return t("shows.when.windows", { n: windows.length });
-  const w = windows[0]!;
-  const days = [...new Set(w.days)].sort((a, b) => a - b);
-  const same = (list: number[]): boolean => days.length === list.length && days.every((d, i) => d === list[i]);
-  const params = { start: clock(w.start), end: clock(w.end) };
-  if (same([...WEEK])) return t("shows.when.daily", params);
-  if (same([0, 1, 2, 3, 4])) return t("shows.when.weekdays", params);
-  if (same([5, 6])) return t("shows.when.weekend", params);
-  return t("shows.when.days", { ...params, days: joinNames(days.map((d) => t(`shows.day.${d}`))) });
-}
-
-type Sentenced = Pick<RotationDraft, "interval_minutes" | "windows" | "order" | "album_id" | "album_ids" | "source" | "mode">;
+/** Home Assistant's date from the browser's clock for callers that have no store at hand. */
+const browserWords = (): WhenWords => whenWords(undefined, Date.now(), NO_NAMES);
 
 /**
  * The one sentence that says what the frame does: "Wechselt alle 45 Minuten zu einem zufälligen Bild aus den Alben
- * „Natur“ und „Reisen“, täglich von 7:00 bis 21:00." `ownSlideshowMayChange` is a Gen 1 frame (or a running vendor
+ * „Natur“ und „Reisen“, jeden Mittwoch von 14:00 bis 18:00, solange jemand zu Hause ist." The times and conditions
+ * read as in the slideshow editor (`slideshowSentence`). `ownSlideshowMayChange` is a Gen 1 frame (or a running vendor
  * slideshow), whose static picture may still be replaced by the frame itself.
  */
-export function showsSentence(r: Sentenced, albums: readonly Album[], ownSlideshowMayChange = false): string {
+export function showsSentence(r: Sentenced, albums: readonly Album[], ownSlideshowMayChange = false, when: WhenWords = browserWords()): string {
   if (r.mode === "static") return t(ownSlideshowMayChange ? "shows.sum.staticOwn" : "shows.sum.static");
-  const source = r.source ?? "albums";
-  const every = showsEvery(r.interval_minutes);
-  const when = whenWords(r.windows);
-  if (source === "frame") return t("shows.sum.frame", { every, when });
-  return t(r.order === "shuffle" ? "shows.sum.shuffle" : "shows.sum.sequential", { every, source: sourceWords(r, albums), when });
+  const own = (ids: string[]): string => sourceWords({ source: "albums", album_id: ids[0] ?? "", album_ids: ids }, albums);
+  return slideshowSentence({ ...r, rules: r.rules ?? [], outside: r.outside ?? "hold", source: r.source ?? "albums" }, { ...when, source: sourceWords(r, albums), albumsOf: own });
 }
 
 /** The short phrase of a frame's setting for the list and the wall, null when none decides alone or it is static. */
@@ -233,16 +209,16 @@ export function originText(shows: Shows): string {
 }
 
 /** The sentence of the section for whatever decides: one setting, several side by side, or none (the frame stays). */
-export function sectionSentence(shows: Shows, albums: readonly Album[], entry: FrameEntry): string {
+export function sectionSentence(shows: Shows, albums: readonly Album[], entry: FrameEntry, when?: WhenWords): string {
   if (shows.kind === "several") return t("shows.several", { n: shows.rotations.length });
   const r = effectiveRotation(shows);
   if (shows.kind === "wall" && shows.rotations.length > 1) return t("shows.several", { n: shows.rotations.length });
-  return showsSentence(r ?? { mode: "static", source: "albums", order: "shuffle", interval_minutes: 0, windows: [], album_id: "", album_ids: [] }, albums, entry.reported_may_lag);
+  return showsSentence(r ?? { mode: "static", source: "albums", order: "shuffle", interval_minutes: 0, album_id: "", album_ids: [] }, albums, entry.reported_may_lag, when);
 }
 
 /**
  * The short phrase on the frames list and the wall: "zufällig aus „Natur“", "der Reihe nach aus 3 Alben", "vom Rahmen".
- * Null when no single setting runs.
+ * Null when no single setting runs or when none of its albums exists any more (the row's notice says so once).
  */
 export function showsFact(r: Pick<Rotation, "mode" | "source" | "order" | "album_id" | "album_ids"> | null, albums: readonly Album[]): string | null {
   if (!r || r.mode === "static") return null;
@@ -251,6 +227,7 @@ export function showsFact(r: Pick<Rotation, "mode" | "source" | "order" | "album
   if (r.source === "library") source = t("shows.fact.library");
   else {
     const names = albumNames(r, albums);
+    if (names.length === 0) return null;
     source = names.length === 1 ? quote(names[0]!) : t("shows.fact.albums", { n: names.length });
   }
   return t(r.order === "shuffle" ? "shows.fact.shuffle" : "shows.fact.sequential", { source });
@@ -304,6 +281,12 @@ export interface PresetRow {
   meta: string | null;
   range: string | null;
   disabled: boolean;
+}
+
+/** Why an interval cannot be saved: "min" below 15 minutes (an empty field too), "max" above 7 days, null in range. */
+export function intervalProblem(minutes: number): "min" | "max" | null {
+  if (!(minutes >= MIN_INTERVAL)) return "min";
+  return minutes > MAX_INTERVAL ? "max" : null;
 }
 
 /** One row of the interval group for a preset: its figures from the preview, or the reason it is off. */

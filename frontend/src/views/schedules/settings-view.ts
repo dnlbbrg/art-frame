@@ -15,23 +15,25 @@ import "../../components/af-menu";
 import "../../components/af-page-header";
 import "../../components/af-rolling-number";
 import "../../components/af-skeleton";
-import type { FrameEntry, Usage } from "../../api/contract";
+import type { AppConnectionState, FrameEntry, Usage } from "../../api/contract";
 import { SizeController } from "../../data/layout";
 import { StoreController } from "../../data/store";
 import { formatAge, formatClock, formatNumber, formatPercent, t } from "../../i18n";
 import { REAUTH_HREF, type ParsedRoute } from "../../nav";
-import { helpUrl, type HelpKey } from "../../data/help";
+import type { HelpKey } from "../../data/help";
 import { AfElement, emit } from "../../styles/base";
 import { DUR, EASE, FirstSightController, play, STAGGER } from "../../styles/motion";
 import { offers } from "../frames/logic";
+import { copyText } from "../frames/ui";
 import { dominantKind, KIND_COLOUR, type CallKind } from "./budget-meter";
 import { budgetRestText, frameText, localDay, ScrubController, shareText, storageText, type FrameUse, type StoragePart } from "./chart-readout";
 import { untilNewDay, untilNewDaySpelled } from "./describe";
-import { budgetLevel, callsPerDay, formatBytes, isRunning, OPTIONS_URL, pollTier, projection, targetFrameIds } from "./logic";
+import { budgetLevel, formatBytes, OPTIONS_URL, perFrameCalls, pollTier, projection } from "./logic";
 import "./budget-share";
 import { settingsViewStyles } from "./settings-view-styles";
 import { settingsViewStylesMore } from "./settings-view-styles-more";
 import "./strings";
+import { guideRow, renderAbout } from "./settings-about";
 
 /** Below this the server raises the repair `storage_low` (backend const `STORAGE_WARN_FREE_BYTES`). */
 export const STORAGE_WARN_FREE_BYTES = 5_000_000_000;
@@ -151,19 +153,30 @@ export class AfViewSettings extends AfElement {
           <div slot="detail">
             <div class="fact">
               <span>${t("set.conn.cloud")}</span>
-              <span class="r">${lost ? t("set.conn.lostShort") : answer ? t("set.conn.lastAnswer", { age: formatAge(Math.max(0, this.tick - answer)) }) : t("set.conn.connected")}${lost ? html` <af-help topic="help.error.cannotConnect" about=${t("set.conn.cloud")}></af-help>` : nothing}</span>
+              <span class="r"
+                >${lost ? t("set.conn.lostShort") : answer ? t("set.conn.lastAnswer", { age: formatAge(Math.max(0, this.tick - answer)) }) : t("set.conn.connected")}${lost ? html` <af-help topic="help.error.cannotConnect" about=${t("set.conn.cloud")}></af-help>` : nothing}</span
+              >
             </div>
-            ${this.renderReachable()}
-            <div class="fact">
-              <span>${t("set.conn.app")}</span>
-              <span class="r ${appFailed ? "warn" : ""}">${appFailed ? html`${t("set.conn.signedOut")} <a href=${REAUTH_HREF}>${t("banner.appAuthAction")}</a>` : t("set.conn.connected")}
-                <af-help topic=${appFailed ? "help.error.appLoginExpired" : s.isAdmin ? "help.options.app" : "help.setup.appAccount"} about=${t("set.conn.app")}></af-help
-              ></span>
-            </div>
+            ${this.renderReachable()} ${s.isAdmin ? this.renderAppAccount(s.appConnection) : nothing}
           </div>
         </af-list-item>
       </div>
     </section>`;
+  }
+
+  /** The app account row, for admins only: the backend sends every other reader "none", which says nothing about the account. */
+  private renderAppAccount(state: AppConnectionState): TemplateResult {
+    const value =
+      state === "needs_login"
+        ? html`${t("set.conn.signedOut")} <a href=${REAUTH_HREF}>${t("banner.appAuthAction")}</a>`
+        : state === "none"
+          ? html`${t("set.conn.appNone")} <a href=${OPTIONS_URL}>${t("set.conn.appConnect")}</a>`
+          : t("set.conn.connected");
+    const topic: HelpKey = state === "needs_login" ? "help.error.appLoginExpired" : state === "none" ? "help.setup.appAccount" : "help.options.app";
+    return html`<div class="fact">
+      <span>${t("set.conn.app")}</span>
+      <span class="r ${state === "needs_login" ? "warn" : ""}">${value} <af-help topic=${topic} about=${t("set.conn.app")}></af-help></span>
+    </div>`;
   }
 
   /** How many of the frames that report their online state answered the cloud last; nothing when none reports it. */
@@ -177,17 +190,9 @@ export class AfViewSettings extends AfElement {
     </div>`;
   }
 
-  /** Today's calls per frame: counted by the backend when it sends them, else what the schedules will do. */
-  private perFrame(): { rows: { f: FrameEntry; calls: number }[]; total: number; counted: boolean } {
+  private perFrame(): ReturnType<typeof perFrameCalls> {
     const { usage, rotations, places, frames } = this.store.value.state;
-    if (usage.by_device) {
-      const by = usage.by_device;
-      const rows = frames.map((f) => ({ f, calls: by[f.info.device_id] ?? 0 }));
-      return { rows, total: Math.max(1, rows.reduce((sum, x) => sum + x.calls, 0)), counted: true };
-    }
-    const scheduled = rotations.filter(isRunning).map((r) => ({ r, ids: targetFrameIds(r, places, rotations) }));
-    const rows = frames.map((f) => ({ f, calls: scheduled.reduce((sum, { r, ids }) => (ids.includes(f.info.device_id) ? sum + callsPerDay(r, 1) : sum), 0) }));
-    return { rows, total: Math.max(1, rows.reduce((sum, x) => sum + x.calls, 0)), counted: false };
+    return perFrameCalls(usage, rotations, places, frames);
   }
 
   /** The register's parts in order, each named by its meter segment ("used", "confirm", "command", "reserve"); the app account has none. */
@@ -237,14 +242,17 @@ export class AfViewSettings extends AfElement {
         @pointerdown=${(e: PointerEvent) => this.regScrub.pointer(e, i)}
         @pointerleave=${(e: PointerEvent) => this.regScrub.leave(e)}
       >
-        ${swatch}<span class="lab"><span>${label}${help ? html`<af-help topic=${help} about=${label}></af-help>` : nothing}</span>${hint ? html`<small>${hint}</small>` : nothing}</span><b>${formatNumber(n)}</b>
+        ${swatch}<span class="lab"><span>${label}${help ? html`<af-help topic=${help} about=${label}></af-help>` : nothing}</span>${hint ? html`<small>${hint}</small>` : nothing}</span
+        ><b>${formatNumber(n)}</b>
       </li>`;
     };
     const sw = (kind: CallKind): TemplateResult => html`<span class="swatch ${kind}" style="--swatch:var(${KIND_COLOUR[kind]})"></span>`;
     return html`<ul class="register ${active === null ? "" : "reading"}" aria-label=${t("set.budget.legend")}>
-      ${k
-        ? html`${row(sw("status"), t("budget.seg.used"), t("set.reg.status"), k.status, "", "help.budget.counts")}${row(sw("confirm"), t("budget.seg.confirm"), t("set.reg.confirm"), k.confirm)}${row(sw("command"), t("budget.seg.command"), t("set.reg.command"), k.command)}`
-        : row(sw("status"), t("set.budget.used"), "", usage.used_today, "", "help.budget.counts")}
+      ${
+        k
+          ? html`${row(sw("status"), t("budget.seg.used"), t("set.reg.status"), k.status, "", "help.budget.counts")}${row(sw("confirm"), t("budget.seg.confirm"), t("set.reg.confirm"), k.confirm)}${row(sw("command"), t("budget.seg.command"), t("set.reg.command"), k.command)}`
+          : row(sw("status"), t("set.budget.used"), "", usage.used_today, "", "help.budget.counts")
+      }
       ${row(html`<span class="swatch reserve"></span>`, t("set.budget.reserve"), t("set.reg.reserveRow"), usage.reserve, "apart", "help.budget.share")}
       ${usage.app_calls !== undefined ? row(html`<span class="swatch own"></span>`, t("set.reg.appLabel"), t("set.reg.app"), usage.app_calls, "apart") : nothing}
     </ul>`;
@@ -278,12 +286,14 @@ export class AfViewSettings extends AfElement {
     const kind = dominantKind(usage.by_kind);
     return html`<section class="budget">
       <h2>${t("set.budget.title")} <af-help topic="help.budget" about=${t("term.budget")}></af-help></h2>
-      ${exhausted
-        ? html`<af-empty tier="section" headline=${t("sched.exhausted.text", { left: untilNewDaySpelled(now) })}>
-            ${isAdmin ? html`<af-button variant="quiet" icon="external" href=${OPTIONS_URL}>${t("sched.exhausted.action")}</af-button>` : nothing}
-            <af-help slot="help" text topic="help.repair.budgetExhausted" about=${t("term.budgetExhausted")}></af-help>
-          </af-empty>`
-        : nothing}
+      ${
+        exhausted
+          ? html`<af-empty tier="section" headline=${t("sched.exhausted.text", { left: untilNewDaySpelled(now) })}>
+              ${isAdmin ? html`<af-button variant="quiet" trailing-icon="external" href=${OPTIONS_URL}>${t("sched.exhausted.action")}</af-button>` : nothing}
+              <af-help slot="help" text topic="help.repair.budgetExhausted" about=${t("term.budgetExhausted")}></af-help>
+            </af-empty>`
+          : nothing
+      }
       <div class="instrument">
         <div class="hero">
           <div class="big">
@@ -310,18 +320,22 @@ export class AfViewSettings extends AfElement {
         ></af-budget-meter>
         <p class="readout meter-read ${this.regScrub.active === null ? "" : "on"}" aria-live="polite">${this.budgetReadout(usage)}</p>
         ${this.renderRegister(usage)}
-        ${usage.hourly?.length === 24
-          ? html`<div class="block">
-              <h3>${t("set.curve.title")}</h3>
-              <af-day-curve kind=${kind} .hourly=${usage.hourly} .share=${usage.share} .hour=${now.getHours()} .minute=${now.getMinutes()}></af-day-curve>
-            </div>`
-          : nothing}
-        ${usage.history?.length
-          ? html`<div class="block">
-              <h3>${t("set.week.title")}</h3>
-              <af-week-strip kind=${kind} .history=${usage.history} .today=${localDay(now)}></af-week-strip>
-            </div>`
-          : nothing}
+        ${
+          usage.hourly?.length === 24
+            ? html`<div class="block">
+                <h3>${t("set.curve.title")}</h3>
+                <af-day-curve kind=${kind} .hourly=${usage.hourly} .share=${usage.share} .hour=${now.getHours()} .minute=${now.getMinutes()}></af-day-curve>
+              </div>`
+            : nothing
+        }
+        ${
+          usage.history?.length
+            ? html`<div class="block">
+                <h3>${t("set.week.title")}</h3>
+                <af-week-strip kind=${kind} .history=${usage.history} .today=${localDay(now)}></af-week-strip>
+              </div>`
+            : nothing
+        }
         ${rows.length ? this.renderPerFrame(rows, total, counted, rowsTotal, kind) : nothing}
         <div class="takt block">
           <p>${t(exhausted ? "set.takt.now.exhausted" : `set.takt.now.${tier}`, { n: TIERS.find((x) => x.id === tier)?.minutes ?? 0 })} <af-help topic="help.budget.polling"></af-help></p>
@@ -343,7 +357,7 @@ export class AfViewSettings extends AfElement {
     const uses = this.frameUses(rows);
     const active = this.pfScrub.active;
     const readout = frameText(uses, active, counted);
-    const heading = t(counted ? "set.perFrame.today" : "set.perFrame", { n: formatNumber(sum) });
+    const heading = t(counted ? "set.perFrame.today" : "set.perFrame", { n: sum });
     // the backend counts the device list as a call without a frame, so the rows can add up to less than the header
     const apart = counted ? this.store.value.state.usage.used_today - sum : 0;
     return html`<div class="block" style="--kind:var(${KIND_COLOUR[kind]})">
@@ -365,19 +379,16 @@ export class AfViewSettings extends AfElement {
         @pointerleave=${(e: PointerEvent) => this.pfScrub.leave(e)}
       >
         ${rows.map(
-          ({ f, calls }, i) => html`<div
-            class="pf ${i === active ? "on" : ""}"
-            @pointerenter=${(e: PointerEvent) => this.pfScrub.pointer(e, i)}
-            @pointerdown=${(e: PointerEvent) => this.pfScrub.pointer(e, i)}
-          >
-            ${this.frameMini(f, PER_FRAME_SLOT_PX)}
-            <span class="name">${f.info.name}</span>
-            <span class="bar" aria-hidden="true"><i style="transform:scaleX(${Math.min(1, calls / total)})"></i></span>
-            <span class="n">${formatNumber(calls)}</span>
-          </div>`,
+          ({ f, calls }, i) =>
+            html`<div class="pf ${i === active ? "on" : ""}" @pointerenter=${(e: PointerEvent) => this.pfScrub.pointer(e, i)} @pointerdown=${(e: PointerEvent) => this.pfScrub.pointer(e, i)}>
+              ${this.frameMini(f, PER_FRAME_SLOT_PX)}
+              <span class="name">${f.info.name}</span>
+              <span class="bar" aria-hidden="true"><i style="transform:scaleX(${Math.min(1, calls / total)})"></i></span>
+              <span class="n">${formatNumber(calls)}</span>
+            </div>`,
         )}
       </div>
-      ${apart > 0 ? html`<p class="calm apart-calls">${t("set.perFrame.apart", { n: formatNumber(apart), total: formatNumber(sum + apart) })}</p>` : nothing}
+      ${apart > 0 ? html`<p class="calm apart-calls">${t("set.perFrame.apart", { n: apart, total: formatNumber(sum + apart) })}</p>` : nothing}
     </div>`;
   }
 
@@ -400,12 +411,8 @@ export class AfViewSettings extends AfElement {
   }
 
   private async copyPath(path: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(path);
-      this.store.value.toast(t("set.storage.copied"));
-    } catch {
-      this.store.value.toast(t("set.storage.copyFailed"), { tone: "red" });
-    }
+    if (await copyText(path)) this.store.value.toast(t("set.storage.copied"));
+    else this.store.value.toast(t("set.storage.copyFailed"), { tone: "red" });
   }
 
   private downloadZip(href: string): void {
@@ -427,7 +434,9 @@ export class AfViewSettings extends AfElement {
       <h2>${t("set.storage.title")} <af-help topic="help.library.disk" about=${t("set.storage.title")}></af-help></h2>
       <div class="group">
         <div class="store">
-          <div class="store-head"><b><af-rolling-number count-in .value=${st.total} .format=${formatBytes}></af-rolling-number></b><span>${t("set.storage.total")}</span></div>
+          <div class="store-head">
+            <b><af-rolling-number count-in .value=${st.total} .format=${formatBytes}></af-rolling-number></b><span>${t("set.storage.total")}</span>
+          </div>
           <div
             class="store-scrub"
             role="slider"
@@ -444,12 +453,12 @@ export class AfViewSettings extends AfElement {
             @pointerleave=${(e: PointerEvent) => this.storeScrub.leave(e)}
           >
             <ul class="store-legend ${active === null ? "" : "reading"}">
-            ${parts.map(
-              (p, i) =>
-                html`<li class=${i === active ? "on" : ""} @pointerenter=${(e: PointerEvent) => this.storeScrub.pointer(e, i)} @pointerdown=${(e: PointerEvent) => this.storeScrub.pointer(e, i)}>
-                  <span>${p.label}</span><b>${formatBytes(p.bytes)}</b>
-                </li>`,
-            )}
+              ${parts.map(
+                (p, i) =>
+                  html`<li class=${i === active ? "on" : ""} @pointerenter=${(e: PointerEvent) => this.storeScrub.pointer(e, i)} @pointerdown=${(e: PointerEvent) => this.storeScrub.pointer(e, i)}>
+                    <span>${p.label}</span><b>${formatBytes(p.bytes)}</b>
+                  </li>`,
+              )}
             </ul>
           </div>
           ${readout ? html`<p class="readout ${active === null ? "" : "on"}" aria-live="polite">${readout}</p>` : nothing}
@@ -462,22 +471,22 @@ export class AfViewSettings extends AfElement {
         <div class="rowx pathrow">
           <span>${t("set.storage.path")}</span>
           <span class="path"
-            ><code>${st.path}</code>${isAdmin ? html`<af-icon-button icon="copy" size="sm" label=${t("set.storage.copy")} @click=${() => void this.copyPath(st.path)}></af-icon-button>` : nothing}</span
+            ><code>${st.path}</code
+            >${isAdmin ? html`<af-icon-button icon="copy" size="sm" label=${t("set.storage.copy")} @click=${() => void this.copyPath(st.path)}></af-icon-button>` : nothing}</span
           >
         </div>
-        ${isAdmin && system.zip_url && albums.length
-          ? html`<af-menu
-              label=${t("set.storage.zip")}
-              .items=${albums.map((a) => ({ id: a.id, label: `${a.name} (${a.image_ids.length})` }))}
-              @af-select=${(e: CustomEvent<{ id: string }>) => this.downloadZip(system.zip_urls?.[e.detail.id] ?? `${system.zip_url!}/${encodeURIComponent(e.detail.id)}`)}
-            >
-              <af-list-item slot="trigger">${t("set.storage.zip")}<af-icon slot="trailing" name="download"></af-icon></af-list-item>
-            </af-menu>`
-          : nothing}
-        <div class="store-links">
-          <af-help text topic="help.library.download">${t("set.storage.downloadHelp")}</af-help>
-          <af-help text topic="help.library.mediaBrowser">${t("set.storage.mediaHelp")}</af-help>
-        </div>
+        ${
+          isAdmin && system.zip_url && albums.length
+            ? html`<af-menu
+                label=${t("set.storage.zip")}
+                .items=${albums.map((a) => ({ id: a.id, label: `${a.name} (${a.image_ids.length})` }))}
+                @af-select=${(e: CustomEvent<{ id: string }>) => this.downloadZip(system.zip_urls?.[e.detail.id] ?? `${system.zip_url!}/${encodeURIComponent(e.detail.id)}`)}
+              >
+                <af-list-item slot="trigger">${t("set.storage.zip")}<af-icon slot="trailing" name="download"></af-icon></af-list-item>
+              </af-menu>`
+            : nothing
+        }
+        ${guideRow("help.library.download", t("set.storage.downloadHelp"))}${guideRow("help.library.mediaBrowser", t("set.storage.mediaHelp"))}
       </div>
     </section>`;
   }
@@ -485,7 +494,16 @@ export class AfViewSettings extends AfElement {
   /** A frame drawn on the page's one scale: the longest outer side among the home's frames fills `slotPx`. */
   private frameMini(f: FrameEntry, slotPx: number): TemplateResult {
     const look = frameLook(f.info);
-    return html`<af-frame gen=${look.gen} size=${look.size} color=${look.color} orientation=${look.orientation} .scale=${slotScale(look, slotPx, homeLongest(this.store.value.state.frames))} src=${f.current_url ?? ""} avg-color=${f.avg_color ?? ""} .arrival=${arrivalFor(this.store.value.lastDelivery(f.info.device_id), f.confirm_stats, Date.now())}></af-frame>`;
+    return html`<af-frame
+      gen=${look.gen}
+      size=${look.size}
+      color=${look.color}
+      orientation=${look.orientation}
+      .scale=${slotScale(look, slotPx, homeLongest(this.store.value.state.frames))}
+      src=${f.current_url ?? ""}
+      avg-color=${f.avg_color ?? ""}
+      .arrival=${arrivalFor(this.store.value.lastDelivery(f.info.device_id), f.confirm_stats, Date.now())}
+    ></af-frame>`;
   }
 
   /** A frame's last answer as an age ("Antwort vor 3 Min."), from the page's 30 s clock. */
@@ -501,39 +519,21 @@ export class AfViewSettings extends AfElement {
       <h2>${t("nav.frames")}</h2>
       <div class="group">
         ${frames.map(
-          (f) => html`<af-list-item class="frame-row" @af-activate=${() => emit(this, "af-navigate", `${this.basePath}/frames/${f.info.device_id}`)}>
-            <span slot="leading" class="mini">${this.frameMini(f, FRAME_ROW_SLOT_PX)}</span>
-            ${f.info.name}
-            ${frameFacts(f) ? html`<span slot="meta">${frameFacts(f)}</span>` : nothing}
-            ${f.status ? html`<span slot="trailing" class="seen">${this.seen(Date.parse(f.status.observed_at))}</span>` : nothing}
-            <af-icon slot="trailing" name="next"></af-icon>
-          </af-list-item>`,
+          (f) =>
+            html`<af-list-item class="frame-row" @af-activate=${() => emit(this, "af-navigate", `${this.basePath}/frames/${f.info.device_id}`)}>
+              <span slot="leading" class="mini">${this.frameMini(f, FRAME_ROW_SLOT_PX)}</span>
+              ${f.info.name}
+              ${
+                frameFacts(f) || f.status
+                  ? html`<span slot="meta"
+                      >${frameFacts(f) ? html`<span class="facts">${frameFacts(f)}</span>` : nothing}${f.status ? html`<span class="seen">${this.seen(Date.parse(f.status.observed_at))}</span>` : nothing}</span
+                    >`
+                  : nothing
+              }
+              <af-icon slot="trailing" name="next"></af-icon>
+            </af-list-item>`,
         )}
       </div>
-    </section>`;
-  }
-
-  /** About as a short link list under the version line. */
-  private renderAbout(): TemplateResult {
-    const { isAdmin, system } = this.store.value.state;
-    const link = (url: string, label: string, icon: string, external = true): TemplateResult =>
-      html`<li><a href=${url} target=${external ? "_blank" : nothing} rel=${external ? "noopener noreferrer" : nothing}><af-icon name=${icon}></af-icon><span>${label}</span></a></li>`;
-    // a guide link: says where it goes and that it opens a new tab
-    const guide = (key: HelpKey, label: string, icon: string): TemplateResult =>
-      html`<li><a href=${helpUrl(key)} target="_blank" rel="noopener noreferrer" aria-label=${t("help.aria", { label })}><af-icon name=${icon}></af-icon><span>${label}</span><af-icon name="external"></af-icon></a></li>`;
-    return html`<section>
-      <h2>${t("set.about.title")}</h2>
-      ${system?.version ? html`<p class="version">${t("set.about.versionLine", { version: system.version })}</p>` : nothing}
-      <ul class="links">
-        ${guide("help.home", t("set.about.docs"), "info")}
-        ${guide("help.automation", t("set.about.automation"), "play")}
-        ${guide("help.automation.examples", t("set.about.examples"), "copy")}
-        ${guide("help.limits", t("set.about.limits"), "alert")}
-        ${system?.issues_url ? link(system.issues_url, t("set.about.issues"), "alert") : nothing}
-        ${isAdmin
-          ? html`${link(OPTIONS_URL, t("set.about.options"), "settings", false)}${link(OPTIONS_URL, t("set.about.diagnostics"), "download", false)}`
-          : html`<li class="muted">${t("set.about.adminOnly")}</li>`}
-      </ul>
     </section>`;
   }
 
@@ -557,7 +557,7 @@ export class AfViewSettings extends AfElement {
       <af-page-header heading=${t("nav.settings")}></af-page-header>
       <div class="grid">
         <div class="main">${this.renderConnection()} ${this.renderBudget()} ${noNumbers ? this.renderFrames() : nothing}</div>
-        <div class="side">${this.renderStorage()} ${noNumbers ? nothing : this.renderFrames()} ${this.renderAbout()}</div>
+        <div class="side">${this.renderStorage()} ${noNumbers ? nothing : this.renderFrames()} ${renderAbout(this.store.value.state.isAdmin, this.store.value.state.system)}</div>
       </div>
     </div>`;
   }

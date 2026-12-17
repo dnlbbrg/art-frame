@@ -69,7 +69,14 @@ try {
               const line = hint?.shadowRoot?.querySelector(".line");
               if (!line) return null;
               const text = line.querySelector(".text");
-              return { box: line.getBoundingClientRect().toJSON(), lines: Math.round(text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight || "20")), cut: text.scrollWidth > text.clientWidth + 0.5, take: line.querySelector("button.take")?.getBoundingClientRect().width ?? 0, bg: getComputedStyle(line).backgroundColor, border: getComputedStyle(line).borderBottomWidth };
+              return {
+                box: line.getBoundingClientRect().toJSON(),
+                lines: Math.round(text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight || "20")),
+                cut: text.scrollWidth > text.clientWidth + 0.5,
+                take: line.querySelector("button.take")?.getBoundingClientRect().width ?? 0,
+                bg: getComputedStyle(line).backgroundColor,
+                border: getComputedStyle(line).borderBottomWidth,
+              };
             });
           await page.addInitScript(() => {
             if (!sessionStorage.getItem("kept")) localStorage.clear();
@@ -134,7 +141,11 @@ try {
                 if (!m.tip) continue;
                 n += 1;
                 check(m.top, "tooltip is in the top layer");
-                if (m.bar) check(!meets(boxOf(m.tip), boxOf(m.bar)), `tooltip clear of the top bar (tip ${Math.round(m.tip.top)}-${Math.round(m.tip.bottom)}, bar ${Math.round(m.bar.top)}-${Math.round(m.bar.bottom)})`);
+                if (m.bar)
+                  check(
+                    !meets(boxOf(m.tip), boxOf(m.bar)),
+                    `tooltip clear of the top bar (tip ${Math.round(m.tip.top)}-${Math.round(m.tip.bottom)}, bar ${Math.round(m.bar.top)}-${Math.round(m.bar.bottom)})`,
+                  );
                 if (n === 1) await page.screenshot({ path: join(out, `tooltip-wall-edit-${tag}.png`) });
                 await page.mouse.move(2, vp.height - 2);
                 await page.waitForTimeout(400);
@@ -143,7 +154,7 @@ try {
             }
           }
 
-          // 4. the dock never covers a page (wide and medium). A section page: the shell's main ends above
+          // 4. the dock never covers a page (wide and medium). A section page: the page's layer ends above
           //    the dock strip. The frame detail runs under the dock (app-shell ownsDock): its ground reaches
           //    the bottom edge with no seam, and scrolled to the end its last row ends above the dock.
           if (!narrow) {
@@ -155,8 +166,9 @@ try {
                 const bar = panel.shadowRoot.querySelector("af-dock")?.shadowRoot?.querySelector(".summary");
                 const r = bar?.getBoundingClientRect();
                 const mr = main.getBoundingClientRect();
-                const contentBottom = mr.bottom - parseFloat(getComputedStyle(main).paddingBottom);
-                const own = main.classList.contains("own-dock");
+                const shown = (${DEEP})("section.layer[data-key]:not([data-state=hidden])");
+                const contentBottom = shown ? shown.getBoundingClientRect().bottom : mr.bottom;
+                const own = !!shown?.classList.contains("own-dock");
                 let detail = null;
                 {
                   const view = (${DEEP})("af-frame-detail");
@@ -178,13 +190,21 @@ try {
               check(!!m.dock, `dock shows on ${path}`);
               const runsUnder = path.startsWith("/frames/");
               if (m.dock && !runsUnder) check(m.dock.top >= m.contentBottom - 0.5, `dock below the page on ${path} (dock top ${Math.round(m.dock.top)}, page ends ${Math.round(m.contentBottom)})`);
-              check(m.own === runsUnder, `main ${runsUnder ? "lets the page run under the dock" : "keeps the dock strip free"} on ${path}`);
+              check(m.own === runsUnder, `the layer ${runsUnder ? "lets the page run under the dock" : "keeps the dock strip free"} on ${path}`);
               if (runsUnder) {
                 check(!!m.detail, `frame detail found on ${path}`);
                 if (m.detail) {
                   // the single-column layout sits on the page ground, only the wide grey stage column can leave a seam
-                  if (m.detail.wide) check(m.detail.groundBottom >= m.mainBottom - 1, `frame detail ground (the grey stage column) runs to the bottom edge, no seam under the dock, on ${path} (ends ${Math.round(m.detail.groundBottom)}, panel ${Math.round(m.mainBottom)})`);
-                  if (m.dock && m.detail.lastBottom !== null) check(m.detail.lastBottom <= m.dock.top + 0.5, `last row of the frame detail clears the dock at the scroll end on ${path} (row ends ${Math.round(m.detail.lastBottom)}, dock top ${Math.round(m.dock.top)})`);
+                  if (m.detail.wide)
+                    check(
+                      m.detail.groundBottom >= m.mainBottom - 1,
+                      `frame detail ground (the grey stage column) runs to the bottom edge, no seam under the dock, on ${path} (ends ${Math.round(m.detail.groundBottom)}, panel ${Math.round(m.mainBottom)})`,
+                    );
+                  if (m.dock && m.detail.lastBottom !== null)
+                    check(
+                      m.detail.lastBottom <= m.dock.top + 0.5,
+                      `last row of the frame detail clears the dock at the scroll end on ${path} (row ends ${Math.round(m.detail.lastBottom)}, dock top ${Math.round(m.dock.top)})`,
+                    );
                 }
               }
               await page.screenshot({ path: join(out, `dock${path.replace(/\//g, "-")}-${tag}.png`) });

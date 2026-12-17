@@ -26,7 +26,10 @@ describe("upload queue", () => {
         return d.promise;
       },
     });
-    q.addFiles(["a", "b", "c", "d", "e"].map((n) => file(`${n}.jpg`)), null);
+    q.addFiles(
+      ["a", "b", "c", "d", "e"].map((n) => file(`${n}.jpg`)),
+      null,
+    );
     expect(q.jobs.filter((j) => j.state === "uploading")).toHaveLength(3);
     expect(q.takeRun()).toBeNull();
     pending.get("a.jpg")!.resolve(image("a"));
@@ -38,20 +41,20 @@ describe("upload queue", () => {
   it("moves through uploading, processing and done and flags duplicates", async () => {
     let ctx!: JobContext;
     const d = deferred();
-    const q = new UploadQueue({ upload: (_f, c) => ((ctx = c), d.promise), now: () => 1_000_000 });
+    const q = new UploadQueue({ upload: (_f, c) => ((ctx = c), d.promise) });
     const [job] = q.addFiles([file("x.jpg")], "album");
     expect(job!.albumId).toBe("album");
     ctx.onProgress(0.4);
     expect(q.jobs[0]).toMatchObject({ state: "uploading", progress: 0.4 });
     ctx.onProgress(1);
     expect(q.jobs[0]!.state).toBe("processing");
-    d.resolve(image("old", 1_000_000 - 60_000));
+    d.resolve({ ...image("old", 1_000_000 - 60_000), existing: true } as ImageEntry);
     await new Promise((r) => setTimeout(r, 0));
     expect(q.jobs[0]!.state).toBe("duplicate");
   });
 
   it("reports a run once when it ends, counting finished jobs that already left the list", async () => {
-    const settled: (ReturnType<UploadQueue["takeRun"]>)[] = [];
+    const settled: ReturnType<UploadQueue["takeRun"]>[] = [];
     let n = 0;
     const q: UploadQueue = new UploadQueue({
       upload: async () => {
@@ -66,13 +69,13 @@ describe("upload queue", () => {
     });
     q.addFiles([file("a.jpg"), file("b.jpg"), file("c.jpg"), file("d.txt", 10, "text/plain")], null);
     await new Promise((r) => setTimeout(r, 0));
-    expect(settled.filter(Boolean)).toEqual([{ uploaded: 2, failed: 2 }]);
+    expect(settled.filter(Boolean)).toEqual([{ uploaded: 2, failed: 2, albums: {} }]);
     expect(q.takeRun()).toBeNull();
   });
 
   it("starts a fresh run after an idle queue, so older failures stay out of the next count", async () => {
     let fail = true;
-    const runs: (ReturnType<UploadQueue["takeRun"]>)[] = [];
+    const runs: ReturnType<UploadQueue["takeRun"]>[] = [];
     const q: UploadQueue = new UploadQueue({
       upload: async (_f, ctx) => {
         if (fail || ctx.albumId) throw Object.assign(new Error("x"), { code: ctx.albumId ? "unknown_album" : "no_file" });
@@ -87,24 +90,30 @@ describe("upload queue", () => {
     await new Promise((r) => setTimeout(r, 0));
     q.addFiles([file("gone.jpg")], "album");
     await new Promise((r) => setTimeout(r, 0));
-    expect(runs).toEqual([{ uploaded: 0, failed: 1 }, { uploaded: 0, failed: 1 }]);
+    expect(runs).toEqual([
+      { uploaded: 0, failed: 1, albums: {} },
+      { uploaded: 0, failed: 1, albums: {} },
+    ]);
     fail = false;
     q.toLibrary(q.jobs.find((j) => j.problem?.code === "unknown_album")!.id);
     await new Promise((r) => setTimeout(r, 0));
-    expect(runs[2]).toEqual({ uploaded: 1, failed: 0 });
+    expect(runs[2]).toEqual({ uploaded: 1, failed: 0, albums: {} });
     expect(q.jobs.map((j) => j.problem?.code)).toEqual(["no_file"]);
   });
 
   it("reports a cancelled run once, without the cancelled jobs", async () => {
-    const runs: (ReturnType<UploadQueue["takeRun"]>)[] = [];
+    const runs: ReturnType<UploadQueue["takeRun"]>[] = [];
     const q: UploadQueue = new UploadQueue({
       upload: (_f, ctx) => new Promise((_ok, no) => ctx.signal.addEventListener("abort", () => no(Object.assign(new Error("x"), { code: "aborted" })))),
       onSettled: () => runs.push(q.takeRun()),
     });
-    q.addFiles(["a", "b", "c", "d"].map((n) => file(`${n}.jpg`)), null);
+    q.addFiles(
+      ["a", "b", "c", "d"].map((n) => file(`${n}.jpg`)),
+      null,
+    );
     q.cancelAll();
     await new Promise((r) => setTimeout(r, 0));
-    expect(runs.filter(Boolean)).toEqual([{ uploaded: 0, failed: 0 }]);
+    expect(runs.filter(Boolean)).toEqual([{ uploaded: 0, failed: 0, albums: {} }]);
   });
 
   it("hands a file of any size to the transport, which scales it", async () => {
@@ -129,7 +138,10 @@ describe("upload queue", () => {
     const codes = ["too_large", "no_file", "unknown_album", "invalid_image", "disk_full", "unsupported_format", "too_many_pixels"];
     let n = 0;
     const q = new UploadQueue({ upload: async () => Promise.reject(Object.assign(new Error("x"), { code: codes[n++] })) });
-    q.addFiles(codes.map((c) => file(`${c}.jpg`)), null);
+    q.addFiles(
+      codes.map((c) => file(`${c}.jpg`)),
+      null,
+    );
     await new Promise((r) => setTimeout(r, 0));
     expect(q.jobs.map((j) => j.problem?.code).sort()).toEqual([...codes].sort());
   });
@@ -205,8 +217,7 @@ describe("upload queue", () => {
       ["uploading", null, "gone", false],
       ["done", null, "gone", false],
     ];
-    for (const [state, problem, albumId, expected] of cases)
-      expect([state, problem?.code, albumId, canSendToLibrary({ state, problem, albumId })]).toEqual([state, problem?.code, albumId, expected]);
+    for (const [state, problem, albumId, expected] of cases) expect([state, problem?.code, albumId, canSendToLibrary({ state, problem, albumId })]).toEqual([state, problem?.code, albumId, expected]);
   });
 
   it("uploads a file whose album is gone into the library without an album", async () => {
@@ -237,7 +248,10 @@ describe("upload queue", () => {
       upload: (_f, c) => new Promise<ImageEntry>((_ok, fail) => c.signal.addEventListener("abort", () => fail(Object.assign(new Error("x"), { code: "aborted" })))),
       onSettled: (j) => settled.push(j.title),
     });
-    q.addFiles(["a", "b", "c", "d"].map((n) => file(`${n}.jpg`)), null);
+    q.addFiles(
+      ["a", "b", "c", "d"].map((n) => file(`${n}.jpg`)),
+      null,
+    );
     q.cancelAll();
     await new Promise((r) => setTimeout(r, 0));
     expect(q.jobs.every((j) => j.state === "cancelled")).toBe(true);
@@ -268,7 +282,12 @@ describe("upload tiles: progress stays neutral, red only for a failed upload", (
 
   const decl = (selector: string): string =>
     [...styles.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-      .filter((m) => m[1]!.split(",").map((x) => x.trim()).includes(selector))
+      .filter((m) =>
+        m[1]!
+          .split(",")
+          .map((x) => x.trim())
+          .includes(selector),
+      )
       .map((m) => m[2]!)
       .join(";");
 
@@ -335,7 +354,7 @@ describe("upload tiles: progress stays neutral, red only for a failed upload", (
 
 describe("a run of refused files only", () => {
   it("settles each refused file and ends the run, so the view can name them", () => {
-    const runs: (ReturnType<UploadQueue["takeRun"]>)[] = [];
+    const runs: ReturnType<UploadQueue["takeRun"]>[] = [];
     const settled: JobState[] = [];
     const q: UploadQueue = new UploadQueue({
       upload: async () => image("never"),
@@ -346,6 +365,6 @@ describe("a run of refused files only", () => {
     });
     q.addFiles([file("Rechnung.pdf", 10, "application/pdf")], null);
     expect(settled).toEqual(["error"]);
-    expect(runs).toEqual([{ uploaded: 0, failed: 1 }]);
+    expect(runs).toEqual([{ uploaded: 0, failed: 1, albums: {} }]);
   });
 });

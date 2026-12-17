@@ -20,7 +20,7 @@ import { frameLook } from "../../data/frame-specs";
 import { frameRef, longRef } from "../../data/house";
 import { isSoon, short } from "./battery";
 import { batteryLevel, factOf, frameUnits, keepCompounds, offers, showsBattery, SLOT_UNITS, stateWord } from "./logic";
-import { fitTitles } from "../library/fit-title";
+import { fitTitles, fitTitlesInFrame } from "../library/fit-title";
 import { navClick } from "./ui";
 import "./strings";
 
@@ -107,7 +107,7 @@ export class AfFrameUnit extends AfElement {
       }
       @media (hover: hover) {
         .unit:hover::before {
-          background-color: var(--af-layer-hover-soft);
+          background-color: var(--af-layer-hover);
         }
       }
       .unit:active .hang {
@@ -247,13 +247,8 @@ export class AfFrameUnit extends AfElement {
     this.resize.disconnect();
   }
 
-  protected override firstUpdated(): void {
-    // a headline fitted before the UI face loaded was measured in the fallback font
-    void document.fonts?.ready.then(() => fitTitles(this.renderRoot, true));
-  }
-
   protected override updated(): void {
-    fitTitles(this.renderRoot);
+    fitTitlesInFrame(this.renderRoot);
   }
 
   private onClick(e: MouseEvent): void {
@@ -308,7 +303,9 @@ export class AfFrameUnit extends AfElement {
     const stepOff = this.busy || online === false;
     const factLine =
       fact.kind === "next"
-        ? html`<span class="line fact next"><af-icon name="clock" size="16"></af-icon><span><b>${fact.when}</b>${fact.schedule ? html` ${fact.schedule}` : nothing}</span></span>`
+        ? html`<span class="line fact next"
+            ><af-icon name="clock" size="16"></af-icon><span><b>${fact.when}</b>${fact.schedule ? html` ${fact.schedule}` : nothing}</span></span
+          >`
         : fact.kind === "battery"
           ? html`<span class="line fact battery"><af-icon name=${batteryIcon(entry.status?.battery ?? 0)} size="16"></af-icon><span>${fact.text}</span></span>`
           : html`<span class="line fact ${fact.kind}"><span>${fact.text}</span></span>`;
@@ -323,9 +320,8 @@ export class AfFrameUnit extends AfElement {
         : nothing;
     const runtimeLine = forecast
       ? html`<span class="line runtime ${isSoon(forecast) && level === "ok" ? "warn" : level === "ok" ? "" : level}"
-          ><af-icon name=${batteryIcon(battery as number)} size="16"></af-icon><span
-            >${formatPercent(battery as number)}${isSoon(forecast) ? html` <i class="sq"></i>` : nothing} ${short(forecast, entry.info.generation)}</span
-          ></span
+          ><af-icon name=${batteryIcon(battery as number)} size="16"></af-icon
+          ><span>${formatPercent(battery as number)}${isSoon(forecast) ? html` <i class="sq"></i>` : nothing} ${short(forecast, entry.info.generation)}</span></span
         >`
       : reserved;
     return html`<article class="unit" style="--fw:${frameUnits(entry, store.state.frames).toFixed(3)}" @click=${this.onClick}>
@@ -351,26 +347,31 @@ export class AfFrameUnit extends AfElement {
       <div class="label">
         <div class="head">
           <span class="art" data-title=${head}></span>
-          ${word
-            ? html`<span class="state ${word.kind === "offline" ? "offline" : ""} ${word.kind === "delivering" && delivery?.phase === "queued" ? "waiting" : ""}" style="--state-color:${word.color}">
-                ${word.icon ? html`<af-icon name=${word.icon} size="14"></af-icon>` : html`<i class="sq" style="--swatch:${word.swatch}"></i>`}<span>${word.text}</span>
-              </span>`
-            : nothing}
+          ${
+            word
+              ? html`<span class="state ${word.kind === "offline" ? "offline" : ""} ${word.kind === "delivering" && delivery?.phase === "queued" ? "waiting" : ""}" style="--state-color:${word.color}">
+                  ${word.icon ? html`<af-icon name=${word.icon} size="14"></af-icon>` : html`<i class="sq" style="--swatch:${word.swatch}"></i>`}<span>${word.text}</span>
+                </span>`
+              : nothing
+          }
         </div>
-        ${title ? html`<span class="sub" title=${title} data-title=${keepCompounds(title)}></span>` : nothing}
-        ${forecast && fact.kind === "battery" ? nothing : factLine}${runtimeLine}
+        ${title ? html`<span class="sub" title=${title} data-title=${keepCompounds(title)}></span>` : nothing} ${forecast && fact.kind === "battery" ? nothing : factLine}${runtimeLine}
         <span class="line target"><span>${this.drop ? t("frames.drop.release") : t("frames.arm.here")}</span></span>
-        ${canPick || canStep
-          ? html`<div class="actions" role="toolbar" aria-label=${t("frames.control", { name })} @click=${stop}>
-              ${canPick ? html`<af-button variant="quiet" size="sm" icon="library" @click=${pick}>${t("frame.pickImage")}</af-button>` : nothing}
-              ${canStep
-                ? html`<af-tool-group label=${t("frames.row.step")}>
-                    <af-icon-button size="sm" icon="previous" label=${t("frames.row.previous")} ?disabled=${stepOff} @click=${() => void this.step("previous")}></af-icon-button>
-                    <af-icon-button size="sm" icon="next" label=${t("frames.row.next")} ?disabled=${stepOff} @click=${() => void this.step("next")}></af-icon-button>
-                  </af-tool-group>`
-                : nothing}
-            </div>`
-          : nothing}
+        ${
+          canPick || canStep
+            ? html`<div class="actions" role="toolbar" aria-label=${t("frames.control", { name })} @click=${stop}>
+                ${canPick ? html`<af-button variant="quiet" size="sm" icon="library" @click=${pick}>${t("frame.pickImage")}</af-button>` : nothing}
+                ${
+                  canStep
+                    ? html`<af-tool-group label=${t("frames.row.step")}>
+                        <af-icon-button size="sm" icon="previous" label=${t("frames.row.previous")} ?disabled=${stepOff} @click=${() => void this.step("previous")}></af-icon-button>
+                        <af-icon-button size="sm" icon="next" label=${t("frames.row.next")} ?disabled=${stepOff} @click=${() => void this.step("next")}></af-icon-button>
+                      </af-tool-group>`
+                    : nothing
+                }
+              </div>`
+            : nothing
+        }
       </div>
     </article>`;
   }

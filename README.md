@@ -1,13 +1,13 @@
-<p align="center"><img width="96" alt="Art Frame Studio icon: a picture frame with a mountain landscape and a row of six colour swatches" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/icon.png"></p>
+<p align="center"><img width="96" alt="Art Frame Studio icon: a picture frame with a mountain landscape and a row of six colour swatches" src="https://raw.githubusercontent.com/dnlbbrg/art-frame-studio/main/docs/images/icon.png"></p>
 
 <h1 align="center">Art Frame Studio</h1>
 
 <p align="center"><strong>Your SwitchBot AI Art Frames, run from Home Assistant.</strong><br>A picture library, a wall that shows where each frame hangs, slideshows, sleep times and a battery forecast, with entities and actions for your automations.</p>
 
 <p align="center">
-<a href="https://github.com/dnlbbrg/art-frame/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/dnlbbrg/art-frame?style=flat-square"></a>
-<a href="https://github.com/dnlbbrg/art-frame/actions/workflows/validate.yml"><img alt="Validate" src="https://img.shields.io/github/actions/workflow/status/dnlbbrg/art-frame/validate.yml?branch=main&style=flat-square&label=validate"></a>
-<a href="#install"><img alt="Marketplace and HACS: custom repository" src="https://img.shields.io/badge/Marketplace%20%C2%B7%20HACS-custom-41BDF5?style=flat-square"></a>
+<a href="https://github.com/dnlbbrg/art-frame-studio/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/dnlbbrg/art-frame-studio?style=flat-square"></a>
+<a href="https://github.com/dnlbbrg/art-frame-studio/actions/workflows/validate.yml"><img alt="Validate" src="https://img.shields.io/github/actions/workflow/status/dnlbbrg/art-frame-studio/validate.yml?branch=main&style=flat-square&label=validate"></a>
+<a href="#install"><img alt="Marketplace: custom repository" src="https://img.shields.io/badge/Marketplace-custom%20repository-41BDF5?style=flat-square"></a>
 <img alt="Home Assistant 2026.12 or newer" src="https://img.shields.io/badge/Home%20Assistant-2026.12%2B-41BDF5?style=flat-square">
 <a href="LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square"></a>
 <img alt="Languages: German and English" src="https://img.shields.io/badge/languages-DE%20%C2%B7%20EN-555?style=flat-square">
@@ -16,7 +16,7 @@
 <a href="https://www.youtube.com/@alles-automatisch/join"><img alt="Join the YouTube channel" src="https://img.shields.io/badge/YouTube-join-FF0000?style=flat-square&logo=youtube&logoColor=white"></a>
 </p>
 
-<p align="center"><img width="900" alt="The wall view: four frames of different sizes and orientations hanging at real size on a living room wall, the library strip underneath and a Send button" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/wall.png"></p>
+<p align="center"><img width="900" alt="The wall view: four frames of different sizes and orientations hanging at real size on a living room wall, the library strip underneath and a Send button" src="https://raw.githubusercontent.com/dnlbbrg/art-frame-studio/main/docs/images/wall.png"></p>
 
 <p align="center"><sub><a href="#why-art-frame-studio">Why</a> · <a href="#screenshots">Screenshots</a> · <a href="#videos">Videos</a> · <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#setup">Setup</a> · <a href="#troubleshooting">Troubleshooting</a> · <a href="#wall-and-frames">Wall</a> · <a href="#library">Library</a> · <a href="#image-studio">Image studio</a> · <a href="#slideshows-and-sleep-times">Slideshows</a> · <a href="#automations">Automations</a> · <a href="#entities">Entities</a> · <a href="#actions-reference">Actions</a> · <a href="#data-and-privacy">Privacy</a> · <a href="#what-is-checked-and-how">Checks</a> · <a href="#honest-limits">Limits</a> · <a href="#uninstall">Uninstall</a> · <a href="#support-the-project">Support</a></sub></p>
 
@@ -28,8 +28,8 @@ Art Frame Studio is a Home Assistant integration for the SwitchBot AI Art Frame 
 - **A wall instead of a list.** Pick a supplied background or a photo of your own wall, drag the frames to where they hang and see what each one shows right now.
 - **An image studio.** Crop, straighten, correct perspective, rotate and flip, adjust light and colour and add a mat. The original stays untouched; each frame gets a variant for its orientation.
 - **You choose what each frame shows.** One picture that stays, or a shuffled or ordered change through albums, the whole library or the pictures already on the frame.
-- **Slideshows and sleep times.** Change pictures on an interval or in time windows, let frames sleep at night or while you are away, and keep inside your daily share of SwitchBot requests.
-- **Built for automations.** Entities for every frame, twelve actions, four events and a device trigger for a battery that runs out soon.
+- **Slideshows and sleep times.** Change pictures as often as you like, on repeating schedules such as every second weekend, let frames sleep at night or while you are away, and keep inside your daily share of SwitchBot requests.
+- **Built for automations.** Entities for every frame, thirteen actions, five events and a device trigger for a battery that runs out soon.
 - **German and English.** The panel and the setup follow the language of Home Assistant.
 
 ## Screenshots
@@ -39,69 +39,65 @@ All screenshots show the English interface. They are rendered from the panel's l
 **Wall.** Frames drawn at their real size on a picture of your wall, in light and dark.
 
 <table align="center"><tr>
-<td align="center" valign="top"><img width="440" alt="The wall view in the light theme with four frames at real size on a living room wall" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/wall.png"><br><sub>Wall, light</sub></td>
-<td align="center" valign="top"><img width="440" alt="The wall view in the dark theme" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/wall-dark.png"><br><sub>Wall, dark</sub></td>
+<td align="center" valign="top"><img width="440" alt="The wall view in the light theme with four frames at real size on a living room wall" src="https://raw.githubusercontent.com/dnlbbrg/art-frame-studio/main/docs/images/wall.png"><br><sub>Wall, light</sub></td>
+<td align="center" valign="top"><img width="440" alt="The wall view in the dark theme" src="https://raw.githubusercontent.com/dnlbbrg/art-frame-studio/main/docs/images/wall-dark.png"><br><sub>Wall, dark</sub></td>
 </tr></table>
 
 **Frames.** The list of frames with their picture, state and battery, and one frame in detail.
 
 <table align="center"><tr>
-<td align="center" valign="top"><img width="440" alt="The frames page: four frames with their picture, next change and battery forecast, and the library on the right" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/frames.png"><br><sub>Frames</sub></td>
-<td align="center" valign="top"><img width="440" alt="The detail page of one frame: its picture in a frame, state, battery, the Slideshow section and the pictures on the frame" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/frame-detail.png"><br><sub>A frame in detail</sub></td>
+<td align="center" valign="top"><img width="440" alt="The frames page: four frames with their picture, next change and battery forecast, and the library on the right" src="https://raw.githubusercontent.com/dnlbbrg/art-frame-studio/main/docs/images/frames.png"><br><sub>Frames</sub></td>
+<td align="center" valign="top"><img width="440" alt="The detail page of one frame: its picture in a frame, state, battery, the Slideshow section and the pictures on the frame" src="https://raw.githubusercontent.com/dnlbbrg/art-frame-studio/main/docs/images/frame-detail.png"><br><sub>A frame in detail</sub></td>
 </tr></table>
 
 **What a frame shows.** The Slideshow section says in one sentence what a frame displays and why. Change opens the editor: the mode (Off, Shuffled, In order) and the source (Albums, Whole library or Pictures on the frame).
 
-<p align="center"><img width="720" alt="The detail page of a frame with the Slideshow on Sofa panel open on the right: the modes Off, Shuffled and In order, and the source Albums with a list of albums" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/frame-shows.png"><br><sub>The slideshow editor on a frame</sub></p>
+<p align="center"><img width="720" alt="The detail page of a frame with the Slideshow on Sofa panel open on the right: the modes Off, Shuffled and In order, and the source Albums with a list of albums" src="https://raw.githubusercontent.com/dnlbbrg/art-frame-studio/main/docs/images/frame-shows.png"><br><sub>The slideshow editor on a frame</sub></p>
 
 **Library and image studio.**
 
 <table align="center"><tr>
-<td align="center" valign="top"><img width="440" alt="The library: albums and sources on the left, a grid of pictures on the right, a search field and filters" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/library.png"><br><sub>Library</sub></td>
-<td align="center" valign="top"><img width="440" alt="The image studio with a portrait picture, the crop tool and rulers in centimetres" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/image-studio.png"><br><sub>Image studio, crop</sub></td>
+<td align="center" valign="top"><img width="440" alt="The library: albums and sources on the left, a grid of pictures on the right, a search field and filters" src="https://raw.githubusercontent.com/dnlbbrg/art-frame-studio/main/docs/images/library.png"><br><sub>Library</sub></td>
+<td align="center" valign="top"><img width="440" alt="The image studio with a portrait picture, the crop tool and rulers in centimetres" src="https://raw.githubusercontent.com/dnlbbrg/art-frame-studio/main/docs/images/image-studio.png"><br><sub>Image studio, crop</sub></td>
 </tr></table>
 
-**Slideshows and sleep times.**
+**Slideshows and sleep times.** The list says for every slideshow how often it changes, when it runs and when the next change comes. The editor asks "How often?" and "When?"; every schedule is one repeating time with a month view to skip a time or add one.
 
-<p align="center"><img width="720" alt="The slideshows page: a day line per frame with the night rest, the skipped changes per week, and the list of slideshows" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/slideshows.png"><br><sub>Today's day line per frame, sleep times and slideshows</sub></p>
+<p align="center"><img width="720" alt="The slideshows page: the list of slideshows, each with how often it changes, its schedules and the time of the next change" src="https://raw.githubusercontent.com/dnlbbrg/art-frame-studio/main/docs/images/slideshows.png"><br><sub>The slideshows and when each one changes next</sub></p>
+
+<p align="center"><img width="720" alt="The slideshow editor with the schedule every second weekend open: repeat, days, from and to, the start date with the first time, and the month view" src="https://raw.githubusercontent.com/dnlbbrg/art-frame-studio/main/docs/images/slideshow-editor.png"><br><sub>A schedule every second weekend, with its month view</sub></p>
+
+**Pause when nobody is home.** One switch in the settings of a frame stops its changes while nobody is home and saves battery.
+
+<p align="center"><img width="720" alt="The frame settings with the switch Pause when nobody is home turned on" src="https://raw.githubusercontent.com/dnlbbrg/art-frame-studio/main/docs/images/frame-settings.png"><br><sub>Frame settings with Pause when nobody is home</sub></p>
 
 ## Videos
 
 The Alles Automatisch YouTube channel shows Art Frame Studio from installation to automations, and tested the SwitchBot AI Art Frame itself before. The videos are in German. Every step of Art Frame Studio is also written up in the German guide, [alles-automatisch.de/lernen/art-frame-studio](https://alles-automatisch.de/lernen/art-frame-studio), with the same sections as this README.
 
-<p align="center"><a href="https://www.youtube.com/watch?v=YG9j3th_D0k"><img width="760" alt="Video on YouTube, 26:42, German: E-Ink Bilderrahmen automatisch: SwitchBot Art Frame in Home Assistant" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/video-art-frame-studio.webp"></a><br><sub><b>Art Frame Studio in Home Assistant</b>: your own pictures on both frame generations, automatically · <a href="https://www.youtube.com/watch?v=YG9j3th_D0k">watch on YouTube</a> · <a href="https://alles-automatisch.de/videos/switchbot-art-frame-studio">written guide</a></sub></p>
+<p align="center"><a href="https://www.youtube.com/watch?v=YG9j3th_D0k"><img width="760" alt="Video on YouTube, 26:42, German: E-Ink Bilderrahmen automatisch: SwitchBot Art Frame in Home Assistant" src="https://raw.githubusercontent.com/dnlbbrg/art-frame-studio/main/docs/images/video-art-frame-studio.webp"></a><br><sub><b>Art Frame Studio in Home Assistant</b>: your own pictures on both frame generations, automatically · <a href="https://www.youtube.com/watch?v=YG9j3th_D0k">watch on YouTube</a> · <a href="https://alles-automatisch.de/videos/switchbot-art-frame-studio">written guide</a></sub></p>
 
-<p align="center"><a href="https://www.youtube.com/watch?v=rNkDUXucO5I"><img width="480" alt="Video on YouTube, 13:43, German: SwitchBot KI Art Frame im Test: E-Ink Bilderrahmen mit Home Assistant" src="https://raw.githubusercontent.com/dnlbbrg/art-frame/main/docs/images/video-art-frame-test.webp"></a><br><sub><b>The SwitchBot AI Art Frame in a hands-on test</b>: the e-ink frame and its AI pictures · <a href="https://www.youtube.com/watch?v=rNkDUXucO5I">watch on YouTube</a> · <a href="https://alles-automatisch.de/videos/switchbot-ki-art-frame-test">written guide</a></sub></p>
+<p align="center"><a href="https://www.youtube.com/watch?v=rNkDUXucO5I"><img width="480" alt="Video on YouTube, 13:43, German: SwitchBot KI Art Frame im Test: E-Ink Bilderrahmen mit Home Assistant" src="https://raw.githubusercontent.com/dnlbbrg/art-frame-studio/main/docs/images/video-art-frame-test.webp"></a><br><sub><b>The SwitchBot AI Art Frame in a hands-on test</b>: the e-ink frame and its AI pictures · <a href="https://www.youtube.com/watch?v=rNkDUXucO5I">watch on YouTube</a> · <a href="https://alles-automatisch.de/videos/switchbot-ki-art-frame-test">written guide</a></sub></p>
 
 ## Install
 
 Art Frame Studio is a custom integration that is not in the default catalog yet. Add it from its GitHub link as a custom repository. Home Assistant 2026.12.0 or newer is required (`hacs.json`).
 
-### Marketplace (Home Assistant 2026.12 and newer)
+### Marketplace
 
-In Home Assistant 2026.12 the Marketplace replaced HACS.
+The Marketplace is part of Home Assistant since 2026.11 and took the place of HACS.
 
 1. Open **Settings**, then **Marketplace**. On the first visit, accept the risks and choose **Continue**.
-2. Choose **Add from link**, enter `https://github.com/dnlbbrg/art-frame` and choose **Add**. If a **Type** field appears, pick **Integration**.
+2. Choose **Add from link**, enter `https://github.com/dnlbbrg/art-frame-studio` and choose **Add**. If a **Type** field appears, pick **Integration**.
 3. Open **Art Frame Studio**, choose **Install**, then restart Home Assistant.
 
 The button below opens the repository in the Marketplace of your Home Assistant:
 
-[![Open the repository in the Marketplace of your Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dnlbbrg&repository=art-frame&category=integration)
-
-### HACS (custom repository)
-
-For a Home Assistant that still runs HACS.
-
-1. Open HACS, then the three dots at the top right, then **Custom repositories**.
-2. Add `https://github.com/dnlbbrg/art-frame` with the type **Integration**.
-3. Search for **Art Frame Studio**, choose **Download** and restart Home Assistant.
-
-[![Open the repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=dnlbbrg&repository=art-frame&category=integration)
+[![Open the repository in the Marketplace of your Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dnlbbrg&repository=art-frame-studio&category=integration)
 
 ### Manual
 
-Download the source of the [latest release](https://github.com/dnlbbrg/art-frame/releases/latest), copy the folder `custom_components/artframe_studio` into `/config/custom_components/` and restart Home Assistant.
+Download the source of the [latest release](https://github.com/dnlbbrg/art-frame-studio/releases/latest), copy the folder `custom_components/artframe_studio` into `/config/custom_components/` and restart Home Assistant.
 
 ## Quick start
 
@@ -115,7 +111,7 @@ The integration allows one entry, and the panel is one page for everything. Setu
 
 ### Step 1: Install Art Frame Studio
 
-[Install](#install) Art Frame Studio from the Marketplace or HACS and restart Home Assistant. Then go to Settings, Devices and services, Add integration and pick Art Frame Studio.
+[Install](#install) Art Frame Studio from the Marketplace and restart Home Assistant. Then go to Settings, Devices and services, Add integration and pick Art Frame Studio.
 
 ### Step 2: Get token and secret from the SwitchBot app
 
@@ -179,7 +175,7 @@ When the stored app sign-in stops working, a repair asks for the password once. 
 
 ### Who may do what: admins and other users
 
-Every Home Assistant user can open the panel, look at frames, walls and activity and send pictures. Setting up, changing slideshows, sleep times, walls and frame settings, uploading and the options of the integration are for admins.
+Every Home Assistant user can open the panel, look at frames, walls and activity and send pictures. Setting up, changing slideshows, sleep times, walls and frame settings in the panel, uploading and the options of the integration are for admins. The entities of a frame follow Home Assistant's own entity permissions instead: every normal user can operate Rotation, Rotation album, Rotation interval, Orientation, Turn upside down, Pause when nobody is home, Sleep mode and the sleep time switches, for example on a dashboard. The action `stop_rotation` stays admin only.
 
 ### Remove Art Frame Studio
 
@@ -233,7 +229,7 @@ A newer job for the same frame took the place of this one before it was shown.
 
 ### Not delivered after 30 minutes
 
-A job that could not start within 30 minutes, for example because the frame was offline or asleep, expires.
+A job that waited more than 30 minutes behind another job for the same frame expires. The frame keeps its previous picture. An offline or sleeping frame alone does not make a job expire.
 
 ### Frame full or error 402 and 7301
 
@@ -253,7 +249,7 @@ Tell the frame how it hangs: in the frame settings turn on Mounted upside down, 
 
 ### Frame is offline
 
-The cloud reports the frame offline. Check the power or battery and the Wi-Fi, then use Check again. Jobs wait up to 30 minutes.
+The cloud reports the frame offline. Check the power or battery and the Wi-Fi, then use Check again. A picture you send meanwhile still goes to the cloud. The frame shows it as soon as it checks in.
 
 ### HEIC is refused
 
@@ -297,7 +293,7 @@ The panel names the reason under the form, for example an interval below the sho
 
 ### A slideshow never changes
 
-The sleep times of its frames cover every window of the slideshow. Shorten a sleep time or change the windows.
+The sleep times of its frames cover every time of the slideshow. Shorten a sleep time or change the slideshow's times.
 
 ### A slideshow is paused
 
@@ -332,10 +328,11 @@ Art Frame Studio raises these repairs in Home Assistant under Settings, System, 
 | Your library is still here | Warning | You removed the integration; the library folder stays. | When the integration is set up again. |
 | Little storage left on the server | Warning | Less than 5 GB are free. | When enough space is free again. |
 | The library makes backups large | Warning | The library passed 10 GB. | When it is smaller again. |
-| A slideshow never changes the picture | Warning | Sleep times cover every window of an enabled slideshow. | When the slideshow can run again. |
+| A slideshow never changes the picture | Warning | Sleep times cover every time of an enabled slideshow. | When the slideshow can run again. |
 | Sleep times now apply to more than one slideshow | Warning | Former quiet hours became sleep times of the whole frame. Review your slideshows. | Informational, not tied to a state. |
 | Quiet hours fields are deprecated | Warning | An automation passes `quiet_hours_start` or `quiet_hours_end`. | Remove the fields from the automation and create a sleep time. |
-| Saved data from a newer version | Error | See the next section. | After the newer version runs again. |
+| A slideshow condition is missing | Warning | The switch, helper or schedule of an "Only when" condition is gone from Home Assistant, so the slideshow waits. | When you choose another entity, remove the condition or the entity is back. |
+| Saved data from a newer version | Error | See [Saved data from a newer version](#saved-data-from-a-newer-version). | After the newer version runs again. |
 
 ## Wall and frames
 
@@ -373,7 +370,7 @@ The frames page lists every frame by floor and room with its picture, state and 
 
 ### What the states mean
 
-Online and offline come from the cloud. Asleep means a sleep time, away or the sleep switch holds the frame. A running job shows its phase.
+Online and offline come from the cloud. Asleep means a sleep time, away, the sleep switch or a pause while nobody is home holds the frame. A running job shows its phase.
 
 ### Rooms from Home Assistant
 
@@ -393,7 +390,7 @@ Show only for a while, pause or resume the slideshow, download the current image
 
 ### On the frame: the album
 
-With an app account the panel lists the pictures stored on the frame, at most ten.
+With an app account the panel lists the pictures stored on the frame, at most ten. A tap on one opens its library copy ("Open in the library") and the way back leads to the frame. A picture that is in the library trash but still on the frame is dimmed.
 
 ### History
 
@@ -409,7 +406,7 @@ Size, frame colour and mat only change how the panel draws the frame. Until you 
 
 ### Frame settings
 
-Name, upside down, size, frame colour and mat of one frame.
+Name, orientation, "Mounted upside down", the white border and the background when fitting of one frame. It also holds "Pause when nobody is home" (see [Pause when nobody is home](#pause-when-nobody-is-home)). Size and frame colour sit under "Size and frame" on the frame's page.
 
 ### Device data
 
@@ -419,7 +416,7 @@ Model, generation, firmware, resolution, mounting, requests today and the device
 
 ### Upload images
 
-Drop files on the library or use the upload button. Every picture is stored once on the server.
+Drop files on the library or use the upload button. In an open album, "Add images" and a file dropped on the page put the new pictures straight into that album. Every picture is stored once on the server. A photo is stored at most 2400 pixels on the long edge, at quality 88, and a picture that is smaller is never enlarged. The original you download is that stored file: the location in the photo's EXIF data is not kept.
 
 ### File formats and limits
 
@@ -431,7 +428,15 @@ HEIC photos are converted in the browser, in practice in Safari, before they are
 
 ### Duplicate images
 
-A file that is already in the library is not stored again; the panel points to the existing picture.
+A file that is already in the library is not stored a second time. It joins the album you uploaded it to, and the panel says that the picture was there already. A picture you had moved to the trash comes back instead of being stored again. When a new picture only looks like one that is in the library (another export of the same photo), the panel offers to merge them. Merging keeps the better version, gives it the albums of the other and moves the other to the trash, where you can restore it. "Keep both" is remembered, so the pair is not offered again.
+
+### Tidy the library
+
+A one-time job that tidies the pictures you had before. It stores photos at most 2400 pixels on the long edge at quality 88 (graphics stay as they are), gives pictures a title from place and date, and merges duplicates into the best version, which takes over the albums, edits and the link to the frames. Administrators see a notice above the grid on "All images". "See preview" checks the library without changing anything and shows what would change: the storage saved, the new titles and every group of duplicates. A group you do not want merged can be kept apart. "Tidy up" then runs in Home Assistant, so you can close the panel, and it can be paused and continued. What was merged lies in the trash and can be restored for at least 30 days. Copies from a frame stay there as the frame's backup until you empty the trash; the picture that stays can be deleted like any other.
+
+### Place names
+
+Titles name the nearest town of the photo's GPS position from a list that ships with the integration. Nothing is looked up on the network. Place names: [GeoNames](https://www.geonames.org) (geonames.org), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ### Storage on the server
 
@@ -439,7 +444,7 @@ Settings shows how much the library uses and how much is free on the server. The
 
 ### Albums
 
-Albums group pictures for sending and slideshows. A picture can be in several albums.
+Albums group pictures for sending and slideshows. A picture can be in several albums. An album is renamed in a dialog.
 
 ### Search, sort, filter
 
@@ -463,7 +468,7 @@ Pictures in the trash are deleted for good after 30 days.
 
 ### Download and ZIP
 
-Download a single picture from its menu, or a whole album as ZIP from Settings.
+Download a single picture from its menu, or a whole album as ZIP from the album's menu or from Settings.
 
 ### The library in the media browser
 
@@ -535,7 +540,7 @@ Shows the picture for a set time, then restores the previous one.
 
 ### Offline and sleeping frames
 
-A job for an offline or sleeping frame waits up to 30 minutes.
+An offline or sleeping frame does not hold a job back: the cloud takes the picture and the frame shows it when it next checks in or wakes.
 
 ### The phases of a job
 
@@ -555,7 +560,7 @@ Usually under a minute, longer when the frame has to wake up first.
 
 ### Cancel and expiry after 30 minutes
 
-A job can be cancelled until the upload starts and expires after 30 minutes.
+A job can be cancelled until the upload starts. A job that waits more than 30 minutes behind another job for the same frame expires.
 
 ### Frame full: ten images and making room
 
@@ -567,7 +572,7 @@ The More menu deletes the oldest picture on the frame by hand; its copy stays in
 
 ### The frame's slideshow
 
-The frame's own slideshow can override the slideshow set in Art Frame Studio. Turn it off in the SwitchBot app.
+The frame's own slideshow can override the slideshow set in Art Frame Studio. Set it to Static in the SwitchBot app.
 
 ### Next and previous on the frame
 
@@ -581,15 +586,74 @@ Every job of every frame with its phases and reason. The filters sit on one line
 
 ### What a slideshow does
 
-A slideshow changes the picture on its frames at an interval or in time windows, from an album.
+A slideshow changes the picture on its frames from an album, the whole library or the pictures on the frame. You decide how often it changes and when it runs.
 
 ### Create a slideshow
 
-Pick frames, album, interval or windows and order.
+Pick frames, album and order, then answer two questions: how often the picture changes and when the slideshow runs.
 
-### Interval or time windows
+### How often the picture changes
 
-An interval changes all day; time windows only change inside them.
+"How often?" in the slideshow editor is one choice: every 15 minutes, every 30 minutes, hourly, every 3 hours, every 6 hours, every 12 hours, once a day, or "Other". "Other" takes a number and a unit (minutes, hours or days) from 15 minutes up to 7 days. For less often than every 7 days, add a schedule under "When?" instead.
+
+"Once a day" means every 24 hours. A longer whole number of days is worded as its days: 48 hours reads "every 2 days", 7 days "once a week".
+
+Every row shows about how many pictures a day it makes. A slideshow with schedules shows "Up to", because it is counted by its busiest day and not by the average of the week: a weekend of all-day changes uses its whole share on those days. With a condition under "Only when" the figure says "at most", because nobody can know in advance when the condition holds.
+
+The shortest interval grows with the number of frames of the slideshow: max(15, ceil(n × 7.5 / 5) × 5) minutes. A row below it is off and says how many frames it is too often for.
+
+### When a slideshow runs
+
+"When?" is the second question of a slideshow, after "How often?". It has two choices:
+
+- "Always" (the default): the slideshow runs all the time, except in the sleep times of its frames.
+- "On a schedule": the slideshow runs only in the times of its schedules. Outside them it sends nothing: the frame keeps its picture and is not woken, which saves battery.
+
+A schedule is one repeating time. You set:
+
+- **Repeat**: every N days, every N weeks on the days you tick, or every N months on a day of the month ("the 15th", "the last day") or on a weekday ("the first Sunday", "the last Friday").
+- **All day**, or **From** and **To**. "To" may be on the next day or up to 7 days later, so "Friday 16:00 to Sunday 18:00" is one schedule. A schedule lasts at most 7 days in a row.
+- **From** (start date): where the counting starts. For "every 2nd week" the week of the start date is the first counted one. The editor names that week and the first time under the field, so you see which weekend counts first. Nothing runs before 00:00 of the start date, so a weekend that began before it only runs from there.
+- **Ends on** (end date): optional. A time that starts on or before that date keeps its whole window.
+- **Album at this time**: optional. "Same as the slideshow", or an album that replaces the slideshow's pictures while this schedule runs. It works with the sources albums and library.
+
+The editor writes every schedule as a sentence and the whole slideshow as one sentence at the top, for example „Wechselt stündlich zu einem zufälligen Bild aus dem Album Kinderzimmer, jede 2. Woche von Freitag 16:00 bis Sonntag 18:00 ab 19. Dezember 2026 und jeden Mittwoch von 14:00 bis 18:00.“ Read it before you save. Under the schedules, "Coming up" lists the next times in words, and every schedule appears in it at least once.
+
+**Skip a time or add one.** Each schedule has a month view. Tap a time to skip it. Tap a free day to start an extra time there with the same hours. Times that no longer fit after you change the rhythm stay stored and have no effect; the schedule names them, and "Remove" deletes them. Changing the rhythm back brings them back. A skipped time and an extra time are exceptions, and the sentence says "mit Ausnahmen" while one has an effect.
+
+**Several schedules.** The slideshow runs while any of them is running. They may overlap. When overlapping schedules have an album each, the first schedule in the list that has one decides which album is shown.
+
+**Outside the times.** "Picture stays" (the default) sends nothing. "Pictures from the slideshow's source" keeps the slideshow running with its own pictures between the schedules; it is available once a schedule has its own album, so that one slideshow shows Kim's album while Kim is here and the family album otherwise.
+
+**Editing a running time.** The saved schedules decide from the moment you save. If your edit ends the time that is running now (you skip it, move the start date past it or set an earlier end date), the slideshow stops at once, and the editor says so before you save. A schedule that is running when you save it changes the picture right away if the last change is older than the interval.
+
+**Daylight saving time.** Times are wall clock times in Home Assistant's time zone. A night window from 22:00 to 6:00 lasts 7 hours on the night the clocks go forward and 9 hours on the night they go back. The repeated hour counts both times it passes.
+
+**Examples** (the sentences are shown as the German panel writes them):
+
+1. **A guest, Kim, comes every second weekend and every Wednesday afternoon.** Under "How often?" choose "Hourly", under "When?" choose "On a schedule" and add two schedules. First: repeat every 2 weeks on Friday, from Friday 16:00 to Sunday 18:00, start date Saturday 19 December 2026. Its sentence is „Jede 2. Woche von Freitag 16:00 bis Sonntag 18:00, ab 19. Dezember 2026“. The first weekend starts on that Saturday at 0:00, because the Friday before the start date is cut off; the next ones are Friday 1 January and every second week after. Second: every week on Wednesday from 14:00 to 18:00, „Jeden Mittwoch von 14:00 bis 18:00“. Outside these times the frame keeps its picture.
+2. **Kim comes a week later in January.** Open the first schedule, go to January in its month view, tap Friday 15 January (it is skipped) and Friday 22 January (an extra time starts there). The sentence becomes „…, außer am 15. Januar 2027, zusätzlich am 22. Januar 2027“, and 29 January stays, because an exception does not shift the rhythm.
+3. **A new picture every 3 days.** Under "How often?" choose "Other" and 3 days; "When?" stays "Always". The sentence says „Wechselt alle 3 Tage zu einem zufälligen Bild aus dem Album Familie.“ To let albums take turns, use "Once a day" and two schedules that repeat every 6 days, all day for 3 days: the first starts on 1 January 2027 with the album Urlaub, the second on 4 January with the album Familie. Each sentence reads „Alle 6 Tage ganztägig für 3 Tage, ab 1. Januar 2027“ (and „…, ab 4. Januar 2027“). Urlaub runs 1 to 3 January, Familie 4 to 6 January, Urlaub 7 to 9 January, and so on. With three albums repeat every 9 days and start on 1, 4 and 7 January.
+4. **Weekday mornings.** One schedule, every week on Monday to Friday, from 7:00 to 9:00: „Werktags von 7:00 bis 9:00“.
+5. **The first Sunday of the month.** One schedule, repeat every month on the first Sunday, all day, start date 1 January 2027: „Jeden ersten Sonntag im Monat ganztägig, ab 1. Januar 2027“. The times are 3 January, 7 February, 7 March, 4 April and 2 May 2027.
+6. **A holiday stay.** One schedule, every day, all day, from 19 July to 1 August 2027: „Jeden Tag ganztägig, vom 19. Juli bis zum 1. August 2027“. After the end date the row on the Slideshows page says "Over" and the slideshow stays enabled, so you can extend the end date.
+
+### Only when
+
+"Only when" narrows a slideshow further: it runs while its schedules (if it has any) say so and every condition holds. A slideshow can have each kind once:
+
+- **Home**: "When someone is home" or "When nobody is home" (after 15 minutes with nobody home). "Who counts?" picks persons from Home Assistant; with nobody picked every person counts. A person whose state is unknown counts as home, so a broken tracker never stops a frame.
+- **Switch**: runs while a switch, helper (toggle), binary sensor or schedule of Home Assistant is on, or while it is off.
+
+While a condition does not hold the slideshow sends nothing and the frame keeps its picture and saves battery. When the condition holds again, the picture changes once right away if the last change is older than the interval. A condition cannot be predicted, so the cost line says "at most".
+
+If the entity of a condition is gone from Home Assistant, the slideshow waits, its row and editor say "Condition missing" and a notice appears under Repairs. Choose another entity or remove the condition; the notice clears itself.
+
+### Pause when nobody is home
+
+In the settings of a frame, "Pause when nobody is home" (off by default) stops every change of that frame while nobody is home: the frame keeps its picture and is not woken. As soon as someone comes home, it carries on with at most one change. "Counts" names the persons that count; "Change" opens "Who counts?", one list for all frames, saved on each tap, and with nobody picked every person counts. "Nobody home" is decided after 15 minutes without anyone home.
+
+A picture that an automation sends to such a frame in the meantime is kept: the newest one per frame is sent when someone comes home, and the action answers that it was held. Pictures you send from the panel go out at once. Under the switch the frame settings count the changes skipped in the last 30 days. The switch is disabled until Home Assistant knows a person with a device tracker.
 
 ### Shuffled or in order
 
@@ -601,7 +665,7 @@ At least 15 minutes, longer with more frames: max(15, ceil(n × 7.5 / 5) × 5) m
 
 ### When the request budget is not enough
 
-Each change costs about 4 requests. The editor warns when a slideshow would use more than the share.
+A change costs up to 11 requests (a status read, the upload, the confirmation checks and the delete of the picture it replaces), 3 when it only steps on the frame's own pictures. The editor warns when a slideshow would use more than the share. A slideshow with schedules is counted by its busiest day, not by the average of the week.
 
 ### The suggestion to start with
 
@@ -613,7 +677,7 @@ Sleep times, offline frames and a used up budget pause or shift changes.
 
 ### Sleep times
 
-A frame sleeps during its sleep times, when you are away and while the sleep switch is on.
+A frame sleeps during its sleep times, when you are away and while the sleep switch is on. A frame that pauses while nobody is home rests then as well.
 
 ### Create a sleep time
 
@@ -683,13 +747,13 @@ A device trigger fires when the battery lasts less than a set number of days.
 
 ### Low battery lengthens the interval
 
-Below 30 % the shortest time a picture stays (15 minutes) doubles to 30 minutes. A longer interval, such as 3 hours, stays as set.
+Below 30 % the shortest time a picture stays (15 minutes) doubles to 30 minutes. A longer interval, such as 3 hours, stays as set. When the forecast knows the battery would not last about 14 days at your interval, the shortest time also grows, up to 24 hours. The editor says so.
 
 ## Automations
 
 ### Actions
 
-show_image, show_random, show_temporarily, restore, next, previous, import_media, start_rotation, stop_rotation, delete_from_frame, sleep and wake.
+show_image, show_random, show_temporarily, restore, next, previous, import_media, start_rotation, stop_rotation, delete_from_frame, sleep, wake and tidy_library.
 
 ### Show an image
 
@@ -723,14 +787,15 @@ Every frame is a device with the entities listed under [Entities](#entities).
 
 ### Events and triggers
 
-Four events fire on the Home Assistant event bus. Use them in an automation as an event trigger. All payloads carry `device_id`, the Home Assistant device of the frame.
+Five events fire on the Home Assistant event bus. Use them in an automation as an event trigger. All payloads carry `device_id`, the ID the SwitchBot cloud gives the frame, not the device ID of Home Assistant.
 
 | Event | Fires when | Data |
 |---|---|---|
 | `artframe_studio_image_shown` | A picture was confirmed on the frame. | `device_id`, `delivery_id`, `image_id`, `source` |
 | `artframe_studio_delivery_finished` | A job ended, in any final phase: shown, replaced, not confirmed, failed, cancelled or expired. | `device_id`, `delivery_id`, `image_id`, `phase`, `source`, `error` |
-| `artframe_studio_sleep_started` | A frame fell asleep. | `device_id`, `reasons` (a list of `plan`, `away` or `hold`), `until` (ISO time or `null`) |
+| `artframe_studio_sleep_started` | A frame fell asleep. | `device_id`, `reasons` (a list of `plan`, `away`, `nobody_home` or `hold`), `until` (ISO time or `null`) |
 | `artframe_studio_sleep_ended` | A frame woke up. | `device_id`, `slept_from` (ISO time), `skipped` (planned changes it missed), `wake_change` (whether it changed once on waking) |
+| `artframe_studio_send_held` | An automation tried to send to a frame that pauses while nobody is home. | `device_id`, `reason` (`nobody_home`), `kept` (whether the picture is kept for when someone comes home) |
 
 Each frame also has an event entity, Image, that fires `shown`, `replaced` or `failed` with `delivery_id`, `image_id`, `source` and `error`; it is the easier choice in the automation editor.
 
@@ -777,7 +842,8 @@ The integration has no YAML. It creates devices, one per frame plus one for the 
 | Image | Event | `shown`, `replaced` or `failed` after each job. |
 | Rotation | Switch | Turns the frame's slideshow on or off. |
 | Sleep mode | Switch | Holds the frame asleep until you turn it off. An away date stays when you turn it off. |
-| Rotation interval | Number, 15 to 1440 min | Minutes between changes (configuration). |
+| Pause when nobody is home | Switch | Stops this frame's changes while nobody is home (see [Pause when nobody is home](#pause-when-nobody-is-home)). |
+| Rotation interval | Number, 15 to 10080 min | Minutes between changes (configuration). |
 | Rotation album | Select | The library album the slideshow draws from (configuration). |
 | Orientation | Select | Portrait or landscape (configuration). |
 | Next image, Previous image | Button | Step through the pictures stored on the frame. |
@@ -793,7 +859,7 @@ The integration has no YAML. It creates devices, one per frame plus one for the 
 | SwitchBot cloud | Binary sensor | Whether the last status reads reached the cloud (diagnostic). |
 | App login | Binary sensor | On while the app account needs a new sign in. Only exists with an app account (diagnostic). |
 | API calls today | Sensor | Requests counted today against your share. Attributes: `status_reads`, `commands`, `confirmations`, and `app_calls` with an app account (diagnostic). |
-| Daily budget | Sensor, enum | `ok`, `warning` or `exhausted`. Attributes: `used`, `daily_share`, `remaining` (diagnostic). |
+| Daily budget | Sensor, enum | `ok`, `warning`, `exhausted` or `blocked` (SwitchBot refuses the account). Attributes: `used`, `daily_share`, `remaining` (diagnostic). |
 | Images in library | Sensor | Pictures in the library, the trash not counted. |
 | Sleep mode | Switch | Holds every frame asleep until you turn it off. |
 | Sleep time (name) | Switch | One per sleep time; turns that sleep time on or off. |
@@ -802,7 +868,7 @@ The library is also a media source in the Home Assistant media browser.
 
 ## Actions reference
 
-Every action takes a target: pick frames or devices as the action's target, or give `place_id` to address every frame of a wall place. The actions that show pictures return the created jobs as optional response data. Who may call what: `show_image` and `show_temporarily` are open to every user with a library image (`image_id`) and need an administrator for a web address or media item; `show_random`, `restore`, `next`, `previous`, `sleep` and `wake` are open to every user; `start_rotation`, `stop_rotation`, `delete_from_frame` and `import_media` are for administrators. Calls without a user (automations, scripts) are trusted.
+Every action takes a target: pick frames or devices as the action's target, or give `place_id` to address every frame of a wall place. The actions that show pictures return the created jobs as optional response data. Who may call what: `show_image` and `show_temporarily` are open to every user with a library image (`image_id`) and need an administrator for a web address or media item; `show_random`, `restore`, `next`, `previous`, `sleep` and `wake` are open to every user; `start_rotation`, `stop_rotation`, `delete_from_frame`, `import_media` and `tidy_library` are for administrators. Calls without a user (automations, scripts) are trusted.
 
 `fit` is `cover` (the picture is cropped to fill the frame) or `contain` (the whole picture with a border), `cover` by default.
 
@@ -827,7 +893,7 @@ Every action takes a target: pick frames or devices as the action's target, or g
 | | `title` | no | Title of the new image. |
 | `start_rotation` | `place_id` | no | As above. |
 | | `album_id` | yes | The album the slideshow draws from. |
-| | `interval_minutes` | no | Minutes between changes, 15 to 1440, 60 by default. |
+| | `interval_minutes` | no | Minutes between changes, 15 to 10080, 60 by default. |
 | | `order` | no | `shuffle` (without repeats) or `sequential`, `shuffle` by default. |
 | | `quiet_hours_start`, `quiet_hours_end` | no | Deprecated: use sleep times. Both or none. |
 | `stop_rotation` | `place_id` | no | Pauses the slideshow, its settings are kept. |
@@ -835,7 +901,8 @@ Every action takes a target: pick frames or devices as the action's target, or g
 | | `which` | yes | `oldest`, `newest` or `random`. Needs the app account and a saved copy of every other picture. |
 | `sleep` | `place_id` | no | Without any target the whole home sleeps. |
 | | `until` | no | When the frames wake, at most a year ahead. Empty: until woken. |
-| `wake` | `place_id` | no | Ends every sleep hold that reaches these frames. Weekly sleep times stay. |
+| `wake` | `place_id` | no | Ends every sleep hold that reaches these frames. Weekly sleep times and the pause while nobody is home stay. |
+| `tidy_library` | `action` | yes | `check` reports what the library tidy would change, `apply` tidies now, `stop` pauses a running tidy. No target. Answers the status as response data. |
 
 Sending a picture by hand still works while a frame sleeps.
 
@@ -885,7 +952,7 @@ Pictures you send to a frame also live in the SwitchBot cloud, on SwitchBot's te
 - The picture the cloud reports can lag behind what the frame shows, especially while the frame's own slideshow runs. First generation frames cannot tell which mode they are in. An upload on a first generation frame does not join the frame's slideshow.
 - It cannot change frame settings such as brightness, because the cloud API offers no such command.
 - Frame size, colour and mat only change how the panel draws the frame. SwitchBot does not report them, so the panel assumes a size until you set it.
-- One integration entry only. Setting up, slideshows, sleep times, walls, frame settings, uploads and options are for administrators.
+- One integration entry only. Setting up, slideshows, sleep times, walls, frame settings, uploads and options are for administrators in the panel and the actions. The entities of a frame (Rotation, Rotation album, Rotation interval, Orientation, Turn upside down, Pause when nobody is home, Sleep mode and the sleep time switches) follow Home Assistant's entity permissions, so every normal user can operate them.
 - The panel exists in German and English. Another Home Assistant language shows English.
 - Frame, room and picture names come from your Home Assistant and from you, and are shown as they are.
 - The checks above run against fakes and mock data. Real frames, firmware and houses differ; please open an issue when something behaves differently, and hide private names and serials in what you attach.
@@ -894,7 +961,7 @@ Pictures you send to a frame also live in the SwitchBot cloud, on SwitchBot's te
 
 1. Remove the integration under Settings, Devices and services (see [Remove Art Frame Studio](#remove-art-frame-studio)). Its settings, slideshows, counters and the app login are deleted.
 2. Your library stays in `/config/artframe_studio` on purpose, and a repair tells you where. Delete the folder if you no longer need the pictures.
-3. Remove Art Frame Studio in the Marketplace (tab **Installed**) or in HACS. For a manual install, delete `/config/custom_components/artframe_studio`. Restart Home Assistant.
+3. Remove Art Frame Studio in the Marketplace (tab **Installed**). For a manual install, delete `/config/custom_components/artframe_studio`. Restart Home Assistant.
 4. Pictures that are on the frames stay there and in the SwitchBot cloud. Delete them in the SwitchBot app, or with `delete_from_frame` before you remove the integration.
 
 ## Documentation
@@ -903,7 +970,6 @@ Pictures you send to a frame also live in the SwitchBot cloud, on SwitchBot's te
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to contribute.
 - [`CHANGELOG.md`](CHANGELOG.md): changes per version.
 - [`SECURITY.md`](SECURITY.md): how to report a vulnerability.
-- [`docs/threat-model.md`](docs/threat-model.md): what the integration protects and from whom.
 
 ## Development
 
@@ -919,7 +985,7 @@ The panel source is in `frontend/`, the built bundle is committed in `custom_com
 
 ## Support the project
 
-Art Frame Studio is free, open source and independent. Bugs and questions go to [Issues](https://github.com/dnlbbrg/art-frame/issues); it is a hobby project, so there is no support promise. Download the diagnostics from the integration page before you report a problem, and check that nothing private is in what you attach. If it makes your walls a little better:
+Art Frame Studio is free, open source and independent. Bugs and questions go to [Issues](https://github.com/dnlbbrg/art-frame-studio/issues); it is a hobby project, so there is no support promise. Download the diagnostics from the integration page before you report a problem, and check that nothing private is in what you attach. If it makes your walls a little better:
 
 - [Buy me a coffee on Ko-fi](https://ko-fi.com/allesautomatisch)
 - [Become a member of the Alles Automatisch YouTube channel](https://www.youtube.com/@alles-automatisch/join)
@@ -927,6 +993,6 @@ Art Frame Studio is free, open source and independent. Bugs and questions go to 
 
 ## License
 
-[Apache License 2.0](LICENSE). The demo photographs in `frontend/lab/demo` are credited in [`CREDITS.md`](frontend/lab/demo/CREDITS.md) and are not part of the shipped integration.
+[Apache License 2.0](LICENSE). Place names: [GeoNames](https://www.geonames.org) (geonames.org), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The demo photographs in `frontend/lab/demo` are credited in [`CREDITS.md`](frontend/lab/demo/CREDITS.md) and are not part of the shipped integration.
 
 <p align="center"><sub>Made by Daniel Boberg · <a href="https://alles-automatisch.de">alles-automatisch.de</a></sub></p>

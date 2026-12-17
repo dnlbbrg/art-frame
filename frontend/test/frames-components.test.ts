@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
+import { ContextProvider } from "@lit/context";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { DeliveryEntry, FrameEntry } from "../src/api/contract";
 import { setLanguage } from "../src/i18n";
 import type { AfFrameDetail } from "../src/views/frames/frame-detail";
 import type { AfDeliveryProgress } from "../src/components/af-delivery-progress";
 import type { AfTicket } from "../src/components/af-ticket";
+import { layerPhaseContext, type LayerPhase } from "../src/data/activity";
 import { isStuck } from "../src/data/delivery";
 import "../src/views/frames/frame-detail";
 import "../src/components/af-delivery-progress";
@@ -62,6 +64,20 @@ describe("frame detail: delete with backup guarantee", () => {
   });
 });
 
+describe("frame detail: sheets of a page that was left", () => {
+  it("are closed when the page goes to the back of the stack, so the way back finds no old sheet", async () => {
+    const r = await rig();
+    const phase = new ContextProvider(r.host, { context: layerPhaseContext, initialValue: "active" as LayerPhase });
+    const el = await detail(r, r.store.state.frames.find(supported) as FrameEntry);
+    const sheets = el as unknown as { pickerOpen: boolean; settingsOpen: boolean; deleteOpen: boolean };
+    sheets.pickerOpen = sheets.settingsOpen = sheets.deleteOpen = true;
+    phase.setValue("outgoing");
+    phase.setValue("hidden");
+    phase.setValue("active");
+    expect([sheets.pickerOpen, sheets.settingsOpen, sheets.deleteOpen]).toEqual([false, false, false]);
+  });
+});
+
 describe("frame detail: not found", () => {
   it("uses the shared empty layout, headline first without a placeholder mark, and the way back", async () => {
     const r = await rig();
@@ -116,9 +132,7 @@ describe("frame detail: album thumbnails signed anew", () => {
       await vi.waitFor(() => expect(loaded()).toBe(true));
       r.calls.length = 0;
       await r.store.refreshSigned();
-      await vi.waitFor(() =>
-        expect(albumCalls().map((c) => c.payload)).toEqual([{ device_id: frame.info.device_id, fresh: false }]),
-      );
+      await vi.waitFor(() => expect(albumCalls().map((c) => c.payload)).toEqual([{ device_id: frame.info.device_id, fresh: false }]));
       r.store.stop();
     });
   }
@@ -339,7 +353,10 @@ describe("activity row: result and reason", () => {
 
   it("is one shared list item: the status line sits in its meta slot under the title", async () => {
     const { AfActivityRow } = await import("../src/views/frames/activity-row");
-    const text = [AfActivityRow.styles].flat(3).map((s) => (s as { cssText?: string }).cssText ?? "").join("\n");
+    const text = [AfActivityRow.styles]
+      .flat(3)
+      .map((s) => (s as { cssText?: string }).cssText ?? "")
+      .join("\n");
     expect(text).not.toMatch(/grid-template-columns: var\(--_col-time\)/);
     const r = await rig();
     const row = document.createElement("af-activity-row") as Row;

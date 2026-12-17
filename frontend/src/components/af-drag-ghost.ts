@@ -307,7 +307,7 @@ export class AfDragGhost extends LitElement {
 
 /**
  * The drop target's look, shared by every place a drag or a file drop can land: the file drop outline
- * (`--af-border-drop`, S 3.6) a space outside the target, fading in. A view adds `dropTargetStyles` and sets `data-drop` on the
+ * (`--af-border-drop`, S 3.6; a target sets `--_drop-border` to take another, like an album's accent) a space outside the target, fading in. A view adds `dropTargetStyles` and sets `data-drop` on the
  * target (`over` while something that fits is above it, `blocked` when it cannot take it).
  */
 export const dropTargetStyles = css`
@@ -319,7 +319,7 @@ export const dropTargetStyles = css`
     position: absolute;
     inset: calc(-1 * var(--_drop-out, var(--af-space-1)));
     z-index: var(--af-z-local-2);
-    outline: var(--af-border-drop);
+    outline: var(--_drop-border, var(--af-border-drop));
     pointer-events: none;
     opacity: 0;
     transition: opacity var(--af-dur-fast) var(--af-ease-std);

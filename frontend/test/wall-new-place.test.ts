@@ -108,7 +108,10 @@ describe("areaChoices", () => {
 
 describe("tab row scroller", () => {
   it("keeps one more step of padding at the end than the clip needs, so the last item's focus ring is not cut", () => {
-    const css = ([] as unknown[]).concat(AfSegmentedNav.styles).map((s) => (s as { cssText?: string }).cssText ?? "").join("");
+    const css = ([] as unknown[])
+      .concat(AfSegmentedNav.styles)
+      .map((s) => (s as { cssText?: string }).cssText ?? "")
+      .join("");
     expect(css).toMatch(/padding-inline:\s*var\(--af-space-2\)\s+var\(--af-space-4\)/);
     expect(css).toMatch(/clip-path:\s*inset\(0 0 0 calc\(-1 \* var\(--af-space-2\)\)\)/);
   });

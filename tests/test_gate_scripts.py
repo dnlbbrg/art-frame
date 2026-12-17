@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 import subprocess
+import tomllib
 
 import pytest
 
@@ -84,6 +86,25 @@ def test_private_scan_without_pattern_file_warns_and_passes(repo: Path, tmp_path
     assert "WARNING" in result.stderr
 
 
+def test_private_scan_allows_marked_examples_only_in_the_export_gate(
+    repo: Path, patterns: Path
+) -> None:
+    (repo / "scripts").mkdir(exist_ok=True)
+    gate = repo / "scripts" / "export-public.sh"
+    marked = f"{FAKE_SERIAL}  # private-scan: example\n"
+    gate.write_text(marked)
+    git(repo, "add", ".")
+    assert scan(repo, "--staged", patterns).returncode == 0
+    gate.write_text(marked + f"{FAKE_SERIAL}\n")
+    (repo / "other.sh").write_text(marked)
+    git(repo, "add", ".")
+    result = scan(repo, "--staged", patterns)
+    assert result.returncode == 1
+    assert "export-public.sh:2: pattern 2" in result.stdout
+    assert "export-public.sh:1:" not in result.stdout
+    assert "other.sh:1: pattern 2" in result.stdout
+
+
 def test_private_scan_rejects_a_missing_mode(repo: Path, patterns: Path) -> None:
     result = run(["node", str(SCRIPTS / "private-scan.mjs"), "--patterns", str(patterns)], repo)
     assert result.returncode == 2
@@ -124,9 +145,13 @@ def test_allowlist_without_owner_fails(tmp_path: Path) -> None:
     assert '"# owner:"' in result.stderr
 
 
-def test_committed_gitleaks_config_is_current() -> None:
+def test_committed_gitleaks_config_is_well_formed() -> None:
+    """Reason, owner and date on every entry, judged on a fixed day: never red with the calendar.
+
+    The expiry itself is judged by the push gate, not by the test suite.
+    """
     script = str(SCRIPTS / "check-allowlist-expiry.mjs")
-    result = run(["node", script, str(ROOT / ".gitleaks.toml")], ROOT)
+    result = run(["node", script, str(ROOT / ".gitleaks.toml"), "--today", "2026-12-16"], ROOT)
     assert result.returncode == 0, result.stderr
 
 
@@ -211,3 +236,42 @@ def test_commit_size_counts_a_rename_as_small(repo: Path) -> None:
     git(repo, "commit", "-qm", "move")
     result = run([str(SCRIPTS / "commit-size.sh"), "HEAD~1..HEAD"], repo)
     assert "WARNING" not in result.stderr
+
+
+# gate-fast.sh and gate-push.sh: which tests run where
+
+
+def steps(script: str) -> list[str]:
+    """The step names of a gate script, in the order it runs them."""
+    text = (SCRIPTS / script).read_text()
+    return re.findall(r'^(?:if [^;]+; then )?step "([^"]+)"', text, re.MULTILINE)
+
+
+def test_exhaustive_marker_is_registered_and_strict() -> None:
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["pytest"]["ini_options"]
+    assert any(m.startswith("exhaustive:") for m in config["markers"])
+    assert "--strict-markers" in config["addopts"]
+    assert not re.search(r"(^|\s)-m\b", config["addopts"]), "plain pytest runs everything"
+
+
+def test_fast_gate_skips_exhaustive_on_a_bounded_worker_count() -> None:
+    text = (SCRIPTS / "gate-fast.sh").read_text()
+    assert '-m "not exhaustive"' in text
+    assert "-n auto" not in text
+    assert 1 < int(re.search(r"-n (\d+)", text).group(1)) <= 6  # type: ignore[union-attr]
+
+
+def test_fast_gate_runs_cheap_checks_first_and_pytest_last() -> None:
+    order = steps("gate-fast.sh")
+    assert order[-1] == "pytest"
+    for cheap in ("check-size", "check-bundle", "format", "lint", "mypy", "typecheck"):
+        assert order.index(cheap) < order.index("frontend tests") < order.index("pytest")
+    assert "allowlist expiry" not in order, "a calendar date must not turn the commit gate red"
+
+
+def test_push_gate_runs_the_complete_suite() -> None:
+    text = (SCRIPTS / "gate-push.sh").read_text()
+    line = next(x for x in text.splitlines() if 'step "pytest (complete)"' in x)
+    assert "exhaustive" not in line
+    assert "-n auto" not in line
+    assert 1 < int(re.search(r"-n (\d+)", line).group(1)) <= 6  # type: ignore[union-attr]

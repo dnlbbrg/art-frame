@@ -77,7 +77,9 @@ const haError = (lang: "de" | "en"): string =>
 describe("af-budget-share", () => {
   it("an admin gets the sentence and the value field with the hint where else it changes", async () => {
     const { share } = await mount("default");
-    expect(sentence(share)).toBe("Die SwitchBot-Cloud erlaubt 10 000 Abrufe am Tag für das ganze Konto. Diese Integration nutzt davon höchstens 5 000, der Rest bleibt für andere Integrationen und die App.");
+    expect(sentence(share)).toBe(
+      "Die SwitchBot-Cloud erlaubt 10 000 Abrufe am Tag für das ganze Konto. Diese Integration nutzt davon höchstens 5 000, der Rest bleibt für andere Integrationen und die App.",
+    );
     const field = q(share, "af-field") as HTMLElement & { value: string; min: number; max: number; step: number; unit: string; label: string; variant: string; stepper: boolean };
     expect(field.variant).toBe("value");
     expect(field.stepper).toBe(true);
@@ -89,7 +91,9 @@ describe("af-budget-share", () => {
     setLanguage("en", "24");
     share.requestUpdate();
     await settle(share);
-    expect(sentence(share)).toBe("The SwitchBot cloud allows 10,000 requests a day for the whole account. This integration uses at most 5,000 of them, the rest stays for other integrations and the app.");
+    expect(sentence(share)).toBe(
+      "The SwitchBot cloud allows 10,000 requests a day for the whole account. This integration uses at most 5,000 of them, the rest stays for other integrations and the app.",
+    );
     expect(line(share)).toBe("You can also change it in Home Assistant: Devices & services, Art Frame Studio, Configure.");
   });
 

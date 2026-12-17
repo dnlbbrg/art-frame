@@ -9,7 +9,10 @@ import { AfThemeHint } from "../src/components/af-theme-hint";
 import { AfViewSkeleton } from "../src/components/af-view-skeleton";
 
 const cssOf = (styles: unknown): string =>
-  [styles].flat(Infinity).map((x) => (x as { cssText: string }).cssText).join("\n");
+  [styles]
+    .flat(Infinity)
+    .map((x) => (x as { cssText: string }).cssText)
+    .join("\n");
 const tokens = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
 const token = (name: string): string => new RegExp(`${name}:\\s*([^;]+);`).exec(tokens)![1]!.trim();
 
@@ -20,7 +23,7 @@ describe("surface sizes keep their rendered values", () => {
     expect(css).toContain("max-width: var(--af-ticket-usually-max)");
     expect(css).toContain("height: var(--af-receipt-h)");
     expect(token("--af-ticket-thumb-h")).toBe("58px");
-    expect(token("--af-ticket-usually-max")).toBe("12ch");
+    expect(token("--af-ticket-usually-max")).toBe("22ch");
     expect(token("--af-receipt-h")).toBe("var(--af-space-10)");
     expect(css).toContain("width: var(--af-ticket-thumb-w)");
     expect(token("--af-ticket-thumb-w")).toBe("44px");

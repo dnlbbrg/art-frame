@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
@@ -10,7 +11,8 @@ import pytest
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.artframe_studio.coordinator import FrameCoordinator, fetch_bytes
-from custom_components.artframe_studio.frame_sync import FrameSync, SyncPacer
+from custom_components.artframe_studio.frame_sync import FrameSync
+from custom_components.artframe_studio.frame_sync_pacer import SyncPacer
 from custom_components.artframe_studio.library import Library
 from custom_components.artframe_studio.models import LibraryImage
 
@@ -67,6 +69,16 @@ class Side:
     def calls(self) -> tuple[int, int, int, int]:
         f = self.frame
         return (f.status_calls, f.list_calls, f.upload_calls, f.delete_calls)
+
+
+def merge_runtime(library: Library, *sides: Side) -> Any:
+    """The parts of the runtime a merge reads: library, syncs, no queues, a mute scheduler."""
+    return SimpleNamespace(
+        library=library,
+        syncs={s.info.device_id: s.sync for s in sides},
+        queues={},
+        scheduler=SimpleNamespace(repoint_image=lambda old, new: None),
+    )
 
 
 @pytest.fixture(name="library")

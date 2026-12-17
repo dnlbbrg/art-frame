@@ -10,7 +10,6 @@ from PIL import Image
 import pytest
 
 from custom_components.artframe_studio.const import PROCESSING_VERSION
-from custom_components.artframe_studio.imaging import prepare_variant, variant_key
 from custom_components.artframe_studio.imaging_recipe import (
     _Crop,
     _perspective_data,
@@ -21,6 +20,7 @@ from custom_components.artframe_studio.imaging_recipe import (
     orient,
     render,
 )
+from custom_components.artframe_studio.imaging_variant import prepare_variant, variant_key
 
 
 def recipe(**over: Any) -> dict[str, Any]:
@@ -268,3 +268,111 @@ def test_processing_version_moved_past_the_warm_mat() -> None:
     # variants cached with version 2 or older carry the warm off-white mat (250, 250, 247): the
     # bump to 3 puts them under new keys, so every frame re-renders with the neutral white
     assert PROCESSING_VERSION >= 3
+
+
+@pytest.mark.parametrize("photo", [(1600, 1200), (1200, 1600)], ids=["landscape", "portrait"])
+@pytest.mark.parametrize(
+    "frame", [(1200, 1600), (1600, 1200)], ids=["portrait-frame", "landscape-frame"]
+)
+@pytest.mark.parametrize("mat", [0, 10, 20])
+def test_zoomed_crop_inside_a_mat_shows_the_editors_zoom(
+    photo: tuple[int, int], frame: tuple[int, int], mat: int
+) -> None:
+    """The stored size is a zoom over fill: a mat narrows the crop, it never widens it."""
+    border = round(mat / 100 * min(frame))
+    inner = (frame[0] - 2 * border, frame[1] - 2 * border)
+    frame_ratio = frame[0] / frame[1]
+    zoom = 2.0
+    frame_fill = min(photo[0], photo[1] * frame_ratio)
+    crop = {"cx": 0.5, "cy": 0.5, "size": frame_fill / zoom / photo[0]}
+    eff = effective_recipe(recipe(crops={"3:4": crop, "4:3": crop}), "3:4")
+    assert eff is not None
+    _, w, h = crop_rect(photo, eff, inner[0] / inner[1], frame_ratio)
+    bordered_fill = min(photo[0], photo[1] * inner[0] / inner[1])
+    assert w == pytest.approx(bordered_fill / zoom)
+    assert w / h == pytest.approx(inner[0] / inner[1])
+
+
+def test_zoomed_crop_with_a_twenty_percent_mat_is_narrower_than_the_frame_crop() -> None:
+    crop = {"cx": 0.5, "cy": 0.5, "size": 0.28125}
+    eff = effective_recipe(recipe(crops={"3:4": crop}), "3:4")
+    assert eff is not None
+    _, w, h = crop_rect((1600, 1200), eff, 720 / 1120, 3 / 4)
+    assert (round(w, 1), round(h)) == (385.7, 600)
+    _, w, _ = crop_rect((1600, 1200), eff, 720 / 1120)  # no frame ratio: the stored width as is
+    assert round(w) == 450
+
+
+def test_zoomed_crop_inside_a_mat_reaches_the_variant() -> None:
+    """A marker just outside the editor's crop stays out of the frame at a 20 % mat."""
+    photo = Image.new("RGB", (1600, 1200), (255, 255, 255))
+    photo.paste((255, 0, 0), (0, 250, 1600, 300))  # a red band just above the editor's crop
+    crop = {"cx": 0.5, "cy": 0.5, "size": 0.28125, "ar": "frame", "made_for": "portrait"}
+    edit = recipe(
+        crops={"3:4": crop}, finish={"fit": "cover", "mat": {"percent": 20, "color": "white"}}
+    )
+    buf = BytesIO()
+    photo.save(buf, "PNG")
+    data = prepare_variant(
+        buf.getvalue(),
+        (1200, 1600),
+        0,
+        (0.5, 0.5),
+        "cover",
+        "white",
+        0,
+        {},
+        effective_recipe(edit, "3:4"),
+    )
+    out = Image.open(BytesIO(data)).convert("RGB")
+    # the editor's crop is 600 px tall about row 600, so it starts at row 300; a wider one shows red
+    assert min(out.getpixel((600, 245))) > 200  # type: ignore[arg-type]
+
+
+def _stripes(size: tuple[int, int], period: int = 5) -> Image.Image:
+    """Vertical stripes of a fine period, a red block marking a position."""
+    image = Image.new("RGB", size, (0, 0, 0))
+    for x in range(0, size[0], period):
+        image.paste((204, 204, 204), (x, 0, min(x + 2, size[0]), size[1]))
+    image.paste((255, 0, 0), (size[0] // 5, size[1] // 4, size[0] // 5 + 150, size[1] // 4 + 150))
+    return image
+
+
+def _tilted(straighten: float) -> dict[str, Any]:
+    geometry = {
+        "rot90": 0,
+        "flip_h": False,
+        "flip_v": False,
+        "straighten": straighten,
+        "perspective": {"v": 0, "h": 0},
+    }
+    eff = effective_recipe(recipe(geometry=geometry), "3:4")
+    assert eff is not None
+    return eff
+
+
+def _red_box(image: Image.Image) -> tuple[int, int, int, int]:
+    red = [
+        (x, y)
+        for x in range(image.width)
+        for y in range(image.height)
+        if image.getpixel((x, y))[0] > 200 and image.getpixel((x, y))[1] < 60  # type: ignore[index]
+    ]
+    xs, ys = [p[0] for p in red], [p[1] for p in red]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def test_straightened_crop_of_a_large_photo_keeps_fine_detail_calm() -> None:
+    """The source is reduced before the transform, so a 5 px pattern does not alias into bands."""
+    source = _stripes((1999, 1503))
+    out = render(source, _tilted(1), (90, 120))
+    row = [out.getpixel((x, 100))[1] for x in range(20, 70)]  # type: ignore[index]
+    assert max(row) - min(row) < 90  # without the reduce it spans 14 to 163
+
+
+def test_reduced_straightened_crop_stays_where_the_unrotated_one_is() -> None:
+    """An odd source size does not shift the picture when the source is reduced first."""
+    source = _stripes((1999, 1503))
+    tilted = render(source, _tilted(0.01), (90, 120))
+    straight = render(source, _tilted(0), (90, 120))
+    assert _red_box(tilted) == _red_box(straight)

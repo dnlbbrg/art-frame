@@ -56,7 +56,11 @@ export function findTips(doc) {
     if ((seen.get(sig) ?? 0) >= 3) continue;
     seen.set(sig, (seen.get(sig) ?? 0) + 1);
     const r = el.getBoundingClientRect();
-    out.push({ i: globalThis.__afTips.length, label: (el.getAttribute("aria-label") || el.getAttribute("label") || el.dataset?.tip || el.textContent || el.localName).replace(/\s+/g, " ").trim().slice(0, 40), point: [r.left + r.width / 2, r.top + r.height / 2] });
+    out.push({
+      i: globalThis.__afTips.length,
+      label: (el.getAttribute("aria-label") || el.getAttribute("label") || el.dataset?.tip || el.textContent || el.localName).replace(/\s+/g, " ").trim().slice(0, 40),
+      point: [r.left + r.width / 2, r.top + r.height / 2],
+    });
     globalThis.__afTips.push(el);
   }
   return out;

@@ -128,7 +128,14 @@ export class AfSkeletonGate extends AfElement {
   override render(): TemplateResult {
     const busy = this.loading || this.showSkeleton;
     return html`<div aria-busy=${busy ? "true" : "false"} style="display:contents">
-      ${this.showSkeleton ? html`<span class="sr-only">${t("common.loading")}</span><div class="skeleton" aria-hidden="true"><slot name="skeleton"></slot></div>` : this.loading ? null : html`<slot></slot>`}
+      ${
+        this.showSkeleton
+          ? html`<span class="sr-only">${t("common.loading")}</span>
+              <div class="skeleton" aria-hidden="true"><slot name="skeleton"></slot></div>`
+          : this.loading
+            ? null
+            : html`<slot></slot>`
+      }
     </div>`;
   }
 }

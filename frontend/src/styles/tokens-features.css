@@ -1,5 +1,6 @@
 /* Navigation and feature tokens of the light theme, split from tokens.css (same :host, appended after it by base.ts). */
 :host {
+  --af-border-drop-album: var(--af-rule-w) solid var(--af-accent); /* the same outline around an album that takes the dragged files (the open album's frame, an album row in the rail): the accent says "into this album" */
   /* navigation */
   --af-dur-title: 140ms;
   --af-nav-hold: 120ms;
@@ -78,4 +79,56 @@
   --af-help-hang: calc((var(--af-icon-sm) - var(--af-control-h-sm)) / 2); /* the help icon (af-help) */
   --af-tab-hang: calc(-1 * (var(--af-space-1) + var(--af-space-0))); /* a tab's word (af-segmented-nav tabs) */
   --af-chevron-blank: 0.34; /* share of its box a left or right chevron (previous, next) leaves blank on each side */
+
+  /* month grid (af-month, design system 4.25) and the slideshow list's "when" phrase (2.4.3) */
+  --af-month-cell: 2.75rem; /* one day, square; equals --af-target-min at the default root size */
+  --af-month-bar: 0.25rem; /* height of the day's 24 hour bar */
+  --af-month-own: var(--af-text); /* the bar of this schedule */
+  --af-month-other: var(--af-line-strong); /* the bar of another schedule */
+  --af-measure-when: 16ch; /* width of the "when" phrase in the slideshow list */
+
+  /* switch (design system 4.6.2): an outlined track, a square knob; ink when on, red only on the error edge */
+  --af-switch-edge: var(--af-line-strong); /* off track edge, 3.9:1 on raised */
+  --af-switch-edge-hover: var(--af-text); /* off track edge under the pointer: the one hover cue */
+  --af-switch-knob: var(--af-text-2); /* off knob, 9.3:1 on raised */
+  --af-switch-on: var(--af-strong); /* on track fill and edge */
+  --af-switch-on-hover: var(--af-strong-hover);
+  --af-switch-knob-on: var(--af-text-on-strong); /* on knob, white on black, black on near white in dark */
+  --af-switch-error: var(--af-danger); /* the edge of a switch whose last change was not saved */
+  --af-switch-focus: var(--af-focus); /* ring colour; a system colour under forced colours */
+  --af-switch-w: 36px; /* switch track: 36 x 20, a 14 px square knob inside a 3 px inset, travel 16 px */
+  --af-switch-h: 20px;
+  --af-switch-inset: 3px;
+  --af-switch-knob-size: calc(var(--af-switch-h) - 2 * var(--af-switch-inset));
+  --af-switch-travel: calc(var(--af-switch-w) - var(--af-switch-h));
+  /* checkbox (af-checkbox, design system 4.6.3): the same family, a box instead of a track */
+  --af-check-edge: var(--af-line-strong);
+  --af-check-edge-hover: var(--af-text);
+  --af-check-on: var(--af-strong);
+  --af-check-on-hover: var(--af-strong-hover);
+  --af-check-mark: var(--af-text-on-strong);
+  --af-check-focus: var(--af-focus);
+}
+
+/* Forced colours: every switch and checkbox colour is a system colour, so the on state never disappears. */
+@media (forced-colors: active) {
+  :host {
+    --af-switch-edge: CanvasText;
+    --af-switch-edge-hover: Highlight;
+    --af-switch-knob: CanvasText;
+    --af-switch-on: Highlight;
+    --af-switch-on-hover: Highlight;
+    --af-switch-knob-on: HighlightText;
+    --af-switch-error: CanvasText; /* told apart by its 2 px edge, not by colour */
+    --af-switch-focus: Highlight;
+    --af-check-edge: CanvasText;
+    --af-check-edge-hover: Highlight;
+    --af-check-on: Highlight;
+    --af-check-on-hover: Highlight;
+    --af-check-mark: HighlightText;
+    --af-check-focus: Highlight;
+    --af-month-own: CanvasText; /* a bar is a fill, and a fill is dropped without a system colour */
+    --af-month-other: GrayText;
+    --af-selected-rule: Highlight; /* the rule of a chosen row is a fill too */
+  }
 }

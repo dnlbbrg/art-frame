@@ -89,7 +89,11 @@ describe("one wall scale rule, shared with the backend", () => {
       const w = s.w / attic.wall_mm;
       return { x: 0.5, y: 0.5, w, h: heightFor(w, s) };
     });
-    const misses = settleBoxes(boxes, boxes.map(() => true), attic.areas).flatMap((b, i) => (b.fits ? [] : [attic.frames[i]!.device_id]));
+    const misses = settleBoxes(
+      boxes,
+      boxes.map(() => true),
+      attic.areas,
+    ).flatMap((b, i) => (b.fits ? [] : [attic.frames[i]!.device_id]));
     expect(misses).toEqual(attic.off_wall);
   });
 

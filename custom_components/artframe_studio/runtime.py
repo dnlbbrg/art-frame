@@ -15,23 +15,22 @@ import inspect
 import logging
 from typing import TYPE_CHECKING, Any, Literal
 
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .api.app import AppClient, token_key
-from .api.errors import ApiAuthError, ApiError
+from .api.app import AppClient
 from .api.limiter import RequestLimiter
 from .api.openapi import OpenApiClient
-from .battery_runtime import Estimate, estimate, generation
+from .battery_model import Estimate, generation
+from .battery_runtime import estimate
 from .const import DEFAULT_DAILY_SHARE, DOMAIN
 from .frame_specs import SIZE_CLASSES, colors_for, generation_of
-from .models import MOUNTINGS, FrameInfo, Orientation, log_id, mounting_for, stored_dict
-from .storage import VersionedStore
+from .models import MOUNTINGS, FrameInfo, Orientation, mounting_for
+from .store_data import stored_dict
 
 if TYPE_CHECKING:
     from .battery_store import BatteryReadings
@@ -40,6 +39,7 @@ if TYPE_CHECKING:
     from .frame_sync import FrameSync
     from .house import HouseWatcher, Resolved
     from .library import Library
+    from .library_tidy import LibraryTidy
     from .places import Places
     from .scheduler import RotationScheduler
     from .shown import ShownSinceStore
@@ -61,11 +61,25 @@ EDITABLE_FRAME_FIELDS = (
 # "frames" optionally {"device_id": ...}; otherwise None.
 SIGNAL_CHANGED = f"{DOMAIN}_changed"
 
+# Dispatcher signal: SIGNAL_RUNTIME(runtime) when an entry finished its setup, SIGNAL_RUNTIME(None)
+# when it unloaded. Panel subscriptions follow it, so a reload never leaves one on a dead runtime.
+SIGNAL_RUNTIME = f"{DOMAIN}_runtime"
+
 # "frame_sync" carries {"device_id": ...}: that frame's copying into the library changed.
 # "home" carries {"changed": [device_id, ...]}: floors, areas or labels changed, and these frames'
-# name, room or labels with them.
+# name, room or labels with them. "tidy": the library tidy changed its state or progress.
 ChangeKind = Literal[
-    "images", "albums", "places", "frames", "rotations", "usage", "app_auth", "frame_sync", "home"
+    "images",
+    "albums",
+    "places",
+    "backgrounds",
+    "frames",
+    "rotations",
+    "usage",
+    "app_auth",
+    "frame_sync",
+    "home",
+    "tidy",
 ]
 LibraryChange = Literal["upsert", "trashed", "restored", "deleted"]
 
@@ -134,28 +148,17 @@ class ArtFrameRuntime:
     # Floors, areas and used labels in HA order, kept current by the house watcher.
     home: dict[str, Any] = field(default_factory=lambda: {"floors": [], "areas": [], "labels": []})
     house: HouseWatcher | None = None
+    # The one-time tidy of the library (library_tidy), None until the sync start created it.
+    tidy: LibraryTidy | None = None
     # Serialises the load, change and save of settings_store: without it a second update that
     # loads while the first one writes saves the old file back and drops the first change.
     settings_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    _frame_listeners: list[Callable[[FrameHandle], None]] = field(default_factory=list)
 
     # ------------------------------------------------------------------ frames
 
     def handles(self) -> list[FrameHandle]:
         """Return a handle per frame."""
         return [FrameHandle(self, device_id) for device_id in self.frames]
-
-    def async_add_frame_listener(
-        self, listener: Callable[[FrameHandle], None]
-    ) -> Callable[[], None]:
-        """Call the listener for each frame added after setup; return the unsubscribe."""
-        self._frame_listeners.append(listener)
-
-        def remove() -> None:
-            if listener in self._frame_listeners:
-                self._frame_listeners.remove(listener)
-
-        return remove
 
     def check_frame_update(self, device_id: str, fields: dict[str, Any]) -> dict[str, Any]:
         """Validate a settings change without applying it; return the fields to write.
@@ -200,7 +203,8 @@ class ArtFrameRuntime:
         half of an update; the store write is serialised so concurrent updates never lose one.
         """
         fields = self.check_frame_update(device_id, fields)
-        turned = "mounting" in fields and fields["mounting"] != self.frames[device_id].mounting
+        before = self.frames[device_id].mounting
+        turned = "mounting" in fields and fields["mounting"] != before
         if "name" in fields:
             self.panel_names[device_id] = fields["name"]
         updated = replace(self.frames[device_id], **fields)
@@ -215,6 +219,8 @@ class ArtFrameRuntime:
             await self.settings_store.async_save(stored)
         if turned and (sync := self.syncs.get(device_id)) is not None:
             sync.schedule_follow_mounting()
+        if turned and (queue := self.queues.get(device_id)) is not None:
+            queue.note_turn(before)
         return updated
 
     def apply_house(self, resolved: dict[str, Resolved]) -> list[str]:
@@ -313,8 +319,10 @@ class ArtFrameRuntime:
 
     async def async_shutdown(self) -> None:
         """Stop every worker, scheduler first so nothing new is queued, then flush."""
-        stops: list[tuple[Any, Callable[[], Any]]] = [(self.scheduler, self.scheduler.unload)]
+        stops: list[tuple[Any, Callable[[], Any]]] = [(self.scheduler, self.scheduler.async_unload)]
         stops += [(queue, queue.async_unload) for queue in self.queues.values()]
+        # After the queues (a strict backup needs the sync), before the coordinators and the flush.
+        stops += [(sync, sync.async_stop) for sync in self.syncs.values()]
         stops += [(c, c.async_shutdown) for c in self.coordinators.values()]
         for worker, stop in stops:
             try:
@@ -343,34 +351,6 @@ def async_get_runtime(hass: HomeAssistant) -> ArtFrameRuntime:
     raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_loaded")
 
 
-# An enabled entry in one of these states is on its way to LOADED (setup, reload, setup retry).
-_STARTING = frozenset(
-    {
-        ConfigEntryState.SETUP_IN_PROGRESS,
-        ConfigEntryState.SETUP_RETRY,
-        ConfigEntryState.UNLOAD_IN_PROGRESS,
-    }
-)
-
-
-def async_is_starting(hass: HomeAssistant) -> bool:
-    """Return True while no runtime exists yet but an enabled entry is still being set up.
-
-    NOT_LOADED only counts until Home Assistant runs: after that it stays so for good when a
-    dependency failed, and the panel must say "not set up" instead of waiting.
-    """
-    if async_find_runtime(hass) is not None:
-        return False
-    return any(
-        entry.disabled_by is None
-        and (
-            entry.state in _STARTING
-            or (entry.state is ConfigEntryState.NOT_LOADED and hass.state is not CoreState.running)
-        )
-        for entry in hass.config_entries.async_entries(DOMAIN)
-    )
-
-
 def async_find_runtime(hass: HomeAssistant) -> ArtFrameRuntime | None:
     """Return the runtime of the loaded entry, or None when nothing is set up."""
     try:
@@ -386,6 +366,11 @@ def async_notify_changed(
     async_dispatcher_send(hass, SIGNAL_CHANGED, kind, detail)
 
 
+def async_notify_runtime(hass: HomeAssistant, runtime: ArtFrameRuntime | None) -> None:
+    """Tell panel subscribers that a runtime started, or (None) that the entry unloaded."""
+    async_dispatcher_send(hass, SIGNAL_RUNTIME, runtime)
+
+
 def async_notify_library(hass: HomeAssistant, change: LibraryChange, image_ids: list[str]) -> None:
     """Tell panel subscribers which library images changed and how."""
     if image_ids:
@@ -396,87 +381,3 @@ async def load_frame_settings(store: Store[dict[str, dict[str, Any]]]) -> dict[s
     """Return the saved settings by device id; a frame entry that is not an object is dropped."""
     data = stored_dict(await store.async_load(), store.key)
     return {k: v for k, v in data.items() if isinstance(v, dict)}
-
-
-def app_token_store(hass: HomeAssistant) -> Store[dict[str, Any]]:
-    """Return the token store: ``{account key: token data}``, region inside the token data."""
-    return VersionedStore(hass, "app_tokens", atomic_writes=True, private=True)
-
-
-async def _async_login(
-    hass: HomeAssistant, email: str, password: str
-) -> tuple[AppClient, dict[str, Any]]:
-    """Log in once and return the client with its token data; nothing is stored here."""
-    # App calls are not counted, so a throwaway limiter is enough here.
-    limiter = RequestLimiter(hass, DEFAULT_DAILY_SHARE)
-    tokens: dict[str, Any] = {}
-
-    def keep(new: dict[str, Any]) -> None:
-        tokens.clear()
-        tokens.update(new)
-
-    client = AppClient(async_get_clientsession(hass), email, password, limiter, on_tokens=keep)
-    await client.login()
-    return client, tokens
-
-
-async def async_app_login(hass: HomeAssistant, email: str, password: str) -> dict[str, Any]:
-    """Log in with the app account and return only its token data (the password goes nowhere).
-
-    The caller stores the tokens with ``async_save_app_tokens`` once the user confirmed.
-    Raises the API errors of ``AppClient.login``.
-    """
-    _client, tokens = await _async_login(hass, email, password)
-    return tokens
-
-
-async def async_save_app_tokens(hass: HomeAssistant, email: str, tokens: dict[str, Any]) -> None:
-    """Make these tokens the only ones at rest, replacing every other account's.
-
-    A loaded runtime owns the token file (its delayed save and its flush on unload), so the
-    new tokens go through it; otherwise the unload would write the old ones back.
-    """
-    key = token_key(email)
-    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
-        runtime: ArtFrameRuntime | None = getattr(entry, "runtime_data", None)
-        if runtime is not None:
-            runtime.app_key = key
-            runtime.app_tokens.clear()
-            runtime.app_tokens.update(tokens)
-            await runtime.app_store.async_save({key: dict(tokens)})
-            return
-    await app_token_store(hass).async_save({key: dict(tokens)})
-
-
-async def async_remove_app_tokens(hass: HomeAssistant) -> None:
-    """Delete the token file, also a delayed save the loaded runtime still holds."""
-    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
-        runtime: ArtFrameRuntime | None = getattr(entry, "runtime_data", None)
-        if runtime is not None:
-            runtime.app_tokens.clear()
-            runtime.app_key = ""  # a superseded client's refresh is dropped from now on
-            # Store.async_remove only cancels the timer of its own instance.
-            await runtime.app_store.async_remove()
-            return
-    await app_token_store(hass).async_remove()
-
-
-async def async_read_albums(
-    hass: HomeAssistant, email: str, password: str, device_ids: list[str]
-) -> tuple[dict[str, int | None], dict[str, Any]]:
-    """Log in with the app account, count the images on each frame, return counts and tokens.
-
-    Raises the API errors of ``AppClient.login``; a frame whose album cannot be read
-    maps to None.
-    """
-    client, tokens = await _async_login(hass, email, password)
-    counts: dict[str, int | None] = {}
-    for device_id in device_ids:
-        try:
-            counts[device_id] = sum(1 for e in await client.list_album(device_id) if e.on_frame)
-        except ApiAuthError:
-            raise
-        except ApiError as err:
-            _LOGGER.debug("Album of %s not readable during setup: %s", log_id(device_id), err)
-            counts[device_id] = None
-    return counts, tokens

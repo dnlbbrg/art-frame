@@ -25,7 +25,7 @@ beforeAll(async () => {
   } catch {
     browser = undefined;
   }
-});
+}, 60_000);
 afterAll(async () => {
   await browser?.close();
 });

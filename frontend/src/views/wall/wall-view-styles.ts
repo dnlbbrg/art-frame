@@ -80,6 +80,8 @@ export const wallViewStyles = css`
   /* the first tab's word and the last help icon's glyph meet the page edges, not their hit boxes */
   .places > af-wall-tabs:first-child {
     margin-inline-start: var(--af-tab-hang);
+    /* the hang is a negative margin: the strip may be as wide as the row plus it, or its last word is cut a few px short of the row's end */
+    max-width: calc(100% - var(--af-tab-hang));
   }
   .tools > af-help:last-child {
     margin-inline-end: var(--af-help-hang);
@@ -111,13 +113,27 @@ export const wallViewStyles = css`
     align-items: center;
     gap: var(--af-space-2);
   }
+  /* the edit row gives way first: it shrinks 8 times as fast as the tabs, and the only part of it that can shrink is the wall
+     width label, so the label collapses before a tab loses room */
   .edit-tools {
-    flex: 1 1 0;
+    flex: 1 8 auto;
     justify-content: flex-end;
     animation: tools-in var(--af-dur-base) var(--af-ease-out);
   }
   .edit-tools > * {
     flex: none;
+  }
+  /* the wall width label is the one part that gives way when the tabs and the tools meet (a medium window, four
+     walls): it ends in an ellipsis, so the tools never run over the tabs */
+  .edit-tools > .scale {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .scale-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .scale {
     display: flex;
@@ -141,6 +157,18 @@ export const wallViewStyles = css`
       opacity: 0;
       transform: translateY(calc(-1 * var(--af-space-2)));
     }
+  }
+  /* the save status has its own slot, as wide as its longest word: the buttons beside it stay where they are while it comes
+     and goes. The way out of a failed save (the reason and "Erneut versuchen") stands in the hint band under the row, not here */
+  .save-slot {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    width: var(--af-save-slot-w);
+  }
+  .save-slot .save {
+    gap: var(--af-space-1);
+    padding: 0;
   }
   .save {
     display: inline-flex;
@@ -249,6 +277,15 @@ export const wallViewStyles = css`
   }
   .hint > span {
     white-space: nowrap;
+  }
+  /* a failed save takes the hint band: what went wrong, then the way out */
+  .hint.failed {
+    align-items: baseline;
+    color: var(--af-danger-text);
+    column-gap: var(--af-space-2);
+  }
+  .hint.failed af-button {
+    --af-link-color: inherit;
   }
   .stage-area:has(> .stage-hint) {
     padding-top: var(--af-space-12);

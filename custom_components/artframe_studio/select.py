@@ -105,7 +105,14 @@ class RotationAlbum(ArtFrameEntity, SelectEntity):
         """Follow the scheduler and load the album names."""
         await super().async_added_to_hass()
         self.async_on_remove(self.runtime.scheduler.async_add_listener(self._handle_any))
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHANGED, self._on_changed))
         await self._refresh_albums()
+
+    @callback
+    def _on_changed(self, kind: str, _detail: dict[str, Any] | None = None) -> None:
+        # The library tells the panel about every album change; the options follow it.
+        if kind == "albums":
+            self.hass.async_create_task(self._refresh_albums())
 
     async def _refresh_albums(self) -> None:
         albums = await self.runtime.library.albums()
@@ -113,11 +120,6 @@ class RotationAlbum(ArtFrameEntity, SelectEntity):
         self._attr_options = list(self._albums)
         if self.hass is not None and self.platform is not None:
             self.async_write_ha_state()
-
-    @callback
-    def _handle_update(self) -> None:
-        # Albums change in the library without a signal, so refresh with the status.
-        self.hass.async_create_task(self._refresh_albums())
 
     @property
     def current_option(self) -> str | None:

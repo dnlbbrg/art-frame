@@ -28,11 +28,7 @@ const focusAdd = async (page) => {
       return null;
     };
     const el = walk(document.querySelector("artframe-studio-panel").shadowRoot);
-    (
-      el.shadowRoot?.querySelector("button") ??
-      el.querySelector("button") ??
-      el
-    ).focus();
+    (el.shadowRoot?.querySelector("button") ?? el.querySelector("button") ?? el).focus();
   });
   await page.waitForTimeout(500);
 };

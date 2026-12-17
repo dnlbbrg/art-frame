@@ -2,6 +2,27 @@
 
 All notable changes to Art Frame Studio. The format follows Keep a Changelog; versions follow SemVer.
 
+## [0.2.0] · 2026-12-17
+
+### Added
+
+- Slideshows: "When?" takes repeating times such as every second weekend or Wednesday afternoons, with a month view to skip or add a day.
+- Slideshows: "Only when" runs a slideshow only while someone is home or a switch is on, and a frame can pause while nobody is home.
+- Library: duplicates are merged into one picture that stays in every album, and pictures go straight into the open album by button or drag and drop.
+
+### Changed
+
+- Slideshow editor: one sentence says what the slideshow does, "How often?" is a plain list, and the request cost is one short line.
+- Frames page: it says why a slideshow waits and when it goes on, and leaving a picture brings you back to the frame.
+- Library: renaming an album opens a dialog, and choosing many pictures reacts at once with counts that update without a reload.
+
+### Fixed
+
+- Battery forecast: a first-generation frame that dips after a picture change is no longer taken for charged, so the forecast stops waiting for more days.
+- Slideshows: a restart, reload or clock change no longer sends an extra picture, wakes a paused frame or forgets a waiting one.
+- A portrait picture fills a portrait frame instead of showing square.
+- Keyboard and screen reader: dialogs keep the focus, arrow keys move through picture rows, and faint small text is easier to read.
+
 ## [0.1.7] · 2026-12-14
 
 ### Added

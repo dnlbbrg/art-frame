@@ -6,18 +6,7 @@ import { t } from "../i18n";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_PIXELS } from "./shrink";
 
 /** Codes the upload endpoints and the browser scaling step answer with. */
-const UPLOAD_CODES = [
-  "too_large",
-  "no_file",
-  "unknown_album",
-  "invalid_image",
-  "too_many_pixels",
-  "unsupported_format",
-  "disk_full",
-  "unreadable",
-  "size",
-  "heic",
-] as const;
+const UPLOAD_CODES = ["too_large", "no_file", "unknown_album", "invalid_image", "too_many_pixels", "unsupported_format", "disk_full", "unreadable", "size", "heic"] as const;
 type UploadCode = (typeof UPLOAD_CODES)[number];
 
 export interface UploadErrorProblem {

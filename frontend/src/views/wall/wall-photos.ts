@@ -4,7 +4,7 @@ import { styleMap } from "lit/directives/style-map.js";
 import { customElement } from "../../define";
 import type { BackgroundBox, BackgroundEntry, BackgroundMeasure } from "../../api/contract";
 import { StoreController, errorMessage } from "../../data/store";
-import { currentLanguage, formatNumber, localName, t } from "../../i18n";
+import { dateLocale, formatNumber, listFormat, localName, t } from "../../i18n";
 import { AfElement, baseStyles, emit } from "../../styles/base";
 import { checkUpload } from "../library/logic";
 import { problemOf, problemText } from "../../data/upload-errors";
@@ -70,7 +70,7 @@ export function measureOf(d: PhotoDraft): BackgroundMeasure {
 
 /** Place names as one phrase ("Flur und Bad"). */
 function nameList(names: string[]): string {
-  return new Intl.ListFormat(currentLanguage(), { type: "conjunction" }).format(names);
+  return listFormat(dateLocale(), { type: "conjunction" }).format(names);
 }
 
 /**
@@ -363,11 +363,7 @@ export class AfWallPhotos extends AfElement {
       const places = nameList(names);
       const fallback = this.fallbackName();
       // never silent: the note says which walls now show the shipped photo
-      this.store.value.toast(
-        moved.length === 0
-          ? t("wall.photo.deleted", { name })
-          : t(moved.length === 1 ? "wall.photo.deletedOne" : "wall.photo.deletedMany", { name, places, fallback }),
-      );
+      this.store.value.toast(moved.length === 0 ? t("wall.photo.deleted", { name }) : t(moved.length === 1 ? "wall.photo.deletedOne" : "wall.photo.deletedMany", { name, places, fallback }));
       if (this.editingId === bg.id) {
         this.editingId = "";
         this.draft = null;
@@ -544,14 +540,7 @@ export class AfWallPhotos extends AfElement {
     const ar = whole ? (this.natural ? this.natural.w / this.natural.h : PHOTO_ASPECT) : PHOTO_ASPECT;
     const line = d.line;
     return html`<div class="board" style=${styleMap({ "--_ar": String(ar) })} @pointermove=${this.onMove} @pointerup=${this.onUp} @pointercancel=${this.onUp}>
-      <img
-        class=${whole ? "" : "cropped"}
-        src=${src}
-        alt=""
-        draggable="false"
-        style=${whole ? "" : styleMap(cropStyle(d.crop))}
-        @load=${(e: Event) => this.onOriginal(e)}
-      />
+      <img class=${whole ? "" : "cropped"} src=${src} alt="" draggable="false" style=${whole ? "" : styleMap(cropStyle(d.crop))} @load=${(e: Event) => this.onOriginal(e)} />
       ${whole && this.natural ? this.renderBox("crop", d.crop) : nothing}
       ${
         this.step === "scale" && d.mode === "line"
@@ -573,12 +562,7 @@ export class AfWallPhotos extends AfElement {
     ];
     const mm = this.widthMm();
     return html`<p class="help">${t("wall.photo.scaleHelp")}</p>
-      <af-segmented
-        label=${t("wall.photo.scaleMode")}
-        .options=${modes}
-        value=${d.mode}
-        @af-change=${(e: CustomEvent<string>) => (this.draft = { ...d, mode: e.detail as Mode })}
-      ></af-segmented>
+      <af-segmented label=${t("wall.photo.scaleMode")} .options=${modes} value=${d.mode} @af-change=${(e: CustomEvent<string>) => (this.draft = { ...d, mode: e.detail as Mode })}></af-segmented>
       ${
         d.mode === "width"
           ? html`<af-field
@@ -622,12 +606,8 @@ export class AfWallPhotos extends AfElement {
       <div class="row">
         ${
           d.free
-            ? html`<af-button class="free-all" variant="quiet" size="sm" @click=${() => (this.draft = { ...d, free: null })}
-                >${t("wall.photo.freeAll")}</af-button
-              >`
-            : html`<af-button class="free-mark" size="sm" icon="crop" @click=${() => (this.draft = { ...d, free: { x: 0.1, y: 0.05, w: 0.8, h: 0.6 } })}
-                >${t("wall.photo.freeMark")}</af-button
-              >`
+            ? html`<af-button class="free-all" variant="quiet" size="sm" @click=${() => (this.draft = { ...d, free: null })}>${t("wall.photo.freeAll")}</af-button>`
+            : html`<af-button class="free-mark" size="sm" icon="crop" @click=${() => (this.draft = { ...d, free: { x: 0.1, y: 0.05, w: 0.8, h: 0.6 } })}>${t("wall.photo.freeMark")}</af-button>`
         }
       </div>`;
   }
@@ -653,13 +633,7 @@ export class AfWallPhotos extends AfElement {
           ?error=${!d.name.trim()}
           @af-input=${(e: CustomEvent<string>) => (this.draft = { ...d, name: e.detail })}
         ></af-field>
-        <af-segmented
-          class="steps"
-          label=${t("wall.photo.steps")}
-          .options=${steps}
-          value=${this.step}
-          @af-change=${(e: CustomEvent<string>) => (this.step = e.detail as Step)}
-        ></af-segmented>
+        <af-segmented class="steps" label=${t("wall.photo.steps")} .options=${steps} value=${this.step} @af-change=${(e: CustomEvent<string>) => (this.step = e.detail as Step)}></af-segmented>
         ${this.step === "crop" ? html`<p class="help">${t("wall.photo.cropHelp")}</p>` : nothing} ${this.renderBoard(bg, d)}
         ${this.step === "scale" ? this.renderScale(d) : this.step === "free" ? this.renderFree(d) : nothing}
         <div class="row photo-actions">
@@ -676,21 +650,11 @@ export class AfWallPhotos extends AfElement {
             }}
             >${t("wall.photo.replace")}</af-button
           >
-          <af-button class="delete" variant="destructive-quiet" size="sm" icon="trash" @click=${() => this.askDelete(bg.id)}
-            >${t("wall.photo.delete")}</af-button
-          >
+          <af-button class="delete" variant="destructive-quiet" size="sm" icon="trash" @click=${() => this.askDelete(bg.id)}>${t("wall.photo.delete")}</af-button>
         </div>
       </div>
-      ${
-        last
-          ? nothing
-          : html`<af-button slot="footer" class="next" @click=${() => (this.step = order[order.indexOf(this.step) + 1] ?? "free")}
-              >${t("wall.photo.next")}</af-button
-            >`
-      }
-      <af-button slot="footer" class="save" variant="primary" ?disabled=${!ok} ?loading=${this.busy} @click=${() => void this.save()}
-        >${t("wall.photo.save")}</af-button
-      >`;
+      ${last ? nothing : html`<af-button slot="footer" class="next" @click=${() => (this.step = order[order.indexOf(this.step) + 1] ?? "free")}>${t("wall.photo.next")}</af-button>`}
+      <af-button slot="footer" class="save" variant="primary" ?disabled=${!ok} ?loading=${this.busy} @click=${() => void this.save()}>${t("wall.photo.save")}</af-button>`;
   }
 
   private renderDelete(): TemplateResult {

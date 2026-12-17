@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { customElement } from "../../define";
-import { currentLanguage, formatNumber, t } from "../../i18n";
+import { dateFormat, dateLocale, formatHour, formatNumber, t } from "../../i18n";
 import { AfElement } from "../../styles/base";
 import { DUR, EASE, FirstSightController, play, prefersReducedMotion, STAGGER } from "../../styles/motion";
 import type { CallKind } from "./budget-meter";
@@ -173,10 +173,12 @@ export class AfDayCurve extends AfElement {
         @focus=${(e: FocusEvent) => this.scrub.focus(e)}
         @blur=${() => this.scrub.blur()}
       >
-        ${total > 0
-          ? html`<div class="scale"><span>${t("set.curve.scale", { n: formatNumber(top) })}</span></div>
-              <div class="scale mid"><span class=${midLabelFree(this.hourly, this.hour, top, this.midCovered) ? "" : "off"}>${formatNumber(top / 2)}</span></div>`
-          : nothing}
+        ${
+          total > 0
+            ? html`<div class="scale"><span>${t("set.curve.scale", { n: formatNumber(top) })}</span></div>
+                <div class="scale mid"><span class=${midLabelFree(this.hourly, this.hour, top, this.midCovered) ? "" : "off"}>${formatNumber(top / 2)}</span></div>`
+            : nothing
+        }
         <div class="cols ${active === null ? "" : "reading"} ${this.sight.waiting ? "wait" : ""}">
           ${this.hourly.map(
             (n, i) =>
@@ -186,16 +188,23 @@ export class AfDayCurve extends AfElement {
           )}
         </div>
         <div class="nowclip" aria-hidden="true"><div class="nowline" style="transform:translateX(${((this.hour + Math.min(59, Math.max(0, this.minute)) / 60) / 24) * 100}%)"></div></div>
-        ${figures
-          ? html`<div class="cross" aria-hidden="true" style="left:${x(figures.hour)}%"></div>
-              ${figures.state === "later"
-                ? nothing
-                : html`<span class="flag ${figures.hour < 2 ? "start" : figures.hour > 21 ? "end" : ""}" aria-hidden="true" style="left:${x(figures.hour)}%;top:${100 - Math.min(100, height(figures.calls))}%"
-                    >${formatNumber(figures.calls)}</span
-                  >`}`
-          : nothing}
+        ${
+          figures
+            ? html`<div class="cross" aria-hidden="true" style="left:${x(figures.hour)}%"></div>
+                ${
+                  figures.state === "later"
+                    ? nothing
+                    : html`<span
+                        class="flag ${figures.hour < 2 ? "start" : figures.hour > 21 ? "end" : ""}"
+                        aria-hidden="true"
+                        style="left:${x(figures.hour)}%;top:${100 - Math.min(100, height(figures.calls))}%"
+                        >${formatNumber(figures.calls)}</span
+                      >`
+                }`
+            : nothing
+        }
       </div>
-      <div class="axis" aria-hidden="true">${[0, 6, 12, 18, 24].map((h) => html`<span style="left:${(h / 24) * 100}%">${String(h).padStart(2, "0")}</span>`)}</div>
+      <div class="axis" aria-hidden="true">${[0, 6, 12, 18, 24].map((h) => html`<span style="left:${(h / 24) * 100}%">${formatHour(h)}</span>`)}</div>
     </div>`;
   }
 }
@@ -242,7 +251,7 @@ export class AfWeekStrip extends AfElement {
 
   override render(): TemplateResult | typeof nothing {
     if (this.history.length === 0) return nothing;
-    const fmt = new Intl.DateTimeFormat(currentLanguage(), { weekday: "short" });
+    const fmt = dateFormat(dateLocale(), { weekday: "short" });
     // the backend history holds finished days, so only an entry dated today may look like today
     const today = this.today || localDay(new Date());
     const active = this.scrub.active;

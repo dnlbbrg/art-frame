@@ -53,8 +53,11 @@ export class AfWallFirst extends AfElement {
       .first {
         display: grid;
         grid-template-columns: minmax(0, var(--af-statement-max)) minmax(0, 1fr);
-        grid-template-areas: "pick preview";
-        gap: var(--af-object-gap);
+        grid-template-areas:
+          "head head"
+          "pick preview";
+        align-items: start;
+        column-gap: var(--af-object-gap);
         min-height: 100%;
         padding: var(--af-space-6) var(--_inline, var(--af-gutter));
         box-sizing: border-box;
@@ -62,19 +65,22 @@ export class AfWallFirst extends AfElement {
       :host([size="medium"]) .first,
       :host([size="narrow"]) .first {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "preview" "pick";
+        grid-template-areas: "preview" "head" "pick";
         align-content: start;
-        gap: var(--af-space-8);
       }
       :host([size="narrow"]) .first {
         padding: 0 0 var(--af-space-8);
       }
-      .pick {
-        grid-area: pick;
-        align-self: center;
+      .head {
+        grid-area: head;
         min-width: 0;
       }
-      :host([size="narrow"]) .pick {
+      .pick {
+        grid-area: pick;
+        min-width: 0;
+      }
+      :host([size="narrow"]) .pick,
+      :host([size="narrow"]) .head {
         padding-inline: var(--af-gutter);
       }
       h2 {
@@ -98,7 +104,6 @@ export class AfWallFirst extends AfElement {
       }
       .preview {
         grid-area: preview;
-        align-self: center;
         display: flex;
         flex-direction: column;
         gap: var(--af-space-3);
@@ -109,6 +114,11 @@ export class AfWallFirst extends AfElement {
         font: var(--af-type-meta);
         color: var(--af-text-2);
         text-wrap: pretty;
+      }
+      /* medium and narrow stack the preview above the statement: the gap under it is its own */
+      :host([size="medium"]) .preview,
+      :host([size="narrow"]) .preview {
+        margin-bottom: var(--af-space-8);
       }
       :host([size="narrow"]) .caption,
       :host([size="narrow"]) .tag {
@@ -145,9 +155,8 @@ export class AfWallFirst extends AfElement {
     const ids = this.store.value.state.frames.map((f) => f.info.device_id);
     this.busy = true;
     try {
-      const place = await actions.createPlace(t("wall.first.placeName"), bg.id);
-      // the wall is created with its frames already hung, as the preview shows
-      await actions.setPlacements(place.id, firstWallPlacements(bg, ids, this.shapeById));
+      // the wall is created with its frames already hung, as the preview shows: one request, so a failure leaves no empty wall
+      await actions.createPlace(t("wall.first.placeName"), bg.id, firstWallPlacements(bg, ids, this.shapeById));
     } catch (err) {
       this.store.value.toast(t("wall.placeError", { reason: errorMessage(err) }), { tone: "red" });
     } finally {
@@ -170,11 +179,20 @@ export class AfWallFirst extends AfElement {
       this.shapeById,
     );
     return html`<div class="first">
-      <section class="pick" aria-labelledby="first-head">
+      <header class="head">
         <h2 id="first-head" data-headline>${t("wall.emptyTitle")}</h2>
         <p class="lead">${t("wall.first.lead", { n })}</p>
+      </header>
+      <section class="pick" aria-labelledby="first-head">
         <span class="group-label" id="first-photo" aria-hidden="true">${t("wall.photoLabel")}</span>
-        <af-wall-backgrounds label=${t("wall.photoLabel")} ?manage=${admin} .backgrounds=${backgrounds} value=${bg.id} @af-change=${(e: CustomEvent<string>) => (this.chosen = e.detail)}></af-wall-backgrounds>
+        <af-wall-backgrounds
+          label=${t("wall.photoLabel")}
+          ?compact=${!narrow}
+          ?manage=${admin}
+          .backgrounds=${backgrounds}
+          value=${bg.id}
+          @af-change=${(e: CustomEvent<string>) => (this.chosen = e.detail)}
+        ></af-wall-backgrounds>
         ${admin ? html`<af-button class="go" variant="primary" icon="plus" ?loading=${this.busy} @click=${() => void this.create()}>${t("wall.createPlace")}</af-button>` : nothing}
       </section>
       <section class="preview" aria-label=${t("wall.first.preview")}>

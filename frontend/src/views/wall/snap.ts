@@ -25,10 +25,7 @@ interface Target {
   only?: "start" | "mid" | "end";
 }
 
-const span = (a: Rect, b: Rect, axis: "x" | "y"): [number, number] =>
-  axis === "x"
-    ? [Math.min(a.y, b.y), Math.max(a.y + a.h, b.y + b.h)]
-    : [Math.min(a.x, b.x), Math.max(a.x + a.w, b.x + b.w)];
+const span = (a: Rect, b: Rect, axis: "x" | "y"): [number, number] => (axis === "x" ? [Math.min(a.y, b.y), Math.max(a.y + a.h, b.y + b.h)] : [Math.min(a.x, b.x), Math.max(a.x + a.w, b.x + b.w)]);
 
 function lineTargets(axis: "x" | "y", ctx: SnapContext): Target[] {
   const start = (r: Rect): number => (axis === "x" ? r.x : r.y);
@@ -127,12 +124,7 @@ export function snapMove(rect: Rect, ctx: SnapContext): { rect: Rect; guides: Gu
  * Resize by a corner with the aspect locked: the dragged corner's x and y edges snap to line
  * targets; the width that results from the nearer snap wins. `anchor` is the opposite corner.
  */
-export function snapCorner(
-  anchor: { x: number; y: number },
-  corner: { x: number; y: number },
-  heightPerWidth: number,
-  ctx: SnapContext,
-): { width: number; guides: Guide[] } {
+export function snapCorner(anchor: { x: number; y: number }, corner: { x: number; y: number }, heightPerWidth: number, ctx: SnapContext): { width: number; guides: Guide[] } {
   const sx = Math.sign(corner.x - anchor.x) || 1;
   const sy = Math.sign(corner.y - anchor.y) || 1;
   let width = Math.abs(corner.x - anchor.x);

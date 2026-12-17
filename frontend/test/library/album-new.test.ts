@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { ContextProvider } from "@lit/context";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { layerPhaseContext, type LayerPhase } from "../../src/data/activity";
 import { sizeContext } from "../../src/data/layout";
 import { createMockTransport } from "../../src/data/mock";
 import { Store, storeContext } from "../../src/data/store";
@@ -36,6 +37,7 @@ async function mount(size: "wide" | "narrow" = "wide") {
   const host = document.createElement("div");
   new ContextProvider(host, { context: storeContext, initialValue: store });
   new ContextProvider(host, { context: sizeContext, initialValue: size });
+  const phase = new ContextProvider(host, { context: layerPhaseContext, initialValue: "active" as LayerPhase });
   const routes: string[] = [];
   host.addEventListener("af-navigate", (e) => routes.push((e as CustomEvent<string>).detail));
   const view = document.createElement("af-view-library") as unknown as View;
@@ -45,7 +47,7 @@ async function mount(size: "wide" | "narrow" = "wide") {
   await settle(view);
   const create = vi.spyOn(store.actions, "createAlbum");
   const toast = vi.spyOn(store, "toast");
-  return { store, view, routes, create, toast };
+  return { store, view, routes, create, toast, phase };
 }
 
 const root = (view: View) => view.shadowRoot!;
@@ -55,7 +57,7 @@ const railAdd = (view: View) => rail(view).shadowRoot!.querySelector<HTMLElement
 const dialog = (view: View) => root(view).querySelector('[data-action="create-album"]')!.closest("af-dialog") as HTMLElement & { open: boolean };
 const field = (view: View) => dialog(view).querySelector("af-field") as Field;
 const primary = (view: View) => dialog(view).querySelector<HTMLElement & { disabled: boolean }>('[data-action="create-album"]')!;
-const toggle = (view: View) => dialog(view).querySelector("af-switch") as (HTMLElement & { checked: boolean; label: string }) | null;
+const toggle = (view: View) => dialog(view).querySelector("af-checkbox") as (HTMLElement & { checked: boolean; label: string }) | null;
 
 async function type(view: View, value: string): Promise<void> {
   field(view).dispatchEvent(new CustomEvent("af-input", { detail: value }));
@@ -137,6 +139,18 @@ describe("new album dialog", () => {
     expect(dialog(view).open).toBe(false);
     expect(create).not.toHaveBeenCalled();
     expect(deepActiveElement()).toBe(row);
+  });
+
+  it("is closed when the page goes to the back of the stack, so the way back finds no old dialog", async () => {
+    const { view, phase } = await mount();
+    await openFromRail(view);
+    (view as unknown as { addOpen: boolean }).addOpen = true;
+    phase.setValue("outgoing");
+    phase.setValue("hidden");
+    phase.setValue("active");
+    await settle(view);
+    expect(dialog(view).open).toBe(false);
+    expect((view as unknown as { addOpen: boolean }).addOpen).toBe(false);
   });
 
   it("offers the selected pictures as a checked option and adds them", async () => {

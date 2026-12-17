@@ -6,32 +6,14 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 import hashlib
-import logging
 from typing import Any, Literal
 
 from .serializable import Serializable
-
-_LOGGER = logging.getLogger(__name__)
 
 
 def log_id(device_id: str) -> str:
     """Return how a frame appears in the log: a short hash, never its serial (MAC) or name."""
     return "frame-" + hashlib.sha256(device_id.encode()).hexdigest()[:8]
-
-
-def stored_dict(data: Any, key: str) -> dict[str, Any]:
-    """Return what a Store loaded as a dict; any other JSON value starts the store empty.
-
-    Home Assistant moves a file that is not JSON aside itself. Valid JSON of another shape (a hand
-    edit, a half restored backup) reaches the loaders, and one bad file must not stop the setup.
-    """
-    if isinstance(data, dict):
-        return data
-    if data is not None:
-        _LOGGER.warning(
-            "Ignoring the stored %s: it holds %s, not an object", key, type(data).__name__
-        )
-    return {}
 
 
 class Capability(StrEnum):
@@ -95,7 +77,7 @@ type Orientation = Literal["portrait", "landscape"]
 
 # Clockwise degrees a frame is physically turned, as set for it in the SwitchBot app. 0 and 180
 # hang in portrait, 270 and 90 in landscape. Uploads go out upright and the cloud turns them by
-# this angle (imaging.variant_geometry); the mounting decides the upload's shape and how the
+# this angle (imaging_variant.variant_geometry); the mounting decides the upload's shape and how the
 # panel turns the frame's stored buffer for its preview (imaging.upright).
 MOUNTINGS = (0, 90, 180, 270)
 
@@ -262,12 +244,34 @@ class FrameOrigin(Serializable):
     mounting: int | None = None
 
     def same_place(self, other: FrameOrigin) -> bool:
-        """Return True when both point at the same album entry or reported picture."""
+        """Return True when both are the same picture on the same frame.
+
+        The identity is the frame plus the cloud object key: the album entry and the reported
+        picture of one upload are one origin. Two album entries that differ in id stay apart,
+        and records without a key (older ones) fall back to the album id.
+        """
         if self.device_id != other.device_id:
             return False
-        if self.album_id is not None or other.album_id is not None:
+        if self.album_id is not None and other.album_id is not None:
+            return self.album_id == other.album_id
+        if self.object_key is None or other.object_key is None:
             return self.album_id == other.album_id
         return self.object_key == other.object_key
+
+    def merged_with(self, other: FrameOrigin) -> FrameOrigin:
+        """Return one origin of two records of one place: the album entry, the earliest time.
+
+        The mounting of ``self`` (the record already kept) wins when it is known.
+        """
+        base, rest = (self, other)
+        if self.album_id is None and other.album_id is not None:
+            base, rest = other, self
+        return replace(
+            base,
+            object_key=base.object_key or rest.object_key,
+            added_at=min(base.added_at, rest.added_at),
+            mounting=self.mounting if self.mounting is not None else other.mounting,
+        )
 
 
 type FrameSyncState = Literal[
@@ -328,6 +332,25 @@ class LibraryImage(Serializable):
     credit: ImageCredit | None = None
     # Uploaded file name or media path ("local/Urlaub/IMG_0042.jpg"); None before it was kept.
     original_name: str | None = None
+    # PROCESSING_VERSION the thumbnail and display copy were made with; 0 for pictures of 0.1.7
+    # and older, whose renders are rebuilt on first use when they lost colour data.
+    render_version: int = 0
+    # SHA-256 of every byte string received that this picture stands for and that differs from
+    # `sha256`: the upload before optimisation, the pictures merged into it.
+    received_sha256: list[str] = field(default_factory=list)
+    # Perceptual hash (64 hex digits, library_intake.look_of); None for a flat picture.
+    look: str | None = None
+    # When the photo was taken (camera wall time, ISO without zone) and its EXIF sub-second digits.
+    taken_at: str | None = None
+    taken_subsec: str | None = None
+    # {"de": ..., "en": ..., "cc": ...} nearest town of the GPS fix; coordinates are never stored.
+    place: dict[str, str] | None = None
+    # True when the integration wrote the current title (place and date, or frame and date).
+    title_auto: bool = False
+    # TIDY_VERSION the picture was processed at; 0 before.
+    tidy: int = 0
+    # Set on a picture moved to the trash as a duplicate: the id of the picture it was merged into.
+    merged_into: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -338,125 +361,6 @@ class Album(Serializable):
     name: str
     cover_image_id: str | None
     image_ids: list[str]
-    created_at: datetime
-
-
-@dataclass(frozen=True, slots=True)
-class Placement(Serializable):
-    """A frame on a place's background, coordinates relative 0..1."""
-
-    device_id: str
-    x: float
-    y: float
-    width: float
-    # Legacy and ignored for display: the frame's own mounting is the source of truth for its
-    # orientation on every wall. Kept so stored places still load.
-    rotation: int = 0
-
-
-@dataclass(frozen=True, slots=True)
-class Place(Serializable):
-    """A wall or room with a background and frames on it."""
-
-    id: str
-    name: str
-    background_id: str
-    placements: list[Placement]
-    order: int = 0
-    # True for the overview, the place that always holds every frame: its name stays empty and
-    # the panel shows "Übersicht" or "Overview" in the viewer's language. It is never renamed
-    # or deleted.
-    default_name: bool = False
-    # Millimetres of wall the photo width shows: the one scale every frame on it is drawn at.
-    # A shipped photo's width comes from its manifest entry. None for an own photo saved before
-    # it existed; the panel then takes the first placement's scale.
-    wall_width_mm: float | None = None
-    # True once the user set the wall width by hand: a shipped photo then keeps it instead of
-    # the manifest width.
-    wall_width_set: bool = False
-    # True once the frames on a shipped photo were fitted to its free areas (places.refit does it
-    # once for a place stored before free areas existed; a new place starts fitted).
-    free_areas_fit: bool = False
-
-
-type RotationSource = Literal["albums", "library", "frame"]
-type RotationMode = Literal["rotate", "static"]
-
-
-@dataclass(frozen=True, slots=True)
-class Rotation(Serializable):
-    """Automatic image rotation for a frame or a place (a frame's own setting when it replaces)."""
-
-    id: str
-    target_type: Literal["frame", "place"]
-    target_id: str
-    album_id: str
-    interval_minutes: int
-    windows: list[dict[str, Any]]
-    order: Literal["shuffle", "sequential"]
-    enabled: bool
-    # Optional own name; the panel falls back to the album name.
-    name: str | None = None
-    # Optional HA condition entity (D:140): the rotation runs only while its state is "on".
-    only_when: str | None = None
-    # Where the pictures come from. "albums" reads album_ids (album_id mirrors album_ids[0] for the
-    # entities and older panels), "library" every live library picture, "frame" the frame's own
-    # pictures through the vendor's next command (frame target and "sequential" only).
-    source: RotationSource = "albums"
-    album_ids: list[str] = field(default_factory=list)
-    # "static" is stored but never run: the frame keeps its picture, the other fields wait.
-    mode: RotationMode = "rotate"
-    # A frame rotation with this flag is the frame's own setting: place rotations skip the frame.
-    replaces_place: bool = False
-
-    @property
-    def runs(self) -> bool:
-        """Return True when the scheduler acts on this rotation."""
-        return self.enabled and self.mode == "rotate"
-
-
-def normalized(rotation: Rotation) -> Rotation:
-    """Return the rotation with album_ids, album_id and replaces_place made consistent."""
-    album_ids = list(dict.fromkeys(rotation.album_ids))
-    album_id = rotation.album_id
-    if rotation.source != "albums":
-        album_ids, album_id = [], ""
-    elif album_ids:
-        album_id = album_ids[0]
-    elif album_id:
-        album_ids = [album_id]
-    return replace(
-        rotation,
-        album_ids=album_ids,
-        album_id=album_id,
-        replaces_place=rotation.replaces_place and rotation.target_type == "frame",
-    )
-
-
-@dataclass(frozen=True, slots=True)
-class SleepPlan(Serializable):
-    """A named list of weekly windows in which the frames it reaches get no scheduled change."""
-
-    id: str
-    name: str | None
-    # The rotation whose old quiet hours this plan came from, None for a plan made in the panel.
-    origin_rotation_id: str | None
-    target_type: Literal["home", "place", "frame"]
-    target_id: str | None
-    windows: list[dict[str, Any]]
-    enabled: bool = True
-
-
-@dataclass(frozen=True, slots=True)
-class SleepHold(Serializable):
-    """Sleep without a weekly rhythm: away until a return date, or open until woken."""
-
-    id: str
-    target_type: Literal["home", "place", "frame"]
-    target_id: str | None
-    # UTC instant, None for an open hold.
-    until: datetime | None
-    source: Literal["away", "switch", "service"]
     created_at: datetime
 
 
@@ -475,18 +379,10 @@ __all__ = [
     "FrameSyncStatus",
     "LibraryImage",
     "Orientation",
-    "Place",
-    "Placement",
     "ReportedImage",
-    "Rotation",
-    "RotationMode",
-    "RotationSource",
     "Serializable",
-    "SleepHold",
-    "SleepPlan",
     "Support",
     "asdict",
     "mounting_for",
-    "normalized",
     "orientation_of",
 ]

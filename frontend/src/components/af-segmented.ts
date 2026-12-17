@@ -285,11 +285,7 @@ export class AfSegmented extends AfElement {
 
   private renderPlain(): TemplateResult {
     const cards = this.variant === "cards";
-    return html`<div
-      class=${cards ? "cards" : "toggles"}
-      role=${this.multiple ? "group" : "radiogroup"}
-      aria-label=${this.label}
-    >
+    return html`<div class=${cards ? "cards" : "toggles"} role=${this.multiple ? "group" : "radiogroup"} aria-label=${this.label}>
       ${this.options.map((o, i) =>
         this.multiple
           ? html`<button type="button" aria-label=${o.ariaLabel ?? nothing} aria-pressed=${String(this.values.includes(o.id))} ?disabled=${!!o.disabled} @click=${() => this.toggle(o.id)}>

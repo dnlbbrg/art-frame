@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import "../src/components/af-weekdays";
 import "../src/views/schedules/strings";
-import { placeLine, summary } from "../src/views/schedules/describe";
+import { placeLine } from "../src/views/schedules/describe";
+import { rowLine } from "../src/views/schedules/slideshow-sentence";
 import type { Rotation } from "../src/api/contract";
 import { setLanguage } from "../src/i18n";
 
@@ -16,6 +17,7 @@ describe("af-weekdays, the one weekday register of both sheets", () => {
   it("is plain text with the red rule under the chosen days, never a chip", async () => {
     const css = cssOf(customElements.get("af-weekdays") as never);
     expect(css).toMatch(/aria-pressed="true"\] span \{[^}]*box-shadow: var\(--af-rule-under\)/);
+    expect(css).toMatch(/button:not\(\[aria-pressed="true"\]\):hover span \{\s*color: var\(--af-text\);/);
     expect(css).not.toMatch(/background: var\(--af-(selected|surface-raised)/);
     expect(css).not.toMatch(/border: var\(--af-border-strong\)/);
   });
@@ -38,11 +40,11 @@ describe("af-weekdays, the one weekday register of both sheets", () => {
 });
 
 describe("rotation row lines", () => {
-  const r = { order: "shuffle", interval_minutes: 120, windows: [{}, {}], source: "albums", mode: "rotate" } as unknown as Rotation;
-  it("line 1 is the rhythm alone, line 2 the place then the window count, joined by commas only", () => {
+  const r = { order: "shuffle", interval_minutes: 120, rules: [], outside: "hold", conditions: [], source: "albums", mode: "rotate" } as unknown as Rotation;
+  it("line 1 is the rhythm alone, line 2 the places joined by commas only", () => {
     setLanguage("de", "24");
-    expect(summary(r, "Natur")).toBe("Alle 2 Std. zufällig aus Natur");
-    expect(placeLine(r, ["Wohnzimmer"])).toBe("Wohnzimmer, 2 Zeitfenster");
-    expect(placeLine({ ...r, windows: [] }, ["Büro links"])).toBe("Büro links");
+    expect(rowLine(r, { today: "2026-12-10", source: "", albumsOf: () => "", names: { persons: {}, entities: {} } })).toBe("Wechselt alle 2 Stunden");
+    expect(placeLine(r, ["Wohnzimmer"])).toBe("Wohnzimmer");
+    expect(placeLine(r, ["Büro links", "Küche"])).toBe("Büro links, Küche");
   });
 });

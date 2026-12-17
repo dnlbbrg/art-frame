@@ -299,7 +299,8 @@
         "state": {
           "ok": "Im Rahmen",
           "warning": "Knapp",
-          "exhausted": "Aufgebraucht"
+          "exhausted": "Aufgebraucht",
+          "blocked": "Von SwitchBot gesperrt"
         },
         "state_attributes": {
           "used": {
@@ -321,6 +322,9 @@
       "rotation": {
         "name": "Bildwechsel"
       },
+      "nobody_home": {
+        "name": "Pausieren, wenn niemand zu Hause ist"
+      },
       "sleep": {
         "name": "Ruhemodus"
       },
@@ -329,6 +333,15 @@
       },
       "sleep_plan": {
         "name": "Ruhezeit {name}"
+      },
+      "sleep_plan_migrated": {
+        "name": "Ruhezeit aus „{name}“"
+      },
+      "sleep_plan_home": {
+        "name": "Ruhezeit alle Rahmen"
+      },
+      "sleep_plan_unnamed": {
+        "name": "Ruhezeit"
       }
     }
   },
@@ -383,6 +396,33 @@
     },
     "api_error": {
       "message": "SwitchBot meldet ein Problem: {error}"
+    },
+    "frames_failed": {
+      "message": "Ein Rahmen wurde nicht erreicht: {error}. Abgeschlossen: {done}. Nicht abgeschlossen: {failed}."
+    },
+    "frames_stopped": {
+      "message": "Die Aktion wurde angehalten. Abgeschlossen: {done}. Nicht abgeschlossen: {failed}."
+    },
+    "backup_failed_some_done": {
+      "message": "Abgeschlossen: {done}. Nicht abgeschlossen: {failed}. Nicht alle Bilder konnten vorher gesichert werden."
+    },
+    "disk_full_some_done": {
+      "message": "Abgeschlossen: {done}. Nicht abgeschlossen: {failed}. Auf dem Server ist zu wenig Platz frei."
+    },
+    "image_in_trash_some_done": {
+      "message": "Abgeschlossen: {done}. Nicht abgeschlossen: {failed}. Das Bild liegt im Papierkorb."
+    },
+    "image_not_found_some_done": {
+      "message": "Abgeschlossen: {done}. Nicht abgeschlossen: {failed}. Das Bild ist nicht mehr in der Bibliothek."
+    },
+    "cannot_receive_some_done": {
+      "message": "Abgeschlossen: {done}. Nicht abgeschlossen: {failed}. {frame} kann keine Bilder empfangen."
+    },
+    "not_loaded_some_done": {
+      "message": "Abgeschlossen: {done}. Nicht abgeschlossen: {failed}. Art Frame Studio wurde währenddessen neu geladen."
+    },
+    "frames_failed_none_done": {
+      "message": "Ein Rahmen wurde nicht erreicht: {error}. Nichts wurde abgeschlossen. Nicht abgeschlossen: {failed}."
     },
     "delete_needs_app": {
       "message": "Löschen auf einem Rahmen braucht das App-Konto, damit vorher jedes andere Bild gesichert werden kann."
@@ -471,6 +511,15 @@
     "store_too_new": {
       "message": "Die gespeicherten Daten {store} stammen von einer neueren Version von Art Frame Studio. Installiere diese Version wieder oder stelle ein Backup wieder her."
     },
+    "setup_clock_skew": {
+      "message": "Die Uhr von Home Assistant geht um etwa {minutes} Minuten falsch, darum lehnt SwitchBot jede Anfrage ab. Art Frame Studio versucht es von selbst erneut."
+    },
+    "setup_no_requests": {
+      "message": "Das Abrufbudget ist vorerst aufgebraucht. Art Frame Studio versucht es später erneut."
+    },
+    "setup_cloud_unreachable": {
+      "message": "SwitchBot ist gerade nicht erreichbar. Art Frame Studio versucht es später erneut."
+    },
     "cannot_receive": {
       "message": "{frame} kann keine Bilder empfangen."
     },
@@ -543,8 +592,56 @@
     "invalid_time": {
       "message": "Die Zeit {value} ist ungültig. Nutze Datum und Uhrzeit wie 2026-12-24T18:00:00."
     },
-    "invalid_only_when": {
-      "message": "Die Entität {entity} lässt sich nicht als Bedingung verwenden."
+    "interval_too_short": {
+      "message": "Mindestens 15 Minuten zwischen zwei Bildern."
+    },
+    "interval_too_long": {
+      "message": "Höchstens 7 Tage zwischen zwei Bildern."
+    },
+    "rule_invalid": {
+      "message": "Der Zeitplan {rule} ist unvollständig: {error}"
+    },
+    "rule_no_days": {
+      "message": "Wähle mindestens einen Tag."
+    },
+    "rule_empty": {
+      "message": "Von und Bis sind gleich. Wähle eine andere Endzeit."
+    },
+    "rule_ends_before_start": {
+      "message": "Bis liegt vor Von. Wähle einen späteren Endtag."
+    },
+    "rule_too_long": {
+      "message": "Ein Zeitplan dauert höchstens 7 Tage am Stück."
+    },
+    "rule_dates": {
+      "message": "Das Enddatum liegt vor dem Startdatum."
+    },
+    "rule_far": {
+      "message": "Ein Datum liegt mehr als ein Jahr in der Zukunft. Wähle ein früheres."
+    },
+    "rule_never": {
+      "message": "So kommt dieser Zeitplan nie vor."
+    },
+    "rule_too_many": {
+      "message": "Höchstens 10 Zeitpläne pro Diashow."
+    },
+    "rule_exceptions": {
+      "message": "Höchstens 100 Ausnahmen pro Zeitplan."
+    },
+    "rule_album_source": {
+      "message": "Ein eigenes Album im Zeitplan geht nur mit Bildern aus Alben oder der Bibliothek."
+    },
+    "rule_outside_needs_album": {
+      "message": "Außerhalb der Zeiten weiterlaufen geht nur, wenn ein Zeitplan ein eigenes Album hat."
+    },
+    "condition_duplicate": {
+      "message": "Jede Art von Bedingung gibt es pro Diashow nur einmal."
+    },
+    "invalid_condition": {
+      "message": "Die Bedingung {kind} ist unvollständig: {error}"
+    },
+    "condition_entity_domain": {
+      "message": "{entity} passt nicht zu dieser Bedingung. Für Personen gibt es „Zu Hause“."
     },
     "media_all": {
       "message": "Alle Bilder"
@@ -575,6 +672,12 @@
     },
     "logbook_slept_skipped": {
       "message": "hat geruht, {skipped} geplante Wechsel ausgelassen"
+    },
+    "logbook_held_nobody_home": {
+      "message": "Zurückgehalten, weil niemand zu Hause ist"
+    },
+    "invalid_person": {
+      "message": "{person} ist keine Person."
     }
   },
   "options": {
@@ -664,6 +767,9 @@
           "app_two_factor": "Dieses App-Konto lässt sich nicht verbinden: Es meldet sich mit einem Bestätigungscode an, den die Integration nicht eingeben kann. Ohne App-Konto läuft alles andere weiter.",
           "app_cannot_connect": "Der Anmeldedienst der SwitchBot-App antwortet gerade nicht. Versuche es in einer Minute erneut.",
           "unknown": "Etwas Unerwartetes ist passiert. Die Details stehen im Home-Assistant-Protokoll. Versuche es noch einmal.\n\n[Mehr dazu]({help_something_unexpected_happened})"
+        },
+        "abort": {
+          "entry_removed": "Die Integration wurde entfernt, also gibt es nichts mehr anzumelden. Es wurde nichts gespeichert."
         }
       }
     },
@@ -689,7 +795,11 @@
     },
     "rotation_never_runs": {
       "title": "Diashow „{rotation}“ wechselt nie",
-      "description": "Die Ruhezeiten von {frames} decken jedes Zeitfenster dieser Diashow ab. Kürze eine Ruhezeit oder ändere die Zeitfenster.\n\n[Diashow wechselt nie]({help_a_schedule_never_changes})"
+      "description": "Die Ruhezeiten von {frames} decken jede Zeit dieser Diashow ab. Kürze eine Ruhezeit oder ändere unter „Wann?“ die Zeiten der Diashow.\n\n[Diashow wechselt nie]({help_a_schedule_never_changes})"
+    },
+    "condition_missing": {
+      "title": "Bedingung einer Diashow fehlt",
+      "description": "Die Diashow „{rotation}“ wartet, weil {entity} in Home Assistant fehlt. Öffne die Diashow in Art Frame Studio und wähle etwas anderes oder entferne die Bedingung."
     },
     "quiet_hours_widened": {
       "title": "Ruhezeiten gelten jetzt für mehrere Diashows",
@@ -715,6 +825,13 @@
       "options": {
         "shuffle": "Zufällig",
         "sequential": "Der Reihe nach"
+      }
+    },
+    "tidy_action": {
+      "options": {
+        "check": "Nur prüfen",
+        "apply": "Jetzt aufräumen",
+        "stop": "Anhalten"
       }
     },
     "which": {
@@ -796,7 +913,7 @@
         },
         "duration": {
           "name": "Dauer",
-          "description": "Wie lange das Bild bleibt."
+          "description": "Wie lange das Bild bleibt, zwischen 10 Sekunden und 24 Stunden."
         }
       }
     },
@@ -906,6 +1023,16 @@
         }
       }
     },
+    "tidy_library": {
+      "name": "Bibliothek aufräumen",
+      "description": "Fotos kleiner speichern, Titel aus Ort und Datum setzen und doppelte Bilder zusammenführen. „check“ zeigt nur, was sich ändern würde.",
+      "fields": {
+        "action": {
+          "name": "Aktion",
+          "description": "check: nur berichten. apply: jetzt aufräumen. stop: laufendes Aufräumen anhalten."
+        }
+      }
+    },
     "sleep": {
       "name": "Ruhen lassen",
       "description": "Schickt Rahmen, Orte oder das ganze Zuhause in den Ruhemodus: Bis zum Ende gibt es keinen geplanten Bildwechsel, ohne Ende bis zum Aufwecken. Ein von Hand gesendetes Bild kommt trotzdem an.",
@@ -922,7 +1049,7 @@
     },
     "wake": {
       "name": "Aufwecken",
-      "description": "Beendet jede Ruhe, die diese Rahmen erreicht. Wöchentliche Ruhezeiten bleiben bestehen.",
+      "description": "Beendet jeden Ruhehalt, der diese Rahmen erreicht. Wöchentliche Ruhezeiten und die Pause bei niemand zu Hause bleiben bestehen.",
       "fields": {
         "place_id": {
           "name": "Ort",

@@ -14,7 +14,10 @@ const withAlbums = (data: MockData, albums: Album[], images: ImageEntry[]): Mock
 /** The album "Urlaub 2026" holds landscape pictures only, so Hochformat in it matches nothing. */
 export const filtersnone = (_nowMs: number, base: () => MockData): MockData => {
   const data = base();
-  const chosen = data.images.filter((i) => !i.trashed_at).slice(0, 3).map((i) => i.id);
+  const chosen = data.images
+    .filter((i) => !i.trashed_at)
+    .slice(0, 3)
+    .map((i) => i.id);
   const images = data.images.map((i) => (chosen.includes(i.id) ? { ...i, width: 4000, height: 3000, albums: ["album-urlaub"] } : i));
   const albums = data.albums.map((a) => (a.id === "album-urlaub" ? { ...a, cover_image_id: chosen[0] ?? null, image_ids: chosen } : a));
   return withAlbums(data, albums, images);
@@ -53,5 +56,9 @@ export const uploadrejected = (_nowMs: number, base: () => MockData): MockData =
 /** The library has pictures and no album yet: the rail says so. */
 export const noalbums = (_nowMs: number, base: () => MockData): MockData => {
   const data = base();
-  return withAlbums(data, [], data.images.map((i) => ({ ...i, albums: [] })));
+  return withAlbums(
+    data,
+    [],
+    data.images.map((i) => ({ ...i, albums: [] })),
+  );
 };

@@ -7,47 +7,27 @@
  * is checked against (test `mock and contract stay in sync`).
  */
 import type { RecipeV2 } from "../editor/recipe";
-import type {
-  BatteryReply,
-  BatteryWhatIf,
-  FrameSleep,
-  NeverRuns,
-  SleepEntityIds,
-  SleepHold,
-  SleepPlan,
-  SleepState,
-} from "./contract-sleep";
+import type { EditReply } from "./contract-edit";
+import type { ConditionCandidates, NobodyHome, RotationStatus } from "./contract-conditions";
+import type { Rotation, RotationDraft, RotationPreview, RotationSource } from "./contract-rotation";
+import type { Outside, RulesPreview, TimeRule } from "./contract-rules";
+import type { BatteryReply, FrameSleep, NeverRuns, SleepEntityIds, SleepHold, SleepPlan, SleepState } from "./contract-sleep";
+import type { MergeResult, TidyStatus } from "./contract-tidy";
 
+export type * from "./contract-rotation";
+export type * from "./contract-rules";
+export type * from "./contract-conditions";
 export type * from "./contract-sleep";
+export type * from "./contract-walls";
+import type { BackgroundBox, BackgroundEntry, BackgroundMeasure, Place, Placement } from "./contract-walls";
+export type * from "./contract-tidy";
 
 type Iso = string;
 
-export type Capability =
-  | "upload"
-  | "next_previous"
-  | "delete"
-  | "album_list"
-  | "gallery_titles"
-  | "battery"
-  | "firmware"
-  | "online_status"
-  | "display_mode"
-  | "upload_joins_rotation";
+export type Capability = "upload" | "next_previous" | "delete" | "album_list" | "gallery_titles" | "battery" | "firmware" | "online_status" | "display_mode" | "upload_joins_rotation";
 export type Support = "supported" | "unverified" | "unsupported";
 
-export type DeliveryPhase =
-  | "queued"
-  | "preparing"
-  | "backing_up"
-  | "evicting"
-  | "uploading"
-  | "confirming"
-  | "shown"
-  | "replaced"
-  | "unconfirmed"
-  | "failed"
-  | "cancelled"
-  | "expired";
+export type DeliveryPhase = "queued" | "preparing" | "backing_up" | "evicting" | "uploading" | "confirming" | "shown" | "replaced" | "unconfirmed" | "failed" | "cancelled" | "expired";
 
 export const DELIVERY_PHASES: readonly DeliveryPhase[] = [
   "queued",
@@ -63,14 +43,7 @@ export const DELIVERY_PHASES: readonly DeliveryPhase[] = [
   "cancelled",
   "expired",
 ];
-export const FINAL_PHASES: ReadonlySet<DeliveryPhase> = new Set([
-  "shown",
-  "replaced",
-  "unconfirmed",
-  "failed",
-  "cancelled",
-  "expired",
-]);
+export const FINAL_PHASES: ReadonlySet<DeliveryPhase> = new Set(["shown", "replaced", "unconfirmed", "failed", "cancelled", "expired"]);
 
 export type SizeClass = "7.1" | "7.3" | "13.3" | "31.5";
 /** `black` and `walnut` are the factory frames of Gen 1 and Gen 2; `other` is a swapped frame of unknown colour. */
@@ -139,8 +112,8 @@ export interface Home {
 }
 
 interface ReportedImage {
+  /** A short hash of the vendor's object key: it tells pictures apart and is not the key. */
   object_key: string;
-  url: string;
   /** The poll that reported it. */
   observed_at: Iso;
   /** When a change to this image was seen; null when it was already there at the first poll. */
@@ -269,91 +242,8 @@ export interface Album {
   created_at: Iso;
 }
 
-export interface Placement {
-  device_id: string;
-  x: number;
-  y: number;
-  width: number;
-  /**
-   * Legacy, ignored: the frame's own mounting decides how it is drawn on every wall. The panel writes 0; the backend still accepts 0, 90, 180 or 270.
-   */
-  rotation: number;
-}
-
 /** The background id of the plain wall ("Ohne Foto"): a place without a photo (`PLAIN_BACKGROUND` in the backend `places.py`). */
 export const PLAIN_BACKGROUND = "plain";
-
-export interface Place {
-  id: string;
-  name: string;
-  background_id: string;
-  placements: Placement[];
-  order: number;
-  /** The place for frames without an area: `name` is empty and the panel shows its own default name until a rename. */
-  default_name?: boolean;
-  /** Millimetres of wall the photo width shows: the one scale of every frame on it. A shipped photo's width; null for an own photo until it was saved once. */
-  wall_width_mm?: number | null;
-  /** The user set the wall's width by hand: a shipped photo then keeps it instead of its own `width_mm`. */
-  wall_width_set?: boolean;
-}
-
-export interface RotationWindow {
-  days: number[];
-  start: string;
-  end: string;
-  album_id: string;
-}
-
-export type RotationSource = "albums" | "library" | "frame";
-type RotationMode = "rotate" | "static";
-
-export interface Rotation {
-  id: string;
-  target_type: "frame" | "place";
-  target_id: string;
-  /** Mirrors album_ids[0] for an albums source, "" for the library or the frame. */
-  album_id: string;
-  interval_minutes: number;
-  windows: RotationWindow[];
-  order: "shuffle" | "sequential";
-  /** Gone from the wire: the backend turned quiet hours into sleep plans and no longer sends this. Optional until the views drop their reads. */
-  quiet_hours?: [string, string] | null;
-  enabled: boolean;
-  /** Optional own name; the list falls back to the album name. */
-  name?: string;
-  only_when?: string | null;
-  source: RotationSource;
-  /** The albums in the user's order (in order mode: this order, then each album's order). */
-  album_ids: string[];
-  /** "static" is stored but never run. */
-  mode: RotationMode;
-  /** A frame rotation that replaces the rotations of the frame's walls for this frame. */
-  replaces_place: boolean;
-}
-
-/** What a draft sends: the new fields are optional, the backend fills its defaults. */
-export type RotationDraft = Omit<Rotation, "id" | "source" | "album_ids" | "mode" | "replaces_place"> &
-  Partial<Pick<Rotation, "id" | "source" | "album_ids" | "mode" | "replaces_place">>;
-
-/** The cost of one preset interval for a draft (`rotation/preview_usage`). */
-export interface IntervalCost {
-  minutes: number;
-  changes_per_day: Record<string, number>;
-  requests_per_day: number;
-  projected: number;
-  fits: boolean;
-  dwell_minutes: Record<string, number>;
-}
-
-export interface RotationPreview {
-  projected: number;
-  base_load: number;
-  limit: number;
-  share: number;
-  battery: Record<string, BatteryWhatIf[]>;
-  calls_per_change: number;
-  per_interval: IntervalCost[];
-}
 
 /* ---------------------------------------------------------------- wire records */
 
@@ -369,8 +259,11 @@ export interface ImageEntry extends LibraryImage {
   edge_light: boolean;
 }
 
-/** Upload and import answers: an image entry plus the size of the stored copy when it was scaled. */
-export type UploadedEntry = ImageEntry & { scaled?: [number, number] };
+/**
+ * Upload and import answers: an image, its scaled size (only a picture over 80 megapixels), `existing` (and `was_in_album`)
+ * for bytes the library held already, `restored` for a picture that came back from the trash, `near` for the live picture a new one looks like.
+ */
+export type UploadedEntry = ImageEntry & { scaled?: [number, number]; existing?: boolean; was_in_album?: boolean; restored?: boolean; near?: ImageEntry | null };
 
 export interface ConfirmStats {
   /** Median seconds from upload to confirmation, from history. */
@@ -406,44 +299,6 @@ export interface FrameEntry {
   poll_interval_s: number;
   /** The frame's own slideshow may show something else than the cloud reports (Gen 1, or displayMode 1). */
   reported_may_lag: boolean;
-}
-
-export interface BackgroundEntry {
-  id: string;
-  name: string | Record<string, string>;
-  shipped: boolean;
-  url: string;
-  default_slots: { x: number; y: number; width: number }[];
-  /** Millimetres of wall a shipped photo shows across, estimated from its furniture; null for an own photo. */
-  width_mm?: number | null;
-  /**
-   * Plain wall of a shipped photo where frames can hang (photo fractions, possibly overlapping): an automatic position
-   * lies fully inside one of them. Empty for an own photo, which counts as free all over.
-   */
-  free_areas?: { x: number; y: number; w: number; h: number }[];
-  /** An own photo: the uploaded photo before its crop (the crop step shows it). */
-  original_url?: string;
-  /** An own photo: its 3 : 2 part of the original, as fractions; null when stored before photos could be cropped. */
-  crop?: BackgroundBox | null;
-  /** An own photo: the line of known length on it that gives `width_mm`; null until measured. */
-  measure?: BackgroundMeasure | null;
-}
-
-/** A rectangle on a photo, as fractions of its width and height. */
-export interface BackgroundBox {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-/** A line on the 3 : 2 photo (fractions) that is `mm` long on the wall. */
-export interface BackgroundMeasure {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  mm: number;
 }
 
 export interface Usage {
@@ -516,6 +371,10 @@ export interface Bootstrap {
   system?: SystemInfo;
   /** Optional only for the fixtures that predate it; the backend always sends it. */
   sleep?: SleepState;
+  /** Home Assistant's time zone key (the rules' wall clock); optional for fixtures and an older backend. */
+  time_zone?: string;
+  /** How each rotation's conditions stand, by rotation id; optional for fixtures and an older backend. */
+  rotation_status?: Record<string, RotationStatus>;
 }
 
 interface LibraryPage {
@@ -543,15 +402,23 @@ export type LiveEvent =
   | { type: "library"; change: "deleted"; images: { id: string }[] }
   | { type: "albums"; albums: Album[] }
   | { type: "places"; places: Place[] }
-  | { type: "rotations"; rotations: Rotation[] }
+  /** An own wall photo was added, replaced, cropped, measured, renamed or deleted: the whole list. */
+  | { type: "backgrounds"; backgrounds: BackgroundEntry[] }
+  | { type: "rotations"; rotations: Rotation[]; status?: Record<string, RotationStatus> }
+  /** A rotation's conditions started or stopped to hold. */
+  | { type: "rotation_status"; status: Record<string, RotationStatus> }
   /** Plans, holds or a frame's sleep figures changed. */
   | { type: "sleep"; sleep: SleepState }
   | { type: "usage"; usage: Usage }
+  /** The one-time library tidy changed state or moved on (administrators only). */
+  | { type: "tidy"; status: TidyStatus }
   | { type: "app_auth"; failed: boolean }
   | { type: "app_connection"; state: AppConnectionState }
   | { type: "frame_sync"; device_id: string; status: FrameSyncStatus }
   /** Floors, areas or labels changed in Home Assistant; the frames whose name or room changed follow as "frame" events. */
-  | { type: "home"; home: Home };
+  | { type: "home"; home: Home }
+  /** The integration reloaded and the subscription moved to its new runtime: the panel loads its data again. */
+  | { type: "reloaded" };
 
 /* ---------------------------------------------------------------- commands */
 
@@ -562,20 +429,14 @@ export interface SendRequest {
   temporary_seconds?: number | null;
 }
 
-/** Reply of the edit commands: the stored recipe and its revision (0 before the first save). */
-interface EditReply {
-  recipe: RecipeV2 | null;
-  rev: number;
-  /** Display name of whoever saved the recipe last, when Home Assistant knows the user. */
-  updated_by_name?: string | null;
-}
-
 export interface CommandMap {
   "artframe_studio/bootstrap": { req: Record<string, never>; res: Bootstrap };
   "artframe_studio/library/list": {
     req: { cursor?: string | null; limit?: number; album?: string | null; query?: string | null; view?: "all" | "imports" | "trash"; frame?: string | null };
     res: LibraryPage;
   };
+  /** One picture by id, in the library or the trash; fails with `not_found` when it is gone for good. */
+  "artframe_studio/library/get": { req: { image_id: string }; res: ImageEntry };
   "artframe_studio/library/update": {
     req: { image_id: string; title?: string | null; description?: string | null; albums?: string[]; tags?: string[]; focal?: [number, number]; adjustments?: Record<string, number> };
     res: ImageEntry;
@@ -589,6 +450,12 @@ export interface CommandMap {
   "artframe_studio/library/restore": { req: { image_ids: string[] }; res: { restored: string[] } };
   /** Panel extension: delete forever from the trash (admin). */
   "artframe_studio/library/purge": { req: { image_ids: string[] | "all" }; res: { purged: number } };
+  /** Panel extension (admin): merge two to twelve pictures into the best of them; a held picture (a delivery uses it) stays. */
+  "artframe_studio/library/merge": { req: { image_ids: string[] }; res: MergeResult };
+  /** Panel extension (admin): two pictures a person keeps apart are never proposed as one again. */
+  "artframe_studio/library/keep_apart": { req: { image_ids: [string, string] }; res: null };
+  /** Panel extension (admin): read, check, apply or stop the one-time library tidy; the run goes on in Home Assistant. */
+  "artframe_studio/library/tidy": { req: { action: "status" | "check" | "apply" | "stop" }; res: TidyStatus };
   "artframe_studio/album/create": { req: { name: string; image_ids?: string[] }; res: Album };
   "artframe_studio/album/update": { req: { album_id: string; name?: string; image_ids?: string[]; cover_image_id?: string | null }; res: Album };
   "artframe_studio/album/delete": { req: { album_id: string; with_images?: boolean }; res: Record<string, never> };
@@ -615,7 +482,7 @@ export interface CommandMap {
       size_class?: SizeClass;
       frame_color?: FrameColor;
     };
-    res: FrameEntry;
+    res: FrameEntry & { turn_resend?: "portrait" | "landscape" | null }; // the shape the shown picture goes out in again after a turn, set when queued
   };
   /** `fresh: false` (panel extension) signs the album the backend already holds anew, without an app request. */
   "artframe_studio/frame/album": { req: { device_id: string; fresh?: boolean }; res: FrameAlbum };
@@ -626,16 +493,27 @@ export interface CommandMap {
   };
   /** Copy the frames' pictures again now, after a failure or a reached daily limit (admin). */
   "artframe_studio/frame_sync/retry": { req: { device_id?: string }; res: { frame_sync: Record<string, FrameSyncStatus> } };
-  "artframe_studio/place/create": { req: { name: string; background_id: string }; res: Place };
+  /** `placements` store the wall with its frames in one step: a failure leaves no empty wall. */
+  "artframe_studio/place/create": { req: { name: string; background_id: string; placements?: Placement[] }; res: Place };
   "artframe_studio/place/update": { req: { place_id: string; name?: string; background_id?: string; order?: number }; res: Place };
-  "artframe_studio/place/delete": { req: { place_id: string }; res: Record<string, never> };
+  /** Takes the schedules and sleep plans aimed at the wall with it and says how many went. */
+  "artframe_studio/place/delete": { req: { place_id: string }; res: { rotations: number; sleep_plans: number } };
+  /** All walls in this order, or none changed; a wall missing from the list follows the listed ones. */
+  "artframe_studio/place/reorder": { req: { place_ids: string[] }; res: { places: Place[] } };
   "artframe_studio/place/placements": { req: { place_id: string; placements: Placement[]; wall_width_mm?: number }; res: Place };
-  "artframe_studio/background/update": { req: { background_id: string; name?: string; crop?: BackgroundBox; measure?: BackgroundMeasure | null; free_area?: BackgroundBox | null }; res: { background: BackgroundEntry } };
+  "artframe_studio/background/update": {
+    req: { background_id: string; name?: string; crop?: BackgroundBox; measure?: BackgroundMeasure | null; free_area?: BackgroundBox | null };
+    res: { background: BackgroundEntry };
+  };
   "artframe_studio/background/delete": { req: { background_id: string }; res: { moved: string[]; places: Place[] } };
   "artframe_studio/rotation/upsert": { req: { rotation: RotationDraft }; res: Rotation };
   "artframe_studio/rotation/delete": { req: { rotation_id: string }; res: Record<string, never> };
   "artframe_studio/rotation/enable": { req: { rotation_id: string; enabled: boolean }; res: Rotation };
   "artframe_studio/rotation/preview_usage": { req: { rotation: RotationDraft }; res: RotationPreview };
+  /** The next times, facts and month grid of a draft (admin), stored nowhere. `month` "YYYY-MM"; `outside` (default "hold") "source" keeps the slideshow from being `ended`. */
+  "artframe_studio/rotation/preview_rules": { req: { rules: TimeRule[]; source: RotationSource; month: string; count?: number; outside?: Outside }; res: RulesPreview };
+  /** The persons and switches a condition can name (admin); `include` names entities the edited slideshow already uses. */
+  "artframe_studio/conditions/candidates": { req: { language: string; include?: string[] }; res: ConditionCandidates };
   /** The integration's daily share of the account's requests (admin); 1 000 to 9 500 as in the options flow, applied without a reload. */
   "artframe_studio/usage/set_share": { req: { share: number }; res: Usage };
   "artframe_studio/battery_runtime": { req: { device_id: string }; res: BatteryReply };
@@ -649,6 +527,8 @@ export interface CommandMap {
   "artframe_studio/sleep/wake": { req: { device_id?: string; place_id?: string }; res: Record<string, never> };
   /** The ids Home Assistant registered for the sleep entities; null (or no plan key) while one is not registered. */
   "artframe_studio/sleep/entity_ids": { req: Record<string, never>; res: SleepEntityIds };
+  /** Which frames pause while nobody is home and who counts (admin); each list replaces that list, a missing one stays. */
+  "artframe_studio/sleep/nobody_home": { req: { device_ids?: string[]; persons?: string[] }; res: NobodyHome };
   "artframe_studio/import_media": { req: { media_content_id: string; album_id?: string | null }; res: UploadedEntry };
   /* Home Assistant's own service call (core websocket command), never an integration endpoint. */
   call_service: { req: { domain: string; service: string; service_data?: Record<string, unknown> }; res: unknown };
@@ -661,6 +541,7 @@ export type CommandName = keyof CommandMap;
 export const COMMANDS = [
   "artframe_studio/bootstrap",
   "artframe_studio/library/list",
+  "artframe_studio/library/get",
   "artframe_studio/library/update",
   "artframe_studio/library/get_edit",
   "artframe_studio/library/save_edit",
@@ -668,6 +549,9 @@ export const COMMANDS = [
   "artframe_studio/library/trash",
   "artframe_studio/library/restore",
   "artframe_studio/library/purge",
+  "artframe_studio/library/merge",
+  "artframe_studio/library/keep_apart",
+  "artframe_studio/library/tidy",
   "artframe_studio/album/create",
   "artframe_studio/album/update",
   "artframe_studio/album/delete",
@@ -681,6 +565,7 @@ export const COMMANDS = [
   "artframe_studio/place/create",
   "artframe_studio/place/update",
   "artframe_studio/place/delete",
+  "artframe_studio/place/reorder",
   "artframe_studio/place/placements",
   "artframe_studio/background/update",
   "artframe_studio/background/delete",
@@ -688,6 +573,8 @@ export const COMMANDS = [
   "artframe_studio/rotation/delete",
   "artframe_studio/rotation/enable",
   "artframe_studio/rotation/preview_usage",
+  "artframe_studio/rotation/preview_rules",
+  "artframe_studio/conditions/candidates",
   "artframe_studio/usage/set_share",
   "artframe_studio/battery_runtime",
   "artframe_studio/sleep/plan_upsert",
@@ -697,6 +584,7 @@ export const COMMANDS = [
   "artframe_studio/sleep/away",
   "artframe_studio/sleep/wake",
   "artframe_studio/sleep/entity_ids",
+  "artframe_studio/sleep/nobody_home",
   "artframe_studio/import_media",
   "call_service",
   "frontend/get_user_data",
@@ -712,7 +600,7 @@ export const BACKGROUND_UPLOAD_URL = "/api/artframe_studio/background";
 /** Minimal slice of Home Assistant's `hass` object the panel uses. */
 export interface HassLike {
   language?: string;
-  locale?: { language: string; time_format?: string };
+  locale?: { language: string; time_format?: string; number_format?: string; first_weekday?: string };
   /** `theme` is the instance default, `themes` the loaded theme names (public frontend state). */
   themes?: { darkMode?: boolean; theme?: string; themes?: Record<string, unknown> };
   /** The theme the user picked in their profile, if any. */
@@ -805,6 +693,8 @@ export const BOOTSTRAP_KEYS = [
   "home",
   "system",
   "sleep",
+  "time_zone",
+  "rotation_status",
 ] as const satisfies readonly (keyof Bootstrap)[];
 
 // Compile-time exhaustiveness: adding a field to a wire type without listing it above fails the type check.

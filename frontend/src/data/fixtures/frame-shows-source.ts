@@ -3,7 +3,8 @@
  * Gen 2, hangs on the wall "Wohnzimmer", which has the wall rotation "rot-1" in the default fixture) unless named.
  * Every figure is invented to show the wording.
  *
- * `sourceOwnAlbums` own setting, two albums in order. `sourceStatic` own setting, one picture stays.
+ * `sourceOwnAlbums` own setting, two albums in order. `sourceOwnTimes` the same with times (every second weekend, Wednesday
+ * afternoons) and a condition. `sourceStatic` own setting, one picture stays.
  * `sourceWall` the wall decides alone (no own setting). `sourceOwnOverWall` own setting that replaces the wall.
  * `sourceSeveral` two old schedules of the frame run side by side. `sourceFrameGen2` the frame's own pictures.
  * `sourceFrameGen1` the same on "Büro links" (Gen 1, no stepping). `sourceLibrary` the whole library.
@@ -15,6 +16,7 @@
  */
 import type { FrameEntry, FrameSleep, Rotation, SleepPlan } from "../../api/contract";
 import type { MockData } from "../fixtures";
+import { times, window } from "../fixture-times";
 import { SLEEP } from "./sleep";
 
 const SOFA = "AA0000000003";
@@ -30,7 +32,7 @@ const rotation = (change: Partial<Rotation>): Rotation => ({
   mode: "rotate",
   replaces_place: true,
   interval_minutes: 180,
-  windows: [],
+  ...times(),
   order: "shuffle",
   enabled: true,
   ...change,
@@ -60,6 +62,16 @@ const calm = (data: MockData): MockData => patchFrame(data, SOFA, (f) => ({ ...f
 export const sourceOwnAlbums = (_nowMs: number, base: () => MockData): MockData =>
   withOwn(calm(base()), rotation({ album_id: "album-natur", album_ids: ["album-natur", "album-abstrakt"], order: "sequential", interval_minutes: 180 }));
 
+export const sourceOwnTimes = (_nowMs: number, base: () => MockData): MockData => {
+  const kim = window([4], "16:00", "18:00");
+  const rules = [
+    { ...kim, id: "kim", every: 2, end_day: 2, start_date: "2026-11-20" },
+    { ...window([2], "14:00", "18:00"), id: "wed" },
+  ];
+  const conditions = [{ kind: "entity" as const, entity_id: "input_boolean.gaestemodus", persons: [], state: "off" as const }];
+  return withOwn(calm(base()), rotation({ album_id: "album-natur", album_ids: ["album-natur", "album-abstrakt"], order: "sequential", interval_minutes: 180, rules, conditions }));
+};
+
 export const sourceStatic = (_nowMs: number, base: () => MockData): MockData => withOwn(calm(base()), rotation({ mode: "static", interval_minutes: 180 }));
 
 /** The wall decides alone: the old per-frame schedules of "Sofa" are gone. */
@@ -79,7 +91,7 @@ export const sourceSeveral = (_nowMs: number, base: () => MockData): MockData =>
       album_ids: ["album-abstrakt"],
       interval_minutes: 240,
       order: "sequential",
-      windows: [{ days: [5, 6], start: "10:00", end: "18:00", album_id: "album-abstrakt" }],
+      ...times(window([5, 6], "10:00", "18:00", "album-abstrakt")),
     }),
   );
 

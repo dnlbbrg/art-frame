@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { setLanguage } from "../src/i18n";
 import type { FrameEntry, Place, SleepHold, SleepPlan } from "../src/api/contract";
-import { addableFrames, nameTaken, reorderPlan, resolvePlaceId, restsUntil, sortedPlaces, untilMidnight } from "../src/views/wall/model";
+import { addableFrames, movedIds, nameTaken, resolvePlaceId, restsUntil, sortedPlaces } from "../src/views/wall/model";
 
 const place = (id: string, order: number, frames: string[] = []): Place => ({
   id,
@@ -23,15 +23,14 @@ describe("wall model", () => {
     expect(resolvePlaceId([], "x")).toBe("");
   });
 
-  it("plans the new order for one step up or down and nothing at the ends", () => {
-    expect(reorderPlan(places, "b", -1)).toEqual([
-      { id: "b", order: 0 },
-      { id: "a", order: 1 },
-    ]);
-    expect(reorderPlan(places, "a", -1)).toEqual([]);
-    expect(reorderPlan(places, "c", 1)).toEqual([]);
-    // gaps in the stored order are closed up
-    expect(reorderPlan([place("x", 0), place("y", 5), place("z", 9)], "z", -1).map((p) => p.id)).toEqual(["z", "y"]);
+  it("lists every wall in the order after one step up or down and nothing at the ends", () => {
+    expect(movedIds(places, "b", -1)).toEqual(["b", "a", "c"]);
+    expect(movedIds(places, "a", 1)).toEqual(["b", "a", "c"]);
+    expect(movedIds(places, "a", -1)).toEqual([]);
+    expect(movedIds(places, "c", 1)).toEqual([]);
+    expect(movedIds(places, "gone", 1)).toEqual([]);
+    // gaps in the stored order do not matter
+    expect(movedIds([place("x", 0), place("y", 5), place("z", 9)], "z", -1)).toEqual(["x", "z", "y"]);
   });
 
   it("lists frames not on the place, never placed ones first", () => {
@@ -82,19 +81,22 @@ describe("strip windowing", () => {
     expect(naturalRatio({ width: 1000, height: 3000 })).toBeCloseTo(2 / 3);
     expect(naturalRatio({ width: null, height: null })).toBeCloseTo(3 / 4);
   });
-
-  it("counts the time until the budget starts over at local midnight, rounded up to the minute", () => {
-    expect(untilMidnight(new Date(2026, 11, 10, 14, 19, 0).getTime())).toBe("9:41");
-    expect(untilMidnight(new Date(2026, 11, 10, 23, 59, 30).getTime())).toBe("0:01");
-    expect(untilMidnight(new Date(2026, 11, 10, 0, 0, 0).getTime())).toBe("24:00");
-  });
 });
 
 describe("restsUntil", () => {
   beforeAll(() => setLanguage("de", "24"));
   const placed = [place("a", 0, ["F1"]), place("b", 1, ["F2"])];
   const ALL = [0, 1, 2, 3, 4, 5, 6];
-  const plan = (over: Partial<SleepPlan>): SleepPlan => ({ id: "p", name: null, origin_rotation_id: null, target_type: "place", target_id: "a", windows: [{ days: ALL, start: "22:00", end: "07:00" }], enabled: true, ...over });
+  const plan = (over: Partial<SleepPlan>): SleepPlan => ({
+    id: "p",
+    name: null,
+    origin_rotation_id: null,
+    target_type: "place",
+    target_id: "a",
+    windows: [{ days: ALL, start: "22:00", end: "07:00" }],
+    enabled: true,
+    ...over,
+  });
   const at = (h: number, m = 0): number => new Date(2026, 0, 5, h, m).getTime();
 
   it("names the end of a sleep window that crosses midnight, for the place the frame hangs in", () => {
@@ -120,7 +122,15 @@ describe("restsUntil", () => {
   });
 
   describe("holds", () => {
-    const hold = (over: Partial<SleepHold>): SleepHold => ({ id: "h", target_type: "home", target_id: null, until: null, source: "switch", created_at: new Date(2026, 0, 5, 8).toISOString(), ...over });
+    const hold = (over: Partial<SleepHold>): SleepHold => ({
+      id: "h",
+      target_type: "home",
+      target_id: null,
+      until: null,
+      source: "switch",
+      created_at: new Date(2026, 0, 5, 8).toISOString(),
+      ...over,
+    });
     const rest = (holds: SleepHold[], h = 14, plans: SleepPlan[] = []) => restsUntil("F1", placed, plans, at(h), holds);
 
     it("an open hold rests until woken", () => {

@@ -102,9 +102,11 @@ export const sleepDayLineStyles = [
     .axis span[hidden] {
       display: none;
     }
+    /* the current time shares the hour labels' size and line, so every label of the axis sits on one baseline; weight and ink set it apart */
     .axis .now {
       color: var(--af-text);
-      font: var(--af-type-ui-strong);
+      font: var(--af-type-meta);
+      font-weight: var(--af-weight-strong);
     }
     .figure {
       align-self: center;
@@ -203,6 +205,9 @@ export const sleepDayLineStyles = [
       margin: 0;
       max-width: var(--af-measure);
       color: var(--af-text-2);
+    }
+    .notes af-disclosure {
+      margin-top: var(--af-space-3);
     }
     .notes p {
       margin: 0 0 var(--af-space-2);

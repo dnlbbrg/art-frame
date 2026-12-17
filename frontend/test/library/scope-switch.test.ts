@@ -18,7 +18,8 @@ beforeAll(async () => {
     disconnect(): void {}
   };
   setLanguage("de");
-  ({ clampScopeScroll } = await import("../../src/views/library/library-view"));
+  await import("../../src/views/library/library-view");
+  ({ clampScopeScroll } = await import("../../src/views/library/scope-scroll"));
 });
 
 interface Fake {

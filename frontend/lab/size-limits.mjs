@@ -47,7 +47,12 @@ if (!existsSync(join(fixtures, "png-40mb.png"))) {
   execFileSync("python3", ["-I", "-c", FIXTURE_PY, fixtures]);
   execFileSync("sips", ["-s", "format", "heic", join(fixtures, "heic-source.jpg"), "--out", join(fixtures, "sample.heic")], { stdio: "ignore" });
 }
-writeFileSync(join(out, "size-limits-fixtures.txt"), readdirSync(fixtures).map((f) => `${f}\t${statSync(join(fixtures, f)).size} bytes`).join("\n") + "\n");
+writeFileSync(
+  join(out, "size-limits-fixtures.txt"),
+  readdirSync(fixtures)
+    .map((f) => `${f}\t${statSync(join(fixtures, f)).size} bytes`)
+    .join("\n") + "\n",
+);
 
 // the real shrink module, bundled for the page
 const entry = `import { shrink, browserDeps, targetSize, SHRINK_MAX_PIXELS } from ${JSON.stringify(resolve("src/data/shrink.ts"))};
@@ -96,7 +101,10 @@ const server = createServer((req, res) => {
   if (req.method === "POST" && req.url === "/report") {
     let body = "";
     req.on("data", (c) => (body += c));
-    req.on("end", () => { res.writeHead(204).end(); onReport(JSON.parse(body)); });
+    req.on("end", () => {
+      res.writeHead(204).end();
+      onReport(JSON.parse(body));
+    });
     return;
   }
   if (req.url?.startsWith("/fixtures/")) {
@@ -108,7 +116,14 @@ const server = createServer((req, res) => {
   res.writeHead(200, { "content-type": "text/html" }).end(PAGE);
 });
 await new Promise((ok) => server.listen(PORT, "127.0.0.1", ok));
-const nextReport = (ms) => new Promise((ok, fail) => { const t = setTimeout(() => fail(new Error("no report in time")), ms); onReport = (r) => { clearTimeout(t); ok(r); }; });
+const nextReport = (ms) =>
+  new Promise((ok, fail) => {
+    const t = setTimeout(() => fail(new Error("no report in time")), ms);
+    onReport = (r) => {
+      clearTimeout(t);
+      ok(r);
+    };
+  });
 
 let failed = false;
 const launchers = { chromium, firefox, webkit };
@@ -145,7 +160,11 @@ if (args.ios) {
     const report = await pending;
     report.engine = "ios-safari";
     report.device = args.ios;
-    report.runtime = sim("list", "devices", args.ios).split("\n").find((l) => l.startsWith("--"))?.trim() ?? "";
+    report.runtime =
+      sim("list", "devices", args.ios)
+        .split("\n")
+        .find((l) => l.startsWith("--"))
+        ?.trim() ?? "";
     writeFileSync(join(out, "size-limits-ios-safari.json"), JSON.stringify(report, null, 2));
     console.log("ios-safari ok");
   } catch (e) {

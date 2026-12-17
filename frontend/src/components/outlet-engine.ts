@@ -119,7 +119,13 @@ export function planTransition(direction: NavDirection, opts: PlanOptions = {}):
   /** Held at 0 for the handoff, then an even ramp to 1 (the delay lives in the keyframes, so the layer never shows at rest style before it starts and a reverse plays it back exactly). */
   const fadeIn = (ms: number): Track => {
     const total = handoff + dur(ms);
-    const keyframes: Keyframe[] = handoff ? [{ opacity: 0, offset: 0 }, { opacity: 0, offset: offsetOf(handoff, total) }, { opacity: 1, offset: 1 }] : [{ opacity: 0 }, { opacity: 1 }];
+    const keyframes: Keyframe[] = handoff
+      ? [
+          { opacity: 0, offset: 0 },
+          { opacity: 0, offset: offsetOf(handoff, total) },
+          { opacity: 1, offset: 1 },
+        ]
+      : [{ opacity: 0 }, { opacity: 1 }];
     return { keyframes, duration: total, easing: EASE.linear };
   };
   /** Waits the handoff in place at `from`, then slides home with the navigation curve. */
@@ -127,7 +133,13 @@ export function planTransition(direction: NavDirection, opts: PlanOptions = {}):
     if (!from) return [];
     const total = handoff + dur(ms);
     const start = { transform: tx(from) };
-    const keyframes: Keyframe[] = handoff ? [{ ...start, offset: 0 }, { ...start, offset: offsetOf(handoff, total), easing: EASE_NAV }, { transform: "none", offset: 1 }] : [{ ...start, easing: EASE_NAV }, { transform: "none" }];
+    const keyframes: Keyframe[] = handoff
+      ? [
+          { ...start, offset: 0 },
+          { ...start, offset: offsetOf(handoff, total), easing: EASE_NAV },
+          { transform: "none", offset: 1 },
+        ]
+      : [{ ...start, easing: EASE_NAV }, { transform: "none" }];
     return [{ keyframes, duration: total, easing: EASE.linear }];
   };
   /**
@@ -226,7 +238,7 @@ export function willChangeOf(role: RolePlan): string {
 export function handoffOf(role: RolePlan): number {
   const fade = role.tracks.find((t) => t.keyframes.some((k) => "opacity" in k));
   if (!fade || fade.keyframes.length < 3) return 0;
-  return Math.round((fade.keyframes[1]?.offset as number | undefined ?? 0) * fade.duration);
+  return Math.round(((fade.keyframes[1]?.offset as number | undefined) ?? 0) * fade.duration);
 }
 
 /** The opacity a role leaves its layer at (its last opacity keyframe), or null when it does not fade. */

@@ -79,11 +79,12 @@ def test_every_repair_links_its_manual_section(hass: HomeAssistant) -> None:
     repairs.async_raise_library_large_for_backup(hass, 3)
     repairs.async_raise_clock_skew(hass, 4)
     repairs.async_raise_library_retained(hass, "/media", 5)
+    repairs.async_raise_condition_missing(hass, "r1", 0, "Rotation", "input_boolean.guest")
     issues = [i for i in ir.async_get(hass).issues.values() if i.domain == DOMAIN]
-    assert len(issues) == 10
+    assert len(issues) == 11
     for issue in issues:
         assert issue.learn_more_url == (
-            "https://github.com/dnlbbrg/art-frame/blob/main/MANUAL.md"
+            "https://github.com/dnlbbrg/art-frame-studio/blob/main/MANUAL.md"
             f"#repair-{issue.translation_key}"
         ), issue.issue_id
 
@@ -133,6 +134,69 @@ async def test_fix_flow_renews_app_login(
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
 
 
+async def test_removal_takes_the_repairs_of_the_entry_with_it(
+    hass: HomeAssistant, spy: Spy, config_dir, devices_mock: AiohttpClientMocker
+) -> None:
+    entry = await _broken_app_entry(hass)
+    repairs.async_raise_budget_exhausted(hass, 1, 2)
+    repairs.async_raise_frame_full(hass, "AA01", "Hallway")
+    registry = ir.async_get(hass)
+    assert registry.async_get_issue(DOMAIN, repairs.app_auth_issue_id(entry.entry_id))
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    # Only the note that the library stays outlives the entry.
+    assert {i.issue_id for i in registry.issues.values() if i.domain == DOMAIN} == {
+        "library_retained_after_removal"
+    }
+
+
+async def test_fix_flow_of_a_removed_entry_saves_no_tokens(
+    hass: HomeAssistant,
+    hass_client,
+    hass_storage: dict[str, Any],
+    spy: Spy,
+    config_dir,
+    devices_mock: AiohttpClientMocker,
+) -> None:
+    entry = await _broken_app_entry(hass)
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    flow = await start_repair_fix_flow(client, DOMAIN, repairs.app_auth_issue_id(entry.entry_id))
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    with patch(LOGIN, new=AsyncMock()):
+        flow = await process_repair_fix_flow(
+            client, flow["flow_id"], {CONF_APP_EMAIL: "me@example.com", CONF_APP_PASSWORD: "new"}
+        )
+    assert (flow["type"], flow["reason"]) == ("abort", "entry_removed")
+    assert f"{DOMAIN}.app_tokens" not in hass_storage
+
+
+async def test_fix_flow_removed_during_the_login_saves_no_tokens(
+    hass: HomeAssistant,
+    hass_client,
+    hass_storage: dict[str, Any],
+    spy: Spy,
+    config_dir,
+    devices_mock: AiohttpClientMocker,
+) -> None:
+    entry = await _broken_app_entry(hass)
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    flow = await start_repair_fix_flow(client, DOMAIN, repairs.app_auth_issue_id(entry.entry_id))
+
+    async def login_while_removed(*_: Any) -> dict[str, Any]:
+        await hass.config_entries.async_remove(entry.entry_id)
+        return {"token": "t"}
+
+    with patch(LOGIN, new=login_while_removed):
+        flow = await process_repair_fix_flow(
+            client, flow["flow_id"], {CONF_APP_EMAIL: "me@example.com", CONF_APP_PASSWORD: "new"}
+        )
+    assert (flow["type"], flow["reason"]) == ("abort", "entry_removed")
+    assert f"{DOMAIN}.app_tokens" not in hass_storage
+
+
 # ------------------------------------------------------------------------- never runs
 
 
@@ -148,15 +212,15 @@ def _runtime_for(rotations: list[Any], dead: set[str]) -> Any:
         ),
     )
     frames = {"F1": SimpleNamespace(name="Rahmen 1")}
-    library = SimpleNamespace(albums=AsyncMock(return_value=[]))
+    library = SimpleNamespace(album_names=lambda: {})
     return SimpleNamespace(scheduler=scheduler, frames=frames, library=library), listeners
 
 
 async def test_rotation_never_runs_issue_raised_and_cleared(hass: HomeAssistant) -> None:
-    from custom_components.artframe_studio.models import Rotation  # noqa: PLC0415
+    from custom_components.artframe_studio.models_schedule import Rotation  # noqa: PLC0415
     from custom_components.artframe_studio.sleep_repairs import _start_sleep  # noqa: PLC0415
 
-    rotation = Rotation("r1", "frame", "F1", "A", 60, [], "shuffle", True)
+    rotation = Rotation("r1", "frame", "F1", "A", 60, "shuffle", True)
     dead: set[str] = {"r1"}
     runtime, listeners = _runtime_for([rotation], dead)
     entry = SimpleNamespace(async_on_unload=lambda unsub: None)
@@ -169,8 +233,48 @@ async def test_rotation_never_runs_issue_raised_and_cleared(hass: HomeAssistant)
     assert registry.async_get_issue(DOMAIN, repairs.never_runs_issue_id("r1")) is None
 
 
+async def test_never_runs_text_follows_the_album_names_and_never_shows_an_id(
+    hass: HomeAssistant,
+) -> None:
+    """The title names an album made after the start, follows a rename and never prints an id.
+
+    Seen failing: with the names read once at start the title shows the slideshow id for the
+    new album, keeps the old name after the rename, and shows the id for a library source.
+    """
+    from custom_components.artframe_studio.models_schedule import Rotation  # noqa: PLC0415
+    from custom_components.artframe_studio.sleep_repairs import _start_sleep  # noqa: PLC0415
+
+    by_album = Rotation("r1", "frame", "F1", "new", 60, "shuffle", True)
+    by_library = Rotation("r2", "frame", "F1", "", 60, "shuffle", True, source="library")
+    by_gone_album = Rotation("r3", "frame", "F1", "gone", 60, "shuffle", True)
+    runtime, listeners = _runtime_for([by_album, by_library, by_gone_album], {"r1", "r2", "r3"})
+    names: dict[str, str] = {}
+    runtime.library.album_names = lambda: dict(names)
+    await _start_sleep(hass, SimpleNamespace(async_on_unload=lambda unsub: None), runtime)  # type: ignore[arg-type]
+    registry = ir.async_get(hass)
+
+    def title(rotation_id: str) -> str:
+        issue = registry.async_get_issue(DOMAIN, repairs.never_runs_issue_id(rotation_id))
+        assert issue is not None
+        return (issue.translation_placeholders or {})["rotation"]
+
+    assert [title("r1"), title("r2"), title("r3")] == [
+        "Kein Album",
+        "Ganze Bibliothek",
+        "Kein Album",
+    ]
+    names.update(new="Kim")
+    for listener in listeners:
+        listener()
+    assert title("r1") == "Kim"
+    names["new"] = "Kim und Max"
+    for listener in listeners:
+        listener()
+    assert title("r1") == "Kim und Max"
+
+
 async def test_away_hold_does_not_raise_never_runs(hass: HomeAssistant) -> None:
-    from custom_components.artframe_studio.models import Rotation  # noqa: PLC0415
+    from custom_components.artframe_studio.models_schedule import Rotation  # noqa: PLC0415
     from tests.sleep_support import make_sleep  # noqa: PLC0415
     from tests.test_scheduler import FakePlaces  # noqa: PLC0415
 
@@ -185,7 +289,7 @@ async def test_away_hold_does_not_raise_never_runs(hass: HomeAssistant) -> None:
         FakePlaces(),  # type: ignore[arg-type]
         sleep=sleep,
     )
-    rotation = Rotation("r1", "frame", "F1", "A", 60, [], "shuffle", True)
+    rotation = Rotation("r1", "frame", "F1", "A", 60, "shuffle", True)
     scheduler._rotations = {"r1": rotation}
     await sleep.add_hold(("home", None), dt_util.utcnow() + timedelta(days=5), "away")
     assert sleep.asleep("F1", dt_util.now())

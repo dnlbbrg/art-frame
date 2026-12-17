@@ -21,6 +21,7 @@ import { fromV2, migrateV1, type Recipe } from "./recipe";
 import css from "./studio.css?inline";
 import shortcutsCss from "./studio-shortcuts.css?inline";
 import "./strings";
+import "./load-strings";
 
 /** "library": leave for the library grid to choose another image (never the image that failed). */
 export type StudioCloseReason = "done" | "sent" | "library";
@@ -43,6 +44,8 @@ export class AfStudio extends LitElement {
   private readonly store = new StoreController(this);
   private api: StudioApi | null = null;
   private loading = 0;
+  /** The stored edit could not be fetched: the engine stays unmounted so a save cannot replace it unseen. */
+  private loadFailed = false;
   /** The image was in the library when the studio opened and is gone now. */
   private seen = false;
 
@@ -111,11 +114,16 @@ export class AfStudio extends LitElement {
       rev = reply.rev;
       stored = reply.recipe ? fromV2(reply.recipe, image.width, image.height) : migrateV1(image.focal, image.adjustments);
     } catch {
-      // Without the stored recipe the editor still opens; saving then overwrites (base rev unknown).
-      stored = migrateV1(image.focal, image.adjustments);
-      rev = -1;
+      if (ticket === this.loading) this.setLoadFailed(true);
+      return;
     }
     if (ticket !== this.loading || !this.isConnected) return;
+    if (this.loadFailed) {
+      // lit clears everything after its own nodes on the next render, so the error leaves before #app arrives
+      this.setLoadFailed(false);
+      await this.updateComplete;
+      if (ticket !== this.loading || !this.isConnected) return;
+    }
     const root = this.renderRoot as ShadowRoot;
     root.querySelector("#app")?.remove();
     const holder = document.createElement("template");
@@ -139,7 +147,7 @@ export class AfStudio extends LitElement {
       draft: this.draft,
       rev,
       save: async (recipe, baseRev) => {
-        const reply = await store.actions.saveEdit(image.id, recipe, baseRev === null || baseRev < 0 ? null : baseRev);
+        const reply = await store.actions.saveEdit(image.id, recipe, baseRev);
         return reply.rev;
       },
       latest: async () => {
@@ -156,6 +164,12 @@ export class AfStudio extends LitElement {
       openFrame: (id) => this.emit("studio-open-frame", id),
       chooseImage: () => this.emit("studio-close", "library" satisfies StudioCloseReason),
     });
+  }
+
+  private setLoadFailed(failed: boolean): void {
+    if (this.loadFailed === failed) return;
+    this.loadFailed = failed;
+    this.requestUpdate();
   }
 
   private emit<T>(type: string, detail: T): void {
@@ -177,6 +191,12 @@ export class AfStudio extends LitElement {
     if (this.missing) {
       return html`<af-empty headline=${t("studio.sourceGone")} text=${t("studio.sourceGoneText")}>
         <af-button variant="primary" icon="library" @click=${() => this.emit("studio-close", "library" satisfies StudioCloseReason)}>${t("studio.chooseOther")}</af-button>
+      </af-empty>`;
+    }
+    if (this.loadFailed) {
+      return html`<af-empty headline=${t("studio.loadFailed")} text=${t("studio.loadFailedText")}>
+        <af-button variant="primary" icon="rotate" @click=${() => void this.mount()}>${t("studio.retry")}</af-button>
+        <af-button variant="secondary" icon="library" @click=${() => this.emit("studio-close", "library" satisfies StudioCloseReason)}>${t("studio.chooseOther")}</af-button>
       </af-empty>`;
     }
     return nothing;

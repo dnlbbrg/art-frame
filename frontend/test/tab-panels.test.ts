@@ -179,9 +179,7 @@ describe("af-tab-panels", () => {
   it("passes the border-box reset on to its panels, so percent wide content with padding stays inside its track", async () => {
     // Slotted panels inherit box-sizing through the slot in this shadow tree. Without the reset here the narrow
     // timeline's blocks fell back to content-box and ran 16 px past the end of their track.
-    const css = ((customElements.get("af-tab-panels") as unknown as typeof LitElement).elementStyles ?? [])
-      .map((x) => (x as { cssText: string }).cssText)
-      .join("\n");
+    const css = ((customElements.get("af-tab-panels") as unknown as typeof LitElement).elementStyles ?? []).map((x) => (x as { cssText: string }).cssText).join("\n");
     expect(css).toMatch(/:host \{[^}]*box-sizing: border-box/);
     expect(css).toMatch(/\*,\s*\*::before,\s*\*::after \{[^}]*box-sizing: inherit/);
   });

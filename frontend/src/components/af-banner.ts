@@ -129,10 +129,19 @@ export class AfBanner extends AfElement {
       :host([tone="neutral"]) {
         --tone: var(--af-text-2);
       }
-      /* narrow: the sentence takes the first row, the action and its help icon share the next one */
+      /* the help icon at the end of the action hangs by its inset: its glyph meets the page's right edge, below the
+         page header's help icon */
+      ::slotted(af-help) {
+        margin-inline-end: var(--af-help-hang);
+      }
+      /* narrow: the sentence takes the first row, the action and its help icon share the next one, the icon at its end
+         (where the help of a narrow page sits); the action stands with its box on the edge */
       :host([size="narrow"]) .bar {
         flex-wrap: wrap;
         gap: var(--af-space-2);
+      }
+      :host([size="narrow"]) ::slotted(af-help) {
+        margin-inline-start: auto;
       }
       :host([size="narrow"]) .text {
         flex: 1 0 100%;
@@ -177,12 +186,14 @@ export class AfBanner extends AfElement {
 
   override render(): TemplateResult {
     return html`<div class="clip">
-      ${this.open || this.text
-        ? html`<div class="bar" role=${this.tone === "red" || this.assertive ? "alert" : "status"}>
-            ${this.variant === "inline" && this.icon ? html`<af-icon name=${this.icon}></af-icon>` : nothing}
-            <span class="text">${this.variant === "inline" ? nothing : html`<span class="swatch" aria-hidden="true"></span>`}${this.text}</span><slot name="action"></slot>
-          </div>`
-        : nothing}
+      ${
+        this.open || this.text
+          ? html`<div class="bar" role=${this.tone === "red" || this.assertive ? "alert" : "status"}>
+              ${this.variant === "inline" && this.icon ? html`<af-icon name=${this.icon}></af-icon>` : nothing}
+              <span class="text">${this.variant === "inline" ? nothing : html`<span class="swatch" aria-hidden="true"></span>`}${this.text}</span><slot name="action"></slot>
+            </div>`
+          : nothing
+      }
     </div>`;
   }
 }

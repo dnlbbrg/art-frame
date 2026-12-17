@@ -1,8 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { customElement } from "../../define";
-import { baseStyles } from "../../styles/base";
-import { currentLanguage, t } from "../../i18n";
-import { emit } from "../../styles/base";
+import { baseStyles, emit } from "../../styles/base";
+import { t } from "../../i18n";
 import "../../components/af-button";
 import "../../components/af-confirm";
 import "../../components/af-help";
@@ -11,13 +10,15 @@ import "../../components/af-segmented";
 import "../../components/af-sheet";
 import "../../components/af-skeleton";
 import "../schedules/budget-meter";
-import { budgetLevel, minIntervalMinutes, WEEK } from "../schedules/logic";
+import { budgetLevel, MIN_INTERVAL, minIntervalMinutes } from "../schedules/logic";
 import { planName, type Names } from "../schedules/sleep-logic";
 import "./frame-picker";
-import { costSentence, batteryRangeFor, PRESET_INTERVALS, presetRow } from "./shows-logic";
+import { costSentence, batteryRangeFor, intervalProblem, MAX_INTERVAL, PRESET_INTERVALS, presetRow } from "./shows-logic";
+import "../schedules/conditions-strings";
 import "./shows-strings";
 import { showsEditorStyles } from "./shows-editor-styles";
 import { AfShowsEditorSource } from "./shows-editor-source";
+import { whenValue, whenWords } from "./shows-when";
 
 /**
  * The editor of what a frame shows: mode, source, interval and time of the frame's own setting in
@@ -38,12 +39,15 @@ export class AfShowsEditor extends AfShowsEditorSource {
     // a skeleton only while a request is in flight; a settled preview without a figure shows no meta line
     const waiting = this.previewing && !loaded;
     const radio = (key: string, selected: boolean, onPick: () => void, disabled: boolean, title: string, meta: string | null, range: string | null, detail?: TemplateResult): TemplateResult =>
+      // the detail follows its row: a row that is not `expandable` never shows its detail slot
       html`<af-list-item radio density="compact" data-key=${key} ?disabled=${disabled} ?selected=${selected} @af-activate=${onPick}>
-        ${title}
-        <span slot="meta" class=${this.previewing && loaded ? "stale" : ""}>${meta ?? (waiting ? html`<af-skeleton class="meta-sk" line></af-skeleton>` : nothing)}</span>
-        ${range ? html`<span slot="trailing" class="range">${range}</span>` : nothing} ${detail ? html`<div slot="detail">${detail}</div>` : nothing}
-      </af-list-item>`;
-    const tooLow = d.interval_minutes < floor;
+          ${title}
+          <span slot="meta" class=${this.previewing && loaded ? "stale" : ""}>${meta ?? (waiting ? html`<af-skeleton class="meta-sk" line></af-skeleton>` : nothing)}</span>
+          ${range ? html`<span slot="trailing" class="range">${range}</span>` : nothing}
+        </af-list-item>
+        ${detail ?? nothing}`;
+    const problem = intervalProblem(d.interval_minutes);
+    const hours = this.unit === "h";
     const shown = this.unit === "h" ? d.interval_minutes / 60 : d.interval_minutes;
     const customCost = this.custom ? presetRow(d.interval_minutes, this.preview, this.deviceId, typeof battery === "number" ? battery : null, floor) : null;
     const customDetail = html`<div class="row2">
@@ -53,10 +57,11 @@ export class AfShowsEditor extends AfShowsEditorSource {
           chars="4"
           type="decimal"
           stepper
-          .min=${this.unit === "h" ? 1 : 5}
-          .step=${this.unit === "h" ? 1 : 5}
-          aria-name=${t("sched.ed.interval")}
-          ?error=${tooLow}
+          .min=${hours ? 1 : MIN_INTERVAL}
+          .max=${hours ? MAX_INTERVAL / 60 : MAX_INTERVAL}
+          .step=${hours ? 1 : 5}
+          accessible-name=${t("often.legend")}
+          ?error=${problem !== null}
           .value=${Number.isFinite(shown) ? String(shown) : ""}
           @af-input=${(e: CustomEvent<string>) => {
             const n = Number(e.detail);
@@ -76,10 +81,10 @@ export class AfShowsEditor extends AfShowsEditorSource {
           @af-change=${(e: CustomEvent<string>) => this.setUnit(e.detail === "min" ? "min" : "h")}
         ></af-segmented>
       </div>
-      ${tooLow ? html`<div class="helper err">${t("sched.ed.intervalMin", { min: floor, n: 1 })}</div>` : nothing}`;
+      ${problem ? html`<div class="helper err" role="alert">${t(`often.${problem}`)}</div>` : nothing}`;
     return html`<fieldset>
-      <legend>${t("sched.ed.interval")} <af-help topic="help.schedules.minInterval" about=${t("sched.ed.interval")}></af-help></legend>
-      <div class="group" role="radiogroup" aria-label=${t("sched.ed.interval")}>
+      <legend>${t("often.legend")} <af-help topic="help.schedules.minInterval" about=${t("often.legend")}></af-help></legend>
+      <div class="group" role="radiogroup" aria-label=${t("often.legend")}>
         ${rows.map((r) =>
           radio(
             String(r.minutes),
@@ -100,9 +105,9 @@ export class AfShowsEditor extends AfShowsEditorSource {
     </fieldset>`;
   }
 
-  private renderTime(): TemplateResult {
+  /** "Wann": the slideshow's times in words, with the way to change them. They are edited in the slideshow editor only. */
+  private renderWhen(): TemplateResult {
     const store = this.store.value;
-    const d = this.draft;
     const sleep = store.state.sleep.frames.find((f) => f.device_id === this.deviceId);
     const plans = store.state.sleep.plans.filter((p) => p.enabled && sleep?.plan_ids.includes(p.id));
     const names: Names = {
@@ -110,51 +115,17 @@ export class AfShowsEditor extends AfShowsEditorSource {
       place: (id) => store.state.places.find((p) => p.id === id)?.name ?? "",
       rotation: (id) => store.state.rotations.find((r) => r.id === id)?.name ?? "",
     };
-    const dayFmt = new Intl.DateTimeFormat(currentLanguage(), { weekday: "short" });
-    const longFmt = new Intl.DateTimeFormat(currentLanguage(), { weekday: "long" });
-    const label = (day: number): string =>
-      dayFmt
-        .format(new Date(2024, 0, 1 + day))
-        .replace(".", "")
-        .slice(0, 2);
-    const w = d.windows[0];
-    const body = this.origin.windowsLocked
-      ? html`<div class="link-row">
-          <p>${t("shows.time.many", { n: d.windows.length })}</p>
-          <af-button variant="link" @click=${() => emit(this, "af-navigate", `${this.basePath}/schedules/${this.origin.ownId ?? ""}`)}>${t("shows.time.edit")}</af-button>
-        </div>`
-      : html`<af-segmented
-            label=${t("shows.ed.time")}
-            .options=${[
-              { id: "all", label: t("shows.time.allDay") },
-              { id: "between", label: t("shows.time.between") },
-            ]}
-            .value=${w ? "between" : "all"}
-            @af-change=${(e: CustomEvent<string>) => this.setTime(e.detail === "between")}
-          ></af-segmented>
-          ${w ? nothing : html`<div class="helper">${t("shows.time.allDayHelp")}</div>`}
-          ${
-            w
-              ? html`<div class="span">
-                  <af-segmented
-                    multiple
-                    label=${t("shows.ed.time")}
-                    .options=${WEEK.map((day) => ({ id: String(day), label: label(day), ariaLabel: longFmt.format(new Date(2024, 0, 1 + day)) }))}
-                    .values=${w.days.map(String)}
-                    @af-change=${(e: CustomEvent<string[]>) => this.setWindow({ days: e.detail.map(Number).sort() })}
-                  ></af-segmented>
-                  <div class="times">
-                    <af-field label=${t("sched.ed.from")} type="time" .value=${w.start} @af-input=${(e: CustomEvent<string>) => this.setWindow({ start: e.detail })}></af-field>
-                    <af-field label=${t("sched.ed.to")} type="time" .value=${w.end} @af-input=${(e: CustomEvent<string>) => this.setWindow({ end: e.detail })}></af-field>
-                  </div>
-                  ${w.days.length === 0 ? html`<div class="helper err">${t("sched.ed.noDays")}</div>` : nothing}
-                </div>`
-              : nothing
-          }`;
-    return html`<fieldset>
-      <legend>${t("shows.ed.time")} <af-help topic="help.schedules.windows" about=${t("shows.ed.time")}></af-help></legend>
-      ${body} ${plans.map((p) => html`<div class="helper">${t("shows.time.sleep", { plan: t("shows.quote", { name: planName(p, names, store.state.places) }) })}</div>`)}
-      ${this.origin.ownId && sleep?.dead_rotation_ids.includes(this.origin.ownId) ? html`<div class="helper warn">${t("shows.time.never")}</div>` : nothing}
+    const never = !!this.origin.ownId && !!sleep?.dead_rotation_ids.includes(this.origin.ownId);
+    const href = this.origin.ownId ? `${this.basePath}/schedules/${this.origin.ownId}` : "";
+    const when = whenWords(store.state.timeZone, Date.now(), this.names);
+    return html`<fieldset class="when">
+      <legend>${t("shows.whenRow")} <af-help topic="help.schedules.when" about=${t("shows.whenRow")}></af-help></legend>
+      <div class="group">
+        <af-list-item static wrap data-key="when"><span class="when-value">${whenValue(this.draft.rules, when)}</span></af-list-item>
+      </div>
+      ${href ? html`<af-button class="when-edit" variant="link" @click=${() => this.leaveTo(href)}>${t("shows.whenEdit")}</af-button>` : nothing}
+      ${plans.map((p) => html`<div class="helper">${t("shows.time.sleep", { plan: t("shows.quote", { name: planName(p, names, store.state.places) }) })}</div>`)}
+      ${never ? html`<div class="helper warn">${t("shows.time.never")}</div>` : nothing}
     </fieldset>`;
   }
 
@@ -225,9 +196,9 @@ export class AfShowsEditor extends AfShowsEditorSource {
     const d = this.draft;
     const blockedBy = this.blocked();
     const rotates = d.mode === "rotate";
-    return html`<af-sheet ?open=${this.open} focus-title heading=${t("shows.ed.title", { frame: store.frameName(this.deviceId) })} @af-close=${() => this.cancel()}>
+    return html`<af-sheet ?open=${this.open} focus-title heading=${t("shows.ed.title", { frame: store.frameName(this.draftDevice || this.deviceId) })} @af-close=${() => this.cancel()}>
         <div class="form">
-          ${this.renderLive()} ${this.renderMode()} ${rotates ? html`${this.renderSource()} ${this.renderPresets()} ${this.renderTime()}` : this.renderPicture()} ${this.renderCost()}
+          ${this.renderLive()} ${this.renderMode()} ${rotates ? html`${this.renderSource()} ${this.renderPresets()} ${this.renderWhen()}` : this.renderPicture()} ${this.renderCost()}
           ${this.renderBack()}
         </div>
         ${this.renderFooter(blockedBy)}
@@ -236,10 +207,14 @@ export class AfShowsEditor extends AfShowsEditorSource {
         ?open=${this.discardOpen}
         heading=${t("shows.ed.discard")}
         confirm-label=${t("shows.ed.discardConfirm")}
-        @af-cancel=${() => (this.discardOpen = false)}
+        @af-cancel=${() => {
+          this.discardOpen = false;
+          this.pendingHref = "";
+        }}
         @af-confirm=${() => {
           this.discardOpen = false;
           this.close();
+          if (this.pendingHref) emit(this, "af-navigate", this.pendingHref);
         }}
       ></af-confirm>
       <af-frame-picker device-id=${this.deviceId} ?open=${this.pickerOpen} @af-close=${() => (this.pickerOpen = false)}></af-frame-picker>`;

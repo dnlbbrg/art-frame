@@ -10,11 +10,7 @@ const unreadablePhoto = async (page) => {
 
 const statesIn = (lang) => {
   const page = (name, fixture, step, then) => ({ name: `${name}-${lang}`, fixture, route: "onboarding", lang, act: at(step, then) });
-  return [
-    page("o1-frames-found", "firstrun", "frames"),
-    page("o1-frames-found-fresh", "firstrunfresh", "frames"),
-    page("e10-photo-unreadable", "firstrun", "walls", unreadablePhoto),
-  ];
+  return [page("o1-frames-found", "firstrun", "frames"), page("o1-frames-found-fresh", "firstrunfresh", "frames"), page("e10-photo-unreadable", "firstrun", "walls", unreadablePhoto)];
 };
 
 export default [...statesIn("de"), ...statesIn("en")];

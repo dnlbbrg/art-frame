@@ -76,7 +76,7 @@ const IN_PAGE = {
       return f.info.mounting === 90 || f.info.mounting === 270 ? "landscape" : "portrait";
     });
   },
-  /** Centre of a segmented option or the switch, by its text. */
+  /** Centre of a segmented option or a checkbox (its host, whose text is the label), by its text. */
   controlAt: (text) => {
     const all = (root, acc = []) => {
       for (const el of root.querySelectorAll("*")) {
@@ -87,7 +87,10 @@ const IN_PAGE = {
     };
     const send = all(document.querySelector("artframe-studio-panel").shadowRoot).find((e) => e.localName === "lib-send");
     const hit = all(send.shadowRoot).find(
-      (e) => (e.localName === "button" || e.getAttribute("role") === "radio" || e.getAttribute("role") === "switch") && (e.textContent ?? "").trim().startsWith(text) && e.checkVisibility(),
+      (e) =>
+        (e.localName === "button" || e.localName === "af-checkbox" || e.getAttribute("role") === "radio" || e.getAttribute("role") === "switch") &&
+        (e.textContent ?? "").trim().startsWith(text) &&
+        e.checkVisibility(),
     );
     if (!hit) return null;
     hit.scrollIntoView({ block: "nearest" });
@@ -192,7 +195,13 @@ async function runConfig(browser, { width, height, dark, lang }) {
           return acc;
         };
         const send = all(document.querySelector("artframe-studio-panel").shadowRoot).find((e) => e.localName === "lib-send");
-        return idx.map((i) => send.shadowRoot.querySelectorAll("af-list-item")[i].textContent.trim().split("\n")[0].trim());
+        return idx.map((i) =>
+          [...send.shadowRoot.querySelectorAll("af-list-item")[i].childNodes]
+            .filter((n) => n.nodeType === 3)
+            .map((n) => n.textContent)
+            .join("")
+            .trim(),
+        );
       }, picked);
       const m = await page.evaluate(IN_PAGE.measure);
       const fails = [];

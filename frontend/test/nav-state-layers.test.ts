@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { AfSegmentedNav } from "../src/components/af-segmented-nav";
 
 const rules = (styles: unknown) => {
-  const css = ([styles].flat(Infinity) as { cssText: string }[]).map((s) => s.cssText).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = ([styles].flat(Infinity) as { cssText: string }[])
+    .map((s) => s.cssText)
+    .join("\n")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
   return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel = "", body = ""]) => ({ sel: sel.trim(), body }));
 };
 
@@ -27,7 +30,9 @@ describe("section navigation hover and press", () => {
   });
 
   it("fades its marks in 120 ms (--af-dur-state) and only their opacity", () => {
-    const layers = rules(AfSegmentedNav.styles).filter((r) => r.sel.includes("::after")).filter((r) => /transition/.test(r.body));
+    const layers = rules(AfSegmentedNav.styles)
+      .filter((r) => r.sel.includes("::after"))
+      .filter((r) => /transition/.test(r.body));
     expect(layers.length).toBeGreaterThan(0);
     for (const r of layers) expect(r.body).toMatch(/transition:\s*opacity var\(--af-dur-state\) var\(--af-ease-state\)/);
   });

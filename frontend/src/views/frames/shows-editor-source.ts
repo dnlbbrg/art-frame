@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { Album } from "../../api/contract";
 import { frameState } from "../../data/frame-state";
-import { currentLanguage, formatNumber, t } from "../../i18n";
+import { dateLocale, formatNumber, listFormat, t } from "../../i18n";
 import { emit } from "../../styles/base";
 import "../../components/af-button";
 import "../../components/af-disclosure";
@@ -16,6 +16,7 @@ import { frameShape } from "../schedules/suggestion-logic";
 import { slideshowConflict } from "./logic";
 import { FRAME_ALBUM_LIMIT, missingAlbumIds, showsSentence, sourcePool } from "./shows-logic";
 import "./shows-strings";
+import { whenWords } from "./shows-when";
 import { AfShowsEditorDraft, MAX_PAGE, type Draft, type ModeId } from "./shows-editor-draft";
 
 /** The mode and source pieces of the shows editor sheet (live sentence, mode, picture, albums, source). */
@@ -23,7 +24,7 @@ export class AfShowsEditorSource extends AfShowsEditorDraft {
   protected renderLive(): TemplateResult {
     const store = this.store.value;
     const entry = store.frame(this.deviceId);
-    const sentence = showsSentence(this.draft, this.albums(), !!entry?.reported_may_lag);
+    const sentence = showsSentence(this.draft, this.albums(), !!entry?.reported_may_lag, whenWords(store.state.timeZone, Date.now(), this.names, store.state.rotationStatus[this.origin.ownId ?? ""]));
     const name = store.frameName(this.deviceId);
     const shows = this.origin.shows;
     const inherit =
@@ -155,13 +156,11 @@ export class AfShowsEditorSource extends AfShowsEditorDraft {
     if (!pool.total) return nothing;
     const frame = store.frameName(this.deviceId);
     const base =
-      pool.fit !== null
-        ? t("shows.poolFit", { n: formatNumber(pool.total), fit: formatNumber(pool.fit), orientation: t(`shows.orientation.${shape.orientation}`), frame })
-        : t("shows.pool", { n: formatNumber(pool.total) });
+      pool.fit !== null ? t("shows.poolFit", { n: pool.total, fit: formatNumber(pool.fit), orientation: t(`shows.orientation.${shape.orientation}`), frame }) : t("shows.pool", { n: pool.total });
     const names = d.album_ids.flatMap((id) => this.albums().find((a) => a.id === id)?.name ?? []).map((n) => t("shows.quote", { name: n }));
     const order =
       d.mode === "rotate" && d.order === "sequential" && names.length >= 2
-        ? ` ${t("shows.poolOrder", { first: names[0]!, rest: new Intl.ListFormat(currentLanguage(), { style: "long", type: "conjunction" }).format(names.slice(1)) })}`
+        ? ` ${t("shows.poolOrder", { first: names[0]!, rest: listFormat(dateLocale(), { style: "long", type: "conjunction" }).format(names.slice(1)) })}`
         : "";
     return html`<div class="helper">${base}${order}</div>`;
   }

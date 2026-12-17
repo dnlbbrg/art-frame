@@ -3,6 +3,7 @@ import type { Album, FrameEntry, FrameSleep, Place, Rotation, RotationPreview } 
 import { buildFixture } from "../src/data/fixtures";
 import { setLanguage } from "../src/i18n";
 import { targetFrameIds } from "../src/views/schedules/logic";
+import { times, window } from "./support/rules";
 import { missingAlbumIds, normalizeRotation, presetRow, showsFact, showsFor, showsIcon, showsMeta, showsNotices, showsSentence, sourcePool, type NoticeInput } from "../src/views/frames/shows-logic";
 
 const NOW = Date.UTC(2026, 11, 10, 12);
@@ -22,7 +23,7 @@ const rot = (change: Partial<Rotation>): Rotation => ({
   mode: "rotate",
   replaces_place: true,
   interval_minutes: 60,
-  windows: [],
+  ...times(),
   order: "shuffle",
   enabled: true,
   ...change,
@@ -72,8 +73,8 @@ describe("normalizeRotation", () => {
 });
 
 describe("sentences", () => {
-  it("says mode, interval, albums and time in one sentence", () => {
-    const r = rot({ album_ids: ["album-natur", "album-abstrakt"], interval_minutes: 45, windows: [{ days: [0, 1, 2, 3, 4, 5, 6], start: "07:00", end: "21:00", album_id: "" }] });
+  it("says mode, interval, albums and times in one sentence", () => {
+    const r = rot({ album_ids: ["album-natur", "album-abstrakt"], interval_minutes: 45, ...times(window([0, 1, 2, 3, 4, 5, 6], "07:00", "21:00")) });
     expect(showsSentence(r, albums)).toBe("Wechselt alle 45 Minuten zu einem zufälligen Bild aus den Alben „Natur“ und „Abstrakt“, täglich von 7:00 bis 21:00.");
   });
   it("a static setting says the picture stays; on a frame with its own slideshow it warns", () => {
@@ -85,6 +86,13 @@ describe("sentences", () => {
     expect(showsFact(rot({ album_ids: ["album-natur", "album-abstrakt"], order: "sequential" }), albums)).toBe("der Reihe nach aus 2 Alben");
     expect(showsFact(rot({ source: "frame", album_ids: [], album_id: "" }), albums)).toBe("vom Rahmen");
     expect(showsFact(rot({ mode: "static" }), albums)).toBeNull();
+  });
+  it("names no count of albums when every album of the setting is gone", () => {
+    expect(showsFact(rot({ album_id: "album-gone", album_ids: ["album-gone"] }), albums)).toBeNull();
+    expect(showsFact(rot({ album_id: "", album_ids: [] }), albums)).toBeNull();
+    setLanguage("en", "24");
+    expect(showsFact(rot({ album_id: "album-gone", album_ids: ["album-gone"] }), albums)).toBeNull();
+    setLanguage("de", "24");
   });
 });
 

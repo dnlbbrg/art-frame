@@ -4,7 +4,10 @@ import { AfMenu, type MenuItem } from "../src/components/af-menu";
 import { setLanguage } from "../src/i18n";
 
 const rules = (styles: unknown) => {
-  const css = ([styles].flat(Infinity) as { cssText: string }[]).map((s) => s.cssText).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = ([styles].flat(Infinity) as { cssText: string }[])
+    .map((s) => s.cssText)
+    .join("\n")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
   return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel = "", body = ""]) => ({ sel: sel.trim().replace(/\s+/g, " "), body: body.replace(/\s+/g, " ").trim() }));
 };
 
@@ -94,7 +97,10 @@ describe("af-menu states", () => {
     expect(items.map((i) => i.firstElementChild?.localName)).toEqual(["af-icon", "af-icon", "af-icon", "af-icon"]);
     expect(items.map((i) => i.firstElementChild?.getAttribute("name"))).toEqual(["", "", "select", "trash"]);
     // a menu without any icon renders no empty column
-    const plain = await open([{ id: "a", label: "A", checked: true }, { id: "b", label: "B", checked: false }]);
+    const plain = await open([
+      { id: "a", label: "A", checked: true },
+      { id: "b", label: "B", checked: false },
+    ]);
     expect([...plain.shadowRoot!.querySelectorAll(".item")].map((i) => i.firstElementChild?.localName)).toEqual(["span", "span"]);
   });
 });

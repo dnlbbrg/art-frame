@@ -43,8 +43,8 @@ export const inflightPhases = (nowMs: number, base: () => MockData): MockData =>
   ]);
 };
 
-/** The wall with one frame in flight. */
+/** The wall with one frame in flight: the second frame hangs on the first wall, the one the panel opens. */
 export const inflightWall = (nowMs: number, base: () => MockData): MockData => {
   const data = base();
-  return withDeliveries(data, [job(data, nowMs, 0, "uploading", 5, { timings: { progress: 0.4 } })]);
+  return withDeliveries(data, [job(data, nowMs, 1, "uploading", 5, { timings: { progress: 0.4 } })]);
 };

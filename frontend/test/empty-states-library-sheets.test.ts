@@ -88,7 +88,7 @@ describe("C11: image in the trash", () => {
     const empty = inside(v, "af-empty")!;
     expect(empty.getAttribute("headline")).toBe("Dieses Bild liegt im Papierkorb");
     expect(empty.getAttribute("text")).toContain(`Noch 22${NBSP}Tage lässt es sich wiederherstellen.`);
-    expect(empty.getAttribute("text")).toMatch(/^Du hast es am \d+\. \w+ gelöscht\./);
+    expect(empty.getAttribute("text")).toMatch(/^Du hast es am \d+\. \p{L}+ gelöscht\./u);
   });
 
   it("C11: keeps the picture dimmed in the object slot and the restore as the primary action", async () => {

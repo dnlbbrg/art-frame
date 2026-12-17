@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { ContextProvider } from "@lit/context";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { DeliveryEntry, FrameEntry, ImageEntry } from "../src/api/contract";
 import { sizeContext, type PanelSize } from "../src/data/layout";
 import { createMockTransport } from "../src/data/mock";
@@ -148,7 +148,7 @@ describe("frame picker (DIALOGS-3)", () => {
     const p = await picker(r);
     const foot = $(p, ".nfoot")!;
     expect([...foot.children].map((c) => c.className)).toEqual(["summary", "actions"]);
-    expect(foot.querySelector("af-frame, af-segmented, af-switch")).toBeNull();
+    expect(foot.querySelector("af-frame, af-segmented, af-switch, af-checkbox")).toBeNull();
     const buttons = [...foot.querySelectorAll(".actions > *")].map((b) => b.localName);
     expect(buttons).toEqual(["af-button", "af-send-button"]);
     expect(foot.querySelector(".actions af-button")?.textContent?.trim()).toBe("Abbrechen");
@@ -163,18 +163,18 @@ describe("frame picker (DIALOGS-3)", () => {
     expect([...foot.children].map((c) => c.className)).toEqual(["dock", "actions"]);
     expect(foot.querySelector(".dock af-frame")?.getAttribute("src")).toBeTruthy();
     expect(foot.querySelector(".dock af-segmented")).toBeTruthy();
-    expect(foot.querySelector(".dock af-switch")).toBeTruthy();
+    expect(foot.querySelector(".dock af-checkbox")).toBeTruthy();
     $(p, "af-filter-register")!.dispatchEvent(new CustomEvent("af-change", { detail: r.store.state.albums[0]!.id }));
     await settle(p);
     expect([...$(p, ".nfoot")!.children].map((c) => c.className)).toEqual(["summary", "actions"]);
   });
 
-  it("narrow: opened for a while, the switch is on once the options show", async () => {
+  it("narrow: opened for a while, the checkbox is on once the options show", async () => {
     const r = await rig("narrow");
     const p = await picker(r, undefined, (el) => (el.temporary = true));
     $$(p, ".tile")[0]!.click();
     await settle(p);
-    expect($<HTMLElement & { checked: boolean }>(p, ".dock af-switch")!.checked).toBe(true);
+    expect($<HTMLElement & { checked: boolean }>(p, ".dock af-checkbox")!.checked).toBe(true);
   });
 
   it("narrow: says why Senden waits while nothing is chosen, and drops the line once a picture is", async () => {
@@ -200,7 +200,10 @@ describe("frame picker (DIALOGS-3)", () => {
   it("narrow: Abbrechen and Senden share the row in equal halves, Abbrechen bordered", async () => {
     const r = await rig("narrow");
     const p = await picker(r);
-    const css = ([(p.constructor as typeof HTMLElement & { styles: unknown }).styles].flat(Infinity) as { cssText?: string }[]).map((x) => x.cssText ?? "").join(" ").replace(/\s+/g, " ");
+    const css = ([(p.constructor as typeof HTMLElement & { styles: unknown }).styles].flat(Infinity) as { cssText?: string }[])
+      .map((x) => x.cssText ?? "")
+      .join(" ")
+      .replace(/\s+/g, " ");
     expect(css).toMatch(/\.nfoot \.actions \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
     const cancel = $$(p, ".nfoot .actions af-button")[0]!;
     expect(cancel.getAttribute("variant") ?? "secondary").toBe("secondary");
@@ -244,7 +247,7 @@ describe("frame picker (DIALOGS-3)", () => {
         const p = await picker(r);
         $$(p, ".tile")[0]!.click();
         $<HTMLElement & { value: string }>(p, "af-segmented")!.dispatchEvent(new CustomEvent("af-change", { detail: fit }));
-        if (temporary) $(p, "af-switch")!.dispatchEvent(new CustomEvent("af-change", { detail: true }));
+        if (temporary) $(p, "af-checkbox")!.dispatchEvent(new CustomEvent("af-change", { detail: true }));
         await settle(p);
         expect($(p, ".side af-frame")?.getAttribute("fit")).toBe(fit);
         expect($(p, ".side .help")?.textContent).toContain(fit === "cover" ? "Füllt den Rahmen" : "Zeigt das ganze Bild");
@@ -259,7 +262,7 @@ describe("frame picker (DIALOGS-3)", () => {
   it("starts with only for a while on when opened that way", async () => {
     const r = await rig("wide");
     const p = await picker(r, undefined, (el) => (el.temporary = true));
-    expect($<HTMLElement & { checked: boolean }>(p, "af-switch")!.checked).toBe(true);
+    expect($<HTMLElement & { checked: boolean }>(p, "af-checkbox")!.checked).toBe(true);
   });
 
   it("previews the chosen picture in the frame, an empty frame before a choice (never a picture next to 'Wähle zuerst ein Bild')", async () => {
@@ -272,7 +275,9 @@ describe("frame picker (DIALOGS-3)", () => {
     const tile = $$(p, ".tile")[2]!;
     tile.click();
     await settle(p);
-    expect($(p, ".side af-frame")?.getAttribute("src")).toBe(r.store.image(tile.dataset.id!)?.image_url ?? r.store.library({ view: "all", album: null, query: "" })?.images.find((i) => i.id === tile.dataset.id)?.image_url);
+    expect($(p, ".side af-frame")?.getAttribute("src")).toBe(
+      r.store.image(tile.dataset.id!)?.image_url ?? r.store.library({ view: "all", album: null, query: "" })?.images.find((i) => i.id === tile.dataset.id)?.image_url,
+    );
     expect($(p, ".side af-frame")?.getAttribute("orientation")).toBe(orientationOf(frame));
   });
 
@@ -481,15 +486,15 @@ describe("picker opening (SHEETS-PICKER-OPEN-CLOSE)", () => {
       const r = await rig("narrow", { libraryDelay: delay });
       const el = document.createElement("af-frame-picker") as AfFramePicker;
       el.deviceId = r.store.state.frames[0]!.info.device_id;
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+      const seen: { t: number; skeleton: boolean; tiles: number }[] = [];
       r.host.append(el);
       el.open = true;
-      const t0 = Date.now();
-      const seen: { t: number; skeleton: boolean; tiles: number }[] = [];
-      while (Date.now() - t0 < 700) {
-        await new Promise((ok) => setTimeout(ok, 10));
-        const gate = $(el, "af-skeleton-gate");
-        seen.push({ t: Date.now() - t0, skeleton: !!gate?.shadowRoot?.querySelector(".skeleton"), tiles: $$(el, ".tile").length });
+      for (let t = 10; t <= 700; t += 10) {
+        await vi.advanceTimersByTimeAsync(10);
+        seen.push({ t, skeleton: !!$(el, "af-skeleton-gate")?.shadowRoot?.querySelector(".skeleton"), tiles: $$(el, ".tile").length });
       }
+      vi.useRealTimers();
       const shown = seen.filter((s) => s.skeleton);
       if (delay < 150) expect(shown).toHaveLength(0);
       else {

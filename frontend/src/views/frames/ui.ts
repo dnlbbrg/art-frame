@@ -1,11 +1,11 @@
 /** Small DOM helpers shared by the Frames and Activity elements. */
-import { emit } from "../../styles/base";
+import { NavigateEvent, type NavMode } from "../../events";
 
 /** Plain left clicks on a link go through the panel router; modified clicks keep the browser's behaviour. */
-export function navClick(e: MouseEvent, host: Element, href: string): void {
+export function navClick(e: MouseEvent, host: Element, href: string, mode?: NavMode): void {
   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  emit(host, "af-navigate", href);
+  host.dispatchEvent(new NavigateEvent(href, mode));
 }
 
 /**

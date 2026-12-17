@@ -111,10 +111,16 @@ async function settingsStates(page) {
 
 // Menu items in the frame's ⋯ menu (popover wide, sheet narrow), and the text link to the schedule.
 async function menuStates(page) {
-  await page.locator("af-frame-detail af-menu af-icon-button").first().evaluate((el) => el.click());
+  await page
+    .locator("af-frame-detail af-menu af-icon-button")
+    .first()
+    .evaluate((el) => el.click());
   await page.waitForTimeout(600);
   // the menu focuses its first item on open; drop that so only forced states show
-  await page.locator("af-frame-detail af-menu .item").first().evaluate((el) => el.blur());
+  await page
+    .locator("af-frame-detail af-menu .item")
+    .first()
+    .evaluate((el) => el.blur());
   await mark(page, [
     { host: "af-menu", sel: ".item", picks: { 1: "hover", 2: "pressed", 3: "focus" } },
     { host: "af-frame-detail", sel: ".next a", picks: { 0: "focus" } },

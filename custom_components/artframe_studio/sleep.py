@@ -1,8 +1,8 @@
 """Sleep: frames that get no scheduled change while a plan, an away date or a hold says so.
 
-Sleep never sends anything to SwitchBot, it only withholds the changes the scheduler would
-make. Three sources put a frame to sleep and they combine
-by union: a plan (weekly windows), an away hold (until a return date) and an open hold.
+Sleep never sends anything to SwitchBot, it only withholds the changes the scheduler would make.
+Four sources put a frame to sleep, combined by union: a plan (weekly windows), an away hold
+(until a return date), an open hold and Niemand zu Hause (nobody counted is home).
 """
 
 from __future__ import annotations
@@ -12,7 +12,6 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 import itertools
-import logging
 from typing import TYPE_CHECKING, Any, Literal
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant
@@ -21,25 +20,23 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .models import SleepHold, SleepPlan, stored_dict
-from .scheduler_windows import LOOKAHEAD, _minutes, _next_minute
+from .models_schedule import SleepHold, SleepPlan
+from .scheduler_windows import LOOKAHEAD, _next_minute
+from .sleep_migration import migrate_quiet_hours
+from .sleep_nobody_home import NobodyHomeMixin, add_count, sum_days
 from .sleep_windows import sleep_window_covers, validate_window
+from .store_data import stored_dict
 
 if TYPE_CHECKING:
     from .places import Places
 
-_LOGGER = logging.getLogger(__name__)
-
-# The longest an away hold may run.
-MAX_HOLD = timedelta(days=365)
-# Skipped counts are kept this many days.
-KEEP_SKIPPED_DAYS = 90
+MAX_HOLD = timedelta(days=365)  # The longest an away hold may run.
 
 type Target = tuple[Literal["home", "place", "frame"], str | None]
-type SleepKind = Literal["plan", "away", "hold"]
+type SleepKind = Literal["plan", "away", "nobody_home", "hold"]
 
 HOME: Target = ("home", None)
-KIND_ORDER: tuple[SleepKind, ...] = ("away", "hold", "plan")
+KIND_ORDER: tuple[SleepKind, ...] = ("away", "nobody_home", "hold", "plan")
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,7 +49,7 @@ class SleepReason:
     until: datetime | None
 
 
-class SleepManager:
+class SleepManager(NobodyHomeMixin):
     """Own the sleep plans, holds and skipped counts, and answer who sleeps when."""
 
     def __init__(
@@ -62,8 +59,15 @@ class SleepManager:
         rotations_store: Store[dict[str, Any]],
         places: Places,
         frames: Callable[[], Iterable[str]],
+        *,
+        is_away: Callable[[list[str]], bool] | None = None,
+        watch_presence: Callable[[list[list[str]]], None] | None = None,
     ) -> None:
-        """Wire the manager; call async_load() before the scheduler loads."""
+        """Wire the manager; call async_load() before the scheduler loads.
+
+        `is_away` says whether every person of a selection has been away long enough (Niemand zu
+        Hause) and `watch_presence` hands the selection to whoever tells that.
+        """
         self._hass = hass
         self._store = store
         self._rotations_store = rotations_store
@@ -72,6 +76,8 @@ class SleepManager:
         self._plans: dict[str, SleepPlan] = {}
         self._holds: dict[str, SleepHold] = {}
         self._skipped: dict[str, dict[str, int]] = {}
+        self._init_nobody_home(is_away, watch_presence)
+        self._loaded = False  # a flush before the first read would overwrite the stored file
         self._members: dict[str, set[str]] = {}
         self._listeners: list[CALLBACK_TYPE] = []
         self._counter = itertools.count(1)
@@ -89,8 +95,13 @@ class SleepManager:
         self._plans = {p["id"]: SleepPlan.from_dict(p) for p in data.get("plans", [])}
         self._holds = {h["id"]: SleepHold.from_dict(h) for h in data.get("holds", [])}
         self._skipped = {k: dict(v) for k, v in data.get("skipped", {}).items()}
+        self._load_nobody_home(data)
         if not data.get("migrated_quiet_hours"):
-            await self._migrate_quiet_hours()
+            self.migrated = await migrate_quiet_hours(self._rotations_store)
+            self._plans.update({p.id: p for p in self.migrated})
+            # Saved with the flag before anything else can change the plans.
+            await self._save()
+        self._loaded = True
         await self.refresh_members()
         self._bump()
 
@@ -100,6 +111,7 @@ class SleepManager:
             "plans": [p.to_dict() for p in self._plans.values()],
             "holds": [h.to_dict() for h in self._holds.values()],
             "skipped": self._skipped,
+            **self._nobody_home_data(),
         }
 
     async def _save(self) -> None:
@@ -107,53 +119,8 @@ class SleepManager:
 
     async def async_flush(self) -> None:
         """Write the skipped-change counters now (before a backup and on unload)."""
-        await self._save()
-
-    async def _migrate_quiet_hours(self) -> None:
-        """Turn each rotation's old quiet hours into its own plan, once.
-
-        Equal times were inert in the old helper (never true), so they create no plan: copying
-        them would turn them into 24 hours of sleep. A disabled rotation's plan starts
-        disabled, because a disabled rotation's quiet hours did nothing and must not silence
-        other rotations through the union.
-        """
-        raw = stored_dict(await self._rotations_store.async_load(), self._rotations_store.key)
-        self.migrated = []
-        for rotation in raw.get("rotations", []):
-            quiet = rotation.get("quiet_hours")
-            if not quiet:
-                continue
-            try:
-                start, end = (_minutes(v) for v in quiet)
-            except ServiceValidationError, ValueError:
-                _LOGGER.info("Invalid quiet hours of rotation %s are not migrated", rotation["id"])
-                continue
-            if start == end:
-                _LOGGER.info(
-                    "Equal quiet hours %s of rotation %s were inert and are not migrated",
-                    quiet[0],
-                    rotation["id"],
-                )
-                continue
-            plan = SleepPlan(
-                id=f"quiet_{rotation['id']}",
-                name=None,
-                origin_rotation_id=rotation["id"],
-                target_type=rotation["target_type"],
-                target_id=rotation["target_id"],
-                windows=[
-                    {
-                        "days": list(range(7)),
-                        "start": f"{start // 60:02d}:{start % 60:02d}",
-                        "end": f"{end // 60:02d}:{end % 60:02d}",
-                    }
-                ],
-                enabled=bool(rotation.get("enabled", True)),
-            )
-            self._plans[plan.id] = plan
-            self.migrated.append(plan)
-        # Saved with the flag before anything else can change the plans.
-        await self._save()
+        if self._loaded:
+            await self._save()
 
     # --------------------------------------------------------------- listeners
 
@@ -235,12 +202,13 @@ class SleepManager:
                 and any(sleep_window_covers(w, local) for w in plan.windows)
             ):
                 active.append(("plan", plan.id))
+        if not plans_only and self.nobody_home_holds(device_id):
+            active.append(("nobody_home", None))
         return active
 
     def reason(self, device_id: str, local: datetime) -> SleepReason | None:
         """Return why the frame sleeps at `local`, None while it is awake."""
-        active = self._active(device_id, local)
-        if not active:
+        if not (active := self._active(device_id, local)):
             return None
         kinds = tuple(k for k in KIND_ORDER if any(a[0] == k for a in active))
         plan_ids = tuple(p for kind, p in active if kind == "plan" and p)
@@ -258,7 +226,7 @@ class SleepManager:
         if key in self._wake_cache:
             return self._wake_cache[key]
         wake: datetime | None = None
-        if not any(
+        if not self.nobody_home_holds(device_id) and not any(
             h.until is None and self._reaches((h.target_type, h.target_id), device_id)
             for h in self._holds.values()
         ):
@@ -274,9 +242,7 @@ class SleepManager:
 
     def skipped(self, device_id: str, days: int = 7, today: date | None = None) -> int:
         """Return the changes sleep skipped on a frame in the last `days` days, today included."""
-        today = today or dt_util.now().date()
-        wanted = {(today - timedelta(days=i)).isoformat() for i in range(days)}
-        return sum(n for d, n in self._skipped.get(device_id, {}).items() if d in wanted)
+        return sum_days(self._skipped, device_id, days, today)
 
     # ------------------------------------------------------------------ plans
 
@@ -404,13 +370,5 @@ class SleepManager:
 
     def record_skipped(self, device_id: str, local_date: date, count: int) -> None:
         """Add skipped changes to a frame's day; saved with a delay."""
-        if count <= 0:
-            return
-        days = self._skipped.setdefault(device_id, {})
-        key = local_date.isoformat()
-        days[key] = days.get(key, 0) + count
-        for old in [
-            d for d in days if d < (local_date - timedelta(days=KEEP_SKIPPED_DAYS)).isoformat()
-        ]:
-            del days[old]
-        self._store.async_delay_save(self._data, 30)
+        if add_count(self._skipped, device_id, local_date, count):
+            self._store.async_delay_save(self._data, 30)

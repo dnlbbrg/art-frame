@@ -17,7 +17,22 @@ afterEach(() => {
 const CREDIT = { name: "Ada Example", url: "https://example.com/@ada", site: "Unsplash", source_url: "https://example.com/photos/1" };
 
 const image = (over: Partial<ImageEntry> = {}): ImageEntry =>
-  ({ id: "img-1", title: "Strand", albums: [], focal: [0.5, 0.5], width: 2400, height: 1600, created_at: "2026-11-01T10:00:00Z", trashed_at: null, image_url: "/p.jpg", thumb_url: "", avg_color: "#ccc", protected: false, source: "upload", ...over }) as unknown as ImageEntry;
+  ({
+    id: "img-1",
+    title: "Strand",
+    albums: [],
+    focal: [0.5, 0.5],
+    width: 2400,
+    height: 1600,
+    created_at: "2026-11-01T10:00:00Z",
+    trashed_at: null,
+    image_url: "/p.jpg",
+    thumb_url: "",
+    avg_color: "#ccc",
+    protected: false,
+    source: "upload",
+    ...over,
+  }) as unknown as ImageEntry;
 
 async function viewer(img: ImageEntry): Promise<LibViewer> {
   const v = document.createElement("lib-viewer") as LibViewer;

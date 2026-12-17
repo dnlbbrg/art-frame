@@ -1,6 +1,10 @@
 /* Bildstudio console and stage. tokens come from the panel host. */
 :host {
-  position: absolute; inset: 0; z-index: var(--af-z-sheet); display: block; overflow: hidden;
+  position: absolute;
+  inset: 0;
+  z-index: var(--af-z-sheet);
+  display: block;
+  overflow: hidden;
   font-family: var(--af-font-ui);
   font: var(--af-type-body);
   font-variant-numeric: tabular-nums;
@@ -12,220 +16,809 @@
   overscroll-behavior: none;
   animation: fadein var(--af-dur-base) var(--af-ease-out) both;
 }
-*, *::before, *::after { box-sizing: border-box; }
-[hidden] { display: none !important; }
-button, input { font: inherit; color: inherit; }
-button { cursor: pointer; }
-:focus-visible { outline: var(--af-rule-w) solid var(--af-focus); outline-offset: var(--af-rule-w); }
-.vh { position: absolute !important; width: var(--af-line-w); height: var(--af-line-w); overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-af-icon.i, svg.i { width: var(--af-icon-size); height: var(--af-icon-size); flex: none; fill: none; stroke: currentColor; stroke-width: var(--af-icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
-af-icon.i.s16, svg.i.s16 { width: var(--af-icon-sm); height: var(--af-icon-sm); }
-af-icon.i.s22, svg.i.s22 { width: calc(var(--af-icon-size) + var(--af-space-0)); height: calc(var(--af-icon-size) + var(--af-space-0)); }
-
-
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: var(--af-rule-w) solid var(--af-focus);
+  outline-offset: var(--af-rule-w);
+}
+.vh {
+  position: absolute !important;
+  width: var(--af-line-w);
+  height: var(--af-line-w);
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+af-icon.i,
+svg.i {
+  width: var(--af-icon-size);
+  height: var(--af-icon-size);
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--af-icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+af-icon.i.s16,
+svg.i.s16 {
+  width: var(--af-icon-sm);
+  height: var(--af-icon-sm);
+}
+af-icon.i.s22,
+svg.i.s22 {
+  width: calc(var(--af-icon-size) + var(--af-space-0));
+  height: calc(var(--af-icon-size) + var(--af-space-0));
+}
 
 /* the blurred mat behind a contained picture: the radius is a unitless number set by the engine, in line widths */
-#fitBlur { filter: blur(calc(var(--blur, 0) * var(--af-line-w))); }
+#fitBlur {
+  filter: blur(calc(var(--blur, 0) * var(--af-line-w)));
+}
 
 /* Stage */
 .stage {
-  position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; overflow: hidden;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  overflow: hidden;
 }
 /* row 1 holds the draft banner while it shows, row 2 the picture, row 3 the view plate; the rulers share the
    picture's coordinates, the ground runs under the plate too */
-.rulers { grid-row: 2; }
-.ground { grid-row: 2 / -1; position: absolute; inset: 0; transition: opacity var(--af-dur-slow) var(--af-ease-std); }
+.rulers {
+  grid-row: 2;
+}
+.ground {
+  grid-row: 2 / -1;
+  position: absolute;
+  inset: 0;
+  transition: opacity var(--af-dur-slow) var(--af-ease-std);
+}
 /* the cutting mat in every mode: the neutral judging grey with a cm grid true to the frame, registered to the rulers
    The engine draws one hairline box per line at
    the rulers' scale and origin, so each line snaps to a device pixel; the cm lines fade as they close up (--_a). A darker
    mode ground would flash on every mode switch, so only the views Rahmen and Geteilt cross-fade to the presentation black. */
-.ground.cut { background-color: var(--af-surface-stage); overflow: hidden; contain: strict; }
-.ground.cut > div { position: absolute; inset: 0; opacity: var(--_a); }
-.ground.cut .cm { color: var(--af-stage-grid); }
-.ground.cut .cm5 { color: var(--af-stage-grid-major); }
-.ground.cut i { position: absolute; background: currentColor; }
-.ground.cut i.v { top: 0; bottom: 0; width: var(--af-line-w); margin-left: calc(var(--af-line-w) / -2); }
-.ground.cut i.h { left: 0; right: 0; height: var(--af-line-w); margin-top: calc(var(--af-line-w) / -2); }
+.ground.cut {
+  background-color: var(--af-surface-stage);
+  overflow: hidden;
+  contain: strict;
+}
+.ground.cut > div {
+  position: absolute;
+  inset: 0;
+  opacity: var(--_a);
+}
+.ground.cut .cm {
+  color: var(--af-stage-grid);
+}
+.ground.cut .cm5 {
+  color: var(--af-stage-grid-major);
+}
+.ground.cut i {
+  position: absolute;
+  background: currentColor;
+}
+.ground.cut i.v {
+  top: 0;
+  bottom: 0;
+  width: var(--af-line-w);
+  margin-left: calc(var(--af-line-w) / -2);
+}
+.ground.cut i.h {
+  left: 0;
+  right: 0;
+  height: var(--af-line-w);
+  margin-top: calc(var(--af-line-w) / -2);
+}
 /* before the first frame the scale is not known yet: the cm lines at a fixed spacing from the top left */
 .ground.cut:not([data-scale]) {
   background-image: linear-gradient(to right, var(--af-stage-grid) var(--af-line-w), transparent 0), linear-gradient(to bottom, var(--af-stage-grid) var(--af-line-w), transparent 0);
   background-size: var(--af-stage-grid-fallback) var(--af-stage-grid-fallback);
 }
-.ground.present { background: var(--af-surface-present); opacity: 0; }
-.stage[data-ground="present"] .ground.present { opacity: 1; }
+.ground.present {
+  background: var(--af-surface-present);
+  opacity: 0;
+}
+.stage[data-ground="present"] .ground.present {
+  opacity: 1;
+}
 /* the rulers measure the frame where size matters: Zuschnitt and Rahmung in the Foto view */
-.rulers { position: absolute; inset: 0; pointer-events: none; color: var(--af-stage-text); font: var(--af-type-caption); transition: opacity var(--af-dur-base); }
-.stage[data-ground="present"] .rulers, .stage[data-tool="light"] .rulers { opacity: 0; }
-.rulers span { position: absolute; opacity: var(--af-ruler-opacity); white-space: nowrap; }
-.rulers span::after { content: ""; position: absolute; background: currentColor; }
-.rulers .rx { transform: translate(-50%, -100%); padding-bottom: var(--af-space-2); }
-.rulers .rx::after { left: calc(50% - var(--af-line-w) / 2); bottom: var(--af-space-0); width: var(--af-line-w); height: var(--af-space-1); }
-.rulers .ry { transform: translate(-100%, -50%); padding-right: var(--af-space-2); }
-.rulers .ry::after { top: calc(50% - var(--af-line-w) / 2); right: var(--af-space-0); width: var(--af-space-1); height: var(--af-line-w); }
-.rulers .ru { transform: translate(-100%, -100%); padding: 0 var(--af-space-2) var(--af-space-2) 0; }
-.rulers .ru::after { display: none; }
+.rulers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--af-stage-text);
+  font: var(--af-type-caption);
+  transition: opacity var(--af-dur-base);
+}
+.stage[data-ground="present"] .rulers,
+.stage[data-tool="light"] .rulers {
+  opacity: 0;
+}
+.rulers span {
+  position: absolute;
+  opacity: var(--af-ruler-opacity);
+  white-space: nowrap;
+}
+.rulers span::after {
+  content: "";
+  position: absolute;
+  background: currentColor;
+}
+.rulers .rx {
+  transform: translate(-50%, -100%);
+  padding-bottom: var(--af-space-2);
+}
+.rulers .rx::after {
+  left: calc(50% - var(--af-line-w) / 2);
+  bottom: var(--af-space-0);
+  width: var(--af-line-w);
+  height: var(--af-space-1);
+}
+.rulers .ry {
+  transform: translate(-100%, -50%);
+  padding-right: var(--af-space-2);
+}
+.rulers .ry::after {
+  top: calc(50% - var(--af-line-w) / 2);
+  right: var(--af-space-0);
+  width: var(--af-space-1);
+  height: var(--af-line-w);
+}
+.rulers .ru {
+  transform: translate(-100%, -100%);
+  padding: 0 var(--af-space-2) var(--af-space-2) 0;
+}
+.rulers .ru::after {
+  display: none;
+}
 
-.bezel-area { grid-row: 2; position: relative; min-height: 0; overflow: hidden; touch-action: none; outline: none; cursor: grab; }
-.bezel-area.grabbing { cursor: grabbing; }
-.bezel-area:focus-visible { box-shadow: inset 0 0 0 var(--af-rule-w) var(--af-picture-focus); } /* next to a picture: the neutral focus ink, never the accent (look-gate 2) */
-.bezel-area canvas.gl, .bezel-area canvas.ghost { position: absolute; left: 0; top: 0; pointer-events: none; }
-.bezel-area canvas.ghost { opacity: 0; }
-.bezel-area canvas.gl { transition: opacity var(--af-dur-fast) var(--af-ease-linear); }
-.frame-box { position: absolute; pointer-events: none; transition: opacity var(--af-dur-base); }
+.bezel-area {
+  grid-row: 2;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  outline: none;
+  cursor: grab;
+}
+.bezel-area.grabbing {
+  cursor: grabbing;
+}
+.bezel-area:focus-visible {
+  box-shadow: inset 0 0 0 var(--af-rule-w) var(--af-picture-focus);
+} /* next to a picture: the neutral focus ink, never the accent (look-gate 2) */
+.bezel-area canvas.gl,
+.bezel-area canvas.ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.bezel-area canvas.ghost {
+  opacity: 0;
+}
+.bezel-area canvas.gl {
+  transition: opacity var(--af-dur-fast) var(--af-ease-linear);
+}
+.frame-box {
+  position: absolute;
+  pointer-events: none;
+  transition: opacity var(--af-dur-base);
+}
 /* the target's frame: af-frame, the one drawing of a frame, in true proportions per generation and size (engine
    placeStage). The mask opens its window so the crop below shows through; the 2 px padding keeps the rim outside
    the face, which the mask would cut off otherwise */
 .bezel {
-  position: absolute; pointer-events: none;
-  -webkit-mask: linear-gradient(var(--af-surface-present) 0 0) center / var(--_hole-w, 0) var(--_hole-h, 0) no-repeat exclude, linear-gradient(var(--af-surface-present) 0 0);
-  mask: linear-gradient(var(--af-surface-present) 0 0) center / var(--_hole-w, 0) var(--_hole-h, 0) no-repeat exclude, linear-gradient(var(--af-surface-present) 0 0);
+  position: absolute;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(var(--af-surface-present) 0 0) center / var(--_hole-w, 0) var(--_hole-h, 0) no-repeat exclude,
+    linear-gradient(var(--af-surface-present) 0 0);
+  mask:
+    linear-gradient(var(--af-surface-present) 0 0) center / var(--_hole-w, 0) var(--_hole-h, 0) no-repeat exclude,
+    linear-gradient(var(--af-surface-present) 0 0);
 }
 /* a frame of unknown colour: its outline, 2 px right on the screen, like af-frame draws it everywhere else */
-.outline { position: absolute; pointer-events: none; box-shadow: 0 0 0 var(--af-rule-w) var(--af-frame-other-line); }
-.matte {
-  position: absolute; pointer-events: none; background: var(--mat-color, var(--af-mat));
-  -webkit-mask: linear-gradient(var(--af-surface-present) 0 0) content-box exclude, linear-gradient(var(--af-surface-present) 0 0);
-  mask: linear-gradient(var(--af-surface-present) 0 0) content-box exclude, linear-gradient(var(--af-surface-present) 0 0);
+.outline {
+  position: absolute;
+  pointer-events: none;
+  box-shadow: 0 0 0 var(--af-rule-w) var(--af-frame-other-line);
 }
-.matte::after { content: ""; position: absolute; inset: calc(var(--mat-w, 0px) - var(--af-line-w)); border: var(--af-line-w) solid var(--af-mat-edge); }
+.matte {
+  position: absolute;
+  pointer-events: none;
+  background: var(--mat-color, var(--af-mat));
+  -webkit-mask:
+    linear-gradient(var(--af-surface-present) 0 0) content-box exclude,
+    linear-gradient(var(--af-surface-present) 0 0);
+  mask:
+    linear-gradient(var(--af-surface-present) 0 0) content-box exclude,
+    linear-gradient(var(--af-surface-present) 0 0);
+}
+.matte::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--mat-w, 0px) - var(--af-line-w));
+  border: var(--af-line-w) solid var(--af-mat-edge);
+}
 /* Einpassen: the background around the crop, a hole where the photo shows */
 .fit-bg {
-  position: absolute; pointer-events: none; overflow: hidden; box-sizing: border-box; background: var(--bg);
-  -webkit-mask: linear-gradient(var(--af-surface-present) 0 0) content-box exclude, linear-gradient(var(--af-surface-present) 0 0);
-  mask: linear-gradient(var(--af-surface-present) 0 0) content-box exclude, linear-gradient(var(--af-surface-present) 0 0);
+  position: absolute;
+  pointer-events: none;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--bg);
+  -webkit-mask:
+    linear-gradient(var(--af-surface-present) 0 0) content-box exclude,
+    linear-gradient(var(--af-surface-present) 0 0);
+  mask:
+    linear-gradient(var(--af-surface-present) 0 0) content-box exclude,
+    linear-gradient(var(--af-surface-present) 0 0);
 }
-.fit-bg[hidden] { display: none; }
-.fit-bg canvas { position: absolute; inset: -12%; width: 124%; height: 124%; }
-.fit-bg canvas[hidden] { display: none; }
-.proof { position: absolute; pointer-events: none; opacity: 0; transition: opacity var(--af-dur-image) var(--af-ease-std); }
-.proof.on { opacity: 1; }
+.fit-bg[hidden] {
+  display: none;
+}
+.fit-bg canvas {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+}
+.fit-bg canvas[hidden] {
+  display: none;
+}
+.proof {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--af-dur-image) var(--af-ease-std);
+}
+.proof.on {
+  opacity: 1;
+}
 /* the quarter-scale proof is upscaled and above 100 % the dots are shown 1:1: never smooth those */
-.proof.inspect { image-rendering: pixelated; image-rendering: crisp-edges; }
-.proof.computing { animation: proof-pulse var(--af-dur-shimmer) var(--af-ease-linear) infinite; }
-@keyframes proof-pulse { 50% { filter: brightness(1.08); } }
-@media (prefers-reduced-motion: reduce) { .proof.computing { animation: none; } }
-svg.overlay { position: absolute; pointer-events: none; overflow: visible; }
-svg.overlay .g { transition: opacity var(--af-dur-base); }
-svg.overlay .l1 { stroke: var(--af-on-image-line); stroke-width: 1; fill: none; shape-rendering: crispEdges; }
-svg.overlay .l2 { stroke: var(--af-on-image-line-edge); stroke-width: 1; fill: none; shape-rendering: crispEdges; }
-svg.overlay .snap1 { stroke: var(--af-on-image); stroke-width: 1.5; }
-svg.overlay .snap2 { stroke: var(--af-on-image-edge); stroke-width: 3.5; }
-svg.overlay .snapmark { fill: var(--af-accent); stroke: var(--af-on-image); stroke-width: 1; }
-svg.overlay .safe1 { stroke: var(--af-on-image-line); stroke-dasharray: 6 5; fill: none; }
-svg.overlay .safe2 { stroke: var(--af-on-image-line-edge); stroke-dasharray: 6 5; fill: none; }
-svg.overlay .lvl1 { stroke: var(--af-on-image); stroke-width: 1.5; } svg.overlay .lvl2 { stroke: var(--af-on-image-edge); stroke-width: 3.5; }
+.proof.inspect {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.proof.computing {
+  animation: proof-pulse var(--af-dur-shimmer) var(--af-ease-linear) infinite;
+}
+@keyframes proof-pulse {
+  50% {
+    filter: brightness(1.08);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .proof.computing {
+    animation: none;
+  }
+}
+svg.overlay {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+}
+svg.overlay .g {
+  transition: opacity var(--af-dur-base);
+}
+svg.overlay .l1 {
+  stroke: var(--af-on-image-line);
+  stroke-width: 1;
+  fill: none;
+  shape-rendering: crispEdges;
+}
+svg.overlay .l2 {
+  stroke: var(--af-on-image-line-edge);
+  stroke-width: 1;
+  fill: none;
+  shape-rendering: crispEdges;
+}
+svg.overlay .snap1 {
+  stroke: var(--af-on-image);
+  stroke-width: 1.5;
+}
+svg.overlay .snap2 {
+  stroke: var(--af-on-image-edge);
+  stroke-width: 3.5;
+}
+svg.overlay .snapmark {
+  fill: var(--af-accent);
+  stroke: var(--af-on-image);
+  stroke-width: 1;
+}
+svg.overlay .safe1 {
+  stroke: var(--af-on-image-line);
+  stroke-dasharray: 6 5;
+  fill: none;
+}
+svg.overlay .safe2 {
+  stroke: var(--af-on-image-line-edge);
+  stroke-dasharray: 6 5;
+  fill: none;
+}
+svg.overlay .lvl1 {
+  stroke: var(--af-on-image);
+  stroke-width: 1.5;
+}
+svg.overlay .lvl2 {
+  stroke: var(--af-on-image-edge);
+  stroke-width: 3.5;
+}
 
 /* crop handles: --_off is how far a corner box sits outside the crop edge, --_cs its size, --_et an edge handle's
    thickness; the bars are --af-sweep-w thick and start --af-sweep-w short of the crop edge, so every mark lies
    outside it. A coarse pointer takes the larger set. */
-.handles { --_off: var(--af-space-6); --_cs: var(--af-space-8); --_et: var(--af-space-6); --_bar: var(--af-space-6); --_in: calc(var(--_off) - var(--af-sweep-w)); position: absolute; pointer-events: none; transition: opacity var(--af-dur-base); }
-@media (pointer: coarse) { .handles { --_off: var(--af-space-10); --_cs: var(--af-space-12); --_et: var(--af-space-8); } }
+.handles {
+  --_off: var(--af-space-6);
+  --_cs: var(--af-space-8);
+  --_et: var(--af-space-6);
+  --_bar: var(--af-space-6);
+  --_in: calc(var(--_off) - var(--af-sweep-w));
+  position: absolute;
+  pointer-events: none;
+  transition: opacity var(--af-dur-base);
+}
+@media (pointer: coarse) {
+  .handles {
+    --_off: var(--af-space-10);
+    --_cs: var(--af-space-12);
+    --_et: var(--af-space-8);
+  }
+}
 /* crop handles belong to Zuschnitt: the other modes show the picture without them */
-.stage:not([data-tool="crop"]) .handles { opacity: 0; }
-.stage:not([data-tool="crop"]) .handles .h { pointer-events: none; }
-.handles .h { position: absolute; pointer-events: auto; }
-.handles .corner { width: var(--_cs); height: var(--_cs); }
-.handles .corner::before, .handles .corner::after { content: ""; position: absolute; background: var(--af-on-image); box-shadow: 0 0 0 var(--af-line-w) var(--af-on-image-edge); }
-.handles .c-nw { left: calc(-1 * var(--_off)); top: calc(-1 * var(--_off)); cursor: nwse-resize; }
-.handles .c-ne { right: calc(-1 * var(--_off)); top: calc(-1 * var(--_off)); cursor: nesw-resize; }
-.handles .c-sw { left: calc(-1 * var(--_off)); bottom: calc(-1 * var(--_off)); cursor: nesw-resize; }
-.handles .c-se { right: calc(-1 * var(--_off)); bottom: calc(-1 * var(--_off)); cursor: nwse-resize; }
-.handles .c-nw::before, .handles .c-ne::before, .handles .c-sw::before, .handles .c-se::before { width: var(--_bar); height: var(--af-sweep-w); }
-.handles .c-nw::after, .handles .c-ne::after, .handles .c-sw::after, .handles .c-se::after { width: var(--af-sweep-w); height: var(--_bar); }
-.handles .c-nw::before, .handles .c-nw::after { left: var(--_in); top: var(--_in); }
-.handles .c-ne::before, .handles .c-ne::after { right: var(--_in); top: var(--_in); }
-.handles .c-sw::before, .handles .c-sw::after { left: var(--_in); bottom: var(--_in); }
-.handles .c-se::before, .handles .c-se::after { right: var(--_in); bottom: var(--_in); }
-.handles .edge::before { content: ""; position: absolute; background: var(--af-on-image); box-shadow: 0 0 0 var(--af-line-w) var(--af-on-image-edge); }
-.handles .e-n, .handles .e-s { left: var(--af-space-6); right: var(--af-space-6); height: var(--_et); cursor: ns-resize; }
-.handles .e-n { top: calc(var(--_et) / -2); } .handles .e-s { bottom: calc(var(--_et) / -2); }
-.handles .e-n::before, .handles .e-s::before { left: calc(50% - var(--_bar) / 2); width: var(--_bar); height: var(--af-sweep-w); top: calc((var(--_et) - var(--af-sweep-w)) / 2); }
-.handles .e-w, .handles .e-e { top: var(--af-space-6); bottom: var(--af-space-6); width: var(--_et); cursor: ew-resize; }
-.handles .e-w { left: calc(var(--_et) / -2); } .handles .e-e { right: calc(var(--_et) / -2); }
-.handles .e-w::before, .handles .e-e::before { top: calc(50% - var(--_bar) / 2); height: var(--_bar); width: var(--af-sweep-w); left: calc((var(--_et) - var(--af-sweep-w)) / 2); }
-.handles .crop-line { position: absolute; inset: 0; box-shadow: 0 0 0 var(--af-line-w) var(--af-on-image-line), 0 0 0 var(--af-rule-w) var(--af-on-image-edge); pointer-events: none; opacity: 0; transition: opacity var(--af-dur-base); }
-.stage[data-overview="on"] .handles .crop-line { opacity: 1; }
-.stage[data-view="proof"] .handles, .stage[data-compare="on"] .handles { opacity: 0; }
+.stage:not([data-tool="crop"]) .handles {
+  opacity: 0;
+}
+.stage:not([data-tool="crop"]) .handles .h {
+  pointer-events: none;
+}
+.handles .h {
+  position: absolute;
+  pointer-events: auto;
+}
+.handles .corner {
+  width: var(--_cs);
+  height: var(--_cs);
+}
+.handles .corner::before,
+.handles .corner::after {
+  content: "";
+  position: absolute;
+  background: var(--af-on-image);
+  box-shadow: 0 0 0 var(--af-line-w) var(--af-on-image-edge);
+}
+.handles .c-nw {
+  left: calc(-1 * var(--_off));
+  top: calc(-1 * var(--_off));
+  cursor: nwse-resize;
+}
+.handles .c-ne {
+  right: calc(-1 * var(--_off));
+  top: calc(-1 * var(--_off));
+  cursor: nesw-resize;
+}
+.handles .c-sw {
+  left: calc(-1 * var(--_off));
+  bottom: calc(-1 * var(--_off));
+  cursor: nesw-resize;
+}
+.handles .c-se {
+  right: calc(-1 * var(--_off));
+  bottom: calc(-1 * var(--_off));
+  cursor: nwse-resize;
+}
+.handles .c-nw::before,
+.handles .c-ne::before,
+.handles .c-sw::before,
+.handles .c-se::before {
+  width: var(--_bar);
+  height: var(--af-sweep-w);
+}
+.handles .c-nw::after,
+.handles .c-ne::after,
+.handles .c-sw::after,
+.handles .c-se::after {
+  width: var(--af-sweep-w);
+  height: var(--_bar);
+}
+.handles .c-nw::before,
+.handles .c-nw::after {
+  left: var(--_in);
+  top: var(--_in);
+}
+.handles .c-ne::before,
+.handles .c-ne::after {
+  right: var(--_in);
+  top: var(--_in);
+}
+.handles .c-sw::before,
+.handles .c-sw::after {
+  left: var(--_in);
+  bottom: var(--_in);
+}
+.handles .c-se::before,
+.handles .c-se::after {
+  right: var(--_in);
+  bottom: var(--_in);
+}
+.handles .edge::before {
+  content: "";
+  position: absolute;
+  background: var(--af-on-image);
+  box-shadow: 0 0 0 var(--af-line-w) var(--af-on-image-edge);
+}
+.handles .e-n,
+.handles .e-s {
+  left: var(--af-space-6);
+  right: var(--af-space-6);
+  height: var(--_et);
+  cursor: ns-resize;
+}
+.handles .e-n {
+  top: calc(var(--_et) / -2);
+}
+.handles .e-s {
+  bottom: calc(var(--_et) / -2);
+}
+.handles .e-n::before,
+.handles .e-s::before {
+  left: calc(50% - var(--_bar) / 2);
+  width: var(--_bar);
+  height: var(--af-sweep-w);
+  top: calc((var(--_et) - var(--af-sweep-w)) / 2);
+}
+.handles .e-w,
+.handles .e-e {
+  top: var(--af-space-6);
+  bottom: var(--af-space-6);
+  width: var(--_et);
+  cursor: ew-resize;
+}
+.handles .e-w {
+  left: calc(var(--_et) / -2);
+}
+.handles .e-e {
+  right: calc(var(--_et) / -2);
+}
+.handles .e-w::before,
+.handles .e-e::before {
+  top: calc(50% - var(--_bar) / 2);
+  height: var(--_bar);
+  width: var(--af-sweep-w);
+  left: calc((var(--_et) - var(--af-sweep-w)) / 2);
+}
+.handles .crop-line {
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    0 0 0 var(--af-line-w) var(--af-on-image-line),
+    0 0 0 var(--af-rule-w) var(--af-on-image-edge);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--af-dur-base);
+}
+.stage[data-overview="on"] .handles .crop-line {
+  opacity: 1;
+}
+.stage[data-view="proof"] .handles,
+.stage[data-compare="on"] .handles {
+  opacity: 0;
+}
 
 .chip {
-  position: absolute; pointer-events: none; padding: var(--af-space-1) var(--af-space-2); border-radius: var(--af-radius-sm);
-  background: var(--af-on-image-scrim); color: var(--af-on-image); font: var(--af-type-meta); font-weight: var(--af-weight-medium); white-space: nowrap;
-  opacity: 0; transition: opacity var(--af-dur-fast) var(--af-ease-linear);
+  position: absolute;
+  pointer-events: none;
+  padding: var(--af-space-1) var(--af-space-2);
+  border-radius: var(--af-radius-sm);
+  background: var(--af-on-image-scrim);
+  color: var(--af-on-image);
+  font: var(--af-type-meta);
+  font-weight: var(--af-weight-medium);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity var(--af-dur-fast) var(--af-ease-linear);
 }
-.chip.on { opacity: 1; }
-.divider { --_grip: calc(var(--af-space-6) + var(--af-space-1)); position: absolute; width: var(--_grip); margin-left: calc(var(--_grip) / -2); cursor: ew-resize; touch-action: none; display: none; }
-.divider::before { content: ""; position: absolute; left: calc(var(--_grip) / 2 - var(--af-line-w)); top: 0; bottom: 0; width: var(--af-rule-w); background: var(--af-on-image); box-shadow: 0 0 0 var(--af-line-w) var(--af-on-image-edge); }
-.divider .grip { position: absolute; top: calc(50% - var(--_grip) / 2); left: 0; width: var(--_grip); height: var(--_grip); background: var(--af-on-image); border-radius: var(--af-radius-xs); box-shadow: 0 0 0 var(--af-line-w) var(--af-on-image-edge), 0 var(--af-rule-w) var(--af-space-2) var(--af-on-image-edge); display: grid; place-items: center; color: var(--af-surface-present); }
-.stage[data-view="split"] .divider { display: block; }
-
+.chip.on {
+  opacity: 1;
+}
+.divider {
+  --_grip: calc(var(--af-space-6) + var(--af-space-1));
+  position: absolute;
+  width: var(--_grip);
+  margin-left: calc(var(--_grip) / -2);
+  cursor: ew-resize;
+  touch-action: none;
+  display: none;
+}
+.divider::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--_grip) / 2 - var(--af-line-w));
+  top: 0;
+  bottom: 0;
+  width: var(--af-rule-w);
+  background: var(--af-on-image);
+  box-shadow: 0 0 0 var(--af-line-w) var(--af-on-image-edge);
+}
+.divider .grip {
+  position: absolute;
+  top: calc(50% - var(--_grip) / 2);
+  left: 0;
+  width: var(--_grip);
+  height: var(--_grip);
+  background: var(--af-on-image);
+  border-radius: var(--af-radius-xs);
+  box-shadow:
+    0 0 0 var(--af-line-w) var(--af-on-image-edge),
+    0 var(--af-rule-w) var(--af-space-2) var(--af-on-image-edge);
+  display: grid;
+  place-items: center;
+  color: var(--af-surface-present);
+}
+.stage[data-view="split"] .divider {
+  display: block;
+}
 
 .stage-msg {
-  position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--af-space-3); z-index: var(--af-z-local-6); pointer-events: none;
-  padding: var(--af-space-2) var(--af-space-3); border-radius: var(--af-radius-sm); background: var(--af-on-image-scrim); color: var(--af-on-image); font: var(--af-type-meta); font-weight: var(--af-weight-medium);
-  opacity: 0; transition: opacity var(--af-dur-base);
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--af-space-3);
+  z-index: var(--af-z-local-6);
+  pointer-events: none;
+  padding: var(--af-space-2) var(--af-space-3);
+  border-radius: var(--af-radius-sm);
+  background: var(--af-on-image-scrim);
+  color: var(--af-on-image);
+  font: var(--af-type-meta);
+  font-weight: var(--af-weight-medium);
+  opacity: 0;
+  transition: opacity var(--af-dur-base);
 }
-.stage-msg.on { opacity: 1; }
+.stage-msg.on {
+  opacity: 1;
+}
 
 /* Local draft found: the warning banner across the top of the stage, warning strip.
    It takes its own grid row, so the frame is fitted below it and every crop handle stays reachable. */
 .draft-banner {
-  grid-row: 1; position: relative; z-index: var(--af-z-local-8); display: flex; align-items: center; flex-wrap: wrap; gap: var(--af-space-2) var(--af-space-4);
-  min-height: var(--af-space-10); padding: var(--af-space-2) var(--af-space-2) var(--af-space-2) var(--af-space-4);
-  background: var(--af-surface-raised); border-bottom: var(--af-border); color: var(--af-text); font: var(--af-type-ui);
-  box-shadow: var(--af-shadow-rest); animation: bannerin var(--af-dur-base) var(--af-ease-out);
+  grid-row: 1;
+  position: relative;
+  z-index: var(--af-z-local-8);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--af-space-2) var(--af-space-4);
+  min-height: var(--af-space-10);
+  padding: var(--af-space-2) var(--af-space-2) var(--af-space-2) var(--af-space-4);
+  background: var(--af-surface-raised);
+  border-bottom: var(--af-border);
+  color: var(--af-text);
+  font: var(--af-type-ui);
+  box-shadow: var(--af-shadow-rest);
+  animation: bannerin var(--af-dur-base) var(--af-ease-out);
 }
-.draft-banner[hidden] { display: none; }
-.draft-banner::before { content: ""; position: absolute; inset: 0 0 auto; height: var(--af-sweep-w); background: var(--af-warning); }
-.draft-banner .txt { flex: 1 1 var(--af-rail); min-width: 0; text-wrap: pretty; }
-.draft-banner .acts { display: flex; gap: var(--af-space-2); margin-left: auto; }
-#app[data-size="narrow"] .draft-banner { padding: var(--af-space-3) var(--af-space-3) var(--af-space-2); }
-#app[data-size="narrow"] .draft-banner .acts { flex: 1 1 100%; justify-content: flex-end; }
-@keyframes bannerin { from { transform: translateY(-100%); } }
-@media (prefers-reduced-motion: reduce) { .draft-banner { animation: none; } }
+.draft-banner[hidden] {
+  display: none;
+}
+.draft-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--af-sweep-w);
+  background: var(--af-warning);
+}
+.draft-banner .txt {
+  flex: 1 1 var(--af-rail);
+  min-width: 0;
+  text-wrap: pretty;
+}
+.draft-banner .acts {
+  display: flex;
+  gap: var(--af-space-2);
+  margin-left: auto;
+}
+#app[data-size="narrow"] .draft-banner {
+  padding: var(--af-space-3) var(--af-space-3) var(--af-space-2);
+}
+#app[data-size="narrow"] .draft-banner .acts {
+  flex: 1 1 100%;
+  justify-content: flex-end;
+}
+@keyframes bannerin {
+  from {
+    transform: translateY(-100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .draft-banner {
+    animation: none;
+  }
+}
 
 /* Menus, popovers, tooltips, toasts, dialogs */
 .menu {
-  position: absolute; z-index: var(--af-z-popover); min-width: var(--af-popover-min); max-width: calc(100% - 2 * var(--af-space-2)); padding: var(--af-space-1); background: var(--af-surface-raised); border-radius: var(--af-radius-md);
+  position: absolute;
+  z-index: var(--af-z-popover);
+  min-width: var(--af-popover-min);
+  max-width: calc(100% - 2 * var(--af-space-2));
+  padding: var(--af-space-1);
+  background: var(--af-surface-raised);
+  border-radius: var(--af-radius-md);
   /* the same surface as af-menu: a hairline ring keeps the edge on a dark wall where the shadow is lost */
-  box-shadow: var(--af-shadow-float), 0 0 0 var(--af-line-w) var(--af-line);
+  box-shadow:
+    var(--af-shadow-float),
+    0 0 0 var(--af-line-w) var(--af-line);
   animation: menuin var(--af-dur-base) var(--af-ease-out);
 }
-@keyframes menuin { from { opacity: 0; transform: translateY(calc(-1 * var(--af-space-1))); } }
-.menu af-list-item { white-space: nowrap; }
+@keyframes menuin {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--af-space-1)));
+  }
+}
+.menu af-list-item {
+  white-space: nowrap;
+}
 /* a row's shortcut: the same caps as the shortcut overview, at the right edge */
-.menu .kbd { display: inline-flex; }
-.menu hr { border: 0; border-top: var(--af-line-w) solid var(--af-line); margin: var(--af-space-2) var(--af-space-1); }
-.menu label.chk { display: flex; align-items: center; gap: var(--af-space-2); height: var(--af-control-h); padding: 0 var(--af-space-2); font: var(--af-type-ui); }
-
-.tooltip { position: absolute; z-index: var(--af-z-tooltip); pointer-events: none; background: var(--af-surface-inverse); color: var(--af-text-on-inverse); font: var(--af-type-meta); padding: var(--af-space-1) var(--af-space-2); border-radius: var(--af-radius-sm); white-space: nowrap; opacity: 0; transition: opacity var(--af-dur-fast); }
-.tooltip.on { opacity: 1; }
-@media (pointer: coarse) { .tooltip { display: none; } }
-
-.toasts { position: absolute; left: 50%; bottom: var(--af-space-6); transform: translateX(-50%); z-index: var(--af-z-toast); display: flex; flex-direction: column; gap: var(--af-space-2); align-items: center; pointer-events: none; width: min(var(--af-toast-max), calc(100% - var(--af-space-4))); }
-.toast { pointer-events: auto; display: flex; align-items: center; gap: var(--af-space-3); min-height: var(--af-space-12); padding: var(--af-space-3) var(--af-space-4); background: var(--af-surface-inverse); color: var(--af-text-on-inverse); border-radius: var(--af-radius-md); box-shadow: var(--af-shadow-float); font: var(--af-type-ui); animation: toastin var(--af-dur-base) var(--af-ease-out); width: 100%; }
-@keyframes toastin { from { opacity: 0; transform: translateY(var(--af-space-3)); } }
-/* the same toast as af-toast: the swatch mark, and the one action a quiet inverse button in the
-   lifted red that sits in the toast's padding */
-.toast .sw { width: var(--af-mark); height: var(--af-mark); flex: none; background: var(--swatch); }
-.toast .txt { flex: 1; min-width: 0; text-wrap: pretty; }
-.toast .act { flex: none; margin: calc(var(--af-space-2) * -1) 0; --af-inverse-quiet: var(--af-accent-on-inverse); }
-
-/* a question's sentence in the shared af-dialog: the component leaves the body's indent and type to its content */
-af-dialog > p { margin: 0; padding: 0 var(--af-space-6) var(--af-space-2); font: var(--af-type-body); color: var(--af-text-2); text-wrap: pretty; }
-@keyframes sheetin { from { transform: translateY(100%); } }
-
-.popover { position: absolute; z-index: var(--af-z-popover); width: var(--af-popover-max); padding: var(--af-space-3) var(--af-space-4); background: var(--af-surface-raised); border-radius: var(--af-radius-md); box-shadow: var(--af-shadow-float); animation: menuin var(--af-dur-base) var(--af-ease-out); }
-.popover p { margin: 0 0 var(--af-space-3); font: var(--af-type-ui); }
-.popover .acts { display: flex; justify-content: flex-end; gap: var(--af-space-2); }
-
-
-
-@media (prefers-reduced-motion: reduce) {
-  .tabs .rule, .target::after, .stage, .disclosure svg, .collapse { transition: none; }
-  .menu, .popover, .toast { animation: fadein var(--af-dur-exit); }
+.menu .kbd {
+  display: inline-flex;
+}
+.menu hr {
+  border: 0;
+  border-top: var(--af-line-w) solid var(--af-line);
+  margin: var(--af-space-2) var(--af-space-1);
+}
+.menu label.chk {
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-2);
+  height: var(--af-control-h);
+  padding: 0 var(--af-space-2);
+  font: var(--af-type-ui);
 }
 
+.tooltip {
+  position: absolute;
+  z-index: var(--af-z-tooltip);
+  pointer-events: none;
+  background: var(--af-surface-inverse);
+  color: var(--af-text-on-inverse);
+  font: var(--af-type-meta);
+  padding: var(--af-space-1) var(--af-space-2);
+  border-radius: var(--af-radius-sm);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity var(--af-dur-fast);
+}
+.tooltip.on {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .tooltip {
+    display: none;
+  }
+}
 
+.toasts {
+  position: absolute;
+  left: 50%;
+  bottom: var(--af-space-6);
+  transform: translateX(-50%);
+  z-index: var(--af-z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-2);
+  align-items: center;
+  pointer-events: none;
+  width: min(var(--af-toast-max), calc(100% - var(--af-space-4)));
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-3);
+  min-height: var(--af-space-12);
+  padding: var(--af-space-3) var(--af-space-4);
+  background: var(--af-surface-inverse);
+  color: var(--af-text-on-inverse);
+  border-radius: var(--af-radius-md);
+  box-shadow: var(--af-shadow-float);
+  font: var(--af-type-ui);
+  animation: toastin var(--af-dur-base) var(--af-ease-out);
+  width: 100%;
+}
+@keyframes toastin {
+  from {
+    opacity: 0;
+    transform: translateY(var(--af-space-3));
+  }
+}
+/* the same toast as af-toast: the swatch mark, and the one action a quiet inverse button in the
+   lifted red that sits in the toast's padding */
+.toast .sw {
+  width: var(--af-mark);
+  height: var(--af-mark);
+  flex: none;
+  background: var(--swatch);
+}
+.toast .txt {
+  flex: 1;
+  min-width: 0;
+  text-wrap: pretty;
+}
+.toast .act {
+  flex: none;
+  margin: calc(var(--af-space-2) * -1) 0;
+  --af-inverse-quiet: var(--af-accent-on-inverse);
+}
+
+/* a question's sentence in the shared af-dialog: the component leaves the body's indent and type to its content */
+af-dialog > p {
+  margin: 0;
+  padding: 0 var(--af-space-6) var(--af-space-2);
+  font: var(--af-type-body);
+  color: var(--af-text-2);
+  text-wrap: pretty;
+}
+@keyframes sheetin {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.popover {
+  position: absolute;
+  z-index: var(--af-z-popover);
+  width: var(--af-popover-max);
+  padding: var(--af-space-3) var(--af-space-4);
+  background: var(--af-surface-raised);
+  border-radius: var(--af-radius-md);
+  box-shadow: var(--af-shadow-float);
+  animation: menuin var(--af-dur-base) var(--af-ease-out);
+}
+.popover p {
+  margin: 0 0 var(--af-space-3);
+  font: var(--af-type-ui);
+}
+.popover .acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--af-space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabs .rule,
+  .target::after,
+  .stage,
+  .disclosure svg,
+  .collapse {
+    transition: none;
+  }
+  .menu,
+  .popover,
+  .toast {
+    animation: fadein var(--af-dur-exit);
+  }
+}
 
 /* Bildstudio console, Look v3 tokens. Top down: a slim top bar for the session, the stage with one
    view plate in its corner, then the console in three levels: mode, the mode's tools, the open tool's control.
@@ -233,354 +826,1139 @@ af-dialog > p { margin: 0; padding: 0 var(--af-space-6) var(--af-space-2); font:
    af-segmented with an ink mark and no fill. "Changed" is one small ink dot, on modes and tools. */
 
 #app {
-  --c-h: var(--af-control-h);        /* every control: 36 with a mouse, 44 on touch and narrow */
+  --c-h: var(--af-control-h); /* every control: 36 with a mouse, 44 on touch and narrow */
   --c-icon: var(--af-icon-size);
   --c-item-icon: calc(var(--af-icon-size) + var(--af-space-0));
-  --c-pad: var(--af-edge);                          /* the panel's page edge, the app bar's */
+  --c-pad: var(--af-edge); /* the panel's page edge, the app bar's */
 }
-@media (pointer: coarse) { #app { --c-h: var(--af-control-h-lg); --c-icon: calc(var(--af-icon-size) + var(--af-space-0)); } }
+@media (pointer: coarse) {
+  #app {
+    --c-h: var(--af-control-h-lg);
+    --c-icon: calc(var(--af-icon-size) + var(--af-space-0));
+  }
+}
 /* the shared buttons take the console's control height: 36 with a mouse, 44 on touch and narrow */
-#app af-button, #app af-icon-button, #app af-segmented { --af-control-h: var(--c-h); }
-#app[data-size="narrow"] { --c-h: var(--af-control-h-lg); --c-icon: calc(var(--af-icon-size) + var(--af-space-0)); }
+#app af-button,
+#app af-icon-button,
+#app af-segmented {
+  --af-control-h: var(--c-h);
+}
+#app[data-size="narrow"] {
+  --c-h: var(--af-control-h-lg);
+  --c-icon: calc(var(--af-icon-size) + var(--af-space-0));
+}
 
-af-icon.i, svg.i { width: var(--c-icon); height: var(--c-icon); }
-af-icon.i.s16, svg.i.s16 { width: var(--af-space-4); height: var(--af-space-4); }
-af-icon.i.s22, svg.i.s22 { width: var(--c-item-icon); height: var(--c-item-icon); }
+af-icon.i,
+svg.i {
+  width: var(--c-icon);
+  height: var(--c-icon);
+}
+af-icon.i.s16,
+svg.i.s16 {
+  width: var(--af-space-4);
+  height: var(--af-space-4);
+}
+af-icon.i.s22,
+svg.i.s22 {
+  width: var(--c-item-icon);
+  height: var(--c-item-icon);
+}
 
 /* ───────── Frame: top bar, stage, console (DOM order is console, stage, top bar for the Tab order) ───────── */
-#app { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
-.topbar { grid-row: 1; grid-column: 1; }
-.stage { grid-row: 2; grid-column: 1; }
-.console { grid-row: 3; grid-column: 1; }
+#app {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.topbar {
+  grid-row: 1;
+  grid-column: 1;
+}
+.stage {
+  grid-row: 2;
+  grid-column: 1;
+}
+.console {
+  grid-row: 3;
+  grid-column: 1;
+}
 
 /* ───────── Top bar: the session ───────── */
 .topbar {
-  position: relative; z-index: var(--af-z-toolbar); display: grid; align-items: center; column-gap: var(--af-space-4);
+  position: relative;
+  z-index: var(--af-z-toolbar);
+  display: grid;
+  align-items: center;
+  column-gap: var(--af-space-4);
   grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
-  min-height: var(--af-row-h); padding: var(--af-safe-top, 0px) var(--af-edge) 0;
-  background: var(--af-surface-raised); border-bottom: var(--af-border);
+  min-height: var(--af-row-h);
+  padding: var(--af-safe-top, 0px) var(--af-edge) 0;
+  background: var(--af-surface-raised);
+  border-bottom: var(--af-border);
 }
-.tb-l, .tb-m, .tb-r { display: flex; align-items: center; min-width: 0; }
-.tb-l { justify-self: start; }
-.tb-m { justify-self: stretch; justify-content: center; gap: var(--af-space-3); overflow: hidden; }
-.tb-r { justify-self: end; gap: var(--af-space-1); }
-.tb-sep { width: var(--af-line-w); height: var(--af-space-6); background: var(--af-line); margin: 0 var(--af-space-2); flex: none; }
-.c-cancel { flex: none; margin-inline-start: calc((var(--c-icon) - var(--c-h)) / 2); } /* hangs by the glyph inset: the x meets the page edge */
-.bl { display: flex; align-items: center; gap: var(--af-space-2); }
+.tb-l,
+.tb-m,
+.tb-r {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.tb-l {
+  justify-self: start;
+}
+.tb-m {
+  justify-self: stretch;
+  justify-content: center;
+  gap: var(--af-space-3);
+  overflow: hidden;
+}
+.tb-r {
+  justify-self: end;
+  gap: var(--af-space-1);
+}
+.tb-sep {
+  width: var(--af-line-w);
+  height: var(--af-space-6);
+  background: var(--af-line);
+  margin: 0 var(--af-space-2);
+  flex: none;
+}
+.c-cancel {
+  flex: none;
+  margin-inline-start: calc((var(--c-icon) - var(--c-h)) / 2);
+} /* hangs by the glyph inset: the x meets the page edge */
+.bl {
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-2);
+}
 /* the action group: the save slot (quiet Speichern, "Rahmen wählen" or the status) beside the one main action */
-.c-actions { display: flex; align-items: center; gap: var(--af-space-2); min-width: 0; }
-.save-slot { display: inline-flex; align-items: center; flex: none; }
-.c-send { flex: 0 1 auto; min-width: 0; }
-.c-send[hidden], .save-slot [hidden] { display: none; }
-.undo-group { display: flex; gap: var(--af-space-1); }
-.undo-group af-icon-button, .c-more { flex: none; }
-.tb-r > af-icon-button:last-child { margin-inline-end: calc((var(--c-icon) - var(--c-h)) / 2); } /* narrow: more ends the bar, hung like the x */
-.c-title { display: flex; align-items: baseline; gap: var(--af-space-3); min-width: 0; flex: 0 1 auto; padding-right: var(--af-space-2); }
-.c-title .title { font: var(--af-type-picture-lg); white-space: nowrap; margin: 0; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.c-title .fmt, .c-title .src-size { font: var(--af-type-meta); color: var(--af-text-3); white-space: nowrap; }
+.c-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-2);
+  min-width: 0;
+}
+.save-slot {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.c-send {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.c-send[hidden],
+.save-slot [hidden] {
+  display: none;
+}
+.undo-group {
+  display: flex;
+  gap: var(--af-space-1);
+}
+.undo-group af-icon-button,
+.c-more {
+  flex: none;
+}
+.tb-r > af-icon-button:last-child {
+  margin-inline-end: calc((var(--c-icon) - var(--c-h)) / 2);
+} /* narrow: more ends the bar, hung like the x */
+.c-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--af-space-3);
+  min-width: 0;
+  flex: 0 1 auto;
+  padding-right: var(--af-space-2);
+}
+.c-title .title {
+  font: var(--af-type-picture-lg);
+  white-space: nowrap;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.c-title .fmt,
+.c-title .src-size {
+  font: var(--af-type-meta);
+  color: var(--af-text-3);
+  white-space: nowrap;
+}
 @media (width < 1200px) {
-  #app[data-size="wide"] .c-title .src-size { display: none; }
+  #app[data-size="wide"] .c-title .src-size {
+    display: none;
+  }
 }
 /* medium: the title steps back to the format */
-#app[data-size="medium"] .topbar { grid-template-columns: auto minmax(0, 1fr) auto; }
-#app[data-size="medium"] .c-title .title, #app[data-size="medium"] .c-title .src-size { display: none; }
-#app[data-size="medium"] .c-title { padding: 0; }
-#app[data-size="medium"] .tb-m { justify-content: flex-start; }
+#app[data-size="medium"] .topbar {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+#app[data-size="medium"] .c-title .title,
+#app[data-size="medium"] .c-title .src-size {
+  display: none;
+}
+#app[data-size="medium"] .c-title {
+  padding: 0;
+}
+#app[data-size="medium"] .tb-m {
+  justify-content: flex-start;
+}
 
 /* narrow: the x at the left, the title with its format under it, undo, redo and more at the right; the action group sits in the foot */
-#app[data-size="narrow"] .topbar { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--af-space-1); }
-#app[data-size="narrow"] .tb-m { justify-content: flex-start; gap: var(--af-space-2); }
-#app[data-size="narrow"] .tb-r { gap: 0; }
-#app[data-size="narrow"] .c-title { display: grid; grid-template-columns: minmax(0, auto) auto; align-items: center; column-gap: var(--af-space-1); padding: 0; } /* the help mark stays on the title line, the format sits under it */
-#app[data-size="narrow"] .c-title .title { grid-area: 1 / 1; }
-#app[data-size="narrow"] .c-title af-help { grid-area: 1 / 2; }
-#app[data-size="narrow"] .c-title .fmt { grid-area: 2 / 1 / 2 / 3; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#app[data-size="narrow"] .c-title .title { font: var(--af-type-title); max-width: 100%; }
-#app[data-size="narrow"] .c-title .src-size { display: none; }
+#app[data-size="narrow"] .topbar {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--af-space-1);
+}
+#app[data-size="narrow"] .tb-m {
+  justify-content: flex-start;
+  gap: var(--af-space-2);
+}
+#app[data-size="narrow"] .tb-r {
+  gap: 0;
+}
+#app[data-size="narrow"] .c-title {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  align-items: center;
+  column-gap: var(--af-space-1);
+  padding: 0;
+} /* the help mark stays on the title line, the format sits under it */
+#app[data-size="narrow"] .c-title .title {
+  grid-area: 1 / 1;
+}
+#app[data-size="narrow"] .c-title af-help {
+  grid-area: 1 / 2;
+}
+#app[data-size="narrow"] .c-title .fmt {
+  grid-area: 2 / 1 / 2 / 3;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#app[data-size="narrow"] .c-title .title {
+  font: var(--af-type-title);
+  max-width: 100%;
+}
+#app[data-size="narrow"] .c-title .src-size {
+  display: none;
+}
 
 /* save status: a square plus the words, in the save slot's place once there is nothing left to save */
 .save-state {
-  display: inline-flex; align-items: center; gap: var(--af-space-2); padding-inline: var(--af-space-3); white-space: nowrap;
-  font: var(--af-type-ui); color: var(--af-text-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--af-space-2);
+  padding-inline: var(--af-space-3);
+  white-space: nowrap;
+  font: var(--af-type-ui);
+  color: var(--af-text-2);
 }
-.save-state .dot { width: var(--af-space-2); height: var(--af-space-2); background: var(--af-success); flex: none; }
+.save-state .dot {
+  width: var(--af-space-2);
+  height: var(--af-space-2);
+  background: var(--af-success);
+  flex: none;
+}
 
 /* ───────── View plate: it changes how the stage shows the picture, never the picture. Its own row under the
    picture, centred, so it never covers the crop box or a crop handle. ───────── */
 .view-corner {
-  grid-row: 3; position: relative; z-index: var(--af-z-local-6);
-  display: flex; align-items: center; justify-content: center; padding: 0 var(--af-space-4) var(--af-space-4);
+  grid-row: 3;
+  position: relative;
+  z-index: var(--af-z-local-6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--af-space-4) var(--af-space-4);
 }
 .viewctl {
-  display: flex; align-items: center; gap: var(--af-space-1); padding: var(--af-space-1);
-  background: var(--af-surface-raised); border-radius: var(--af-radius-md); box-shadow: var(--af-shadow-float);
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-1);
+  padding: var(--af-space-1);
+  background: var(--af-surface-raised);
+  border-radius: var(--af-radius-md);
+  box-shadow: var(--af-shadow-float);
 }
-.vsep { width: var(--af-line-w); height: var(--af-space-5); background: var(--af-line); flex: none; }
+.vsep {
+  width: var(--af-line-w);
+  height: var(--af-space-5);
+  background: var(--af-line);
+  flex: none;
+}
 /* the view plate is the shared af-segmented (ink mark, no fill); narrow: no view icons, its parts close up to stay inside the page edges */
-#app[data-size="narrow"] .view-corner { padding: 0 var(--af-edge) var(--af-space-2); }
-#app[data-size="narrow"] .viewctl { gap: 0; }
-#app[data-size="narrow"] .vsep { height: var(--af-space-4); }
+#app[data-size="narrow"] .view-corner {
+  padding: 0 var(--af-edge) var(--af-space-2);
+}
+#app[data-size="narrow"] .viewctl {
+  gap: 0;
+}
+#app[data-size="narrow"] .vsep {
+  height: var(--af-space-4);
+}
 
 /* ───────── Console: every level runs from page edge to page edge, like the app bar ───────── */
 .console {
-  position: relative; z-index: var(--af-z-toolbar); background: var(--af-surface-raised); border-top: var(--af-border);
+  position: relative;
+  z-index: var(--af-z-toolbar);
+  background: var(--af-surface-raised);
+  border-top: var(--af-border);
   padding: 0 var(--c-pad) var(--af-safe-bottom, 0px);
 }
-.lv { display: flex; align-items: center; justify-content: flex-start; min-width: 0; }
+.lv {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+}
 
 /* level 1, mode: words from the left edge with one red rule that slides along the hairline under them */
-.lv1 { height: var(--af-space-12); border-bottom: var(--af-border); margin-inline: calc(-1 * var(--c-pad)); padding-inline: var(--c-pad); }
-.c-modes { display: flex; justify-content: flex-start; height: 100%; --af-mark-level: var(--af-selected-rule); --af-place-mark: var(--af-selected-rule); }
-.c-modes af-segmented-nav { max-width: 100%; margin-inline-start: var(--af-tab-hang); } /* the first mode's word, not its hit box, meets the page edge */
+.lv1 {
+  height: var(--af-space-12);
+  border-bottom: var(--af-border);
+  margin-inline: calc(-1 * var(--c-pad));
+  padding-inline: var(--c-pad);
+}
+.c-modes {
+  display: flex;
+  justify-content: flex-start;
+  height: 100%;
+  --af-mark-level: var(--af-selected-rule);
+  --af-place-mark: var(--af-selected-rule);
+}
+.c-modes af-segmented-nav {
+  max-width: 100%;
+  margin-inline-start: var(--af-tab-hang);
+} /* the first mode's word, not its hit box, meets the page edge */
 /* the tab host may shrink to 0 (tabs mode), which cut the last mode word by a few px on every width: keep the row at its
    content width outside the narrow layout, where it spans the page and scrolls instead */
-.c-modes af-segmented-nav { min-width: max-content; }
-#app[data-size="narrow"] .c-modes { width: 100%; }
-#app[data-size="narrow"] .c-modes af-segmented-nav { --af-nav-justify: space-between; margin-inline: var(--af-tab-hang); width: calc(100% - 2 * var(--af-tab-hang)); max-width: none; min-width: 0; } /* first and last word on the page edges */
+.c-modes af-segmented-nav {
+  min-width: max-content;
+}
+#app[data-size="narrow"] .c-modes {
+  width: 100%;
+}
+#app[data-size="narrow"] .c-modes af-segmented-nav {
+  --af-nav-justify: space-between;
+  margin-inline: var(--af-tab-hang);
+  width: calc(100% - 2 * var(--af-tab-hang));
+  max-width: none;
+  min-width: 0;
+} /* first and last word on the page edges */
 
 /* level 2, tools of the mode from the left edge: icon over a one-line label, every tile the same height.
    The value lives in level 3 only; the tile carries just the "changed" mark. */
-.lv2 { height: var(--af-space-16); padding-top: var(--af-space-1); }
-#app[data-size="narrow"] .lv2 { height: var(--af-space-16); }
-.c-itemsbar { display: flex; align-items: stretch; width: 100%; min-width: 0; }
-#app[data-size="narrow"] .c-itemsbar { margin-inline: calc(-1 * var(--c-pad)); width: calc(100% + 2 * var(--c-pad)); }
+.lv2 {
+  height: var(--af-space-16);
+  padding-top: var(--af-space-1);
+}
+#app[data-size="narrow"] .lv2 {
+  height: var(--af-space-16);
+}
+.c-itemsbar {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+#app[data-size="narrow"] .c-itemsbar {
+  margin-inline: calc(-1 * var(--c-pad));
+  width: calc(100% + 2 * var(--c-pad));
+}
 .c-items {
-  display: flex; gap: var(--af-space-1); justify-content: flex-start; overflow-x: auto; scrollbar-width: none; width: 100%; min-width: 0;
-  overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--af-row-h);  /* engine.ts showSelected keeps 56 clear of the edge */
+  display: flex;
+  gap: var(--af-space-1);
+  justify-content: flex-start;
+  overflow-x: auto;
+  scrollbar-width: none;
+  width: 100%;
+  min-width: 0;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--af-row-h); /* engine.ts showSelected keeps 56 clear of the edge */
   margin-inline-start: calc(-1 * var(--af-space-2)); /* hangs by the tile's padding (af-tool-item): the first label meets the page edge */
 }
-.c-items::-webkit-scrollbar { display: none; }
-#app[data-size="narrow"] .c-items { padding-inline: var(--c-pad); gap: 0; margin-inline-start: 0; } /* the row bleeds to scroll, its first tile starts on the page edge (tiles widen to show half of the next one, see fitTiles) */
+.c-items::-webkit-scrollbar {
+  display: none;
+}
+#app[data-size="narrow"] .c-items {
+  padding-inline: var(--c-pad);
+  gap: 0;
+  margin-inline-start: 0;
+} /* the row bleeds to scroll, its first tile starts on the page edge (tiles widen to show half of the next one, see fitTiles) */
 /* where more tools wait, the row fades softly into the edge (only the mask's alpha counts) */
-.c-items.more-r { mask-image: linear-gradient(90deg, var(--af-text) calc(100% - var(--af-fade-edge)), transparent); }
-.c-items.more-l { mask-image: linear-gradient(90deg, transparent, var(--af-text) var(--af-fade-edge)); }
-.c-items.more-l.more-r { mask-image: linear-gradient(90deg, transparent, var(--af-text) var(--af-fade-edge), var(--af-text) calc(100% - var(--af-fade-edge)), transparent); }
+.c-items.more-r {
+  mask-image: linear-gradient(90deg, var(--af-text) calc(100% - var(--af-fade-edge)), transparent);
+}
+.c-items.more-l {
+  mask-image: linear-gradient(90deg, transparent, var(--af-text) var(--af-fade-edge));
+}
+.c-items.more-l.more-r {
+  mask-image: linear-gradient(90deg, transparent, var(--af-text) var(--af-fade-edge), var(--af-text) calc(100% - var(--af-fade-edge)), transparent);
+}
 /* the tile is the shared af-tool-item; the narrow row takes narrower tiles, and a folded control takes the mark away */
-#app[data-size="narrow"] .c-items { --af-tool-min-w: calc(var(--af-space-16) + var(--af-space-2)); --af-tool-pad: calc(var(--af-space-1) + var(--af-space-0)); }
+#app[data-size="narrow"] .c-items {
+  --af-tool-min-w: calc(var(--af-space-16) + var(--af-space-2));
+  --af-tool-pad: calc(var(--af-space-1) + var(--af-space-0));
+}
 
 /* level 3, the control. One layout at every size, from edge to edge. Head line: on the left the name, then the
    value or a short note; on the right the actions. Under it the control at full width. */
 /* the control row holds a ruler or a row of picture tiles (preview plus name) */
 .lv3 {
   --c-ctl-h: calc(var(--af-row-h) + var(--af-space-4));
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: var(--af-control-h-lg) var(--c-ctl-h); column-gap: var(--af-space-2);
-  align-items: center; padding: var(--af-space-1) 0 var(--af-space-2); border-top: var(--af-border);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: var(--af-control-h-lg) var(--c-ctl-h);
+  column-gap: var(--af-space-2);
+  align-items: center;
+  padding: var(--af-space-1) 0 var(--af-space-2);
+  border-top: var(--af-border);
 }
-.lv3 > .c-hl { grid-column: 1; grid-row: 1; }
-.lv3 > .c-vl { grid-column: 2; grid-row: 1; justify-self: start; }
-.lv3 > .c-act { grid-column: 3; grid-row: 1; justify-self: end; }
-.lv3 > .c-ctl { grid-column: 1 / -1; grid-row: 2; }
-#app.folded .lv3 { display: none; }
+.lv3 > .c-hl {
+  grid-column: 1;
+  grid-row: 1;
+}
+.lv3 > .c-vl {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: start;
+}
+.lv3 > .c-act {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+.lv3 > .c-ctl {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+#app.folded .lv3 {
+  display: none;
+}
 /* Frei on a phone: two pixel fields need the whole head line (beside the name they ran off the edge at 390 px), so
    they take it as "width × height" without their words (each field keeps its spoken name); the open tool above
    names what they belong to */
-#app[data-size="narrow"] .lv3.frei > .c-vl, #app[data-size="narrow"] .lv3.frei > .c-hl { display: none; }
-#app[data-size="narrow"] .lv3.frei > .c-act { grid-column: 1 / -1; justify-self: stretch; }
+#app[data-size="narrow"] .lv3.frei > .c-vl,
+#app[data-size="narrow"] .lv3.frei > .c-hl {
+  display: none;
+}
+#app[data-size="narrow"] .lv3.frei > .c-act {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+}
 
-.c-hl, .c-act { display: flex; align-items: center; gap: var(--af-space-2); min-width: 0; }
-.c-hl .k { font: var(--af-type-ui-strong); white-space: nowrap; }
-.c-hl > *, .c-act > * { flex: none; }
+.c-hl,
+.c-act {
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-2);
+  min-width: 0;
+}
+.c-hl .k {
+  font: var(--af-type-ui-strong);
+  white-space: nowrap;
+}
+.c-hl > *,
+.c-act > * {
+  flex: none;
+}
 
 /* the value follows the name; a tap types a number */
-.c-vl { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: var(--af-space-2); min-width: 0; max-width: 100%; height: 100%; }
+.c-vl {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--af-space-2);
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
+}
 /* the value is the shared value field: fixed width, tabular figures, the unit in the box, one
    hover cue (its border); a value that is only a word or a fixed step (Drehen 90°, a colour name) is plain text */
-.c-vl af-field.v { --af-value-font: var(--af-type-ui-strong); --af-value-h: var(--c-h); flex: none; }
-.c-vl af-field.v.warn { color: var(--af-warning-text); }
-.c-vl.rest af-field.v { color: var(--af-text-2); pointer-events: none; }
-.c-vl .v.static { padding-inline: 0; font: var(--af-type-ui-strong); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--af-text); }
-.c-vl .fine { display: none; font: var(--af-type-meta); font-weight: var(--af-weight-strong); color: var(--af-accent-text); }
-.c-vl .fine.on { display: inline; }
-.c-vl .msg { display: none; font: var(--af-type-meta); color: var(--af-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.c-vl.saying .msg { display: inline; animation: fadein var(--af-dur-base) var(--af-ease-out); }
-.c-vl.saying .v, .c-vl.saying .fine, .c-vl.saying .c-note { display: none; }
+.c-vl af-field.v {
+  --af-value-font: var(--af-type-ui-strong);
+  --af-value-h: var(--c-h);
+  flex: none;
+}
+.c-vl af-field.v.warn {
+  color: var(--af-warning-text);
+}
+.c-vl.rest af-field.v {
+  color: var(--af-text-2);
+  pointer-events: none;
+}
+.c-vl .v.static {
+  padding-inline: 0;
+  font: var(--af-type-ui-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--af-text);
+}
+.c-vl .fine {
+  display: none;
+  font: var(--af-type-meta);
+  font-weight: var(--af-weight-strong);
+  color: var(--af-accent-text);
+}
+.c-vl .fine.on {
+  display: inline;
+}
+.c-vl .msg {
+  display: none;
+  font: var(--af-type-meta);
+  color: var(--af-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.c-vl.saying .msg {
+  display: inline;
+  animation: fadein var(--af-dur-base) var(--af-ease-out);
+}
+.c-vl.saying .v,
+.c-vl.saying .fine,
+.c-vl.saying .c-note {
+  display: none;
+}
 /* a short explanation in place of a value: two lines at most */
-.c-vl .c-note { margin: 0; text-align: left; font: var(--af-type-meta); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-#app[data-size="narrow"] .c-vl .c-note { font: var(--af-type-caption); }
+.c-vl .c-note {
+  margin: 0;
+  text-align: left;
+  font: var(--af-type-meta);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#app[data-size="narrow"] .c-vl .c-note {
+  font: var(--af-type-caption);
+}
 
 /* item actions: Auto, the way out, switches, Zurücksetzen last */
-.c-abtn[hidden] { display: none; }
+.c-abtn[hidden] {
+  display: none;
+}
 /* icon only: the word stays in the accessible name */
-.c-abtn.ioa .lbl, #app[data-size="narrow"] .c-abtn.io .lbl { position: absolute; width: var(--af-line-w); height: var(--af-line-w); overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.c-switch { display: inline-block; }
+.c-abtn.ioa .lbl,
+#app[data-size="narrow"] .c-abtn.io .lbl {
+  position: absolute;
+  width: var(--af-line-w);
+  height: var(--af-line-w);
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.c-switch {
+  display: inline-block;
+}
 
 /* the control itself */
-.c-ctl { height: var(--c-ctl-h); display: flex; align-items: center; justify-content: flex-start; min-width: 0; }
-.c-ctl .dial { position: relative; height: var(--af-row-h); width: 100%; touch-action: none; cursor: ew-resize; outline: none; border-radius: var(--af-radius-sm); color: var(--af-text); }
-.c-ctl .dial canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.c-ctl .dial:focus-visible { box-shadow: 0 0 0 var(--af-rule-w) var(--af-focus); }
-.c-ctl .dial:active { cursor: grabbing; }
-.c-ctl .dial.rest { opacity: var(--af-disabled-opacity); cursor: not-allowed; pointer-events: none; }
-.c-ctl .opts { display: flex; align-items: center; justify-content: flex-start; gap: var(--af-space-3); width: 100%; }
-.c-ctl .opts.col { flex-direction: column; align-items: stretch; gap: var(--af-space-1); }
-.c-ctl .opts .bl svg { flex: none; }
-#app[data-size="narrow"] .c-ctl .opts { gap: var(--af-space-2); }
+.c-ctl {
+  height: var(--c-ctl-h);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+}
+.c-ctl .dial {
+  position: relative;
+  height: var(--af-row-h);
+  width: 100%;
+  touch-action: none;
+  cursor: ew-resize;
+  outline: none;
+  border-radius: var(--af-radius-sm);
+  color: var(--af-text);
+}
+.c-ctl .dial canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.c-ctl .dial:focus-visible {
+  box-shadow: 0 0 0 var(--af-rule-w) var(--af-focus);
+}
+.c-ctl .dial:active {
+  cursor: grabbing;
+}
+.c-ctl .dial.rest {
+  opacity: var(--af-disabled-opacity);
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.c-ctl .opts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--af-space-3);
+  width: 100%;
+}
+.c-ctl .opts.col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--af-space-1);
+}
+.c-ctl .opts .bl svg {
+  flex: none;
+}
+#app[data-size="narrow"] .c-ctl .opts {
+  gap: var(--af-space-2);
+}
 /* Position: the two fields side by side from the left edge, not spread over the row */
-.c-ctl .opts.fields { gap: var(--af-space-6); }
-.c-ctl .opts.fields .nf { flex: none; }
-#app[data-size="narrow"] .c-ctl .opts.fields { gap: var(--af-space-4); }
+.c-ctl .opts.fields {
+  gap: var(--af-space-6);
+}
+.c-ctl .opts.fields .nf {
+  flex: none;
+}
+#app[data-size="narrow"] .c-ctl .opts.fields {
+  gap: var(--af-space-4);
+}
 
 /* choices with a picture (Drehen, Spiegeln, Hilfslinien, Hilfe, Einpassung, Seitenverhältnis, Hintergrund,
    Ausrichtung): a row of the shared af-thumb from the left edge, each a small preview of the photo under that
    choice and its name under it. Chosen: the neutral ring and the name in ink, never a line or the accent */
-.tiles { display: flex; align-items: flex-start; gap: var(--af-space-3); width: 100%; min-width: 0; }
-#app[data-size="narrow"] .tiles { gap: var(--af-space-2); }
-.tiles .tile { flex: 0 1 calc(var(--af-space-16) + var(--af-space-10)); min-width: 0; }
-.tile .pv { display: grid; place-items: center; padding: var(--af-space-0); }
-.tile .pf { position: relative; height: 100%; max-width: 100%; overflow: hidden; border-radius: var(--af-radius-xs); box-shadow: 0 0 0 var(--af-line-w) var(--af-line); }
-.tile .pf img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.tile .pf .bgb { inset: calc(-1 * var(--af-space-2)); width: calc(100% + 2 * var(--af-space-2)); height: calc(100% + 2 * var(--af-space-2)); object-fit: cover; filter: blur(var(--af-space-1)); }
-.tile .pf.dashed { box-shadow: none; outline: var(--af-line-w) dashed var(--af-text-2); outline-offset: var(--af-line-w); }
-.tile .gl { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--af-on-image); stroke-width: var(--af-line-w); vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 var(--af-line-w) var(--af-on-image-edge)); }
-.tile .cap { display: block; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tile[selected] .cap { color: var(--af-text); font-weight: var(--af-weight-strong); }
-.c-note { margin: 0; max-width: var(--af-measure); font: var(--af-type-ui); color: var(--af-text-2); text-wrap: pretty; }
-.c-note.sm { font: var(--af-type-meta); }
-.c-note.ink { color: var(--af-text); }
-.c-ctl .opts.col .c-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: none; }
-.nf { display: flex; align-items: center; gap: var(--af-space-2); flex: 1 1 0; min-width: 0; }
-.nf .ax { font: var(--af-type-meta); color: var(--af-text-2); }
-.nf af-field { --af-value-h: var(--c-h); flex: none; }
-.c-act .opts.fields { display: flex; align-items: center; gap: var(--af-space-2); }
-.c-act .opts.fields.px .nf { flex: none; width: calc(var(--af-space-8) * 5); }
-#app[data-size="narrow"] .lv3.frei .c-act .opts.fields { width: 100%; }
-#app[data-size="narrow"] .c-act .opts.fields.px .nf { width: auto; flex: 1 1 0; }
-.c-act .opts.fields .fx { display: none; }
-#app[data-size="narrow"] .c-act .opts.fields.px .nf { padding-inline: var(--af-space-2); }
-#app[data-size="narrow"] .c-act .opts.fields.px .ax { display: none; }
-#app[data-size="narrow"] .c-act .opts.fields.px .fx { display: inline; flex: none; color: var(--af-text-2); }
-.swatches { display: flex; gap: var(--af-space-3); }
-#app[data-size="narrow"] .swatches { gap: var(--af-space-2); }
+.tiles {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--af-space-3);
+  width: 100%;
+  min-width: 0;
+}
+#app[data-size="narrow"] .tiles {
+  gap: var(--af-space-2);
+}
+.tiles .tile {
+  flex: 0 1 calc(var(--af-space-16) + var(--af-space-10));
+  min-width: 0;
+}
+.tile .pv {
+  display: grid;
+  place-items: center;
+  padding: var(--af-space-0);
+}
+.tile .pf {
+  position: relative;
+  height: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--af-radius-xs);
+  box-shadow: 0 0 0 var(--af-line-w) var(--af-line);
+}
+.tile .pf img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tile .pf .bgb {
+  inset: calc(-1 * var(--af-space-2));
+  width: calc(100% + 2 * var(--af-space-2));
+  height: calc(100% + 2 * var(--af-space-2));
+  object-fit: cover;
+  filter: blur(var(--af-space-1));
+}
+.tile .pf.dashed {
+  box-shadow: none;
+  outline: var(--af-line-w) dashed var(--af-text-2);
+  outline-offset: var(--af-line-w);
+}
+.tile .gl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--af-on-image);
+  stroke-width: var(--af-line-w);
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 var(--af-line-w) var(--af-on-image-edge));
+}
+.tile .cap {
+  display: block;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tile[selected] .cap {
+  color: var(--af-text);
+  font-weight: var(--af-weight-strong);
+}
+.c-note {
+  margin: 0;
+  max-width: var(--af-measure);
+  font: var(--af-type-ui);
+  color: var(--af-text-2);
+  text-wrap: pretty;
+}
+.c-note.sm {
+  font: var(--af-type-meta);
+}
+.c-note.ink {
+  color: var(--af-text);
+}
+.c-ctl .opts.col .c-note {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: none;
+}
+.nf {
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-2);
+  flex: 1 1 0;
+  min-width: 0;
+}
+.nf .ax {
+  font: var(--af-type-meta);
+  color: var(--af-text-2);
+}
+.nf af-field {
+  --af-value-h: var(--c-h);
+  flex: none;
+}
+.c-act .opts.fields {
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-2);
+}
+.c-act .opts.fields.px .nf {
+  flex: none;
+  width: calc(var(--af-space-8) * 5);
+}
+#app[data-size="narrow"] .lv3.frei .c-act .opts.fields {
+  width: 100%;
+}
+#app[data-size="narrow"] .c-act .opts.fields.px .nf {
+  width: auto;
+  flex: 1 1 0;
+}
+.c-act .opts.fields .fx {
+  display: none;
+}
+#app[data-size="narrow"] .c-act .opts.fields.px .nf {
+  padding-inline: var(--af-space-2);
+}
+#app[data-size="narrow"] .c-act .opts.fields.px .ax {
+  display: none;
+}
+#app[data-size="narrow"] .c-act .opts.fields.px .fx {
+  display: inline;
+  flex: none;
+  color: var(--af-text-2);
+}
+.swatches {
+  display: flex;
+  gap: var(--af-space-3);
+}
+#app[data-size="narrow"] .swatches {
+  gap: var(--af-space-2);
+}
 /* a colour tile is the shared af-thumb (radio); the slotted chip draws the colour, the tile brings hover, press and the neutral ring */
-.swatch { width: var(--c-h); }
-.swatch .sw { background: var(--sw); border-radius: var(--af-radius-xs); box-shadow: inset 0 0 0 var(--af-line-w) var(--af-line-strong); }
-.c-act .swatches { gap: var(--af-space-2); }
-#app[data-size="narrow"] .c-act .swatches { gap: var(--af-space-1); }
+.swatch {
+  width: var(--c-h);
+}
+.swatch .sw {
+  background: var(--sw);
+  border-radius: var(--af-radius-xs);
+  box-shadow: inset 0 0 0 var(--af-line-w) var(--af-line-strong);
+}
+.c-act .swatches {
+  gap: var(--af-space-2);
+}
+#app[data-size="narrow"] .c-act .swatches {
+  gap: var(--af-space-1);
+}
 
 /* segmented choices inside the console are af-segmented at the console height */
-.c-ctl .c-seg { width: 100%; }
+.c-ctl .c-seg {
+  width: 100%;
+}
 
 /* ───────── Phone foot: the exits and the history in thumb reach ───────── */
-.foot { display: none; }
+.foot {
+  display: none;
+}
 #app[data-size="narrow"] .foot {
-  display: flex; align-items: center; gap: var(--af-space-1); height: var(--af-row-h); border-top: var(--af-border);
-  margin-inline: calc(-1 * var(--c-pad)); padding-inline: var(--c-pad);
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-1);
+  height: var(--af-row-h);
+  border-top: var(--af-border);
+  margin-inline: calc(-1 * var(--c-pad));
+  padding-inline: var(--c-pad);
 }
 /* the action group takes the foot: the save slot at its natural width, the main action the rest */
-#app[data-size="narrow"] .foot .c-actions { flex: 1; }
-#app[data-size="narrow"] .foot .c-send { flex: 1; }
+#app[data-size="narrow"] .foot .c-actions {
+  flex: 1;
+}
+#app[data-size="narrow"] .foot .c-send {
+  flex: 1;
+}
 
 /* ───────── Short phone (panel under 680 px tall): the foot merges into the top bar, level 1 is 44, level 2 is 52,
    level 3 has a 44 head (a swatch row needs 44) and a 48 control, so the stage keeps at least half the panel ───────── */
-#app[data-size="narrow"][data-short] .lv1 { height: var(--af-control-h-lg); }
-#app[data-size="narrow"][data-short] .lv2 { height: calc(var(--af-space-12) + var(--af-space-1)); padding-top: 0; }
+#app[data-size="narrow"][data-short] .lv1 {
+  height: var(--af-control-h-lg);
+}
+#app[data-size="narrow"][data-short] .lv2 {
+  height: calc(var(--af-space-12) + var(--af-space-1));
+  padding-top: 0;
+}
 /* the tool tiles take the 52 px row (at their usual 56 they hung 4 px below a folded console's bottom edge) */
-#app[data-size="narrow"][data-short] .c-items { --af-tool-h: calc(var(--af-space-12) + var(--af-space-1)); }
-#app[data-size="narrow"][data-short] .lv3 { grid-template-rows: var(--af-control-h-lg) var(--af-space-12); padding-bottom: var(--af-space-1); }
+#app[data-size="narrow"][data-short] .c-items {
+  --af-tool-h: calc(var(--af-space-12) + var(--af-space-1));
+}
+#app[data-size="narrow"][data-short] .lv3 {
+  grid-template-rows: var(--af-control-h-lg) var(--af-space-12);
+  padding-bottom: var(--af-space-1);
+}
 /* picture tiles in the 48 px control row: flatter (3:1) and at most 72 wide, so preview and name stay whole */
-#app[data-size="narrow"][data-short] .tiles { --c-tile-ratio: 3; }
-#app[data-size="narrow"][data-short] .tiles .tile { flex-basis: calc(var(--af-space-16) + var(--af-space-2)); }
-#app[data-size="narrow"][data-short] .foot { display: none; }
-#app[data-size="narrow"][data-short] .tb-r { gap: 0; }
-#app[data-size="narrow"][data-short] .save-slot { display: none; }
+#app[data-size="narrow"][data-short] .tiles {
+  --c-tile-ratio: 3;
+}
+#app[data-size="narrow"][data-short] .tiles .tile {
+  flex-basis: calc(var(--af-space-16) + var(--af-space-2));
+}
+#app[data-size="narrow"][data-short] .foot {
+  display: none;
+}
+#app[data-size="narrow"][data-short] .tb-r {
+  gap: 0;
+}
+#app[data-size="narrow"][data-short] .save-slot {
+  display: none;
+}
 /* tiny: undo and redo sit in the more menu, the title and its format keep the room */
-#app[data-size="narrow"][data-short][data-tiny] .undo-group { display: none; }
-#app[data-size="narrow"][data-short][data-tiny] .c-title { min-width: 0; max-width: 100%; }
-#app[data-size="narrow"][data-short][data-tiny] .c-title .title { font: var(--af-type-ui-strong); }
-#app[data-size="narrow"][data-short][data-tiny] .c-title .fmt { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-#app[data-size="narrow"][data-short] .c-send { flex: none; }
+#app[data-size="narrow"][data-short][data-tiny] .undo-group {
+  display: none;
+}
+#app[data-size="narrow"][data-short][data-tiny] .c-title {
+  min-width: 0;
+  max-width: 100%;
+}
+#app[data-size="narrow"][data-short][data-tiny] .c-title .title {
+  font: var(--af-type-ui-strong);
+}
+#app[data-size="narrow"][data-short][data-tiny] .c-title .fmt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+#app[data-size="narrow"][data-short] .c-send {
+  flex: none;
+}
 /* tiny: name, help, value and actions do not fit one 288 px line (the value ran under Zoom's buttons, a switch off the
    edge), and the open tool's name stands in bold right above in the tool row, so the head starts with the value */
-#app[data-size="narrow"][data-short][data-tiny] .lv3 > .c-hl > .k, #app[data-size="narrow"][data-short][data-tiny] .lv3 > .c-hl > af-help { display: none; }
-#app[data-size="narrow"][data-short][data-tiny] .lv3:has(> .c-hl > .k) > .c-vl { grid-column: 1 / 3; }
+#app[data-size="narrow"][data-short][data-tiny] .lv3 > .c-hl > .k,
+#app[data-size="narrow"][data-short][data-tiny] .lv3 > .c-hl > af-help {
+  display: none;
+}
+#app[data-size="narrow"][data-short][data-tiny] .lv3:has(> .c-hl > .k) > .c-vl {
+  grid-column: 1 / 3;
+}
 /* six colour tiles of 44 and the gaps are wider than a 320 px control: the row spreads over the width instead of overflowing */
-#app[data-size="narrow"][data-short] .swatches, #app[data-size="narrow"][data-short] .c-act .swatches { width: 100%; justify-content: space-between; gap: var(--af-space-1); }
+#app[data-size="narrow"][data-short] .swatches,
+#app[data-size="narrow"][data-short] .c-act .swatches {
+  width: 100%;
+  justify-content: space-between;
+  gap: var(--af-space-1);
+}
 /* the view plate must fit 320 px: Original keeps its eye and its accessible name, the word steps back */
-#app[data-size="narrow"][data-short] .c-orig .bl > span:not(.vh) { display: none; }
+#app[data-size="narrow"][data-short] .c-orig .bl > span:not(.vh) {
+  display: none;
+}
 
 /* ───────── Clean view: the console steps aside, one button brings it back ───────── */
-.restore { position: absolute; right: var(--af-space-3); top: var(--af-space-3); z-index: var(--af-z-local-6); display: none; }
-#app.clean .restore { display: inline-flex; }
-#app.clean .console, #app.clean .view-corner { display: none; }
+.restore {
+  position: absolute;
+  right: var(--af-space-3);
+  top: var(--af-space-3);
+  z-index: var(--af-z-local-6);
+  display: none;
+}
+#app.clean .restore {
+  display: inline-flex;
+}
+#app.clean .console,
+#app.clean .view-corner {
+  display: none;
+}
 
 /* ───────── Stage states: loading, error ───────── */
-.stage-err, .stage-load {
-  position: absolute; inset: 0; z-index: var(--af-z-local-7);
+.stage-err,
+.stage-load {
+  position: absolute;
+  inset: 0;
+  z-index: var(--af-z-local-7);
 }
 /* I1 to I3 are page-tier statements: af-empty only pads top and bottom, the studio keeps the page gutter and the safe area at the sides */
-af-empty { padding-inline: var(--af-edge); }
-.stage-load { display: grid; place-content: center; justify-items: center; gap: var(--af-space-2); text-align: center; padding: var(--af-space-6); }
+af-empty {
+  padding-inline: var(--af-edge);
+}
+.stage-load {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--af-space-2);
+  text-align: center;
+  padding: var(--af-space-6);
+}
 /* the file cannot be opened: no picture to judge, so no grey ground and no frame; the statement stands on the page ground (af-empty) */
-#app.no-img .console, #app.no-img .ground, #app.no-img .rulers, #app.no-img .view-corner, #app.no-img .bezel-area > :is(canvas, .fit-bg, .frame-box, .overlay, .handles, .divider, .chip) { display: none; }
-.c-notices:not(:has(*)) { display: none; }
-.c-notices { padding: 0 var(--af-space-4); }
-.stage-err[hidden], .stage-load[hidden] { display: none; }
-.stage-load { gap: var(--af-space-4); }
+#app.no-img .console,
+#app.no-img .ground,
+#app.no-img .rulers,
+#app.no-img .view-corner,
+#app.no-img .bezel-area > :is(canvas, .fit-bg, .frame-box, .overlay, .handles, .divider, .chip) {
+  display: none;
+}
+.c-notices:not(:has(*)) {
+  display: none;
+}
+.c-notices {
+  padding: 0 var(--af-space-4);
+}
+.stage-err[hidden],
+.stage-load[hidden] {
+  display: none;
+}
+.stage-load {
+  gap: var(--af-space-4);
+}
 .stage-load .sk {
-  width: min(var(--af-popover-max), 52vw); aspect-ratio: 3 / 4; border: var(--af-space-4) solid var(--_bezel, var(--af-frame-black)); box-shadow: inset 0 0 0 var(--af-line-w) var(--_bezel-line, transparent), var(--af-shadow-float);
-  outline: var(--af-line-w) solid var(--_bezel-line, transparent); outline-offset: calc(-1 * var(--af-line-w));
+  width: min(var(--af-popover-max), 52vw);
+  aspect-ratio: 3 / 4;
+  border: var(--af-space-4) solid var(--_bezel, var(--af-frame-black));
+  box-shadow:
+    inset 0 0 0 var(--af-line-w) var(--_bezel-line, transparent),
+    var(--af-shadow-float);
+  outline: var(--af-line-w) solid var(--_bezel-line, transparent);
+  outline-offset: calc(-1 * var(--af-line-w));
   background: linear-gradient(90deg, var(--af-surface-sunken) 30%, var(--af-surface-raised) 50%, var(--af-surface-sunken) 70%) 0 0 / 300% 100% padding-box;
   animation: shimmer var(--af-dur-shimmer) var(--af-ease-linear) infinite;
 }
-.stage-load .meta { margin: 0; color: var(--af-text-2); }
-@keyframes shimmer { to { background-position: -300% 0; } }
-#app.loading #cTabs, #app.loading af-tool-item, #app.loading #viewCtl, #app.loading .undo-group, #app.loading .c-more { opacity: var(--af-disabled-opacity); pointer-events: none; }
-#app.loading #actions .c-send, #app.loading #btnPick, #app.loading .handles, #app.loading .overlay, #app.loading .rulers { display: none; }
-#app.no-img .c-hl, #app.no-img .c-act, #app.no-img .c-ctl, #app.no-img .c-vl, #app.no-img #cItemsBar { visibility: hidden; }
-#app.no-img #actions { display: none; }
+.stage-load .meta {
+  margin: 0;
+  color: var(--af-text-2);
+}
+@keyframes shimmer {
+  to {
+    background-position: -300% 0;
+  }
+}
+#app.loading #cTabs,
+#app.loading af-tool-item,
+#app.loading #viewCtl,
+#app.loading .undo-group,
+#app.loading .c-more {
+  opacity: var(--af-disabled-opacity);
+  pointer-events: none;
+}
+#app.loading #actions .c-send,
+#app.loading #btnPick,
+#app.loading .handles,
+#app.loading .overlay,
+#app.loading .rulers {
+  display: none;
+}
+#app.no-img .c-hl,
+#app.no-img .c-act,
+#app.no-img .c-ctl,
+#app.no-img .c-vl,
+#app.no-img #cItemsBar {
+  visibility: hidden;
+}
+#app.no-img #actions {
+  display: none;
+}
 /* nothing to measure or undo either: no format and size, no undo and redo, no divider before the hidden actions */
-#app.no-img .c-title :is(.fmt, .src-size), #app.no-img .undo-group, #app.no-img .tb-sep { display: none; }
-#app.no-img #viewCtl, #app.no-img #cTools { opacity: var(--af-disabled-opacity); pointer-events: none; }
+#app.no-img .c-title :is(.fmt, .src-size),
+#app.no-img .undo-group,
+#app.no-img .tb-sep {
+  display: none;
+}
+#app.no-img #viewCtl,
+#app.no-img #cTools {
+  opacity: var(--af-disabled-opacity);
+  pointer-events: none;
+}
 
 /* ───────── Popovers: target picker, resolution, tip ───────── */
-.popover { width: var(--af-popover-max); max-width: calc(100vw - var(--af-space-4)); }
-.popover p strong { font-weight: var(--af-weight-strong); }
-.popover .meta { font: var(--af-type-meta); color: var(--af-text-2); }
-.popover .meta.warn { color: var(--af-warning-text); }
-.popover .acts { flex-wrap: wrap; }
+.popover {
+  width: var(--af-popover-max);
+  max-width: calc(100vw - var(--af-space-4));
+}
+.popover p strong {
+  font-weight: var(--af-weight-strong);
+}
+.popover .meta {
+  font: var(--af-type-meta);
+  color: var(--af-text-2);
+}
+.popover .meta.warn {
+  color: var(--af-warning-text);
+}
+.popover .acts {
+  flex-wrap: wrap;
+}
 /* Rahmen wählen: everything text hangs by the row inset, so title, group names, rows and the foot share one
    left edge; the rows' hover reaches nearly to the popover's edge */
-.tpick { width: var(--af-side-sheet); padding: var(--af-space-4) var(--af-space-1) var(--af-space-3); }
-.tpick .tp-h { display: grid; gap: var(--af-space-1); padding: 0 var(--af-row-inset) var(--af-space-3); }
-.tpick h2 { margin: 0; font: var(--af-type-subhead); }
-.tpick .tp-h .meta { margin: 0; }
-.tpick .tp-g { border-top: var(--af-border); padding-block: var(--af-space-1); }
-.tpick .tp-gl { display: flex; align-items: center; gap: var(--af-space-2); min-height: var(--af-control-h); padding: 0 var(--af-row-inset); }
+.tpick {
+  width: var(--af-side-sheet);
+  padding: var(--af-space-4) var(--af-space-1) var(--af-space-3);
+}
+.tpick .tp-h {
+  display: grid;
+  gap: var(--af-space-1);
+  padding: 0 var(--af-row-inset) var(--af-space-3);
+}
+.tpick h2 {
+  margin: 0;
+  font: var(--af-type-subhead);
+}
+.tpick .tp-h .meta {
+  margin: 0;
+}
+.tpick .tp-g {
+  border-top: var(--af-border);
+  padding-block: var(--af-space-1);
+}
+.tpick .tp-gl {
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-2);
+  min-height: var(--af-control-h);
+  padding: 0 var(--af-row-inset);
+}
 /* the group name never breaks; on a narrow sheet its note or edit button wraps under it whole */
-.tpick .tp-gl { flex-wrap: wrap; row-gap: 0; }
-.tpick .tp-gn { font: var(--af-type-ui-strong); color: var(--af-text); white-space: nowrap; }
-.tpick .tp-ge { margin-left: auto; white-space: nowrap; }
-.tpick .tp-edit { margin-left: auto; margin-right: calc(-1 * var(--af-space-2)); }
-.tpick .tp-edit[hidden] { display: none; }
-.tpick .tp-none { margin: 0; padding: var(--af-space-1) var(--af-row-inset) var(--af-space-2); }
+.tpick .tp-gl {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.tpick .tp-gn {
+  font: var(--af-type-ui-strong);
+  color: var(--af-text);
+  white-space: nowrap;
+}
+.tpick .tp-ge {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.tpick .tp-edit {
+  margin-left: auto;
+  margin-right: calc(-1 * var(--af-space-2));
+}
+.tpick .tp-edit[hidden] {
+  display: none;
+}
+.tpick .tp-none {
+  margin: 0;
+  padding: var(--af-space-1) var(--af-row-inset) var(--af-space-2);
+}
 /* a row is the shared af-list-item (checkable); its leading slot holds the frame drawn in the crop */
-.tpick .tp-row .mini { display: grid; place-items: center; width: var(--af-space-8); }
-.tpick .tp-row .mini canvas { display: block; background: var(--_bezel-mat, var(--_bezel, var(--af-frame-black))); padding: var(--af-space-1); box-shadow: inset 0 0 0 var(--af-line-w) var(--_bezel-line, transparent), 0 var(--af-line-w) var(--af-rule-w) var(--af-on-image-edge); }
-.tpick .tp-foot { margin: 0; padding: var(--af-space-3) var(--af-row-inset) 0; border-top: var(--af-border); }
+.tpick .tp-row .mini {
+  display: grid;
+  place-items: center;
+  width: var(--af-space-8);
+}
+.tpick .tp-row .mini canvas {
+  display: block;
+  background: var(--_bezel-mat, var(--_bezel, var(--af-frame-black)));
+  padding: var(--af-space-1);
+  box-shadow:
+    inset 0 0 0 var(--af-line-w) var(--_bezel-line, transparent),
+    0 var(--af-line-w) var(--af-rule-w) var(--af-on-image-edge);
+}
+.tpick .tp-foot {
+  margin: 0;
+  padding: var(--af-space-3) var(--af-row-inset) 0;
+  border-top: var(--af-border);
+}
 .tpick.sheet {
   z-index: var(--af-z-sheet);
-  left: 0 !important; right: 0; bottom: 0; top: auto !important; width: auto; max-width: none;
-  border-radius: var(--af-radius-lg) var(--af-radius-lg) 0 0; padding: var(--af-space-6) var(--af-space-1) calc(var(--af-space-4) + var(--af-safe-bottom, 0px));
-  box-shadow: var(--af-shadow-overlay); animation: sheetin var(--af-dur-slow) var(--af-ease-out);
+  left: 0 !important;
+  right: 0;
+  bottom: 0;
+  top: auto !important;
+  width: auto;
+  max-width: none;
+  border-radius: var(--af-radius-lg) var(--af-radius-lg) 0 0;
+  padding: var(--af-space-6) var(--af-space-1) calc(var(--af-space-4) + var(--af-safe-bottom, 0px));
+  box-shadow: var(--af-shadow-overlay);
+  animation: sheetin var(--af-dur-slow) var(--af-ease-out);
 }
-.tpick.sheet::before { --_w: calc(var(--af-space-8) + var(--af-space-1)); content: ""; position: absolute; top: var(--af-space-2); left: calc(50% - var(--_w) / 2); width: var(--_w); height: var(--af-space-1); border-radius: var(--af-radius-xs); background: var(--af-line-strong); }
-.menu label.chk { min-height: var(--c-h); height: auto; }
-.sheet-scrim { position: absolute; inset: 0; z-index: var(--af-z-scrim); background: var(--af-scrim); animation: fadein var(--af-dur-base); }
+.tpick.sheet::before {
+  --_w: calc(var(--af-space-8) + var(--af-space-1));
+  content: "";
+  position: absolute;
+  top: var(--af-space-2);
+  left: calc(50% - var(--_w) / 2);
+  width: var(--_w);
+  height: var(--af-space-1);
+  border-radius: var(--af-radius-xs);
+  background: var(--af-line-strong);
+}
+.menu label.chk {
+  min-height: var(--c-h);
+  height: auto;
+}
+.sheet-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: var(--af-z-scrim);
+  background: var(--af-scrim);
+  animation: fadein var(--af-dur-base);
+}
 
 /* toasts float over the stage, clear of the console and the top bar */
-.toasts { bottom: auto; top: var(--af-space-16); }
-#app[data-size="narrow"] .toasts { top: calc(var(--af-space-16) + var(--af-safe-top, 0px)); bottom: auto; }
+.toasts {
+  bottom: auto;
+  top: var(--af-space-16);
+}
+#app[data-size="narrow"] .toasts {
+  top: calc(var(--af-space-16) + var(--af-safe-top, 0px));
+  bottom: auto;
+}
 
-::selection { background: var(--af-selected-wash); }
-input { caret-color: var(--af-accent); }
-.meta { font: var(--af-type-meta); color: var(--af-text-2); text-wrap: pretty; }
-@keyframes fadein { from { opacity: 0; } }
+::selection {
+  background: var(--af-selected-wash);
+}
+input {
+  caret-color: var(--af-accent);
+}
+.meta {
+  font: var(--af-type-meta);
+  color: var(--af-text-2);
+  text-wrap: pretty;
+}
+@keyframes fadein {
+  from {
+    opacity: 0;
+  }
+}
 
 /* segmented: outline drawn inside so every segment is a full control height */
 
 @media (prefers-reduced-motion: reduce) {
-  .swatch { transition: none; }
-  .stage-load .sk { animation: none; }
-  .tpick.sheet { animation: fadein var(--af-dur-exit); }
-  .c-vl.saying .msg { animation: none; }
+  .swatch {
+    transition: none;
+  }
+  .stage-load .sk {
+    animation: none;
+  }
+  .tpick.sheet {
+    animation: fadein var(--af-dur-exit);
+  }
+  .c-vl.saying .msg {
+    animation: none;
+  }
 }

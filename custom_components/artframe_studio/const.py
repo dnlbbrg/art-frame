@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "artframe_studio"
@@ -31,7 +32,8 @@ MAX_VARIANT_BYTES: Final = 650_000
 MAX_UPLOAD_BYTES: Final = 40_000_000
 MAX_UPLOAD_PIXELS: Final = 80_000_000
 # Pixels the server decodes at the same time (fit_intake and prepare_variant cost about 8 bytes
-# per source pixel, so 48 MP is about 400 MB above the interpreter). The browser keeps its three
+# per source pixel, so 48 MP is about 400 MB above the interpreter; the thumbnail and the large
+# view shrink before they copy, and wait for the same budget). The browser keeps its three
 # parallel transfers.
 DECODE_BUDGET_PIXELS: Final = 48_000_000
 # shortcut: policy values, not measured on a Pi; raise them if owners with large disks get warned
@@ -41,8 +43,15 @@ STORAGE_WARN_FREE_BYTES: Final = 5_000_000_000
 BACKUP_WARN_BYTES: Final = 10_000_000_000
 # 3: the white mat became true white (255, 255, 255; it was the warm 250, 250, 247),
 # so variants cached before re-render under new keys. 4: uploads go out upright at every
-# mounting (the cloud turns them), the half turn at 90 and 180 degrees is gone.
-PROCESSING_VERSION: Final = 4
+# mounting (the cloud turns them), the half turn at 90 and 180 degrees is gone. 5: colour
+# profiles are converted to sRGB, transparency is flattened onto white, 16-bit grey is scaled,
+# and a blurred border no longer carries the picture's JPEG comment (imaging_color); the mat is
+# an equal border and white whatever the fit background is, a zoomed crop keeps its zoom inside a
+# mat, straightened or keystoned crops are reduced before the transform.
+PROCESSING_VERSION: Final = 5
+# Version of the library tidy a picture was processed at (models.LibraryImage.tidy); a picture at
+# this version is never re-encoded again.
+TIDY_VERSION: Final = 1
 
 CONFIRM_SCHEDULE: Final = (10, 20, 30, 45, 60, 90, 120, 180)
 CONFIRM_JITTER: Final = 0.15
@@ -67,6 +76,17 @@ BAR_INSET: Final = 8
 # offline or asleep never holds or expires one: the cloud takes the upload and the frame shows it
 # at its next wake.
 DELIVERY_EXPIRY_MINUTES: Final = 30
+# REPLACED, or a restore dropped as overtaken, needs this many polls in a row of other content.
+REPLACED_POLLS: Final = 2
+# A restore that failed is tried again this many times, this many seconds apart (longer when the
+# cloud named a wait); a stray status report at the end of a temporary show is looked at again after
+# RESTORE_RECHECK_SECONDS.
+RESTORE_RETRIES: Final = 3
+RESTORE_RETRY_SECONDS: Final = 300
+RESTORE_RECHECK_SECONDS: Final = 30
+# A frame turned between portrait and landscape gets its picture again once no further turn came
+# for this long (the wall view turns a frame step by step).
+TURN_SETTLE_SECONDS: Final = 10
 HISTORY_LENGTH: Final = 50
 TRASH_RETENTION_DAYS: Final = 30
 
@@ -99,6 +119,16 @@ FRAME_ALBUM_LIMIT: Final = 10
 
 # Longest temporary show on every path (service and panel): the panel offers up to midnight.
 MAX_TEMPORARY_SECONDS: Final = 24 * 3600
+# The minutes between two slideshow changes the entity and the action accept: the dwell floor
+# and a week, the longest the panel plans for.
+ROTATION_MIN_MINUTES: Final = 15
+ROTATION_MAX_MINUTES: Final = 7 * 24 * 60
+# Repeating time rules one slideshow may hold; the other limits of a rule live in time_rules.py.
+RULES_MAX: Final = 10
+# A "nobody home" test holds once every counted person has been away this long without a break.
+AWAY_AFTER: Final = timedelta(minutes=15)
+# The kinds of entity the condition picker offers; validation accepts any other domain but person.
+CONDITION_DOMAINS: Final = ("input_boolean", "binary_sensor", "switch", "schedule")
 
 PRIORITY_MANUAL: Final = 10
 PRIORITY_AUTOMATION: Final = 5
@@ -108,6 +138,7 @@ EVENT_IMAGE_SHOWN: Final = f"{DOMAIN}_image_shown"
 EVENT_DELIVERY_FINISHED: Final = f"{DOMAIN}_delivery_finished"
 EVENT_SLEEP_STARTED: Final = f"{DOMAIN}_sleep_started"
 EVENT_SLEEP_ENDED: Final = f"{DOMAIN}_sleep_ended"
+EVENT_SEND_HELD: Final = f"{DOMAIN}_send_held"
 
 PANEL_URL_PATH: Final = "artframe-studio"
 PANEL_COMPONENT: Final = "artframe-studio-panel"
@@ -124,3 +155,16 @@ STARTER_SOURCE = "starter"
 FRAME_SYNC_PAUSE_SECONDS: Final = 3
 FRAME_SYNC_DAILY_DOWNLOADS: Final = 200
 FRAME_SYNC_RETRY_SECONDS: Final = 900
+
+# Refusals a step of a multi-frame action can raise after an earlier frame is done. Each has an
+# exceptions text `<key>_some_done` that names the frames done and not done (services.py).
+SOME_DONE_REFUSALS: Final = frozenset(
+    {
+        "backup_failed",
+        "disk_full",
+        "image_in_trash",
+        "image_not_found",
+        "cannot_receive",
+        "not_loaded",
+    }
+)

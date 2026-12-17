@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../src/editor/strings";
@@ -7,13 +6,14 @@ import { mountStudio, studioMarkup } from "../../src/editor/engine";
 import { defaultRecipe } from "../../src/editor/recipe";
 import { studioTargets } from "../../src/editor/targets";
 import { setLanguage } from "../../src/i18n";
+import { readFlatCss } from "../support/css-text";
 
 vi.mock("../../src/editor/gl", async (orig) => ({ ...(await orig<typeof import("../../src/editor/gl")>()), analyseTilt: () => ({ found: false, angle: 0 }) }));
 
 const tick = async (): Promise<void> => {
   for (let i = 0; i < 4; i += 1) await new Promise((ok) => setTimeout(ok, 0));
 };
-const css = readFileSync(join(__dirname, "../../src/editor/studio.css"), "utf8");
+const css = readFlatCss(join(__dirname, "../../src/editor"), "studio.css");
 
 let size = { w: 390, h: 844 };
 function mount(w: number, h: number) {
@@ -28,8 +28,23 @@ function mount(w: number, h: number) {
   root.append(tpl.content);
   const { targets, active } = studioTargets([], []);
   const api = mountStudio({
-    root, id: "i", title: "Lichtung auf Endor", src: "x.jpg", origW: 400, origH: 300, targets, target: active, recipe: defaultRecipe(), draft: null, rev: 0,
-    save: async () => 1, latest: async () => ({ recipe: defaultRecipe(), rev: 1, by: null }), send: async () => undefined, close() {}, discarded() {}, openFrame() {},
+    root,
+    id: "i",
+    title: "Lichtung auf Endor",
+    src: "x.jpg",
+    origW: 400,
+    origH: 300,
+    targets,
+    target: active,
+    recipe: defaultRecipe(),
+    draft: null,
+    rev: 0,
+    save: async () => 1,
+    latest: async () => ({ recipe: defaultRecipe(), rev: 1, by: null }),
+    send: async () => undefined,
+    close() {},
+    discarded() {},
+    openFrame() {},
   });
   return { root, api };
 }
@@ -37,16 +52,27 @@ function mount(w: number, h: number) {
 describe("editor: the 320 px top bar", () => {
   beforeEach(() => {
     setLanguage("de");
-    vi.stubGlobal("ResizeObserver", class { observe(): void {} disconnect(): void {} });
-    vi.stubGlobal("Image", class {
-      onload: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      naturalWidth = 400;
-      naturalHeight = 300;
-      decoding = "";
-      crossOrigin = "";
-      set src(_v: string) { queueMicrotask(() => this.onload?.()); }
-    });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+    vi.stubGlobal(
+      "Image",
+      class {
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        naturalWidth = 400;
+        naturalHeight = 300;
+        decoding = "";
+        crossOrigin = "";
+        set src(_v: string) {
+          queueMicrotask(() => this.onload?.());
+        }
+      },
+    );
   });
   afterEach(() => {
     document.body.replaceChildren();

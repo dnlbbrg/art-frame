@@ -11,8 +11,9 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, STORAGE_VERSION
-from .models import stored_dict
 from .runtime import ArtFrameConfigEntry
+from .storage import VersionedStore
+from .store_data import stored_dict
 
 # Every store the integration writes, without the per-frame ones (``<name>_<slug>``).
 STORE_NAMES = (
@@ -22,9 +23,11 @@ STORE_NAMES = (
     "frame_settings",
     "frame_sync_downloads",
     "library_index",
+    "library_tidy",
     "offline_since",
     "limiter",
     "places",
+    "presence",
     "rotations",
     "shown_since",
     "sleep",
@@ -42,7 +45,7 @@ async def _async_remove_stores(hass: HomeAssistant, entry: ArtFrameConfigEntry) 
     for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
         device_ids.update(i for d, i in device.identifiers if d == DOMAIN)
     for name in ("frame_settings", "shown_since"):
-        store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{name}")
+        store = VersionedStore(hass, name)
         device_ids.update(stored_dict(await store.async_load(), store.key))
     keys = {f"{DOMAIN}.{name}" for name in STORE_NAMES}
     for device_id in device_ids:

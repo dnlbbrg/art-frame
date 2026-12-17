@@ -22,7 +22,7 @@ from custom_components.artframe_studio.api.limiter import (
     APP_DAILY_SOFT_CAP,
     RequestLimiter,
 )
-from custom_components.artframe_studio.models import Rotation
+from custom_components.artframe_studio.models_schedule import Rotation
 
 from .limiter_support import set_utc
 
@@ -34,7 +34,6 @@ def _rotation(interval: int, enabled: bool = True) -> Rotation:
         target_id="AA0000000001",
         album_id="a1",
         interval_minutes=interval,
-        windows=[],
         order="shuffle",
         enabled=enabled,
     )
@@ -121,6 +120,32 @@ async def test_401_after_success_blocks_and_success_clears(hass: HomeAssistant) 
     limiter.record_success("acct")
     await limiter.acquire("status")
     assert limiter.usage_snapshot()["state"] == "ok"
+
+
+async def test_a_longer_retry_after_of_a_late_refusal_moves_the_block_end(
+    hass: HomeAssistant,
+) -> None:
+    limiter = RequestLimiter(hass, daily_share=100, reserve=0)
+    assert limiter.note_upstream_refusal("429", None) == pytest.approx(15 * 60, abs=2)
+    assert limiter.note_upstream_refusal("429", 60) == pytest.approx(15 * 60, abs=2)
+    assert limiter.note_upstream_refusal("429", 3600) == pytest.approx(3600, abs=2)
+    assert limiter.blocked_for() == pytest.approx(3600, abs=2)
+    assert limiter._refusals == 1
+
+
+async def test_success_sent_before_the_block_keeps_it_but_a_later_one_clears_it(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    limiter = RequestLimiter(hass, daily_share=100, reserve=0)
+    sent = dt_util.utcnow()
+    limiter.note_upstream_refusal("429", 600)
+    limiter.record_success("acct", sent)
+    assert limiter.blocked_for() == pytest.approx(600, abs=2)
+    assert limiter._refusals == 1
+    freezer.tick(timedelta(seconds=1))
+    limiter.record_success("acct", dt_util.utcnow())
+    assert limiter.blocked_for() is None
+    assert limiter._refusals == 0
 
 
 async def test_another_token_is_not_trusted(hass: HomeAssistant) -> None:

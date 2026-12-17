@@ -152,9 +152,23 @@ export class AfTabPanels extends AfElement {
       scroller.scrollTop = Math.max(top, this.positions.get(to) ?? top);
     }
     const leave = out
-      ? play(out, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateX(${-dir * SHIFT.tab}px)` }], { duration: exitDuration(DUR.tab), easing: EASE.in, fill: "forwards" })
+      ? play(
+          out,
+          [
+            { opacity: 1, transform: "none" },
+            { opacity: 0, transform: `translateX(${-dir * SHIFT.tab}px)` },
+          ],
+          { duration: exitDuration(DUR.tab), easing: EASE.in, fill: "forwards" },
+        )
       : null;
-    const enter = play(into, [{ opacity: 0, transform: `translateX(${dir * SHIFT.tab}px)` }, { opacity: 1, transform: "none" }], { duration: DUR.tab, easing: EASE_NAV });
+    const enter = play(
+      into,
+      [
+        { opacity: 0, transform: `translateX(${dir * SHIFT.tab}px)` },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: DUR.tab, easing: EASE_NAV },
+    );
     this.running = [leave, enter].filter((a): a is Animation => !!a);
     if (!this.running.length) {
       this.finish();

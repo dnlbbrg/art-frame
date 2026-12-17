@@ -3,7 +3,7 @@ import { IndicatorController } from "./indicator";
 import { property } from "lit/decorators.js";
 import { customElement } from "../define";
 import { formatNumber } from "../i18n";
-import { AfElement, baseStyles, emit } from "../styles/base";
+import { AfElement, baseStyles, emit, FrameRead } from "../styles/base";
 import "./af-icon";
 
 export interface RegisterOption {
@@ -133,6 +133,7 @@ export class AfFilterRegister extends AfElement {
         visibility: hidden;
         font: var(--af-type-ui-strong);
         user-select: none;
+        -webkit-user-select: none;
       }
       .count {
         margin-left: var(--af-count-gap);
@@ -212,9 +213,11 @@ export class AfFilterRegister extends AfElement {
     container: () => this.renderRoot.querySelector(".inline"),
     indicator: () => this.renderRoot.querySelector(".inline .rule"),
     current: () => this.renderRoot.querySelector('.inline button[aria-checked="true"] .l'),
+    inFrame: true,
   });
 
   private resize?: ResizeObserver;
+  private centre = false;
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -223,26 +226,33 @@ export class AfFilterRegister extends AfElement {
   }
 
   protected override updated(changed: PropertyValues<this>): void {
-    if (this.variant === "inline") {
-      const row = this.renderRoot.querySelector<HTMLElement>(".inline");
-      if (row) {
-        // a row laid out later (inside a sheet that is still opening) or resized measures again
-        if (!this.resize && typeof ResizeObserver === "function") {
-          this.resize = new ResizeObserver(() => {
-            const now = this.renderRoot.querySelector<HTMLElement>(".inline");
-            if (now) this.fade(now);
-          });
-          this.resize.observe(row);
-        }
-        this.fade(row);
-        if (changed.has("value")) {
-          // the row scrolls sideways only: scrollIntoView would also scroll the page to a register below the fold
-          const current = row.querySelector<HTMLElement>('[aria-checked="true"]');
-          if (current) row.scrollLeft = Math.max(0, current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2);
-        }
-      }
+    if (this.variant !== "inline") return;
+    const row = this.renderRoot.querySelector<HTMLElement>(".inline");
+    if (!row) return;
+    // a row laid out later (inside a sheet that is still opening) or resized measures again
+    if (!this.resize && typeof ResizeObserver === "function") {
+      this.resize = new ResizeObserver(() => {
+        const now = this.renderRoot.querySelector<HTMLElement>(".inline");
+        if (now) this.fade(now);
+      });
+      this.resize.observe(row);
     }
+    if (changed.has("value")) this.centre = true;
+    this.settle.request();
   }
+
+  /** In the next frame (FrameRead): scroll the chosen option into view after a change of value, then the edge fades. */
+  private readonly settle = new FrameRead(this, () => {
+    const row = this.renderRoot.querySelector<HTMLElement>(".inline");
+    if (!row) return;
+    if (this.centre) {
+      this.centre = false;
+      // the row scrolls sideways only: scrollIntoView would also scroll the page to a register below the fold
+      const current = row.querySelector<HTMLElement>('[aria-checked="true"]');
+      if (current) row.scrollLeft = Math.max(0, current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2);
+    }
+    this.fade(row);
+  });
 
   /** Each edge fades only while there is more to scroll to on that side. */
   private fade(row: HTMLElement): void {
@@ -282,13 +292,21 @@ export class AfFilterRegister extends AfElement {
       @click=${() => this.select(o.id)}
       @keydown=${(e: KeyboardEvent) => this.onKey(e, i)}
     >
-      ${this.variant === "list"
-        ? html`<span class="side">${o.icon ? html`<af-icon class="lead" name=${o.icon} ?filled=${o.id === this.value}></af-icon>` : nothing}<span class="name" title=${o.label}>${o.label}</span></span>${count}` : html`<span class="t" data-text=${o.label}>${o.label}</span>${count}`}
+      ${
+        this.variant === "list"
+          ? html`<span class="side"
+                >${o.icon ? html`<af-icon class="lead" name=${o.icon} ?filled=${o.id === this.value}></af-icon>` : nothing}<span class="name" title=${o.label}>${o.label}</span></span
+              >${count}`
+          : html`<span class="t" data-text=${o.label}>${o.label}</span>${count}`
+      }
     </button>`;
   }
 
   override render(): TemplateResult {
-    const idx = Math.max(0, this.options.findIndex((o) => o.id === this.value));
+    const idx = Math.max(
+      0,
+      this.options.findIndex((o) => o.id === this.value),
+    );
     return this.variant === "list"
       ? html`<div class="list" role="radiogroup" aria-label=${this.label}>${this.options.map((o, i) => this.option(o, i, idx))}</div>`
       : html`<div class="inline" role="radiogroup" aria-label=${this.label} @scroll=${(e: Event) => this.fade(e.currentTarget as HTMLElement)}>

@@ -5,8 +5,9 @@ import { property, query, state } from "lit/decorators.js";
 import { customElement } from "../../define";
 import { repeat } from "lit/directives/repeat.js";
 import type { FrameEntry, Place, Placement, Rotation } from "../../api/contract";
+import { ActivityController } from "../../data/activity";
 import { SizeController } from "../../data/layout";
-import { BUDGET_WARN_FRACTION, errorMessage, StoreController } from "../../data/store";
+import { BUDGET_WARN_FRACTION, errorMessage, haToday, StoreController } from "../../data/store";
 import { uploadErrorText } from "../../data/upload-errors";
 import { formatClock, formatNumber, formatPercent, t } from "../../i18n";
 import { REAUTH_HREF, type ParsedRoute } from "../../nav";
@@ -15,7 +16,7 @@ import { animate, DUR, EASE, SHIFT } from "../../styles/motion";
 import { automationExamples } from "../frames/logic";
 import { copyText, scrollHost } from "../frames/ui";
 import { checkUpload } from "../library/logic";
-import { budgetLevel, callsPerDay, minutesToMidnight } from "../schedules/logic";
+import { budgetLevel, CALLS_PER_CHANGE, minutesToMidnight } from "../schedules/logic";
 import { DEFAULT_SHAPE, freeSlot, inSlot, nextMounting, OWN_PHOTO_MM, rectOf, turnPlacement, wallScale, type Shape } from "../wall/geometry";
 import { isOverview, nameTaken, sortedPlaces } from "../wall/model";
 import type { AfWallStage, WallAction, WallChange } from "../wall/wall-stage";
@@ -89,6 +90,7 @@ function wallPhotoError(err: unknown): { text: string; detail: string } {
     case "size":
       return { text: t("ob.walls.ownPhotoSize"), detail: "" };
     case "heic":
+    case "diskFull":
       return { text: uploadErrorText(err), detail: "" };
     case "unreadable":
       return { text: t("ob.walls.ownPhotoUnreadable"), detail: t("ob.walls.ownPhotoUnreadableDetail") };
@@ -111,11 +113,7 @@ const TARGET_SLOT_PX = 28;
  */
 @customElement("af-view-onboarding")
 export class AfViewOnboarding extends AfElement {
-  static override styles = [
-    baseStyles,
-    onboardingViewStyles,
-    onboardingViewStylesPart2,
-  ];
+  static override styles = [baseStyles, onboardingViewStyles, onboardingViewStylesPart2];
 
   @property({ attribute: false }) route?: ParsedRoute;
   @property({ attribute: false }) basePath = "/artframe-studio";
@@ -170,11 +168,24 @@ export class AfViewOnboarding extends AfElement {
   /** The delivery this view hands the store as told here, so the dock leaves it out. */
   private hosted = "";
 
+  /** A hidden layer stays connected: the chapter's action bar (replaces the bottom navigation on narrow) and the hosted delivery belong to the visit. */
+  private readonly activity = new ActivityController(this, {
+    activate: () => {
+      emit(this, CHROME_EVENT, true);
+      this.requestUpdate(); // hosts the delivery again
+    },
+    deactivate: () => {
+      emit(this, CHROME_EVENT, false);
+      if (this.hosted) {
+        this.hosted = "";
+        this.store.value.hostDelivery("");
+      }
+    },
+  });
+
   override connectedCallback(): void {
     super.connectedCallback();
     this.watchFill();
-    // the chapter's own action bar replaces the bottom navigation on narrow
-    emit(this, CHROME_EVENT, true);
   }
 
   /** Keep `--_fill` at the height of the content area below the column's top padding and `--_end` at its page end padding, so the page fills it (an empty state centres, the footer sits on the bottom edge). */
@@ -193,14 +204,9 @@ export class AfViewOnboarding extends AfElement {
   }
 
   override disconnectedCallback(): void {
-    if (this.hosted) {
-      this.hosted = "";
-      this.store.value.hostDelivery("");
-    }
     super.disconnectedCallback();
     this.fillObserver?.disconnect();
     this.fillObserver = undefined;
-    emit(this, CHROME_EVENT, false);
     if (this.nameTimer) {
       window.clearTimeout(this.nameTimer);
       void this.saveName();
@@ -260,7 +266,7 @@ export class AfViewOnboarding extends AfElement {
     }
     if (this.step === "image" || this.step === "automation") this.ensureLibrary();
     // the journey tells the first delivery at full size; the dock would tell it a second time
-    const hosted = this.step === "image" ? this.deliveryId : "";
+    const hosted = this.activity.interactive && this.step === "image" ? this.deliveryId : "";
     if (hosted !== this.hosted) {
       this.hosted = hosted;
       this.store.value.hostDelivery(hosted);
@@ -272,7 +278,14 @@ export class AfViewOnboarding extends AfElement {
     const el = this.chapterEl;
     if (el && !first) {
       const dx = this.direction * 24;
-      void animate(el, [{ opacity: 0, transform: `translateX(${dx}px)` }, { opacity: 1, transform: "none" }], { duration: DUR.slow, easing: EASE.out, fill: "none" });
+      void animate(
+        el,
+        [
+          { opacity: 0, transform: `translateX(${dx}px)` },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: DUR.slow, easing: EASE.out, fill: "none" },
+      );
     }
     this.renderRoot.querySelector(".chapter")?.scrollIntoView?.({ block: "nearest" });
     const scroller = layerOf(this);
@@ -280,8 +293,16 @@ export class AfViewOnboarding extends AfElement {
     await this.updateComplete;
     if (this.step === "frames") {
       const cards = [...this.renderRoot.querySelectorAll<HTMLElement>("af-ob-frame-setup")];
-      cards.forEach((card, i) =>
-        void animate(card, [{ opacity: 0, transform: `translateY(${SHIFT.sibling}px)` }, { opacity: 1, transform: "none" }], { duration: DUR.slow, easing: EASE.out, delay: 120 + i * 90, fill: "backwards" }),
+      cards.forEach(
+        (card, i) =>
+          void animate(
+            card,
+            [
+              { opacity: 0, transform: `translateY(${SHIFT.sibling}px)` },
+              { opacity: 1, transform: "none" },
+            ],
+            { duration: DUR.slow, easing: EASE.out, delay: 120 + i * 90, fill: "backwards" },
+          ),
       );
     }
     if (this.step === "walls" || this.step === "done") void this.stageEl?.dropIn();
@@ -316,9 +337,7 @@ export class AfViewOnboarding extends AfElement {
     return html`<div class="intro">
       ${index > 0 ? html`<span class="label">${t("ob.stepOf", { n: index + 1, total: CHAPTERS.length })}</span>` : nothing}
       <h1>${title}</h1>
-      ${lead ? html`<p class="lead">${lead}${help ? html` ${help}` : nothing}</p>` : nothing}
-      ${extra}
-      ${!lead && help ? html`<p class="lead closing">${help}</p>` : nothing}
+      ${lead ? html`<p class="lead">${lead}${help ? html` ${help}` : nothing}</p>` : nothing} ${extra} ${!lead && help ? html`<p class="lead closing">${help}</p>` : nothing}
     </div>`;
   }
 
@@ -353,7 +372,9 @@ export class AfViewOnboarding extends AfElement {
       const at = this.searchedAt;
       const text = at ? t("ob.frames.none.stillNone.text", { time: formatClock(at) }) : `${t("ob.frames.none.text")} ${t("ob.frames.none.lead")}`;
       return html`<af-empty headline=${at ? t("ob.frames.none.stillNone.title") : t("term.noFrames")} text=${text} .causes=${[1, 2, 3].map((n) => t(`ob.frames.none.cause${n}`))}>
-        <af-button variant="primary" icon="rotate" ?loading=${this.searching} loading-label=${t("ob.frames.none.searching")} @click=${() => void this.searchAgain()}>${t("ob.frames.none.retry")}</af-button>
+        <af-button variant="primary" icon="rotate" ?loading=${this.searching} loading-label=${t("ob.frames.none.searching")} @click=${() => void this.searchAgain()}
+          >${t("ob.frames.none.retry")}</af-button
+        >
         <af-button variant="quiet" trailing-icon="external" @click=${() => emit(this, "af-navigate", REAUTH_HREF)}>${t("ob.frames.none.integration")}</af-button>
       </af-empty>`;
     }
@@ -368,15 +389,23 @@ export class AfViewOnboarding extends AfElement {
       <p class="fact">${fact}</p>
       <p class="fact notes">${t("ob.frames.notes")}</p>
       ${setupGroups(house).map(
-        (section) => html`<section class="floor-section">
-          ${section.heading ? html`<h2 class="floor-heading">${section.heading === "floor" ? section.floor : t("ob.frames.noFloor")}</h2>` : nothing}
-          ${section.groups.map(
-            (g) => html`<section class="room">
-              ${g.title !== null || g.noRoom ? html`<h3>${g.noRoom ? t("ob.frames.noRoom") : g.title}</h3>` : nothing}
-              <div class="cards">${repeat(g.frames, (f) => f.info.device_id, (f) => html`<af-ob-frame-setup .entry=${f} ?disabled=${!this.store.state.connected}></af-ob-frame-setup>`)}</div>
-            </section>`,
-          )}
-        </section>`,
+        (section) =>
+          html`<section class="floor-section">
+            ${section.heading ? html`<h2 class="floor-heading">${section.heading === "floor" ? section.floor : t("ob.frames.noFloor")}</h2>` : nothing}
+            ${section.groups.map(
+              (g) =>
+                html`<section class="room">
+                  ${g.title !== null || g.noRoom ? html`<h3>${g.noRoom ? t("ob.frames.noRoom") : g.title}</h3>` : nothing}
+                  <div class="cards">
+                    ${repeat(
+                      g.frames,
+                      (f) => f.info.device_id,
+                      (f) => html`<af-ob-frame-setup .entry=${f} ?disabled=${!this.store.state.connected}></af-ob-frame-setup>`,
+                    )}
+                  </div>
+                </section>`,
+            )}
+          </section>`,
       )}`;
   }
 
@@ -467,13 +496,19 @@ export class AfViewOnboarding extends AfElement {
     const entry = this.store.value.frame(deviceId);
     if (!entry) return;
     if (!on) {
-      void this.savePlacements(place, current.filter((p) => p.device_id !== deviceId));
+      void this.savePlacements(
+        place,
+        current.filter((p) => p.device_id !== deviceId),
+      );
       return;
     }
     if (current.some((p) => p.device_id === deviceId)) return;
     const bg = this.store.value.background(place.background_id);
     const slot = freeSlot(bg?.default_slots ?? [], current);
-    void this.savePlacements(place, [...current, inSlot({ device_id: deviceId, x: slot.x, y: slot.y, width: slot.width, rotation: 0 }, slot, current, this.shapeById, wallScale(place, bg), bg?.free_areas)]);
+    void this.savePlacements(place, [
+      ...current,
+      inSlot({ device_id: deviceId, x: slot.x, y: slot.y, width: slot.width, rotation: 0 }, slot, current, this.shapeById, wallScale(place, bg), bg?.free_areas),
+    ]);
   }
 
   private readonly shapeById = (id: string): Shape | undefined => {
@@ -497,15 +532,27 @@ export class AfViewOnboarding extends AfElement {
       const turned = nextMounting(m);
       const others = list.filter((x) => x.device_id !== id).map((x) => rectOf(x, this.shapeById(x.device_id) ?? DEFAULT_SHAPE));
       const areas = this.store.value.background(place.background_id)?.free_areas;
-      void this.savePlacements(place, list.map((x) => (x.device_id === id ? turnPlacement(x, shapeOf(entry.info), shapeOf(entry.info, turned), others, areas) : x)));
+      void this.savePlacements(
+        place,
+        list.map((x) => (x.device_id === id ? turnPlacement(x, shapeOf(entry.info), shapeOf(entry.info, turned), others, areas) : x)),
+      );
       void this.store.value.actions.updateFrame(id, { mounting: turned }).catch((err: unknown) => (this.wallError = t("ob.saveFailed", { reason: errorMessage(err) })));
     } else if (action === "slot") {
       const bg = this.store.value.background(place.background_id);
-      const slot = freeSlot(bg?.default_slots ?? [], list.filter((x) => x.device_id !== id));
-      void this.savePlacements(place, list.map((x) => (x.device_id === id ? inSlot(x, slot, list, this.shapeById, wallScale(place, bg), bg?.free_areas) : x)));
+      const slot = freeSlot(
+        bg?.default_slots ?? [],
+        list.filter((x) => x.device_id !== id),
+      );
+      void this.savePlacements(
+        place,
+        list.map((x) => (x.device_id === id ? inSlot(x, slot, list, this.shapeById, wallScale(place, bg), bg?.free_areas) : x)),
+      );
     } else {
       this.selected = "";
-      void this.savePlacements(place, list.filter((x) => x.device_id !== id));
+      void this.savePlacements(
+        place,
+        list.filter((x) => x.device_id !== id),
+      );
     }
   }
 
@@ -515,7 +562,9 @@ export class AfViewOnboarding extends AfElement {
     if (!place) {
       const n = this.frames().length;
       return html`<af-empty headline=${t("ob.walls.none.title")} text=${n ? t("ob.walls.none.text", { n }) : t("ob.walls.none.textBare")}>
-        <af-button variant="primary" icon="plus" ?loading=${this.wallBusy} ?disabled=${!connected} disabled-reason=${t("ob.image.noConnection")} @click=${() => void this.createPlace(true)}>${t("ob.walls.create")}</af-button>
+        <af-button variant="primary" icon="plus" ?loading=${this.wallBusy} ?disabled=${!connected} disabled-reason=${t("ob.image.noConnection")} @click=${() => void this.createPlace(true)}
+          >${t("ob.walls.create")}</af-button
+        >
         ${this.wallError ? html`<af-notice slot="after" tone="danger" text=${this.wallError}></af-notice>` : nothing}
       </af-empty>`;
     }
@@ -529,16 +578,23 @@ export class AfViewOnboarding extends AfElement {
     const on = new Set(placements.map((p) => p.device_id));
     const narrow = this.size.value === "narrow";
     const taken = nameTaken(this.placeName, this.places, place.id);
-    // the overview keeps its name and every frame: no name field, no frame switches, no remove
+    // the overview keeps its name and every frame: no name field, no frame checkboxes, no remove
     const overview = isOverview(place);
-    return html`${intro}
-      ${this.wallError ? this.note(this.wallError, "danger") : nothing}
+    return html`${intro} ${this.wallError ? this.note(this.wallError, "danger") : nothing}
       <div class="walls">
         <div>
           <div class="places">
-            ${this.places.length > 1
-              ? html`<af-segmented-nav mode="tabs" label=${t("ob.walls.place")} .items=${this.places.map((p) => ({ id: p.id, label: p.name, href: "" }))} .value=${place.id} @af-change=${(e: CustomEvent<string>) => this.selectPlace(e.detail)}></af-segmented-nav>`
-              : nothing}
+            ${
+              this.places.length > 1
+                ? html`<af-segmented-nav
+                    mode="tabs"
+                    label=${t("ob.walls.place")}
+                    .items=${this.places.map((p) => ({ id: p.id, label: p.name, href: "" }))}
+                    .value=${place.id}
+                    @af-change=${(e: CustomEvent<string>) => this.selectPlace(e.detail)}
+                  ></af-segmented-nav>`
+                : nothing
+            }
             <af-button variant="quiet" size="sm" icon="plus" ?disabled=${!connected || this.wallBusy} @click=${() => void this.createPlace(false)}>${t("ob.walls.add")}</af-button>
           </div>
           <af-wall-stage
@@ -561,16 +617,18 @@ export class AfViewOnboarding extends AfElement {
           <p class="stage-hint">${narrow ? t("ob.walls.dragHintTouch") : t("ob.walls.dragHint")}</p>
         </div>
         <div class="panel">
-          ${overview
-            ? html`<p class="helper overview">${t("ob.walls.overview")}</p>`
-            : html`<af-field
-                label=${t("ob.walls.name")}
-                .value=${this.placeName}
-                ?error=${taken}
-                helper=${taken ? t("ob.walls.nameTaken") : ""}
-                ?disabled=${!connected}
-                @af-input=${(e: CustomEvent<string>) => this.onPlaceName(e.detail)}
-              ></af-field>`}
+          ${
+            overview
+              ? html`<p class="helper overview">${t("ob.walls.overview")}</p>`
+              : html`<af-field
+                  label=${t("ob.walls.name")}
+                  .value=${this.placeName}
+                  ?error=${taken}
+                  helper=${taken ? t("ob.walls.nameTaken") : ""}
+                  ?disabled=${!connected}
+                  @af-input=${(e: CustomEvent<string>) => this.onPlaceName(e.detail)}
+                ></af-field>`
+          }
           <div>
             <span class="label">${t("ob.walls.background")}</span>
             <af-wall-backgrounds
@@ -580,29 +638,34 @@ export class AfViewOnboarding extends AfElement {
               @af-change=${(e: CustomEvent<string>) => void this.chooseBackground(place, e.detail)}
               >${this.renderOwnPhoto(place)}</af-wall-backgrounds
             >
-            ${this.bgError
-              ? html`<div class="photo-error">
-                  <af-notice tone="danger" text=${this.bgError} detail=${this.bgDetail}></af-notice>
-                  <af-button size="sm" icon="camera" ?disabled=${!connected || this.wallBusy} @click=${() => this.bgInput?.click()}>${t("ob.walls.ownPhotoAgain")}</af-button>
-                </div>`
-              : html`<p class="helper" id="own-photo-help">${t("ob.walls.ownPhotoHelper")}</p>`}
+            ${
+              this.bgError
+                ? html`<div class="photo-error">
+                    <af-notice tone="danger" text=${this.bgError} detail=${this.bgDetail}></af-notice>
+                    <af-button size="sm" icon="camera" ?disabled=${!connected || this.wallBusy} @click=${() => this.bgInput?.click()}>${t("ob.walls.ownPhotoAgain")}</af-button>
+                  </div>`
+                : html`<p class="helper" id="own-photo-help">${t("ob.walls.ownPhotoHelper")}</p>`
+            }
           </div>
-          ${overview
-            ? nothing
-            : html`<div>
-                <span class="label">${t("ob.walls.frames")}</span>
-                <div class="switches">
-                  ${this.frames().map(
-                    (f) => html`<af-switch
-                      label=${f.info.name}
-                      ?checked=${on.has(f.info.device_id)}
-                      ?disabled=${!connected}
-                      @af-change=${(e: CustomEvent<boolean>) => this.toggleFrame(place, f.info.device_id, e.detail)}
-                    ></af-switch>`,
-                  )}
-                </div>
-                <p class="helper">${t("ob.walls.framesHelper")}</p>
-              </div>`}
+          ${
+            overview
+              ? nothing
+              : html`<div>
+                  <span class="label">${t("ob.walls.frames")}</span>
+                  <div class="checks">
+                    ${this.frames().map(
+                      (f) =>
+                        html`<af-checkbox
+                          label=${f.info.name}
+                          ?checked=${on.has(f.info.device_id)}
+                          ?disabled=${!connected}
+                          @af-change=${(e: CustomEvent<boolean>) => this.toggleFrame(place, f.info.device_id, e.detail)}
+                        ></af-checkbox>`,
+                    )}
+                  </div>
+                  <p class="helper">${t("ob.walls.framesHelper")}</p>
+                </div>`
+          }
         </div>
       </div>`;
   }
@@ -615,7 +678,6 @@ export class AfViewOnboarding extends AfElement {
       <af-thumb
         bare
         class="own ${this.bgOver ? "over" : ""}"
-        label=${t("ob.walls.ownPhoto")}
         ?disabled=${disabled}
         aria-busy=${String(uploading)}
         aria-describedby="own-photo-help"
@@ -629,10 +691,12 @@ export class AfViewOnboarding extends AfElement {
         }}
       >
         <span slot="media" class="own-zone">
-          ${uploading
-            ? html`<span>${t("ob.walls.ownPhotoUploading", { percent: formatPercent((this.bgProgress ?? 0) * 100) })}</span
-                ><span class="progress" style="--p:${this.bgProgress}"><i></i></span>`
-            : html`<af-icon name="upload" size="20"></af-icon><small>${this.bgOver ? t("ob.walls.ownPhotoDrop") : this.size.value === "narrow" ? t("ob.walls.ownPhotoHintTouch") : t("ob.walls.ownPhotoHint")}</small>`}
+          ${
+            uploading
+              ? html`<span>${t("ob.walls.ownPhotoUploading", { percent: formatPercent((this.bgProgress ?? 0) * 100) })}</span><span class="progress" style="--p:${this.bgProgress}"><i></i></span>`
+              : html`<af-icon name="upload" size="20"></af-icon
+                  ><small>${this.bgOver ? t("ob.walls.ownPhotoDrop") : this.size.value === "narrow" ? t("ob.walls.ownPhotoHintTouch") : t("ob.walls.ownPhotoHint")}</small>`
+          }
         </span>
         <span slot="caption" class="own-name">${t("ob.walls.ownPhoto")}</span>
       </af-thumb>
@@ -753,9 +817,7 @@ export class AfViewOnboarding extends AfElement {
       if (frame) {
         return html`${intro}
           <af-ob-journey .delivery=${delivery} .frame=${frame} .longest=${homeLongest(store.state.frames)} ?narrow=${narrow}>
-            ${outcome === "failed"
-              ? html`<af-button variant="primary" icon="send" @click=${() => void this.send()} ?loading=${this.sending}>${t("ob.image.retry")}</af-button>`
-              : nothing}
+            ${outcome === "failed" ? html`<af-button variant="primary" icon="send" @click=${() => void this.send()} ?loading=${this.sending}>${t("ob.image.retry")}</af-button>` : nothing}
             <af-button @click=${() => (this.deliveryId = "")}>${t("ob.image.again")}</af-button>
           </af-ob-journey>`;
       }
@@ -797,34 +859,31 @@ export class AfViewOnboarding extends AfElement {
         <div>
           <span class="label" id="pick-label">${t("ob.image.pick")}</span>
           <ul class="tiles" role="radiogroup" aria-labelledby="pick-label">
-            <li class="up">
-              <af-thumb
-                bare
-                class="upload"
-                label=${t("ob.image.upload")}
-                ?disabled=${uploading || !store.state.connected}
-                aria-busy=${String(uploading)}
-                @af-activate=${() => this.fileInput?.click()}
-              >
+            <li class="up" role="none">
+              <af-thumb bare class="upload" ?disabled=${uploading || !store.state.connected} aria-busy=${String(uploading)} @af-activate=${() => this.fileInput?.click()}>
                 <span slot="media" class="upload-face">
-                  ${uploading
-                    ? html`<span>${t("ob.image.uploading")}</span><span class="progress" style="--p:${this.uploadProgress}"><i></i></span>`
-                    : html`<af-icon name="upload" size="22"></af-icon><strong>${t("ob.image.upload")}</strong><small>${t("ob.image.uploadHint")}</small>`}
+                  ${
+                    uploading
+                      ? html`<span>${t("ob.image.uploading")}</span><span class="progress" style="--p:${this.uploadProgress}"><i></i></span>`
+                      : html`<af-icon name="upload" size="22"></af-icon><strong>${t("ob.image.upload")}</strong><small>${t("ob.image.uploadHint")}</small>`
+                  }
                 </span>
               </af-thumb>
             </li>
-            ${loading
-              ? Array.from({ length: 7 }, () => html`<li><af-skeleton style="--af-skeleton-h:100%;aspect-ratio:1;display:block"></af-skeleton></li>`)
-              : repeat(
-                  images,
-                  (i) => i.id,
-                  (i) => html`<li>
-                    <af-thumb radio .image=${i} ?selected=${i.id === this.imageId} label=${i.title ?? t("common.untitled")} @af-activate=${() => (this.imageId = i.id)}></af-thumb>
-                  </li>`,
-                )}
+            ${
+              loading
+                ? Array.from({ length: 7 }, () => html`<li role="none"><af-skeleton style="--af-skeleton-h:100%;aspect-ratio:1;display:block"></af-skeleton></li>`)
+                : repeat(
+                    images,
+                    (i) => i.id,
+                    (i) =>
+                      html`<li role="none">
+                        <af-thumb radio .image=${i} ?selected=${i.id === this.imageId} label=${i.title ?? t("common.untitled")} @af-activate=${() => (this.imageId = i.id)}></af-thumb>
+                      </li>`,
+                  )
+            }
           </ul>
-          ${this.uploadError ? html`<p class="reason red" role="alert">${this.uploadError}</p>` : nothing}
-          ${this.imageFileInput()}
+          ${this.uploadError ? html`<p class="reason red" role="alert">${this.uploadError}</p>` : nothing} ${this.imageFileInput()}
         </div>
         <div>
           <span class="label" id="target-label">${t("ob.image.target")}</span>
@@ -832,32 +891,38 @@ export class AfViewOnboarding extends AfElement {
             ${frames.map((f) => {
               const offline = f.status?.online === false;
               const look = frameLook(f.info);
-              return html`<li>
+              return html`<li role="none">
                 <af-list-item radio ?selected=${f.info.device_id === this.target} @af-activate=${() => (this.target = f.info.device_id)}>
-                  <span slot="leading" class="lead"><af-frame gen=${look.gen} size=${look.size} color=${look.color} orientation=${look.orientation} .scale=${slotScale(look, TARGET_SLOT_PX, homeLongest(this.store.state.frames))} src=${f.current_url ?? ""} avg-color=${f.avg_color ?? ""} state=${offline ? "offline" : f.current_url ? "idle" : "empty"} .arrival=${arrivalFor(this.store.value.lastDelivery(f.info.device_id), f.confirm_stats, Date.now())}></af-frame></span>
+                  <span slot="leading" class="lead"
+                    ><af-frame
+                      gen=${look.gen}
+                      size=${look.size}
+                      color=${look.color}
+                      orientation=${look.orientation}
+                      .scale=${slotScale(look, TARGET_SLOT_PX, homeLongest(this.store.state.frames))}
+                      src=${f.current_url ?? ""}
+                      avg-color=${f.avg_color ?? ""}
+                      state=${offline ? "offline" : f.current_url ? "idle" : "empty"}
+                      .arrival=${arrivalFor(this.store.value.lastDelivery(f.info.device_id), f.confirm_stats, Date.now())}
+                    ></af-frame
+                  ></span>
                   ${f.info.name}
                 </af-list-item>
               </li>`;
             })}
           </ul>
-          <af-button
-            variant="primary"
-            icon="send"
-            block
-            ?disabled=${!!reason}
-            disabled-reason=${reason}
-            ?loading=${this.sending}
-            loading-label=${t("action.sending")}
-            @click=${() => void this.send()}
+          <af-button variant="primary" icon="send" block ?disabled=${!!reason} disabled-reason=${reason} ?loading=${this.sending} loading-label=${t("action.sending")} @click=${() => void this.send()}
             >${t("ob.image.send", { frame: targetEntry?.info.name ?? "" })}</af-button
           >
-          ${reason
-            ? html`<p class="reason ${store.budgetExhausted() ? "red" : ""}">${reason}</p>`
-            : targetEntry?.status?.online === false
-              ? html`<p class="reason">${t("ob.image.targetOffline", { frame: targetEntry.info.name, time: formatClock(targetEntry.status.observed_at) })}</p>`
-              : fraction >= BUDGET_WARN_FRACTION
-                ? html`<p class="reason">${t("ob.image.budgetLow", { percent: formatPercent(fraction * 100) })}</p>`
-                : nothing}
+          ${
+            reason
+              ? html`<p class="reason ${store.budgetExhausted() ? "red" : ""}">${reason}</p>`
+              : targetEntry?.status?.online === false
+                ? html`<p class="reason">${t("ob.image.targetOffline", { frame: targetEntry.info.name, time: formatClock(targetEntry.status.observed_at) })}</p>`
+                : fraction >= BUDGET_WARN_FRACTION
+                  ? html`<p class="reason">${t("ob.image.budgetLow", { percent: formatPercent(fraction * 100) })}</p>`
+                  : nothing
+          }
           ${this.sendError ? html`<p class="reason red" role="alert">${this.sendError}</p>` : nothing}
         </div>
       </div>`;
@@ -868,7 +933,9 @@ export class AfViewOnboarding extends AfElement {
   private scheduleTargets(): { id: string; type: Rotation["target_type"]; label: string; frames: number }[] {
     const places = this.places.filter((p) => p.placements.length > 0);
     if (places.length) return places.slice(0, 4).map((p) => ({ id: p.id, type: "place" as const, label: p.name, frames: p.placements.length }));
-    return this.frames().slice(0, 4).map((f) => ({ id: f.info.device_id, type: "frame" as const, label: f.info.name, frames: 1 }));
+    return this.frames()
+      .slice(0, 4)
+      .map((f) => ({ id: f.info.device_id, type: "frame" as const, label: f.info.name, frames: 1 }));
   }
 
   private targetPhrase(target: { type: Rotation["target_type"]; label: string; frames: number } | undefined): string {
@@ -953,7 +1020,16 @@ export class AfViewOnboarding extends AfElement {
       <ul class="preview" slot="object">
         ${images.slice(0, PREVIEW_COUNT).map((i) => html`<li><af-image size="lg" src=${i.image_url} thumb=${i.thumb_url} avg-color=${i.avg_color} alt=""></af-image></li>`)}
       </ul>
-      <af-button variant="primary" icon="plus" ?disabled=${!store.state.connected} disabled-reason=${t("ob.image.noConnection")} ?loading=${this.creating} loading-label=${t("action.saving")} @click=${() => void this.createAllAlbum()}>${t("ob.auto.noAlbums.create", { n })}</af-button>
+      <af-button
+        variant="primary"
+        icon="plus"
+        ?disabled=${!store.state.connected}
+        disabled-reason=${t("ob.image.noConnection")}
+        ?loading=${this.creating}
+        loading-label=${t("action.saving")}
+        @click=${() => void this.createAllAlbum()}
+        >${t("ob.auto.noAlbums.create", { n })}</af-button
+      >
       <af-button variant="quiet" @click=${toLibrary}>${t("ob.auto.noAlbums.pick")}</af-button>
       ${this.createError ? html`<af-notice slot="after" tone="danger" text=${this.createError}></af-notice>` : nothing}
     </af-empty>`;
@@ -967,8 +1043,8 @@ export class AfViewOnboarding extends AfElement {
     const target = targets.find((x) => x.id === this.scheduleTarget) ?? targets[0];
     const usable = albums.filter((a) => a.image_ids.length > 0);
     const album = usable.find((a) => a.id === this.albumId) ?? usable[0];
-    const rotation = album && target ? dailyRotation(album.id, target, this.hour) : null;
-    const cost = rotation && target ? callsPerDay({ ...rotation, id: "preview" }, target.frames) : 0;
+    const rotation = album && target ? dailyRotation(album.id, target, this.hour, haToday(store.state.timeZone, Date.now())) : null;
+    const cost = rotation && target ? Math.max(1, target.frames) * CALLS_PER_CHANGE : 0;
     const base = Math.max(usage.used_today, usage.projected ?? 0);
     const level = budgetLevel(base + cost, usage.share);
     const note = costNote(level, store.budgetExhausted());
@@ -993,28 +1069,32 @@ export class AfViewOnboarding extends AfElement {
                 value=${String(this.hour)}
                 @af-change=${(e: CustomEvent<string>) => (this.hour = Number(e.detail))}
               ></af-segmented>
-              ${targets.length > 1
-                ? html`<span class="label for" id="for-label">${t("ob.auto.target")}</span>
-                    <ul class="albums" role="radiogroup" aria-labelledby="for-label">
-                      ${targets.map(
-                        (x) => html`<li>
-                          <af-list-item radio ?selected=${x.id === target?.id} @af-activate=${() => (this.scheduleTarget = x.id)}>
-                            ${x.label}<span slot="meta">${t("ob.end.frames", { n: x.frames })}</span>
-                          </af-list-item>
-                        </li>`,
-                      )}
-                    </ul>`
-                : nothing}
+              ${
+                targets.length > 1
+                  ? html`<span class="label for" id="for-label">${t("ob.auto.target")}</span>
+                      <ul class="albums" role="radiogroup" aria-labelledby="for-label">
+                        ${targets.map(
+                          (x) =>
+                            html`<li role="none">
+                              <af-list-item radio ?selected=${x.id === target?.id} @af-activate=${() => (this.scheduleTarget = x.id)}>
+                                ${x.label}<span slot="meta">${t("ob.end.frames", { n: x.frames })}</span>
+                              </af-list-item>
+                            </li>`,
+                        )}
+                      </ul>`
+                  : nothing
+              }
             </div>
             <div>
               <span class="label" id="album-label">${t("ob.auto.album")}</span>
               <ul class="albums" role="radiogroup" aria-labelledby="album-label">
                 ${usable.slice(0, 5).map(
-                  (a) => html`<li>
-                    <af-list-item radio ?selected=${a.id === album?.id} @af-activate=${() => (this.albumId = a.id)}>
-                      ${a.name}<span slot="meta">${t("ob.auto.albumCount", { n: a.image_ids.length })}</span>
-                    </af-list-item>
-                  </li>`,
+                  (a) =>
+                    html`<li role="none">
+                      <af-list-item radio ?selected=${a.id === album?.id} @af-activate=${() => (this.albumId = a.id)}>
+                        ${a.name}<span slot="meta">${t("ob.auto.albumCount", { n: a.image_ids.length })}</span>
+                      </af-list-item>
+                    </li>`,
                 )}
               </ul>
             </div>
@@ -1028,26 +1108,32 @@ export class AfViewOnboarding extends AfElement {
               ${usage.reserve > 0 ? html`<li><i class="reserve" aria-hidden="true"></i>${t("set.budget.reserve")}</li>` : nothing}
             </ul>
             <p class=${note === "out" ? "out" : ""}>
-              ${t("ob.auto.cost", { n: formatNumber(cost) })}
-              <span>${note === "fits"
-                ? t("ob.auto.costFits", { share: formatNumber(usage.share) })
-                : note === "out"
-                  ? t("ob.auto.costOut", { used: formatNumber(usage.used_today), share: formatNumber(usage.share), left: this.hoursLeft() })
-                  : t("ob.auto.costTight", { used: formatNumber(usage.used_today), share: formatNumber(usage.share) })}</span>
+              ${t("ob.auto.cost", { n: cost })}
+              <span
+                >${
+                  note === "fits"
+                    ? t("ob.auto.costFits", { share: formatNumber(usage.share) })
+                    : note === "out"
+                      ? t("ob.auto.costOut", { used: formatNumber(usage.used_today), share: formatNumber(usage.share), left: this.hoursLeft() })
+                      : t("ob.auto.costTight", { used: formatNumber(usage.used_today), share: formatNumber(usage.share) })
+                }</span
+              >
             </p>
           </div>
           <div class="card-foot">
-            ${this.created
-              ? this.note(t("ob.auto.created", { hour: at }), "ok")
-              : html`<af-button
-                  icon="schedules"
-                  ?disabled=${!!reason || !rotation}
-                  disabled-reason=${reason}
-                  ?loading=${this.creating}
-                  loading-label=${t("action.saving")}
-                  @click=${() => rotation && void this.createSchedule(rotation)}
-                  >${t("ob.auto.create")}</af-button
-                >`}
+            ${
+              this.created
+                ? this.note(t("ob.auto.created", { hour: at }), "ok")
+                : html`<af-button
+                    icon="schedules"
+                    ?disabled=${!!reason || !rotation}
+                    disabled-reason=${reason}
+                    ?loading=${this.creating}
+                    loading-label=${t("action.saving")}
+                    @click=${() => rotation && void this.createSchedule(rotation)}
+                    >${t("ob.auto.create")}</af-button
+                  >`
+            }
             ${this.createError ? html`<p class="reason red" role="alert">${this.createError}</p>` : nothing}
           </div>
         </section>
@@ -1059,16 +1145,17 @@ export class AfViewOnboarding extends AfElement {
           </div>
           <div class="examples">
             ${examples.map(
-              (ex) => html`<div class="example">
-                <div class="example-head">
-                  <h3>${t(`activity.auto.${ex.id}`)}</h3>
-                  <span class="copy">
-                    <span aria-live="polite">${this.copied === ex.id ? t("ob.auto.copied") : ""}</span>
-                    <af-icon-button size="sm" icon=${this.copied === ex.id ? "check" : "copy"} label=${t("action.copy")} @click=${() => void this.copy(ex.id, ex.yaml)}></af-icon-button>
-                  </span>
-                </div>
-                <pre><code>${ex.yaml}</code></pre>
-              </div>`,
+              (ex) =>
+                html`<div class="example">
+                  <div class="example-head">
+                    <h3>${t(`activity.auto.${ex.id}`)}</h3>
+                    <span class="copy">
+                      <span aria-live="polite">${this.copied === ex.id ? t("ob.auto.copied") : ""}</span>
+                      <af-icon-button size="sm" icon=${this.copied === ex.id ? "check" : "copy"} label=${t("action.copy")} @click=${() => void this.copy(ex.id, ex.yaml)}></af-icon-button>
+                    </span>
+                  </div>
+                  <pre><code>${ex.yaml}</code></pre>
+                </div>`,
             )}
           </div>
         </section>
@@ -1090,13 +1177,26 @@ export class AfViewOnboarding extends AfElement {
         <p class="lead">${t("ob.end.text")} <af-help text topic="help.onboarding">${t("ob.end.docs")}</af-help></p>
         <p class="summary">${t("ob.end.summary", { frames: t("ob.end.frames", { n: frames }), walls: t("ob.end.walls", { n: walls }) })}</p>
         <div class="row">
-          <af-button variant="primary" ?block=${narrow} @click=${() => emit(this, "af-navigate", `${this.basePath}/wall${place ? `/${encodeURIComponent(place.id)}` : ""}`)}>${t("ob.end.toWall")}</af-button>
+          <af-button variant="primary" ?block=${narrow} @click=${() => emit(this, "af-navigate", `${this.basePath}/wall${place ? `/${encodeURIComponent(place.id)}` : ""}`)}
+            >${t("ob.end.toWall")}</af-button
+          >
           <af-button variant="quiet" ?block=${narrow} @click=${() => this.restart()}>${t("ob.end.restart")}</af-button>
         </div>
       </div>
-      ${place && bg
-        ? html`<af-wall-stage .labels=${this.size.value !== "narrow"} .interactive=${false} .placements=${place.placements} .wallMm=${wallScale(place, bg)} .slots=${bg.default_slots} .areas=${bg.free_areas ?? []} background=${bg.url} place-name=${place.name}></af-wall-stage>`
-        : nothing}
+      ${
+        place && bg
+          ? html`<af-wall-stage
+              .labels=${this.size.value !== "narrow"}
+              .interactive=${false}
+              .placements=${place.placements}
+              .wallMm=${wallScale(place, bg)}
+              .slots=${bg.default_slots}
+              .areas=${bg.free_areas ?? []}
+              background=${bg.url}
+              place-name=${place.name}
+            ></af-wall-stage>`
+          : nothing
+      }
     </div>`;
   }
 
@@ -1118,7 +1218,9 @@ export class AfViewOnboarding extends AfElement {
           value=${step}
           @af-change=${(e: CustomEvent<ChapterId>) => this.goTo(e.detail)}
         ></af-segmented-nav>
-        <span class="stepline" aria-live="polite">${step === "done" ? "" : step === "frames" ? t("ob.setup") : `${t("ob.stepOf", { n: index + 1, total: CHAPTERS.length })}: ${t(`ob.chapter.${step}`)}`}</span>
+        <span class="stepline" aria-live="polite"
+          >${step === "done" ? "" : step === "frames" ? t("ob.setup") : `${t("ob.stepOf", { n: index + 1, total: CHAPTERS.length })}: ${t(`ob.chapter.${step}`)}`}</span
+        >
         ${step === "done" || this.framesFound() ? nothing : html`<af-button variant="quiet" @click=${() => this.later()} title=${t("ob.laterHint")}>${t("ob.later")}</af-button>`}
       </div>
       <div class="rule" aria-hidden="true">${fills.map((f) => html`<span style="--f:${f}"></span>`)}</div>
@@ -1146,7 +1248,15 @@ export class AfViewOnboarding extends AfElement {
     const found = this.framesFound();
     const skip = this.skipOnly();
     // the frames step says a plain "Weiter", and with frames found "Weiter zur Wand"
-    const label = skip ? t("ob.skip") : step === "frames" ? (found ? t("ob.frames.next") : t("ob.nextPlain")) : nextChapter ? t("ob.next", { chapter: t(`ob.chapter.${nextChapter}`) }) : t("ob.finish");
+    const label = skip
+      ? t("ob.skip")
+      : step === "frames"
+        ? found
+          ? t("ob.frames.next")
+          : t("ob.nextPlain")
+        : nextChapter
+          ? t("ob.next", { chapter: t(`ob.chapter.${nextChapter}`) })
+          : t("ob.finish");
     const store = this.store.value;
     const delivery = this.deliveryId ? store.state.deliveries.find((d) => d.id === this.deliveryId) : undefined;
     // in chapter 3 sending is the one primary until the image is on its way; chapter 4's schedule is optional
@@ -1179,7 +1289,9 @@ export class AfViewOnboarding extends AfElement {
   override render(): TemplateResult {
     const state = this.store.state;
     if (state.status !== "ready") {
-      return html`<div class="wrap"><af-skeleton line style="width:40%"></af-skeleton><af-skeleton style="--af-skeleton-h:calc(2 * var(--af-tile-min));margin-top:var(--af-space-8)"></af-skeleton></div>`;
+      return html`<div class="wrap">
+        <af-skeleton line style="width:40%"></af-skeleton><af-skeleton style="--af-skeleton-h:calc(2 * var(--af-tile-min));margin-top:var(--af-space-8)"></af-skeleton>
+      </div>`;
     }
     if (!state.isAdmin) {
       return html`<div class="wrap">

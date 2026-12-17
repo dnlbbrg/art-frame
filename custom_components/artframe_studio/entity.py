@@ -15,7 +15,8 @@ from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import DOMAIN
-from .models import Capability, FrameStatus, Rotation, Support
+from .models import Capability, FrameStatus, Support
+from .models_schedule import Rotation
 from .runtime import ArtFrameConfigEntry, ArtFrameRuntime, FrameHandle
 
 PLATFORMS: Final = [
@@ -158,20 +159,16 @@ def async_setup_frame_entities(
     async_add_entities: AddConfigEntryEntitiesCallback,
     factory: Callable[[ArtFrameConfigEntry, FrameRuntime], Iterable[ArtFrameEntity]],
 ) -> None:
-    """Add the entities of every frame, now and for frames found later.
+    """Add the entities of every frame the account lists at setup.
 
     The factory may build every entity of the platform; those whose capability is
-    UNSUPPORTED are dropped here, UNVERIFIED ones are added disabled.
+    UNSUPPORTED are dropped here, UNVERIFIED ones are added disabled. A frame added in the
+    SwitchBot app later appears after a reload.
     """
-
-    def _add(frame_rt: FrameRuntime) -> None:
+    for frame_rt in entry.runtime_data.handles():
         async_add_entities(
             [e for e in factory(entry, frame_rt) if e.support is not Support.UNSUPPORTED]
         )
-
-    for frame_rt in entry.runtime_data.handles():
-        _add(frame_rt)
-    entry.async_on_unload(entry.runtime_data.async_add_frame_listener(_add))
 
 
 async def async_update_rotation(
@@ -185,7 +182,7 @@ async def async_update_rotation(
         album_id="",
         album_ids=[],
         interval_minutes=DEFAULT_INTERVAL_MINUTES,
-        windows=[],
+        outside="hold",
         order="shuffle",
         enabled=False,
     )

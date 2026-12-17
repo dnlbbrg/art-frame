@@ -70,7 +70,10 @@ export function panelDips(frames) {
   const both = (first.cells ?? []).map((v, i) => v >= DIP.contentCell && (last.cells?.[i] ?? 0) >= DIP.contentCell);
   const blankCells = (f) => (f.cells ?? []).filter((v, i) => both[i] && v <= DIP.flatCell).length;
   const cellLimit = Math.max(1, Math.ceil(DIP.cellShare * both.length));
-  return frames.slice(1).filter((f) => f.t >= 0 && (f.fullSd < floor || (both.length > 0 && blankCells(f) >= cellLimit))).map((f) => f.t);
+  return frames
+    .slice(1)
+    .filter((f) => f.t >= 0 && (f.fullSd < floor || (both.length > 0 && blankCells(f) >= cellLimit)))
+    .map((f) => f.t);
 }
 
 /** Per frame stats the dip check reads, from luminance values `lum` (w x h, row major, any sampling step). */
@@ -199,13 +202,18 @@ export function ghostScores(frames) {
     }
     return all ? Math.round((got / all) * 100) / 100 : 0;
   };
-  return frames.slice(1, -1).filter((f) => f.t >= 0 && f.w === first.w && f.h === first.h).map((f) => {
-    const ef = edges(f);
-    return { t: f.t, old: share(ef, eo, oldOnly), neu: share(ef, en, newOnly) };
-  });
+  return frames
+    .slice(1, -1)
+    .filter((f) => f.t >= 0 && f.w === first.w && f.h === first.h)
+    .map((f) => {
+      const ef = edges(f);
+      return { t: f.t, old: share(ef, eo, oldOnly), neu: share(ef, en, newOnly) };
+    });
 }
 
 /** Frames that show the page before and the page after at once (both shares at or above the limit). */
 export function pixelGhosts(frames) {
-  return ghostScores(frames).filter((s) => Math.min(s.old, s.neu) >= GHOST_PX.limit).map((s) => s.t);
+  return ghostScores(frames)
+    .filter((s) => Math.min(s.old, s.neu) >= GHOST_PX.limit)
+    .map((s) => s.t);
 }

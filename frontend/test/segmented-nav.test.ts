@@ -62,7 +62,10 @@ describe("section navigation tabs mode", () => {
   it("renders role tab buttons with a count and fires af-change instead of navigating", async () => {
     const nav = document.createElement("af-segmented-nav") as AfSegmentedNav;
     nav.mode = "tabs";
-    nav.items = [{ id: "a", label: "Büro", href: "", count: 3 }, { id: "b", label: "Flur", href: "" }];
+    nav.items = [
+      { id: "a", label: "Büro", href: "", count: 3 },
+      { id: "b", label: "Flur", href: "" },
+    ];
     nav.value = "a";
     const seen: string[] = [];
     const navigated: unknown[] = [];
@@ -71,7 +74,7 @@ describe("section navigation tabs mode", () => {
     document.body.append(nav);
     await nav.updateComplete;
     const tabs = [...nav.shadowRoot!.querySelectorAll('[role="tab"]')] as HTMLElement[];
-    expect(nav.shadowRoot!.querySelector("nav")!.getAttribute("role")).toBe("tablist");
+    expect(nav.shadowRoot!.querySelector("[role=tablist]")!.querySelectorAll("[role=tab]")).toHaveLength(2);
     expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false"]);
     expect(tabs[0]!.querySelector(".count")!.textContent).toBe("3");
     expect(tabs[1]!.querySelector(".count")).toBeNull();
@@ -91,7 +94,11 @@ describe("section navigation states", () => {
     await nav.updateComplete;
     const links = [...nav.shadowRoot!.querySelectorAll("a")];
     expect(links.map((a) => a.getAttribute("aria-current"))).toEqual(["false", "page", "false"]);
-    const css = ([(nav.constructor as typeof AfSegmentedNav).styles] as unknown[]).flat(Infinity).map((s) => (s as { cssText?: string }).cssText ?? "").join(" ").replace(/\s+/g, " ");
+    const css = ([(nav.constructor as typeof AfSegmentedNav).styles] as unknown[])
+      .flat(Infinity)
+      .map((s) => (s as { cssText?: string }).cssText ?? "")
+      .join(" ")
+      .replace(/\s+/g, " ");
     expect(css).toMatch(/a, button \{[^}]*color: var\(--af-rest\)/);
     expect(css).toMatch(/a\[aria-current="page"\], button\[aria-selected="true"\] \{ color: var\(--af-text\); font: var\(--af-type-ui-strong\); \}/);
     // no state paints a background behind a link or its label
@@ -138,7 +145,7 @@ describe("tabs mode as the place tabs", () => {
   it("offers a chevron to each side that has more to reveal and a slot that follows the last tab", async () => {
     const nav = await tabs("a");
     const chev = (c: string): HTMLElement => nav.shadowRoot!.querySelector<HTMLElement>(`.chev.${c}`)!;
-    expect(nav.shadowRoot!.querySelector('.trailing slot')).not.toBeNull();
+    expect(nav.shadowRoot!.querySelector(".trailing slot")).not.toBeNull();
     const scroller = nav.shadowRoot!.querySelector("nav")!;
     Object.defineProperty(scroller, "clientWidth", { value: 100, configurable: true });
     Object.defineProperty(scroller, "scrollWidth", { value: 300, configurable: true });
@@ -232,15 +239,82 @@ describe("the shared nav renders as before for every other user", () => {
   it("shows no dot, no screen reader word and no tip without changed or tip, and justifies to the start", async () => {
     const nav = document.createElement("af-segmented-nav") as AfSegmentedNav;
     nav.mode = "tabs";
-    nav.items = [{ id: "a", label: "Eins", href: "" }, { id: "b", label: "Zwei", href: "" }];
+    nav.items = [
+      { id: "a", label: "Eins", href: "" },
+      { id: "b", label: "Zwei", href: "" },
+    ];
     nav.value = "a";
     document.body.append(nav);
     await nav.updateComplete;
     const root = nav.shadowRoot!;
     expect(root.querySelector(".dot, .sr-only")).toBeNull();
     expect(root.querySelector("[data-tip]")).toBeNull();
-    const css = ((nav.constructor as unknown as { styles: unknown }).styles as unknown[]).flat(Infinity).map((x) => (x as { cssText?: string }).cssText ?? "").join(" ");
+    const css = ((nav.constructor as unknown as { styles: unknown }).styles as unknown[])
+      .flat(Infinity)
+      .map((x) => (x as { cssText?: string }).cssText ?? "")
+      .join(" ");
     expect(css).toContain("justify-content: var(--af-nav-justify, flex-start)");
     document.body.replaceChildren();
+  });
+});
+
+describe("tabs mode keeps the chosen tab in sight", () => {
+  async function strip(value: string, withTrailing = false): Promise<AfSegmentedNav> {
+    const nav = document.createElement("af-segmented-nav") as AfSegmentedNav;
+    nav.mode = "tabs";
+    nav.items = ["a", "b", "c", "d", "e"].map((id) => ({ id, label: id.toUpperCase(), href: "" }));
+    nav.value = value;
+    if (withTrailing) nav.append(Object.assign(document.createElement("button"), { textContent: "+ Wand" }));
+    document.body.append(nav);
+    await nav.updateComplete;
+    return nav;
+  }
+
+  it("scrolls the chosen tab back into the strip when the strip gets narrower, not only when the choice changes", async () => {
+    const callbacks: (() => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(cb: () => void) {
+          callbacks.push(cb);
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+    const nav = await strip("e");
+    const into = vi.fn();
+    nav.shadowRoot!.querySelector<HTMLElement>('[aria-selected="true"]')!.scrollIntoView = into;
+    expect(into, "nothing changed yet").not.toHaveBeenCalled();
+    for (const cb of callbacks) cb();
+    expect(into).toHaveBeenCalledWith({ inline: "nearest", block: "nearest", behavior: "auto" });
+    vi.unstubAllGlobals();
+    nav.remove();
+  });
+
+  it("keeps the chosen tab clear of the chevron at the edge of the strip, whose ground reaches the clip", () => {
+    const css = ((customElements.get("af-segmented-nav") as typeof AfSegmentedNav).styles as unknown as { cssText?: string }[])
+      .map((s) => s.cssText ?? "")
+      .join(" ")
+      .replace(/\s+/g, " ");
+    expect(css).toMatch(/:host\(\[mode="tabs"\]\) nav \{[^}]*scroll-padding-inline: calc\(var\(--_cover-start\) \+ var\(--af-fade-edge\)\) calc\(var\(--_cover-end\) \+ var\(--af-fade-edge\)\)/);
+    // the fade is over where the chevron starts: "Küche" fades out instead of standing there as "Kücl"
+    expect(css).toContain("--_cover-end: calc(var(--af-control-h-sm) + var(--af-space-2));");
+    expect(css).toMatch(/\.fade-x\.fade-end \{[^}]*transparent calc\(100% - var\(--_cover-end, 0px\)\)\)/);
+    // the clip reaches one space step before the host: the back chevron's ground starts there, so no letter of a cut tab shows beside it
+    expect(css).toMatch(/\.chev\.back \{[^}]*left: calc\(-1 \* var\(--af-space-2\)\)/);
+    expect(css).toMatch(/clip-path: inset\(0 0 0 calc\(-1 \* var\(--af-space-2\)\)\)/);
+  });
+
+  it("gives an empty slot after the last tab no room, and a filled one its place", async () => {
+    const bare = await strip("a");
+    expect(bare.shadowRoot!.querySelector<HTMLElement>(".trailing")!.hidden).toBe(true);
+    bare.remove();
+    const filled = await strip("a", true);
+    // the browser fires slotchange when the slot is assigned; happy-dom does not, so the event is sent by hand
+    filled.shadowRoot!.querySelector(".trailing slot")!.dispatchEvent(new Event("slotchange"));
+    await filled.updateComplete;
+    expect(filled.shadowRoot!.querySelector<HTMLElement>(".trailing")!.hidden).toBe(false);
+    filled.remove();
   });
 });

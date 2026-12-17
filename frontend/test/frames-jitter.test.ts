@@ -28,8 +28,7 @@ async function rig(fixture: "battery" | "default" = "battery"): Promise<{ store:
   return { store, host };
 }
 
-const box = (left: number, top: number, width = 100, height = 60): DOMRect =>
-  ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+const box = (left: number, top: number, width = 100, height = 60): DOMRect => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
 
 beforeAll(() => setLanguage("de", "24"));
 afterEach(() => {
@@ -70,6 +69,19 @@ describe("Rahmen list: items glide only when their order changes", () => {
     units[1]!.setAttribute("device-id", a!);
     glide();
     expect(animate).toHaveBeenCalledTimes(2);
+  });
+
+  it("measures the items in the frame after a render, never while the page is still being built", async () => {
+    const r = await rig();
+    const v = document.createElement("af-view-frames") as AfViewFrames;
+    Object.assign(v, { route: { section: "frames", params: [], path: "/frames", query: {} }, basePath: "/af" });
+    const read = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
+    r.host.append(v);
+    await v.updateComplete;
+    const readUnits = (): number => read.mock.contexts.filter((el) => (el as HTMLElement).localName === "af-frame-unit").length;
+    expect(readUnits()).toBe(0);
+    await new Promise((ok) => requestAnimationFrame(() => ok(undefined)));
+    expect(readUnits()).toBeGreaterThan(0);
   });
 
   it("a frame item keeps the runtime line's place while the forecast is read", async () => {

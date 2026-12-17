@@ -128,7 +128,10 @@ describe("wall geometry", () => {
   });
 
   it("picks the first free default slot, else a spot of the slots' size on their row next to them", () => {
-    const slots = [{ x: 0.1, y: 0.2, width: 0.1 }, { x: 0.6, y: 0.2, width: 0.1 }];
+    const slots = [
+      { x: 0.1, y: 0.2, width: 0.1 },
+      { x: 0.6, y: 0.2, width: 0.1 },
+    ];
     expect(freeSlot(slots, [p({ x: 0.1, y: 0.2 })])).toEqual(slots[1]);
     // both slots taken: the same size on the same row, clear of both frames and the label slips under them
     const none = freeSlot(slots, [p({ x: 0.1, y: 0.2 }), p({ x: 0.6, y: 0.2 })]);

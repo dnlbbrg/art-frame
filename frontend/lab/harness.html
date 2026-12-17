@@ -5,23 +5,71 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Art Frame Studio lab</title>
     <style>
-      html, body { margin: 0; height: 100%; background: #fff; }
-      body.dark { background: #111; }
-      body:not(.unbounded):not(.ha) artframe-studio-panel { display: block; height: 100vh; }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #fff;
+      }
+      body.dark {
+        background: #111;
+      }
+      body:not(.unbounded):not(.ha) artframe-studio-panel {
+        display: block;
+        height: 100vh;
+      }
       /* ?unbounded=1 mounts the panel like Home Assistant does: no height from the page */
-      body.unbounded { height: auto; }
+      body.unbounded {
+        height: auto;
+      }
       /* ?ha=1 emulates Home Assistant's panel frame: the sidebar on the left (wide), an app bar
          above and the panel area below it. With ?unbounded=1 the area gives the panel no height. */
-      body.ha { display: flex; height: 100vh; overflow: hidden; }
-      .ha-sidebar { flex: none; width: 256px; background: #f3f3f3; border-right: 1px solid #ddd; }
-      body.dark .ha-sidebar { background: #1c1c1c; border-color: #333; }
-      body.ha-narrow .ha-sidebar { display: none; }
-      .ha-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-      .ha-bar { flex: none; height: 56px; background: #e8e8e8; border-bottom: 1px solid #ccc; }
-      body.dark .ha-bar { background: #222; border-color: #333; }
-      .ha-panel { flex: 1; min-height: 0; position: relative; }
-      body.ha.unbounded .ha-panel { flex: none; height: auto; }
-      body.ha.unbounded { overflow: auto; }
+      body.ha {
+        display: flex;
+        height: 100vh;
+        overflow: hidden;
+      }
+      .ha-sidebar {
+        flex: none;
+        width: 256px;
+        background: #f3f3f3;
+        border-right: 1px solid #ddd;
+      }
+      body.dark .ha-sidebar {
+        background: #1c1c1c;
+        border-color: #333;
+      }
+      body.ha-narrow .ha-sidebar {
+        display: none;
+      }
+      .ha-main {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .ha-bar {
+        flex: none;
+        height: 56px;
+        background: #e8e8e8;
+        border-bottom: 1px solid #ccc;
+      }
+      body.dark .ha-bar {
+        background: #222;
+        border-color: #333;
+      }
+      .ha-panel {
+        flex: 1;
+        min-height: 0;
+        position: relative;
+      }
+      body.ha.unbounded .ha-panel {
+        flex: none;
+        height: auto;
+      }
+      body.ha.unbounded {
+        overflow: auto;
+      }
     </style>
   </head>
   <body>
@@ -45,7 +93,7 @@
       const panel = document.createElement("artframe-studio-panel");
       panel.hass = {
         themes: { darkMode: dark },
-        locale: { language: q.get("lang") || "de", time_format: "24" },
+        locale: { language: q.get("lang") || "de", time_format: q.get("clock") || "24", number_format: q.get("numbers") || "language", first_weekday: q.get("week") || "language" },
         language: q.get("lang") || "de",
         user: { is_admin: true },
         connected: true,

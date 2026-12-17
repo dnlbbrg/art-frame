@@ -25,23 +25,28 @@ const showEditorPart = (selector) => async (page) => {
   await page.waitForTimeout(300);
 };
 
-// switch the editor to time windows and clear every weekday of the first window.
-const kindControl = "[...el.shadowRoot.querySelectorAll('af-segmented')].find((s) => s.options?.some((o) => o.id === 'windows'))";
+// "Nach Zeitplan" on a new slideshow, every weekday of its weekly rule cleared: the card says a day is missing.
 const noDays = async (page) => {
   await page.waitForTimeout(1200);
-  await deep(page, "af-schedule-editor", `${kindControl}.dispatchEvent(new CustomEvent('af-change', { detail: 'windows' })); return true;`);
-  await page.waitForTimeout(500);
-  await deep(page, "af-schedule-editor", "el.shadowRoot.querySelector('.win af-segmented[multiple]').dispatchEvent(new CustomEvent('af-change', { detail: [], bubbles: true, composed: true })); return true;");
+  await deep(page, "af-schedule-editor", "el.shadowRoot.querySelector('af-schedule-when').shadowRoot.querySelector('[data-key=rules]').dispatchEvent(new CustomEvent('af-activate')); return true;");
+  await page.waitForTimeout(900);
+  await deep(
+    page,
+    "af-schedule-editor",
+    "el.shadowRoot.querySelector('af-schedule-when').shadowRoot.querySelector('af-rule-card').shadowRoot.querySelector('af-weekdays').dispatchEvent(new CustomEvent('af-change', { detail: [], bubbles: true, composed: true })); return true;",
+  );
   await page.waitForTimeout(400);
-  await showEditorPart(".win .helper.err")(page);
+  await showEditorPart("af-schedule-when")(page);
 };
 
 // a 15 minute rhythm on a share that is spent but for a few requests.
 const tooOften = async (page) => {
   await page.waitForTimeout(1200);
-  await deep(page, "af-schedule-editor", "el.shadowRoot.querySelector('af-segmented.unit').dispatchEvent(new CustomEvent('af-change', { detail: 'min' })); return true;");
-  await page.waitForTimeout(300);
-  await deep(page, "af-schedule-editor", "el.shadowRoot.querySelector('af-field.interval').dispatchEvent(new CustomEvent('af-input', { detail: '15' })); return true;");
+  await deep(
+    page,
+    "af-schedule-editor",
+    "el.shadowRoot.querySelector('af-schedule-often').shadowRoot.querySelector('[data-key=\\'15\\']').dispatchEvent(new CustomEvent('af-activate')); return true;",
+  );
   await page.waitForTimeout(600);
   await showEditorPart("af-inline-error")(page);
 };

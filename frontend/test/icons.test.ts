@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { ArrowUpRight, BatteryFull, BatteryLow, BatteryMedium, BatteryWarning, Cast, ExternalLink, Moon, Save, Send, SquareArrowOutUpRight } from "lucide";
+import { ArrowUpRight, BatteryFull, BatteryLow, BatteryMedium, BatteryWarning, Cast, ExternalLink, House, Moon, Repeat, Save, Send, SquareArrowOutUpRight, ToggleRight, User } from "lucide";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -20,9 +20,46 @@ describe("battery icon", () => {
 
 describe("shared icon set", () => {
   it("has every icon the views used to draw themselves", () => {
-    for (const name of ["lock", "info", "camera", "crop", "sliders", "back", "pencil", "eye", "alert", "folder-plus", "plus-small", "clock", "chevron-up", "undo", "redo", "portrait", "landscape", "minus"]) {
+    for (const name of [
+      "lock",
+      "info",
+      "camera",
+      "crop",
+      "sliders",
+      "back",
+      "pencil",
+      "eye",
+      "alert",
+      "bug",
+      "folder-plus",
+      "plus-small",
+      "clock",
+      "chevron-up",
+      "undo",
+      "redo",
+      "portrait",
+      "landscape",
+      "minus",
+    ]) {
       expect(hasIcon(name), name).toBe(true);
     }
+  });
+});
+
+describe("icons of conditions and repeating times", () => {
+  it("maps home, person, toggle and repeat to their lucide glyphs and draws each one", async () => {
+    const mapping = { home: House, person: User, toggle: ToggleRight, repeat: Repeat };
+    for (const [name, glyph] of Object.entries(mapping)) {
+      expect(iconNode(name), name).toBe(glyph);
+      const el = document.createElement("af-icon") as AfIcon;
+      el.name = name;
+      document.body.append(el);
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("svg path, svg circle, svg rect, svg line"), name).not.toBeNull();
+      el.remove();
+    }
+    // a calendar is not part of the set: rules repeat, they are not dates
+    expect(hasIcon("calendar")).toBe(false);
   });
 });
 
@@ -56,8 +93,7 @@ describe("send glyph", () => {
   });
 
   it("is never used for a link that opens outside the panel", () => {
-    const files = (dir: string): string[] =>
-      readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : f.endsWith(".ts") ? [join(dir, f)] : []));
+    const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : f.endsWith(".ts") ? [join(dir, f)] : []));
     for (const file of files(join(__dirname, "../src"))) {
       const text = readFileSync(file, "utf8");
       // a docs or help link opens a new tab: it takes the external glyph
@@ -75,7 +111,26 @@ describe("save and moon", () => {
 
 describe("filled grammar", () => {
   afterEach(() => document.body.replaceChildren());
-  const NAMES = ["wall", "frames", "library", "schedules", "activity", "help", "strength", "exposure", "contrast", "highlights", "shadows", "saturation", "warmth", "sharpness", "formats", "star", "folder", "trash"];
+  const NAMES = [
+    "wall",
+    "frames",
+    "library",
+    "schedules",
+    "activity",
+    "help",
+    "strength",
+    "exposure",
+    "contrast",
+    "highlights",
+    "shadows",
+    "saturation",
+    "warmth",
+    "sharpness",
+    "formats",
+    "star",
+    "folder",
+    "trash",
+  ];
 
   async function draw(name: string, filled: boolean): Promise<AfIcon> {
     const el = document.createElement("af-icon") as AfIcon;
@@ -99,7 +154,11 @@ describe("filled grammar", () => {
   });
 
   it("fills the body with the ink and cuts the details out in the host's surface only when filled", () => {
-    const css = ([AfIcon.styles] as unknown[]).flat(Infinity).map((s) => (s as { cssText?: string }).cssText ?? "").join(" ").replace(/\s+/g, " ");
+    const css = ([AfIcon.styles] as unknown[])
+      .flat(Infinity)
+      .map((s) => (s as { cssText?: string }).cssText ?? "")
+      .join(" ")
+      .replace(/\s+/g, " ");
     expect(css).toMatch(/:host\(\[filled\]\) \.b \{ fill: currentColor; \}/);
     expect(css).toMatch(/:host\(\[filled\]\) \.d \{ stroke: var\(--af-icon-cut\); \}/);
     expect(css).toMatch(/\.h \{ fill: currentColor; stroke: none; \}/);

@@ -12,6 +12,8 @@ import { t } from "../../i18n";
 import { AfElement, baseStyles, emit } from "../../styles/base";
 import { DUR } from "../../styles/motion";
 import { registerStrings } from "../mobile/m-common";
+import { fitTitles } from "../library/fit-title";
+import { pickerCaptionStyles } from "./picker-caption";
 import "../../components/af-button";
 import "../../components/af-empty";
 import "../../components/af-fields";
@@ -182,21 +184,6 @@ export class AfFramePicker extends AfElement {
       .tile {
         min-width: 0;
       }
-      /* captions: the title wraps (two lines and more), it is never cut */
-      .cap {
-        display: grid;
-        gap: var(--af-space-0);
-        min-width: 0;
-      }
-      .cap .picture-title {
-        overflow-wrap: anywhere;
-        font: var(--af-type-ui);
-        color: var(--af-text);
-      }
-      .cap .state {
-        color: var(--af-text-2);
-        font: var(--af-type-meta);
-      }
       .skeleton {
         --af-skeleton-ratio: 3 / 4;
         --af-skeleton-h: auto;
@@ -270,6 +257,7 @@ export class AfFramePicker extends AfElement {
         flex: none;
       }
     `,
+    pickerCaptionStyles,
   ];
 
   @property({ attribute: "device-id" }) deviceId = "";
@@ -285,9 +273,12 @@ export class AfFramePicker extends AfElement {
   /** How many tiles the grid builds: none until the page is idle, FIRST_TILES until the sheet is in place. */
   @state() private tiles = 0;
   @query(".sentinel") private sentinel?: HTMLElement;
+  @query(".grid") private grid?: HTMLElement;
   private readonly store = new StoreController(this);
   private readonly size = new SizeController(this);
   private observer?: IntersectionObserver;
+  /** Refits the titles when the grid gets its width (the sheet opens, the window changes). */
+  private readonly titleFit = new ResizeObserver(() => fitTitles(this.renderRoot));
   private searchTimer = 0;
   private tilesTimer = 0;
   private idle = 0;
@@ -328,9 +319,11 @@ export class AfFramePicker extends AfElement {
   }
 
   protected override updated(): void {
+    fitTitles(this.renderRoot);
+    if (this.grid) this.titleFit.observe(this.grid);
     if (!this.open) return;
     const key = JSON.stringify(this.query);
-    if (key !== this.lastKey) {
+    if (key !== this.lastKey || this.store.value.libraryDropped(this.query)) {
       this.lastKey = key;
       void this.store.value.loadLibrary(this.query);
     }
@@ -348,6 +341,7 @@ export class AfFramePicker extends AfElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.observer?.disconnect();
+    this.titleFit.disconnect();
     window.clearTimeout(this.searchTimer);
     window.clearTimeout(this.tilesTimer);
     if (this.idle && typeof cancelIdleCallback === "function") cancelIdleCallback(this.idle);
@@ -403,12 +397,7 @@ export class AfFramePicker extends AfElement {
     const [headline, text] = album
       ? [t("picker.empty.album.title", { album: album.name }), t("picker.empty.album.text")]
       : [t("picker.empty.library.title"), t("picker.empty.library.text", { frame: frameName })];
-    return html`<af-picker-upload
-      album-id=${album?.id ?? ""}
-      headline=${headline}
-      text=${text}
-      @af-uploaded=${this.onUploaded}
-    ></af-picker-upload>`;
+    return html`<af-picker-upload album-id=${album?.id ?? ""} headline=${headline} text=${text} @af-uploaded=${this.onUploaded}></af-picker-upload>`;
   }
 
   private renderGrid(frame: FrameEntry, ratio: string): TemplateResult {
@@ -462,8 +451,8 @@ export class AfFramePicker extends AfElement {
               }}
             >
               <span slot="caption" class="cap">
-                <span class="picture-title">${i.title ?? t("common.untitled")}</span>
-                ${line ? html`<span class="state">${line}</span>` : nothing}
+                <span class="picture-title" data-title=${i.title ?? t("common.untitled")}></span>
+                <span class="state" data-title=${line}></span>
               </span>
             </af-thumb>`;
           },
@@ -483,21 +472,19 @@ export class AfFramePicker extends AfElement {
     const narrow = size === "narrow";
     const budget = store.budgetExhausted();
     const all = store.library({ view: "all", album: null, query: "" })?.total;
-    const options = [
-      { id: "all", label: t("frames.picker.all"), ...(all != null ? { count: all } : {}) },
-      ...store.state.albums.map((a) => ({ id: a.id, label: a.name, count: a.image_ids.length })),
-    ];
+    const options = [{ id: "all", label: t("frames.picker.all"), ...(all != null ? { count: all } : {}) }, ...store.state.albums.map((a) => ({ id: a.id, label: a.name, count: a.image_ids.length }))];
     const chosen = store.library(this.query)?.images.find((i) => i.id === this.selected) ?? store.image(this.selected);
-    const register = (variant: "inline" | "list"): TemplateResult => html`<af-filter-register
-      variant=${variant}
-      label=${t("frames.picker.albums")}
-      .options=${options}
-      value=${this.album}
-      @af-change=${(e: CustomEvent<string>) => {
-        this.album = e.detail;
-        this.selected = "";
-      }}
-    ></af-filter-register>`;
+    const register = (variant: "inline" | "list"): TemplateResult =>
+      html`<af-filter-register
+        variant=${variant}
+        label=${t("frames.picker.albums")}
+        .options=${options}
+        value=${this.album}
+        @af-change=${(e: CustomEvent<string>) => {
+          this.album = e.detail;
+          this.selected = "";
+        }}
+      ></af-filter-register>`;
     const search = html`<af-field
       variant="search"
       label=${t("frames.picker.search")}
@@ -534,7 +521,7 @@ export class AfFramePicker extends AfElement {
       @af-change=${(e: CustomEvent<string>) => (this.fit = e.detail as "cover" | "contain")}
     ></af-segmented>`;
     const help = html`<p class="help">${t(`picker.help.${this.fit}.${orientation}`)}</p>`;
-    const temp = html`<af-switch label=${t("term.temporary")} ?checked=${this.temp} @af-change=${(e: CustomEvent<boolean>) => (this.temp = e.detail)}></af-switch>`;
+    const temp = html`<af-checkbox label=${t("term.temporary")} ?checked=${this.temp} @af-change=${(e: CustomEvent<boolean>) => (this.temp = e.detail)}></af-checkbox>`;
     const stats = frame.confirm_stats;
     const summary = budget
       ? html`<p class="summary reason">${t("term.budgetExhausted")}</p>`
@@ -546,16 +533,17 @@ export class AfFramePicker extends AfElement {
         : html`<p class="summary">${t("frames.picker.pickFirst")}</p>`;
     const cancel = html`<af-button @click=${() => emit(this, "af-close")}>${t("action.cancel")}</af-button>`;
     // The one fixed frame is the target: the main door sends. There is no list to open, so `single` draws no chevron door.
-    const sendButton = (block = false): TemplateResult => html`<af-send-button
-      class="send"
-      single
-      ?narrow=${block}
-      .targets=${[{ id: frame.info.device_id, name, orientation }]}
-      ?busy=${this.sending}
-      ?disabled=${!this.selected || budget}
-      disabled-reason=${budget ? t("term.budgetExhausted") : t("frames.picker.pickFirst")}
-      @af-send=${() => void this.send()}
-    ></af-send-button>`;
+    const sendButton = (block = false): TemplateResult =>
+      html`<af-send-button
+        class="send"
+        single
+        ?narrow=${block}
+        .targets=${[{ id: frame.info.device_id, name, orientation }]}
+        ?busy=${this.sending}
+        ?disabled=${!this.selected || budget}
+        disabled-reason=${budget ? t("term.budgetExhausted") : t("frames.picker.pickFirst")}
+        @af-send=${() => void this.send()}
+      ></af-send-button>`;
     const sub = t(`picker.sub.${orientation}`, { frame: name });
     const close = (e: Event): void => {
       e.stopPropagation();
@@ -565,7 +553,14 @@ export class AfFramePicker extends AfElement {
       return html`<af-sheet ?open=${this.open} focus-title detent="full" heading=${t("frames.picker.title")} sub=${sub} @af-close=${close}>
         <div class="nbody">${register("inline")}${search}${this.renderGrid(frame, ratio)}</div>
         <div class="nfoot" slot="footer">
-          ${this.selected ? html`<div class="dock">${preview}<div class="opts">${fit}${help}${temp}</div></div>` : nothing}
+          ${
+            this.selected
+              ? html`<div class="dock">
+                  ${preview}
+                  <div class="opts">${fit}${help}${temp}</div>
+                </div>`
+              : nothing
+          }
           ${budget || !this.selected ? summary : nothing}
           <div class="actions">
             <af-button block @click=${() => emit(this, "af-close")}>${t("action.cancel")}</af-button>
@@ -582,10 +577,7 @@ export class AfFramePicker extends AfElement {
     return html`<af-dialog size="xl" ?open=${this.open} focus-title heading=${t("frames.picker.title")} sub=${sub} @af-close=${close}>
       <div class="layout ${medium ? "medium" : ""} ${bare ? "bare" : ""} ${none ? "none" : ""}">
         ${medium || none ? nothing : html`<nav class="rail">${register("list")}</nav>`}
-        <div class="main">
-          ${none ? nothing : html`<div class="tools">${medium ? register("inline") : nothing}${search}</div>`}
-          ${this.renderGrid(frame, ratio)}
-        </div>
+        <div class="main">${none ? nothing : html`<div class="tools">${medium ? register("inline") : nothing}${search}</div>`} ${this.renderGrid(frame, ratio)}</div>
         ${bare ? nothing : html`<div class="side">${preview}${fit}${help}${temp}</div>`}
       </div>
       <div class="foot" slot="footer">${summary}${cancel}${sendButton()}</div>
@@ -594,9 +586,8 @@ export class AfFramePicker extends AfElement {
 }
 
 /**
- * Empty picker with upload in place: "Bilder hochladen" and a drop target, through the store's
- * upload action (the one the shell's upload uses), into the album on screen. Emits `af-uploaded`
- * with the new pictures; failures show as a toast, like every upload.
+ * Empty picker with upload in place: "Bilder hochladen" and a drop target, through the store's upload action (the one
+ * the shell's upload uses), into the album on screen. Emits `af-uploaded` with the new pictures; failures show as a toast.
  */
 @customElement("af-picker-upload")
 export class AfPickerUpload extends AfElement {
@@ -620,11 +611,12 @@ export class AfPickerUpload extends AfElement {
       af-empty {
         padding-bottom: 0;
       }
-      /* the statement's own column (af-empty centres a fixed width), so the hint starts on the headline's edge */
+      /* the statement's own column and alignment: centred under a centred statement (narrow, where it stands at the start, has no hint) */
       .hint {
         width: var(--af-statement-max);
         max-width: 100%;
         margin: var(--af-space-3) auto 0;
+        text-align: center;
         color: var(--af-text-2);
         font: var(--af-type-meta);
       }
@@ -680,9 +672,7 @@ export class AfPickerUpload extends AfElement {
     if (!this.store.value.state.isAdmin) return html`<af-empty headline=${this.headline}></af-empty>`;
     return html`<div class="drop ${this.over ? "over" : ""}" @dragenter=${this.onOver} @dragover=${this.onOver} @dragleave=${this.onLeave} @drop=${this.onDrop}>
       <af-empty headline=${this.headline} text=${this.text}>
-        <af-button variant="primary" icon="upload" ?loading=${this.uploading} loading-label=${t("picker.uploading")} @click=${() => this.input?.click()}
-          >${t("picker.empty.library.action")}</af-button
-        >
+        <af-button variant="primary" icon="upload" ?loading=${this.uploading} loading-label=${t("picker.uploading")} @click=${() => this.input?.click()}>${t("picker.empty.library.action")}</af-button>
       </af-empty>
       ${this.size.value === "narrow" ? nothing : html`<p class="hint" aria-hidden="true">${this.over ? t("picker.dropNow") : t("picker.drop")}</p>`}
       <input

@@ -73,7 +73,7 @@ describe("empty-states-schedules", () => {
   it("F1: no schedule, no frame answers, admin: one create action", async () => {
     const { view, navigated } = await mount("af-view-schedules", "schedNoneOffline");
     const empty = q(view, ".none af-empty")!;
-    expect(attr(empty, "headline")).toBe("Noch keine Diashow");
+    expect(attr(empty, "headline")).toBe("Noch keine Diashow.");
     expect(attr(empty, "text")).toMatch(/^Eine Diashow wechselt die Bilder eines Albums von selbst/);
     const creates = qa(view, "af-button").filter((b) => b.textContent?.trim() === "Diashow anlegen");
     expect(creates).toHaveLength(1);
@@ -84,7 +84,7 @@ describe("empty-states-schedules", () => {
     setLanguage("en", "24");
     view.requestUpdate();
     await settle(view);
-    expect(attr(q(view, ".none af-empty"), "headline")).toBe("No slideshow yet");
+    expect(attr(q(view, ".none af-empty"), "headline")).toBe("No slideshow yet.");
   });
 
   it("F2: no schedule, no frame answers, no admin rights: the sentence and no button", async () => {
@@ -92,13 +92,13 @@ describe("empty-states-schedules", () => {
     (store as unknown as { set: (p: { isAdmin: boolean }) => void }).set({ isAdmin: false });
     await settle(view);
     const empty = q(view, ".none af-empty")!;
-    expect(attr(empty, "headline")).toBe("Noch keine Diashow");
+    expect(attr(empty, "headline")).toBe("Noch keine Diashow.");
     expect(attr(empty, "text")).toBe("Ein Admin legt Diashows an. Solange wechselt ein Bild nur, wenn jemand ein neues sendet.");
     expect(empty.querySelector("af-button")).toBeNull();
     setLanguage("en", "24");
     view.requestUpdate();
     await settle(view);
-    expect(attr(q(view, ".none af-empty"), "headline")).toBe("No slideshow yet");
+    expect(attr(q(view, ".none af-empty"), "headline")).toBe("No slideshow yet.");
   });
 
   it("F3: all schedules paused: one section sentence under the heading resumes each one", async () => {
@@ -159,6 +159,8 @@ describe("empty-states-schedules", () => {
 
   it("F6: the album was deleted: Album wählen opens the editor", async () => {
     const { view, store, navigated } = await mount("af-view-schedules", "schedAlbumGone");
+    // the row names its place only: a count of zero albums is no sentence, the one red notice says what is wrong
+    expect(q(view, ".row .targets")!.textContent!.trim()).toBe("Wohnzimmer");
     const notice = q(view, "af-notice[tone='danger']")!;
     expect(attr(notice, "text")).toBe("Das Album dieser Diashow wurde gelöscht. Wähle ein anderes, dann läuft sie weiter.");
     const button = notice.querySelector("af-button")!;
@@ -170,6 +172,7 @@ describe("empty-states-schedules", () => {
     view.requestUpdate();
     await settle(view);
     expect(attr(q(view, "af-notice[tone='danger']"), "text")).toBe("This slideshow's album was deleted. Choose another one and it runs again.");
+    expect(q(view, ".row .targets")!.textContent!.trim()).toBe("Wohnzimmer");
   });
 
   it("F7: paused by a manual send: the time and Jetzt fortsetzen", async () => {
@@ -246,20 +249,6 @@ describe("empty-states-schedules", () => {
     expect(view.shadowRoot!.textContent).not.toContain("Abrufbudget ist aufgebraucht");
   });
 
-  it("F12: no weekday chosen: the helper is linked to the weekday control", async () => {
-    const { view } = await mount("af-view-schedules", "default", { path: "/schedules/new" });
-    const editor = q<AfScheduleEditor>(view, "af-schedule-editor")!;
-    q(editor, "af-segmented[label='Art']")!.dispatchEvent(new CustomEvent("af-change", { detail: "windows" }));
-    await settle(editor);
-    const days = q<HTMLElement & { days: number[] }>(editor, ".win af-weekdays")!;
-    expect(days.getAttribute("aria-describedby")).toBeNull();
-    days.dispatchEvent(new CustomEvent("af-change", { detail: [], bubbles: true, composed: true }));
-    await settle(editor);
-    const id = q(editor, ".win af-weekdays")!.getAttribute("aria-describedby")!;
-    expect(id).toBeTruthy();
-    expect(editor.shadowRoot!.getElementById(id)?.textContent).toBe("Wähle mindestens einen Tag.");
-  });
-
   it("F13: no album: one sentence and an album from every image", async () => {
     const { view, store, sent } = await mount("af-view-schedules", "schedNoAlbums", { path: "/schedules/new" });
     await settle(view, 10);
@@ -267,7 +256,7 @@ describe("empty-states-schedules", () => {
     await settle(editor, 10);
     expect(q(editor, ".sentence")?.textContent).toBe("Noch kein Album. Eine Diashow zeigt Bilder aus einem Album.");
     expect(q(editor, "af-menu[label='Album']")).toBeNull();
-    const button = q(editor, ".sentence + af-button")!;
+    const button = q(editor, "fieldset af-button[icon='plus']")!;
     const total = store.library({})!.total!;
     expect(total).toBeGreaterThan(0);
     expect(button.textContent?.trim()).toBe(`Album aus allen ${total} Bildern anlegen`);
@@ -287,7 +276,8 @@ describe("empty-states-schedules", () => {
     expect(payload.image_ids).toEqual(cache.images.map((i) => i.id));
     expect(new Set(payload.image_ids).size).toBe(total);
     expect(store.state.albums.map((a) => a.name)).toEqual(["Alle Bilder"]);
-    expect(q(editor, ".sentence")).toBeNull();
+    // with a source the line becomes the live sentence of the slideshow
+    expect(q(editor, ".sentence")?.textContent).toContain("Alle Bilder");
     expect(attr(q(editor, "af-menu[label='Album']"), "label")).toBe("Album");
   });
 

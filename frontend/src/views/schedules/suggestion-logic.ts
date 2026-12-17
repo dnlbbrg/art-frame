@@ -76,7 +76,7 @@ export function fitsOrientation(width: number, height: number, orientation: Orie
 
 /**
  * The pictures a shuffle on a frame draws from: those that hang its way, once there are two (one alone would repeat on
- * every change), otherwise all. Mirrors `preferred_pool` in scheduler.py; both read tests/fixtures/orientation_pick_vectors.json.
+ * every change), otherwise all. Mirrors `preferred_pool` in scheduler_windows.py; both read tests/fixtures/orientation_pick_vectors.json.
  */
 export function preferredPool<T extends { width: number; height: number }>(images: readonly T[], orientation: Orientation): T[] {
   const fitting = images.filter((i) => fitsOrientation(i.width, i.height, orientation));

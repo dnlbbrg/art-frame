@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
+import { render } from "lit";
 import { describe, expect, it } from "vitest";
 import { AfFilterRegister } from "../src/components/af-filter-register";
 import { AfFrameTargets } from "../src/components/af-frame-targets";
 import { AfThemeHint } from "../src/components/af-theme-hint";
 import { AfFrameUnit } from "../src/views/frames/frame-unit";
 import { AfFrameDetail } from "../src/views/frames/frame-detail";
+import { creditLine } from "../src/views/library/lib-credit";
+import { LibViewer } from "../src/views/library/lib-viewer";
 
 const cssOf = (styles: unknown): string =>
   [styles]
@@ -57,8 +60,7 @@ describe("hover language: one cue, a tint or indicator, an underline only on a t
   });
 
   it("rows and text buttons take the state layer on hover", () => {
-    const has = (styles: unknown, sel: RegExp) =>
-      hoverRules(cssOf(styles)).some((r) => sel.test(r.sel) && /background-color: var\(--af-layer-hover(-soft)?\)/.test(r.body));
+    const has = (styles: unknown, sel: RegExp) => hoverRules(cssOf(styles)).some((r) => sel.test(r.sel) && /background-color: var\(--af-layer-hover\)/.test(r.body));
     expect(has(AfFrameTargets.styles, /\.row:hover$/)).toBe(true);
     expect(has(AfThemeHint.styles, /\.take:hover/)).toBe(true);
     expect(has(AfFrameUnit.styles, /\.unit:hover::before/)).toBe(true);
@@ -71,13 +73,28 @@ describe("hover language: one cue, a tint or indicator, an underline only on a t
   });
 });
 
+describe("the photo credit in the viewer", () => {
+  // The photographer and photo page links showed no hover cue: they are sentence links like the frame page's.
+  it("links the photographer and the photo page as sentence links, and the viewer styles them", () => {
+    const host = document.createElement("div");
+    render(creditLine({ name: "Ada", url: "https://example.org/ada", site: "Example", source_url: "https://example.org/p/1" }), host);
+    const links = [...host.querySelectorAll("a")];
+    expect(links.map((a) => a.textContent)).toEqual(["Ada", "Example"]);
+    for (const a of links) expect(a.classList.contains("inline-link")).toBe(true);
+    const hovers = hoverRules(cssOf(LibViewer.styles)).filter((r) => /\.inline-link/.test(r.sel));
+    expect(hovers.map((r) => [r.media, r.body])).toEqual([["@media (hover: hover)", "text-decoration-color: currentColor;"]]);
+  });
+});
+
 describe("a quiet button's box never hangs outside the text edge", () => {
   // Owner, 2026-12-14: the grey hover layer of "Alle Bilder" started 12 px left of the text above it. A quiet button
   // sits with its box on the column edge, its label inset by its own padding; no negative margin pulls it out.
   const sources = import.meta.glob(["../src/**/*.ts", "../src/**/*.css"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
   it("no style pulls a button out by its own padding", () => {
-    const outdents = Object.entries(sources).filter(([, src]) => /calc\(\s*-1 \* \(var\(--af-button-pad-x\)/.test(src)).map(([p]) => p);
+    const outdents = Object.entries(sources)
+      .filter(([, src]) => /calc\(\s*-1 \* \(var\(--af-button-pad-x\)/.test(src))
+      .map(([p]) => p);
     expect(outdents).toEqual([]);
   });
 

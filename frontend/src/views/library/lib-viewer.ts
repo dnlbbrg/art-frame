@@ -2,9 +2,10 @@ import { css, html, nothing, type PropertyValues, type TemplateResult } from "li
 import { property, query, state } from "lit/decorators.js";
 import { customElement } from "../../define";
 import { keyed } from "lit/directives/keyed.js";
-import type { Album, FrameEntry, ImageCredit, ImageEntry } from "../../api/contract";
-import { currentLanguage, formatNumber, t } from "../../i18n";
-import { AfElement, baseStyles, emit } from "../../styles/base";
+import type { Album, FrameEntry, ImageEntry } from "../../api/contract";
+import { ActivityController } from "../../data/activity";
+import { dateFormat, dateLocale, formatNumber, t } from "../../i18n";
+import { AfElement, baseStyles, emit, linkStyles } from "../../styles/base";
 import "../../components/af-button";
 import "../../components/af-empty";
 import "../../components/af-fields";
@@ -13,19 +14,15 @@ import "../../components/af-icon-button";
 import "../../components/af-menu";
 import "../../components/af-resize-handle";
 import type { MenuItem } from "../../components/af-menu";
-import { cropBox, cropStyles } from "./lib-crop";
+import { sheetHoldsKey } from "../../components/af-sheet";
+import { cropStyles } from "./lib-crop";
+import { renderFit } from "./viewer-fit";
+import { creditLine } from "./lib-credit";
 import { trashable } from "./copies";
-import { fitShares, fitWord, joinList, orientationOfMounting, sendAction, trashDaysLeft, trueAspect } from "./logic";
+import { sendAction, trashDaysLeft } from "./logic";
 import "../../components/af-icon";
 
 const SWIPE = 56;
-
-/** "Foto: {name} auf {site}" with the photographer and the photo page as links. */
-function creditLine(credit: ImageCredit): TemplateResult {
-  const [before = "", between = "", after = ""] = t("lib.viewer.credit", { name: "\n", site: "\n" }).split("\n");
-  const link = (href: string, text: string) => html`<a href=${href} target="_blank" rel="noopener noreferrer">${text}</a>`;
-  return html`${before}${link(credit.url, credit.name)}${between}${link(credit.source_url, credit.site)}${after}`;
-}
 
 /**
  * Image viewer: the picture contained on the page ground with step buttons, an info
@@ -37,6 +34,7 @@ function creditLine(credit: ImageCredit): TemplateResult {
 export class LibViewer extends AfElement {
   static override styles = [
     baseStyles,
+    linkStyles,
     cropStyles,
     css`
       :host {
@@ -254,8 +252,7 @@ export class LibViewer extends AfElement {
         display: block;
       }
       /* the title is renamed where it stands: the shared in-place field in the picture font. It hangs by its padding
-         and border, so the title sits on the column edge at rest, on hover and while typing; a
-         picture without a title shows "Ohne Titel" as the placeholder, in the third grey */
+         and border, so it sits on the column edge at rest, on hover and while typing */
       af-field.title {
         font: var(--af-type-picture-lg);
       }
@@ -389,6 +386,9 @@ export class LibViewer extends AfElement {
   @property({ type: Boolean, reflect: true }) narrow = false;
   @property({ attribute: false }) base = "";
   @property({ type: Boolean }) trashed = false;
+  @property({ attribute: false }) sending: ReadonlySet<string> = new Set();
+  /** Where closing leads when it is not the library ("Zurück zu Wohnzimmer"). */
+  @property({ attribute: false }) backLabel = "";
 
   @state() private infoOpen = false;
   @state() private slideDir: "" | "next" | "prev" = "";
@@ -400,13 +400,13 @@ export class LibViewer extends AfElement {
   private pointers = new Map<number, { x: number; y: number }>();
   private start = { x: 0, y: 0, dist: 0, zoom: 1, pan: { x: 0, y: 0 } };
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    window.addEventListener("keydown", this.onKey);
-  }
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    window.removeEventListener("keydown", this.onKey);
+  constructor() {
+    super();
+    // the library stays mounted behind the frame page: the keys are the viewer's only while it is on screen
+    new ActivityController(this, {
+      activate: () => window.addEventListener("keydown", this.onKey),
+      deactivate: () => window.removeEventListener("keydown", this.onKey),
+    });
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -421,9 +421,8 @@ export class LibViewer extends AfElement {
   }
 
   private onKey = (e: KeyboardEvent): void => {
-    const path = e.composedPath();
-    if (path.some((n) => n instanceof HTMLElement && (n.isContentEditable || ["INPUT", "TEXTAREA"].includes(n.tagName)))) return;
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const typing = e.composedPath().some((n) => n instanceof HTMLElement && (n.isContentEditable || ["INPUT", "TEXTAREA"].includes(n.tagName)));
+    if (typing || e.metaKey || e.ctrlKey || e.altKey || sheetHoldsKey(e)) return;
     if (e.key === "Escape") {
       if (this.zoom > 1) this.zoom = 1;
       else emit(this, "lib-close");
@@ -487,46 +486,13 @@ export class LibViewer extends AfElement {
   /* ---------------------------------------------------------------- render */
 
   private dateText(iso: string): string {
-    return new Intl.DateTimeFormat(currentLanguage(), { day: "numeric", month: "long" }).format(new Date(iso));
+    return dateFormat(dateLocale(), { day: "numeric", month: "long" }).format(new Date(iso));
   }
 
   private moreItems(image: ImageEntry): MenuItem[] {
     const items: MenuItem[] = [{ id: "download", label: t("lib.menu.download"), icon: "download" }];
     if (!this.trashed && this.admin && trashable(image)) items.push({ id: "trash", label: t("lib.menu.trash"), icon: "trash", destructive: true });
     return items;
-  }
-
-  /**
-   * What the frames show of the picture: one crop per orientation they hang in, captioned with their names and
-   * "Ganz zu sehen", "Fast ganz zu sehen" or "Beschnitten", and a way into the editor when one is cropped. Without
-   * frames both orientations show, captioned by orientation.
-   */
-  private renderFit(image: ImageEntry): TemplateResult {
-    const aspect = trueAspect(image);
-    const groups = fitShares(aspect, this.frames);
-    if (!groups.length) {
-      return html`<div>
-        <h3>${t("lib.viewer.crops")}</h3>
-        <div class="crops">
-          <figure class="p">${cropBox(image, 3 / 4, { label: t("lib.viewer.portrait") })}<figcaption>${t("lib.viewer.portrait")}</figcaption></figure>
-          <figure class="l">${cropBox(image, 4 / 3, { label: t("lib.viewer.landscape") })}<figcaption>${t("lib.viewer.landscape")}</figcaption></figure>
-        </div>
-      </div>`;
-    }
-    return html`<div>
-      <h3>${t("lib.fit.heading", { n: this.frames.length })}</h3>
-      <div class="crops">
-        ${groups.map((g) => {
-          const names = joinList(this.frames.filter((f) => orientationOfMounting(f.info.mounting) === g.orientation).map((f) => f.info.name));
-          const word = fitWord(aspect, g.orientation);
-          return html`<figure class=${g.orientation === "portrait" ? "p" : "l"}>
-            ${cropBox(image, g.orientation === "portrait" ? 3 / 4 : 4 / 3, { label: `${names}: ${word}` })}
-            <figcaption aria-hidden="true"><span class="word">${word}</span>${names}</figcaption>
-          </figure>`;
-        })}
-      </div>
-      ${groups.some((g) => !g.fits) && !this.trashed ? html`<af-button variant="quiet" size="sm" @click=${() => emit(this, "lib-edit", image.id)}>${t("lib.fit.adjust")}</af-button>` : nothing}
-    </div>`;
   }
 
   override render(): TemplateResult | typeof nothing {
@@ -544,7 +510,9 @@ export class LibViewer extends AfElement {
     const sendLabel = sendAction(this.frames).label;
     const send = this.trashed
       ? restore
-      : html`<af-button variant="primary" icon="send" block @click=${() => emit(this, "lib-send", [image.id])}>${sendLabel || t("lib.viewer.sendTo")}</af-button>`;
+      : html`<af-button variant="primary" icon="send" block ?loading=${this.sending.has(image.id)} @click=${() => emit(this, "lib-send", [image.id])}
+          >${sendLabel || t("lib.viewer.sendTo")}</af-button
+        >`;
     return html`
       <div
         class="stage"
@@ -555,72 +523,93 @@ export class LibViewer extends AfElement {
         @dblclick=${() => ((this.zoom = this.zoom > 1 ? 1 : 2.4), (this.pan = { x: 0, y: 0 }))}
       >
         <div class="head">
-          <af-icon-button class="close" icon="close" label=${t("action.close")} shortcut="Esc" @click=${() => emit(this, "lib-close")}></af-icon-button>
+          <af-icon-button class="close" icon="close" label=${this.backLabel || t("action.close")} shortcut="Esc" @click=${() => emit(this, "lib-close")}></af-icon-button>
           <span class="name">${title}</span>
           ${total > 1 ? html`<span class="counter" aria-live="polite">${formatNumber(index + 1)} / ${formatNumber(total)}</span>` : nothing}
         </div>
-        ${this.trashed
-          ? html`<af-empty
-              class="trashed"
-              headline=${t("lib.viewer.trashed")}
-              text=${t("lib.viewer.trashedText", { date: this.dateText(image.trashed_at ?? image.created_at), n: trashDaysLeft(image.trashed_at, Date.now()) })}
-            >
-              <img
-                slot="object"
-                class="photo trashed"
-                style="--ar:${image.width / image.height};aspect-ratio:${image.width}/${image.height};background:${image.avg_color}"
-                src=${image.image_url}
-                alt=${title}
-                draggable="false"
-              />
-              <af-button variant="quiet" @click=${() => emit(this, "lib-close")}>${t("lib.viewer.toLibrary")}</af-button>
-            </af-empty>`
-          : html`<div class="holder" style="--ground:${image.avg_color}">
-          ${keyed(
-            image.id,
-            html`<img
-              class="photo ${this.slideDir ? `in-${this.slideDir}` : ""} ${this.gesture ? "dragging" : ""}"
-              style="--zoom:${this.zoom};--tx:${this.pan.x}px;--ty:${this.pan.y}px;--ar:${image.width / image.height};aspect-ratio:${image.width}/${image.height};background:${image.avg_color}"
-              src=${image.image_url}
-              alt=${title}
-              draggable="false"
-            />`,
-          )}
-        </div>`}
+        ${
+          this.trashed
+            ? html`<af-empty
+                class="trashed"
+                headline=${t("lib.viewer.trashed")}
+                text=${t("lib.viewer.trashedText", { date: this.dateText(image.trashed_at ?? image.created_at), n: trashDaysLeft(image.trashed_at, Date.now()) })}
+              >
+                <img
+                  slot="object"
+                  class="photo trashed"
+                  style="--ar:${image.width / image.height};aspect-ratio:${image.width}/${image.height};background:${image.avg_color}"
+                  src=${image.image_url}
+                  alt=${title}
+                  draggable="false"
+                />
+                <af-button variant="quiet" @click=${() => emit(this, "lib-close")}>${this.backLabel || t("lib.viewer.toLibrary")}</af-button>
+              </af-empty>`
+            : html`<div class="holder" style="--ground:${image.avg_color}">
+                ${keyed(
+                  image.id,
+                  html`<img
+                    class="photo ${this.slideDir ? `in-${this.slideDir}` : ""} ${this.gesture ? "dragging" : ""}"
+                    style="--zoom:${this.zoom};--tx:${this.pan.x}px;--ty:${this.pan.y}px;--ar:${image.width / image.height};aspect-ratio:${image.width}/${image.height};background:${image.avg_color}"
+                    src=${image.image_url}
+                    alt=${title}
+                    draggable="false"
+                  />`,
+                )}
+              </div>`
+        }
         <af-icon-button class="step prev" icon="previous" label=${t("lib.viewer.prev")} shortcut="←" ?hidden=${!prev || this.narrow} @click=${() => this.step(-1)}></af-icon-button>
         <af-icon-button class="step next" icon="next" label=${t("lib.viewer.next")} shortcut="→" ?hidden=${!next || this.narrow} @click=${() => this.step(1)}></af-icon-button>
       </div>
       <aside class=${this.infoOpen ? "open" : ""} aria-label=${t("lib.viewer.info")}>
-        <div class="grabber" @click=${() => (this.infoOpen = !this.infoOpen)}><af-resize-handle expandable ?expanded=${this.infoOpen} label=${t("lib.viewer.info")}></af-resize-handle><span aria-hidden="true">${t("lib.viewer.info")}</span></div>
+        <div class="grabber" @click=${() => (this.infoOpen = !this.infoOpen)}>
+          <af-resize-handle expandable ?expanded=${this.infoOpen} label=${t("lib.viewer.info")}></af-resize-handle><span aria-hidden="true">${t("lib.viewer.info")}</span>
+        </div>
         <div>
           <af-field
             class="title"
             variant="inline"
             .value=${image.title ?? ""}
             placeholder=${t("common.untitled")}
-            aria-name=${t("lib.viewer.rename")}
+            accessible-name=${t("lib.viewer.rename")}
             title=${t("lib.viewer.rename")}
             @focusout=${() => this.commitRename()}
           ></af-field>
           <div class="meta">${meta}</div>
           ${image.credit ? html`<div class="meta credit">${creditLine(image.credit)}</div>` : nothing}
         </div>
-        ${this.frameNames.length ? html`<div><h3>${t("lib.viewer.onFrames")}</h3><div class="on">${this.frameNames.join("; ")}</div></div>` : nothing}
-        ${this.trashed && !inAlbums.length
-          ? nothing
-          : html`<div>
-              <h3>${t("lib.viewer.albums")}</h3>
-              <div class="albums">
-                ${inAlbums.map(
-                  (a) => html`<div class="album-row">
-                    <a href="${this.base}/library/album/${encodeURIComponent(a.id)}" @click=${(e: Event) => { e.preventDefault(); emit(this, "lib-open-album", a.id); }}>${a.name}</a>
-                    ${this.trashed ? nothing : html`<af-icon-button size="sm" icon="close" label=${t("lib.viewer.removeFrom", { album: a.name })} @click=${() => emit(this, "lib-album-remove", { id: image.id, album: a.id })}></af-icon-button>`}
-                  </div>`,
-                )}
-              </div>
-              ${this.trashed ? nothing : html`<af-button variant="quiet" size="sm" icon="plus" @click=${() => emit(this, "lib-albums", [image.id])}>${t("lib.viewer.toAlbum")}</af-button>`}
-            </div>`}
-        ${this.renderFit(image)}
+        ${
+          this.frameNames.length
+            ? html`<div>
+                <h3>${t("lib.viewer.onFrames")}</h3>
+                <div class="on">${this.frameNames.join("; ")}</div>
+              </div>`
+            : nothing
+        }
+        ${
+          this.trashed && !inAlbums.length
+            ? nothing
+            : html`<div>
+                <h3>${t("lib.viewer.albums")}</h3>
+                <div class="albums">
+                  ${inAlbums.map(
+                    (a) =>
+                      html`<div class="album-row">
+                        <a
+                          href="${this.base}/library/album/${encodeURIComponent(a.id)}"
+                          @click=${(e: Event) => {
+                            e.preventDefault();
+                            emit(this, "lib-open-album", a.id);
+                          }}
+                          >${a.name}</a
+                        >
+                        ${this.trashed ? nothing : html`<af-icon-button size="sm" icon="close" label=${t("lib.viewer.removeFrom", { album: a.name })} @click=${() => emit(this, "lib-album-remove", { id: image.id, album: a.id })}></af-icon-button>`}
+                      </div>`,
+                  )}
+                </div>
+                ${this.trashed ? nothing : html`<af-button variant="quiet" size="sm" icon="plus" @click=${() => emit(this, "lib-albums", [image.id])}>${t("lib.viewer.toAlbum")}</af-button>`}
+              </div>`
+        }
+        ${renderFit(this, image, this.frames, this.trashed)}
         <div class="actions">
           ${this.narrow ? nothing : send}
           <div class="row">
@@ -632,10 +621,12 @@ export class LibViewer extends AfElement {
         </div>
       </aside>
       <div class="bar">
-        ${this.trashed
-          ? restore
-          : html`<af-button variant="primary" icon="send" @click=${() => emit(this, "lib-send", [image.id])}>${sendLabel || t("action.send")}</af-button>
-              <af-button @click=${() => emit(this, "lib-edit", image.id)}>${t("lib.viewer.edit")}</af-button>`}
+        ${
+          this.trashed
+            ? restore
+            : html`<af-button variant="primary" icon="send" ?loading=${this.sending.has(image.id)} @click=${() => emit(this, "lib-send", [image.id])}>${sendLabel || t("action.send")}</af-button>
+                <af-button @click=${() => emit(this, "lib-edit", image.id)}>${t("lib.viewer.edit")}</af-button>`
+        }
         <af-menu .items=${this.moreItems(image)} label=${t("action.more")} @af-select=${(e: CustomEvent<{ id: string }>) => emit(this, "lib-menu", { id: e.detail.id, image })}>
           <af-button slot="trigger" icon="more" block>${t("action.more")}</af-button>
         </af-menu>

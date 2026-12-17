@@ -6,7 +6,7 @@
 #   --worktree  deploy the working tree instead of HEAD (allows uncommitted changes)
 #   --dry-run   run every guard, print what would happen, change nothing (no rsync, no restart)
 #
-# Guards before rsync --delete: the config dir ends in artframe-studio-dev/config and is a mount of the container.
+# Guards before rsync --delete: the config dir ends in art-frame-studio-dev/config and is a mount of the container.
 # After the restart the served panel entry must equal the deployed one (sha-256), and the integration's own log
 # lines must hold no ERROR (token= and password= values are redacted in what is printed).
 set -euo pipefail
@@ -22,7 +22,7 @@ for arg in "$@"; do
     *) positional+=("$arg") ;;
   esac
 done
-CONFIG="${positional[0]:-$HOME/Projects/artframe-studio-dev/config}"
+CONFIG="${positional[0]:-$HOME/Projects/art-frame-studio-dev/config}"
 CONTAINER="${positional[1]:-artframe-ha}"
 URL="${positional[2]:-http://localhost:8124/}"
 TARGET="$CONFIG/custom_components/artframe_studio"
@@ -33,8 +33,8 @@ cd "$(git rev-parse --show-toplevel)"
 
 # 1. The target is the dev HA's config, never another directory that rsync --delete would empty.
 case "${CONFIG%/}" in
-  */artframe-studio-dev/config) ;;
-  *) fail "config dir $CONFIG does not end in artframe-studio-dev/config; refusing rsync --delete" ;;
+  */art-frame-studio-dev/config) ;;
+  *) fail "config dir $CONFIG does not end in art-frame-studio-dev/config; refusing rsync --delete" ;;
 esac
 config_real=$(cd "$CONFIG" 2>/dev/null && pwd -P) || fail "config dir $CONFIG does not exist"
 mounts=$(docker inspect --format '{{range .Mounts}}{{.Source}}{{"\n"}}{{end}}' "$CONTAINER") ||

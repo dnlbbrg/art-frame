@@ -90,6 +90,66 @@ describe("lib-grid selection", () => {
   });
 });
 
+describe("a quick click that slides a little while choosing pictures", () => {
+  const box = (el: HTMLElement, left: number): void => {
+    el.getBoundingClientRect = () => new DOMRect(left, 0, 100, 160);
+  };
+  const point = (type: string, x: number): PointerEvent => new PointerEvent(type, { bubbles: true, composed: true, pointerId: 7, pointerType: "mouse", button: 0, clientX: x, clientY: 50 });
+
+  async function choosing(): Promise<{ grid: LibGrid; picked: Set<string>[] }> {
+    const grid = await mount(6);
+    grid.selecting = true;
+    grid.selected = new Set(["img-4", "img-5"]);
+    await grid.updateComplete;
+    grid.shadowRoot!.querySelector<HTMLElement>(".surface")!.setPointerCapture = () => undefined;
+    const picked: Set<string>[] = [];
+    grid.addEventListener("lib-select", (e) => picked.push((e as CustomEvent<Set<string>>).detail));
+    return { grid, picked };
+  }
+
+  it("stays a click while the pointer is on the picture, and the next click adds it", async () => {
+    const { grid, picked } = await choosing();
+    const target = tile(grid, "img-0");
+    box(cellOf(grid, "img-0"), 0);
+    target.dispatchEvent(point("pointerdown", 20));
+    target.dispatchEvent(point("pointermove", 60));
+    target.dispatchEvent(point("pointerup", 60));
+    expect(picked).toHaveLength(0);
+    target.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    expect([...picked.at(-1)!].sort()).toEqual(["img-0", "img-4", "img-5"]);
+  });
+
+  it("draws a selection frame once the pointer leaves the picture, and keeps what was chosen", async () => {
+    const { grid, picked } = await choosing();
+    const target = tile(grid, "img-0");
+    box(cellOf(grid, "img-0"), 0);
+    target.dispatchEvent(point("pointerdown", 20));
+    target.dispatchEvent(point("pointermove", 130));
+    expect(picked.length).toBeGreaterThan(0);
+    expect([...picked.at(-1)!]).toEqual(expect.arrayContaining(["img-4", "img-5"]));
+  });
+
+  it("lets a chosen picture lift only after a clear pull", async () => {
+    const { grid } = await choosing();
+    grid.dropAt = () => null;
+    await grid.updateComplete;
+    let lifts = 0;
+    grid.addEventListener("lib-dragging", (e) => (lifts += (e as CustomEvent<boolean>).detail ? 1 : 0));
+    const target = tile(grid, "img-4");
+    target.dispatchEvent(point("pointerdown", 20));
+    window.dispatchEvent(point("pointermove", 32));
+    expect(lifts).toBe(0);
+    window.dispatchEvent(point("pointermove", 60));
+    expect(lifts).toBe(1);
+    window.dispatchEvent(point("pointerup", 60));
+  });
+
+  it("asks for the thumbnail: the tile names its own width", async () => {
+    const { grid } = await choosing();
+    expect(tile(grid, "img-0").getAttribute("sizes")).toBe(`${Math.ceil(Number.parseFloat(cellOf(grid, "img-0").style.width))}px`);
+  });
+});
+
 describe("lib-grid upload jobs", () => {
   it("names a failed file once and states the reason once, on wide and narrow grids", async () => {
     const { setLanguage } = await import("../../src/i18n");
@@ -221,7 +281,6 @@ describe("lib-grid reads no layout while it renders", () => {
     const { grid, scroller } = await mountInScroller(300);
     const listen = vi.spyOn(scroller, "addEventListener");
     await grid.updateComplete;
-    await grid.updateComplete;
     expect(rects).not.toHaveBeenCalled();
     expect(styles).not.toHaveBeenCalled();
     expect(observers).toHaveLength(1);
@@ -230,7 +289,8 @@ describe("lib-grid reads no layout while it renders", () => {
     expect(styles).toHaveBeenCalled();
     expect(rects).toHaveBeenCalled();
     expect(listen).toHaveBeenCalledWith("scroll", expect.any(Function), { passive: true });
-    expect(observers[0]!.targets).toContain(scroller);
+    expect(observers[0]!.targets, "WebKit logs a loop for a target above the one being delivered: observed from the next frame").not.toContain(scroller);
+    await vi.waitFor(() => expect(observers[0]!.targets).toContain(scroller));
   });
 
   it("an item update renders from the last measured position, without reading layout", async () => {
@@ -308,7 +368,10 @@ describe("lib-grid failed upload tile: its buttons fit a phone tile (390)", () =
 
   it("keeps the button row and each button inside the tile", async () => {
     const { LibGrid: Ctor } = await import("../../src/views/library/lib-grid");
-    const css = ([Ctor.styles].flat(Infinity) as { cssText?: string }[]).map((x) => x.cssText ?? "").join("\n").replace(/\s+/g, " ");
+    const css = ([Ctor.styles].flat(Infinity) as { cssText?: string }[])
+      .map((x) => x.cssText ?? "")
+      .join("\n")
+      .replace(/\s+/g, " ");
     expect(css).toMatch(/\.fail \.btns \{[^}]*max-width: 100%/);
     expect(css).toMatch(/\.fail \.btns > af-button \{[^}]*max-width: 100%/);
   });
@@ -317,7 +380,10 @@ describe("lib-grid failed upload tile: its buttons fit a phone tile (390)", () =
     const { fail } = await failTile(true, "other", "Abendlicht am See.jpg");
     expect(fail.querySelector(".file .tail")?.textContent).toBe(" See.jpg");
     const { LibGrid: Ctor } = await import("../../src/views/library/lib-grid");
-    const css = ([Ctor.styles].flat(Infinity) as { cssText?: string }[]).map((x) => x.cssText ?? "").join("\n").replace(/\s+/g, " ");
+    const css = ([Ctor.styles].flat(Infinity) as { cssText?: string }[])
+      .map((x) => x.cssText ?? "")
+      .join("\n")
+      .replace(/\s+/g, " ");
     expect(css).toMatch(/\.file \{[^}]*white-space: pre;/);
   });
 });
@@ -359,7 +425,10 @@ describe("lib-grid rows and crop hint", () => {
   };
   const cssText = async (): Promise<string> => {
     const cls = (await import("../../src/views/library/lib-grid")).LibGrid as unknown as { styles: unknown };
-    return ([cls.styles].flat(Infinity) as { cssText?: string }[]).map((s) => s.cssText ?? "").join(" ").replace(/\s+/g, " ");
+    return ([cls.styles].flat(Infinity) as { cssText?: string }[])
+      .map((s) => s.cssText ?? "")
+      .join(" ")
+      .replace(/\s+/g, " ");
   };
 
   it("draws every row from the row model: cells carry explicit widths that fill the row", async () => {
@@ -491,7 +560,7 @@ describe("lib-grid tile contract", () => {
     expect(sendButton(grid)!.textContent!.trim()).toBe("An Büro senden");
   });
 
-  it("never cuts the send words: the whole words, then \"Senden\" naming the frame in its tooltip (icon first to go), then the icon", async () => {
+  it('never cuts the send words: the whole words, then "Senden" naming the frame in its tooltip (icon first to go), then the icon', async () => {
     const grid = await gridWith([frame(1, "Wohnzimmer über dem Kamin")]);
     await hover(grid);
     const full = sendButton(grid)! as HTMLElement & { updateComplete: Promise<unknown> };
@@ -663,8 +732,8 @@ describe("lib-grid tile contract", () => {
     await hover(grid);
     const pic = cellOf(grid, "img-0").querySelector(".pic")!;
     // the overlays are the children of the picture band next to the tile: two rows, nothing loose
-    expect([...pic.children].map((c) => c.localName === "af-thumb" ? "tile" : c.className.trim())).toEqual(["tile", "foot", "actions"]);
-    expect([...pic.querySelectorAll(".actions > *")].map((c) => c.classList.contains("end") ? "end" : "start")).toEqual(["start", "start", "start", "start", "end"]);
+    expect([...pic.children].map((c) => (c.localName === "af-thumb" ? "tile" : c.className.trim()))).toEqual(["tile", "foot", "actions"]);
+    expect([...pic.querySelectorAll(".actions > *")].map((c) => (c.classList.contains("end") ? "end" : "start"))).toEqual(["start", "start", "start", "start", "end"]);
     expect([...pic.querySelectorAll(".foot > *")].map((c) => c.localName)).toEqual(["span", "af-tooltip"]);
     const css = ([(customElements.get("lib-grid") as unknown as { styles: unknown }).styles].flat(Infinity) as { cssText?: string }[])
       .map((c) => c.cssText ?? "")

@@ -51,27 +51,24 @@ const openAuto = inPanel(async (all) => {
  * (now 23:00); fails when a bar runs behind the shown label or the label hides without a bar under it.
  */
 const longLabel = (hour) =>
-  inPanel(
-    async (all, h) => {
-      const curve = all.find((el) => el.localName === "af-day-curve");
-      if (!curve) return;
-      curve.hourly = Array.from({ length: 24 }, (_, i) => (i === h ? 120000 : 4000 + ((i * 7) % 30) * 100));
-      curve.hour = 23;
-      await curve.updateComplete;
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      await curve.updateComplete;
-      const label = curve.shadowRoot.querySelector(".scale.mid span");
-      const box = label.getBoundingClientRect();
-      const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-      const shown = !label.classList.contains("off");
-      const hit = [...curve.shadowRoot.querySelectorAll(".col i")].map((i) => i.getBoundingClientRect()).filter((r) => r.height > 1 && meets(r, box));
-      if (shown && hit.length) console.error(`lab check: day curve: ${hit.length} bars run behind the mid label`);
-      const tall = [...curve.shadowRoot.querySelectorAll(".col")].map((c, i) => ({ c: c.getBoundingClientRect(), i })).filter(({ c }) => c.right > box.left);
-      const under = tall.some(({ i }) => i === h);
-      if (!shown && !under) console.error(`lab check: day curve: mid label hidden with no bar under it`);
-    },
-    hour,
-  );
+  inPanel(async (all, h) => {
+    const curve = all.find((el) => el.localName === "af-day-curve");
+    if (!curve) return;
+    curve.hourly = Array.from({ length: 24 }, (_, i) => (i === h ? 120000 : 4000 + ((i * 7) % 30) * 100));
+    curve.hour = 23;
+    await curve.updateComplete;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await curve.updateComplete;
+    const label = curve.shadowRoot.querySelector(".scale.mid span");
+    const box = label.getBoundingClientRect();
+    const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const shown = !label.classList.contains("off");
+    const hit = [...curve.shadowRoot.querySelectorAll(".col i")].map((i) => i.getBoundingClientRect()).filter((r) => r.height > 1 && meets(r, box));
+    if (shown && hit.length) console.error(`lab check: day curve: ${hit.length} bars run behind the mid label`);
+    const tall = [...curve.shadowRoot.querySelectorAll(".col")].map((c, i) => ({ c: c.getBoundingClientRect(), i })).filter(({ c }) => c.right > box.left);
+    const under = tall.some(({ i }) => i === h);
+    if (!shown && !under) console.error(`lab check: day curve: mid label hidden with no bar under it`);
+  }, hour);
 
 /** Fails when the search field's underline runs as a second line beside the rule of its row. */
 const oneRule = inPanel(async (all) => {

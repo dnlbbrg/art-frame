@@ -12,16 +12,17 @@ import pytest
 from custom_components.artframe_studio.const import MAX_VARIANT_BYTES, VARIANT_PORTRAIT
 from custom_components.artframe_studio.imaging import (
     InvalidImageError,
-    dhash,
     fit_intake,
-    matching_turn,
-    prepare_variant,
     proof_preview,
+    thumbnail,
+)
+from custom_components.artframe_studio.imaging_compare import (
+    dhash,
+    matching_turn,
     same_image,
     shows_sent,
-    thumbnail,
-    variant_key,
 )
+from custom_components.artframe_studio.imaging_variant import prepare_variant, variant_key
 
 
 def _encode(image: Image.Image, fmt: str = "PNG", **kw: object) -> bytes:
@@ -114,8 +115,9 @@ def test_mat_margin_and_color() -> None:
     white = Image.open(BytesIO(_prep(data, mat_percent=10.0)))
     assert white.getpixel((10, 10))[0] > 240
     assert white.getpixel((600, 800))[2] > 200 and white.getpixel((600, 800))[0] < 40
-    red = Image.open(BytesIO(_prep(data, mat_percent=10.0, contain_background="#ff0000")))
-    assert red.getpixel((10, 10))[0] > 200 and red.getpixel((10, 10))[1] < 60
+    # the fit background colours only the picture area of a fitted picture, never the mat
+    black = Image.open(BytesIO(_prep(data, mat_percent=10.0, contain_background="#000000")))
+    assert black.getpixel((20, 20)) == (255, 255, 255)
     green = Image.open(
         BytesIO(
             _prep(
@@ -126,6 +128,28 @@ def test_mat_margin_and_color() -> None:
         )
     )
     assert green.getpixel((600, 10))[1] > 200 and green.getpixel((600, 10))[0] < 60
+
+
+def test_mat_is_white_around_a_fitted_picture_on_any_background() -> None:
+    wide = _encode(Image.new("RGB", (1600, 400), (0, 0, 255)))
+    for background in ("#000000", "#00ff00", "blur"):
+        out = Image.open(
+            BytesIO(_prep(wide, fit="contain", contain_background=background, mat_percent=10.0))
+        )
+        assert out.getpixel((20, 20)) == (255, 255, 255), background
+        assert out.getpixel((600, 20)) == (255, 255, 255), background
+        # inside the mat the background shows above the fitted picture
+        assert out.getpixel((600, 200)) != (255, 255, 255), background
+
+
+def test_mat_is_an_equal_border_of_the_shorter_side_without_an_edit() -> None:
+    data = _encode(Image.new("RGB", (1200, 1600), (0, 0, 255)))
+    out = Image.open(BytesIO(_prep(data, mat_percent=20.0)))
+    # 20 % of 1200 px is 240 px on every side, not 320 px above and below
+    assert out.getpixel((600, 250))[0] < 60  # type: ignore[index]
+    assert out.getpixel((600, 230)) == (255, 255, 255)
+    assert out.getpixel((250, 800))[0] < 60  # type: ignore[index]
+    assert out.getpixel((230, 800)) == (255, 255, 255)
 
 
 def test_brightness_adjustment_lightens() -> None:

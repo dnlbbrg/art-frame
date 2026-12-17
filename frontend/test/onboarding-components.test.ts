@@ -24,8 +24,8 @@ describe("first run: one state vocabulary", () => {
     expect(text(card)).not.toContain("Schläft");
     // the notice closes the card: the field rows start at the same height as in an online card
     const kids = [...card.shadowRoot!.querySelector("article")!.children].map((c) => c.localName + "." + c.className);
-    expect(kids.at(-1)).toBe("p.hint");
-    expect(kids.indexOf("af-field.")).toBeLessThan(kids.indexOf("p.hint"));
+    expect(kids.at(-1)).toBe("div.foot");
+    expect(kids.indexOf("af-field.")).toBeLessThan(kids.indexOf("div.foot"));
   });
 });
 
@@ -106,17 +106,17 @@ describe("first run: frames chapter", () => {
     const stage = el.shadowRoot!.querySelector(".end af-wall-stage") as HTMLElement & { interactive: boolean };
     expect(stage).not.toBeNull();
     expect(stage.interactive).toBe(false);
-    const viewCss = ((el.constructor as unknown as { styles: { cssText: string }[] }).styles).map((x) => x.cssText).join("");
+    const viewCss = (el.constructor as unknown as { styles: { cssText: string }[] }).styles.map((x) => x.cssText).join("");
     expect(viewCss).toMatch(/\.end af-wall-stage \{[^}]*--af-disabled-opacity: 1/);
   });
 
   it("keeps every card's content inside its border: one shrinkable column, cards wide enough for three sizes", async () => {
     const el = await view("default", "frames");
     const card = el.shadowRoot!.querySelector("af-ob-frame-setup")!;
-    const cardCss = ((card.constructor as unknown as { styles: { cssText: string }[] }).styles).map((x) => x.cssText).join("");
+    const cardCss = (card.constructor as unknown as { styles: { cssText: string }[] }).styles.map((x) => x.cssText).join("");
     expect(cardCss).toMatch(/article \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
-    const viewCss = ((el.constructor as unknown as { styles: { cssText: string }[] }).styles).map((x) => x.cssText).join("");
-    expect(viewCss, "auto-fit: the cards share the row up to the right page edge").toMatch(/\.cards \{[^}]*repeat\(auto-fit, minmax\(min\(100%, var\(--af-popover-max\)\), 1fr\)/);
+    const viewCss = (el.constructor as unknown as { styles: { cssText: string }[] }).styles.map((x) => x.cssText).join("");
+    expect(viewCss, "auto-fill: a lone frame keeps card width").toMatch(/\.cards \{[^}]*repeat\(auto-fill, minmax\(min\(100%, var\(--af-popover-max\)\), 1fr\)/);
   });
 
   it("slides each frame card in by the sibling shift, with a real transform", async () => {
@@ -226,7 +226,6 @@ describe("first run: image journey timer", () => {
     items.slice(at + 1).forEach((li) => expect(li.querySelector(".mark")?.textContent?.trim()).toMatch(/^\d$/));
   });
 
-
   it("tells the phases once: the bar under the title carries no second set of words", async () => {
     const { store, host } = await rig("default");
     const frame = store.state.frames[0] as FrameEntry;
@@ -245,7 +244,11 @@ describe("first run: image journey timer", () => {
 
   it("draws every finished phase alike; only the arrival has its own colour", () => {
     const styles = (customElements.get("af-delivery-progress") as unknown as { styles: { cssText: string }[] }).styles;
-    const rules = styles.map((x) => x.cssText).join("").match(/[^{}]*state-done[^{}]*\{[^}]*\}/g) ?? [];
+    const rules =
+      styles
+        .map((x) => x.cssText)
+        .join("")
+        .match(/[^{}]*state-done[^{}]*\{[^}]*\}/g) ?? [];
     expect(rules.length).toBeGreaterThan(0);
     expect(rules.filter((r) => /--seg/.test(r) && /seg-(?!shown)/.test(r.split("{")[0]!))).toEqual([]);
   });
@@ -397,7 +400,7 @@ describe("first run: closing screen", () => {
 
 describe("first run: shared components instead of local controls", () => {
   const css = (): string =>
-    ((customElements.get("af-view-onboarding") as unknown as { styles: { cssText: string }[] }).styles)
+    (customElements.get("af-view-onboarding") as unknown as { styles: { cssText: string }[] }).styles
       .map((x) => x.cssText)
       .join("")
       .replace(/\/\*[\s\S]*?\*\//g, "");
@@ -476,9 +479,7 @@ describe("first run: frames chapter grouped by room", () => {
     expect(headings.length).toBeGreaterThan(1);
     expect(text(el)).toMatch(/\d+ Räume? (auf \d+ Etagen? )?aus Home Assistant übernommen\./);
     expect(text(el)).toMatch(/Deine \d+ Rahmen sind da/);
-    expect(el.shadowRoot?.querySelectorAll("af-ob-frame-setup").length).toBe(
-      (el as unknown as { store: { value: Store } }).store.value.state.frames.length,
-    );
+    expect(el.shadowRoot?.querySelectorAll("af-ob-frame-setup").length).toBe((el as unknown as { store: { value: Store } }).store.value.state.frames.length);
   });
 
   it("heads each floor once with its rooms under it", async () => {
@@ -498,7 +499,7 @@ describe("first run: frames chapter grouped by room", () => {
 describe("first run: styles come from tokens", () => {
   it("writes no raw pixel length, 50% radius or place tab button in the view, the journey or the frame card", () => {
     for (const tag of ["af-view-onboarding", "af-ob-journey", "af-ob-frame-setup"]) {
-      const css = ((customElements.get(tag) as unknown as { styles: { cssText: string }[] }).styles)
+      const css = (customElements.get(tag) as unknown as { styles: { cssText: string }[] }).styles
         .filter((x) => x !== baseStyles)
         .map((x) => x.cssText)
         .join("")

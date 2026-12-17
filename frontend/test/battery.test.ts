@@ -15,8 +15,26 @@ const NOW = new Date(2026, 11, 9, 12, 0).getTime();
 const iso = (dayOffset: number, hour = 12): string => new Date(2026, 11, 9 + dayOffset, hour).toISOString();
 
 const base: BatteryRuntime = {
-  status: "estimate", reason: null, level: 92, days: null, low: null, high: null, capped: false, step: 1, window_days: 5.62, drop_points: 7,
-  charged_at: null, charge_from: null, charge_to: null, rising_since: null, rising_from: null, last_seen: null, method: "theil_sen", missing_days: 0, missing_points: 0, bound_from: null,
+  status: "estimate",
+  reason: null,
+  level: 92,
+  days: null,
+  low: null,
+  high: null,
+  capped: false,
+  step: 1,
+  window_days: 5.62,
+  drop_points: 7,
+  charged_at: null,
+  charge_from: null,
+  charge_to: null,
+  rising_since: null,
+  rising_from: null,
+  last_seen: null,
+  method: "theil_sen",
+  missing_days: 0,
+  missing_points: 0,
+  bound_from: null,
 };
 const rt = (patch: Partial<BatteryRuntime>): BatteryRuntime => ({ ...base, ...patch });
 
@@ -107,8 +125,12 @@ describe("battery copy: sentences", () => {
   });
 
   it("rising, flat, stale and unknown say why there is no number", () => {
-    expect(plain(headline(rt({ status: "rising", level: 70, rising_from: 40, rising_since: iso(0, 8) }), 1, NOW))).toBe("Akkustand steigt seit 08:00, von 40 % auf 70 %. Die Prognose beginnt neu, sobald er wieder sinkt.");
-    expect(plain(headline(rt({ status: "rising", level: 46, rising_from: null, rising_since: iso(0, 8) }), 1, NOW))).toBe("Akkustand steigt seit 08:00 und liegt jetzt bei 46 %. Die Prognose beginnt neu, sobald er wieder sinkt.");
+    expect(plain(headline(rt({ status: "rising", level: 70, rising_from: 40, rising_since: iso(0, 8) }), 1, NOW))).toBe(
+      "Akkustand steigt seit 8:00, von 40 % auf 70 %. Die Prognose beginnt neu, sobald er wieder sinkt.",
+    );
+    expect(plain(headline(rt({ status: "rising", level: 46, rising_from: null, rising_since: iso(0, 8) }), 1, NOW))).toBe(
+      "Akkustand steigt seit 8:00 und liegt jetzt bei 46 %. Die Prognose beginnt neu, sobald er wieder sinkt.",
+    );
     expect(plain(headline(rt({ status: "not_draining", window_days: 6.2 }), 1, NOW))).toBe("Seit 6 Tagen kein messbarer Verbrauch. Darum gibt es noch keine Prognose.");
     const stale = rt({ status: "stale", last_seen: iso(-4), low: 20 });
     expect(plain(headline(stale, 1, NOW))).toBe("Seit 4 Tagen kein neuer Akkuwert. Die Prognose ruht, bis der Rahmen sich wieder meldet. Nach dem letzten Wert reicht er mindestens bis 29. Dezember.");
@@ -160,6 +182,25 @@ describe("battery overview: order, summary and axis", () => {
     expect(sortKey(unknown)).toBe(Infinity);
     expect(sortKey(null)).toBe(Infinity);
     expect(plain(summary([row("Neu", unknown)], NOW))).toBe("Noch für keinen Rahmen gibt es eine Prognose.");
+  });
+
+  it("a lower bound or a held bound under a week warns, sorts and leads the summary", () => {
+    const wideRange = rt({ status: "lower_bound", reason: "wide_range", level: 9, low: 3 });
+    const stale = rt({ status: "stale", level: 9, low: 0.25, last_seen: iso(-3) });
+    for (const r of [wideRange, stale]) {
+      expect(isSoon(r)).toBe(true);
+      expect(sortKey(r)).toBe(r.low);
+    }
+    expect(isSoon(rt({ status: "stale", low: 20 }))).toBe(false);
+    expect(isSoon(rt({ status: "stale", low: null }))).toBe(false);
+    expect(plain(untilText(stale, 1, NOW)!)).toBe("mindestens bis Mittwoch, 9. Dezember");
+
+    const text = plain(summary([row("Flur", later), row("Küche", wideRange)], NOW));
+    expect(text.startsWith("Als Nächstes laden: Küche. Der Akku reicht noch mindestens 3 Tage, mindestens bis Samstag, 12. Dezember.")).toBe(true);
+    const held = plain(summary([row("Flur", later), row("Bad", stale)], NOW));
+    expect(held.startsWith("Als Nächstes laden: Bad. Der Akku reicht noch mindestens 1 Tag, mindestens bis Mittwoch, 9. Dezember.")).toBe(true);
+    expect(held).not.toContain("keine Prognose");
+    expect(held).not.toContain("kein Akku leer");
   });
 
   it("a bound reads as at least until and a cap as the cap", () => {

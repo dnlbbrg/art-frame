@@ -8,6 +8,7 @@ import json
 from unittest.mock import AsyncMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 import pytest
@@ -19,6 +20,7 @@ from custom_components.artframe_studio.const import CONF_APP_EMAIL, CONF_APP_PAS
 from custom_components.artframe_studio.diagnostics import async_get_config_entry_diagnostics
 from custom_components.artframe_studio.models import DeliveryPhase, FrameStatus, ReportedImage
 from tests.module_fakes import (
+    DEVICES_URL,
     SECRET,
     TOKEN,
     Spy,
@@ -158,3 +160,24 @@ async def test_diagnostics_via_http_endpoint(
     entry = await _entry(hass)
     data = await get_diagnostics_for_config_entry(hass, hass_client, entry)
     assert TOKEN not in json.dumps(data)
+
+
+async def test_diagnostics_of_an_entry_that_is_not_loaded(
+    hass: HomeAssistant, spy: Spy, config_dir, aioclient_mock: AiohttpClientMocker, hass_client
+) -> None:
+    aioclient_mock.get(DEVICES_URL, status=503)
+    entry = make_entry(**{CONF_APP_EMAIL: "me@example.com"})
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    data = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+    assert data["state"] == "setup_retry"
+    assert data["reason"] == entry.reason
+    assert data["entry"] == {
+        "data": {"token": "**REDACTED**", "secret": "**REDACTED**"},
+        "options": {"app_email": "**REDACTED**"},
+    }
+    assert set(data["versions"]) == {"version", "bundle", "ha_version"}
+    text = json.dumps(data)
+    assert TOKEN not in text and SECRET not in text and "me@example.com" not in text

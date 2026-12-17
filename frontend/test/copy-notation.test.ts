@@ -3,12 +3,7 @@ import { describe, expect, it } from "vitest";
 
 /* One notation per concept in user copy. */
 const read = (p: string): string => readFileSync(new URL(p, import.meta.url), "utf8");
-const sources = [
-  "../src/i18n/de.json",
-  "../src/i18n/en.json",
-  "../src/views/frames/strings.ts",
-  "../src/views/schedules/strings.ts",
-];
+const sources = ["../src/i18n/de.json", "../src/i18n/en.json", "../src/views/frames/strings.ts", "../src/views/schedules/strings.ts"];
 
 describe("copy notation", () => {
   it("writes an aspect ratio with no-break spaces around the colon, as 3 : 4", () => {

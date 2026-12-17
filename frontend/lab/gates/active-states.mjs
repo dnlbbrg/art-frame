@@ -48,7 +48,7 @@ export const inPage = `() => {
   const fills = [];
   for (const el of all) {
     if (!el.matches('[aria-selected="true"], [aria-current="page"], [aria-checked="true"], [aria-expanded="true"]')) continue;
-    if (el.closest(".split, af-switch, [role=switch], .toggles, .cards") || el.getRootNode().host?.closest?.("af-switch, af-send-button")) continue;
+    if (el.closest(".split, af-switch, af-checkbox, [role=switch], .toggles, .cards") || el.getRootNode().host?.closest?.("af-switch, af-send-button, af-checkbox")) continue;
     const bg = getComputedStyle(el).backgroundColor;
     if (bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent") fills.push((el.getRootNode().host?.localName ?? "") + " " + el.localName + " " + bg);
   }

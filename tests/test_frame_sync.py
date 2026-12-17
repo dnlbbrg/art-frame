@@ -27,7 +27,7 @@ from custom_components.artframe_studio.const import (
 )
 from custom_components.artframe_studio.coordinator import fetch_bytes
 from custom_components.artframe_studio.delivery import DeliveryQueue
-from custom_components.artframe_studio.frame_sync import SyncPacer
+from custom_components.artframe_studio.frame_sync_pacer import SyncPacer
 from custom_components.artframe_studio.library import Library
 from custom_components.artframe_studio.models import DeliveryPhase, LibraryImage
 
@@ -109,7 +109,7 @@ def fast_delivery(freezer: FrozenDateTimeFactory) -> Any:
     async def sleep(seconds: float) -> None:
         freezer.tick(timedelta(seconds=seconds))
 
-    with patch(f"{PKG}.delivery._sleep", sleep):
+    with patch(f"{PKG}.delivery_confirm._sleep", sleep):
         yield
 
 
@@ -154,7 +154,7 @@ async def test_turned_frame_copy_of_a_delivery_links_without_a_library_twin(
     """The link is found by the delivery (compared upright), not by a look-alike in the library."""
     side = Side(hass, aioclient_mock, library, mounting=mounting, app=False)
     _queue, mine = await _delivered(side, 4)
-    with patch(f"{PKG}.frame_sync.library_twin", return_value=None):
+    with patch(f"{PKG}.frame_sync_copy.library_twin", return_value=None):
         await side.coordinator.async_refresh()
         await side.sync.import_current()
     assert await imports(library) == []
@@ -171,7 +171,7 @@ async def test_turned_frame_copy_of_another_picture_is_not_linked_to_a_delivery(
     _queue, mine = await _delivered(side, 4)
     side.frame.show(cloud_copy(pattern(9, (800, 600)), 90))
     await side.coordinator.async_refresh()
-    with patch(f"{PKG}.frame_sync.library_twin", return_value=None):
+    with patch(f"{PKG}.frame_sync_copy.library_twin", return_value=None):
         await side.sync.import_current()
     (copy,) = await imports(library)
     assert copy.id != mine.id
@@ -296,7 +296,7 @@ async def test_album_entry_with_current_key_links_current_copy(
     await side.sync.album_pass(side.coordinator.album)
     assert downloads == []
     (image,) = await imports(library)
-    assert len(image.origins) == 2
+    assert [o.album_id for o in image.origins] == [side.coordinator.album[0].album_id]
     assert side.sync.has_entry(side.coordinator.album[0].album_id)
 
 
@@ -568,7 +568,7 @@ async def test_imported_map_taken_over_from_delivery_store(
 async def test_pacer_flush_writes_the_tally_now(
     hass: HomeAssistant, hass_storage: dict[str, Any]
 ) -> None:
-    from custom_components.artframe_studio.frame_sync import SyncPacer  # noqa: PLC0415
+    from custom_components.artframe_studio.frame_sync_pacer import SyncPacer  # noqa: PLC0415
 
     pacer = SyncPacer(hass)
     await pacer.async_load()

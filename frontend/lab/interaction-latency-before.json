@@ -1,0 +1,287 @@
+{
+  "390": {
+    "firstRenderMs": {
+      "wall": 647,
+      "frames": 655,
+      "library": 665,
+      "schedules": 635,
+      "activity": 606
+    },
+    "interactionMs": {
+      "library, first page: start choosing": 136,
+      "library, first page: choose a picture": 64,
+      "library, first page: choose a second picture": 48,
+      "library, first page: Shift range of ten pictures": 72,
+      "library, first page: let go of one picture": 56,
+      "library, first page: clear the choice": 184,
+      "library, 640 pictures: start choosing": 112,
+      "library, 640 pictures: choose a picture": 56,
+      "library, 640 pictures: choose a second picture": 48,
+      "library, 640 pictures: Shift range of ten pictures": 88,
+      "library, 640 pictures: let go of one picture": 72,
+      "library, 640 pictures: clear the choice": 152,
+      "frames: open a frame's page": 136,
+      "frames: close the frame's page": 184,
+      "slideshow: open the editor": 200,
+      "slideshow: open the rule card": 24,
+      "slideshow: type into Von": 72,
+      "slideshow: type into Bis": 64,
+      "tabs: switch to frames": 104,
+      "tabs: switch to library": 104,
+      "tabs: switch to schedules": 80,
+      "tabs: switch to activity": 64,
+      "tabs: switch to wall": 136
+    },
+    "interactionInpMs": {
+      "library, first page: start choosing": 136,
+      "library, first page: choose a picture": 64,
+      "library, first page: choose a second picture": 48,
+      "library, first page: Shift range of ten pictures": 72,
+      "library, first page: let go of one picture": 56,
+      "library, first page: clear the choice": 176,
+      "library, 640 pictures: start choosing": 112,
+      "library, 640 pictures: choose a picture": 56,
+      "library, 640 pictures: choose a second picture": 48,
+      "library, 640 pictures: Shift range of ten pictures": 88,
+      "library, 640 pictures: let go of one picture": 72,
+      "library, 640 pictures: clear the choice": 152,
+      "frames: open a frame's page": 136,
+      "frames: close the frame's page": 184,
+      "slideshow: open the editor": 200,
+      "slideshow: open the rule card": 24,
+      "slideshow: type into Von": 72,
+      "slideshow: type into Bis": 64,
+      "tabs: switch to frames": 104,
+      "tabs: switch to library": 104,
+      "tabs: switch to schedules": 80,
+      "tabs: switch to activity": 64,
+      "tabs: switch to wall": 136
+    },
+    "longestLongTaskMs": 332,
+    "longTasksOver100": [
+      {
+        "where": "frames idle",
+        "count": 2,
+        "maxMs": 128
+      },
+      {
+        "where": "library idle",
+        "count": 3,
+        "maxMs": 147
+      },
+      {
+        "where": "activity idle",
+        "count": 6,
+        "maxMs": 233
+      },
+      {
+        "where": "journey idle",
+        "count": 60,
+        "maxMs": 241
+      },
+      {
+        "where": "library, first page: start choosing",
+        "count": 1,
+        "maxMs": 125
+      },
+      {
+        "where": "library, first page: clear the choice",
+        "count": 3,
+        "maxMs": 185
+      },
+      {
+        "where": "library, 640 pictures: clear the choice",
+        "count": 3,
+        "maxMs": 116
+      },
+      {
+        "where": "frames: open a frame's page",
+        "count": 6,
+        "maxMs": 237
+      },
+      {
+        "where": "frames: close the frame's page",
+        "count": 3,
+        "maxMs": 169
+      },
+      {
+        "where": "slideshow: open the editor",
+        "count": 3,
+        "maxMs": 169
+      },
+      {
+        "where": "tabs: switch to frames",
+        "count": 3,
+        "maxMs": 210
+      },
+      {
+        "where": "tabs: switch to library",
+        "count": 11,
+        "maxMs": 188
+      },
+      {
+        "where": "tabs: switch to activity",
+        "count": 1,
+        "maxMs": 104
+      },
+      {
+        "where": "tabs: switch to wall",
+        "count": 7,
+        "maxMs": 332
+      },
+      {
+        "where": "schedules idle",
+        "count": 1,
+        "maxMs": 101
+      }
+    ]
+  },
+  "1280": {
+    "firstRenderMs": {
+      "wall": 932,
+      "frames": 925,
+      "library": 746,
+      "schedules": 737,
+      "activity": 651
+    },
+    "interactionMs": {
+      "library, first page: start choosing": 88,
+      "library, first page: choose a picture": 152,
+      "library, first page: choose a second picture": 64,
+      "library, first page: Shift range of ten pictures": 80,
+      "library, first page: choose all": 64,
+      "library, first page: let go of one picture": 56,
+      "library, first page: clear the choice": 136,
+      "library, 640 pictures: start choosing": 56,
+      "library, 640 pictures: choose a picture": 128,
+      "library, 640 pictures: choose a second picture": 56,
+      "library, 640 pictures: Shift range of ten pictures": 120,
+      "library, 640 pictures: choose all": 88,
+      "library, 640 pictures: let go of one picture": 104,
+      "library, 640 pictures: clear the choice": 136,
+      "frames: open a frame's page": 240,
+      "frames: close the frame's page": 304,
+      "slideshow: open the editor": 296,
+      "slideshow: open the rule card": 32,
+      "slideshow: type into Von": 72,
+      "slideshow: type into Bis": 72,
+      "wall: drag a picture onto a frame": 67,
+      "tabs: switch to frames": 112,
+      "tabs: switch to library": 136,
+      "tabs: switch to schedules": 128,
+      "tabs: switch to activity": 64,
+      "tabs: switch to wall": 216
+    },
+    "interactionInpMs": {
+      "library, first page: start choosing": 88,
+      "library, first page: choose a picture": 152,
+      "library, first page: choose a second picture": 64,
+      "library, first page: Shift range of ten pictures": 80,
+      "library, first page: choose all": 64,
+      "library, first page: let go of one picture": 56,
+      "library, first page: clear the choice": 136,
+      "library, 640 pictures: start choosing": 56,
+      "library, 640 pictures: choose a picture": 128,
+      "library, 640 pictures: choose a second picture": 56,
+      "library, 640 pictures: Shift range of ten pictures": 120,
+      "library, 640 pictures: choose all": 88,
+      "library, 640 pictures: let go of one picture": 104,
+      "library, 640 pictures: clear the choice": 128,
+      "frames: open a frame's page": 240,
+      "frames: close the frame's page": 304,
+      "slideshow: open the editor": 296,
+      "slideshow: open the rule card": 32,
+      "slideshow: type into Von": 72,
+      "slideshow: type into Bis": 72,
+      "wall: drag a picture onto a frame": 48,
+      "tabs: switch to frames": 112,
+      "tabs: switch to library": 136,
+      "tabs: switch to schedules": 128,
+      "tabs: switch to activity": 64,
+      "tabs: switch to wall": 216
+    },
+    "longestLongTaskMs": 384,
+    "longTasksOver100": [
+      {
+        "where": "frames idle",
+        "count": 6,
+        "maxMs": 182
+      },
+      {
+        "where": "library idle",
+        "count": 3,
+        "maxMs": 181
+      },
+      {
+        "where": "activity idle",
+        "count": 6,
+        "maxMs": 213
+      },
+      {
+        "where": "journey idle",
+        "count": 59,
+        "maxMs": 178
+      },
+      {
+        "where": "library, first page: choose a picture",
+        "count": 3,
+        "maxMs": 132
+      },
+      {
+        "where": "library, 640 pictures: choose a picture",
+        "count": 3,
+        "maxMs": 124
+      },
+      {
+        "where": "library, 640 pictures: clear the choice",
+        "count": 2,
+        "maxMs": 111
+      },
+      {
+        "where": "frames: open a frame's page",
+        "count": 18,
+        "maxMs": 255
+      },
+      {
+        "where": "frames: close the frame's page",
+        "count": 7,
+        "maxMs": 308
+      },
+      {
+        "where": "slideshow: open the editor",
+        "count": 3,
+        "maxMs": 267
+      },
+      {
+        "where": "tabs: switch to frames",
+        "count": 7,
+        "maxMs": 360
+      },
+      {
+        "where": "tabs: switch to library",
+        "count": 18,
+        "maxMs": 366
+      },
+      {
+        "where": "tabs: switch to schedules",
+        "count": 2,
+        "maxMs": 102
+      },
+      {
+        "where": "tabs: switch to activity",
+        "count": 2,
+        "maxMs": 124
+      },
+      {
+        "where": "tabs: switch to wall",
+        "count": 12,
+        "maxMs": 384
+      },
+      {
+        "where": "library, first page: clear the choice",
+        "count": 1,
+        "maxMs": 111
+      }
+    ]
+  }
+}

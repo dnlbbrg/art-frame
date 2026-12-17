@@ -94,6 +94,7 @@ class AfTrayPreview extends AfElement {
         box-shadow: var(--af-shadow-float);
         -webkit-user-drag: none;
         user-select: none;
+        -webkit-user-select: none;
       }
       .bar {
         display: flex;

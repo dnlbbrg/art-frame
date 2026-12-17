@@ -45,9 +45,9 @@ const sendAll = (name, id) =>
       await view.updateComplete;
       await new Promise((r) => setTimeout(r, 400));
       const send = deep(view.shadowRoot, (el) => el.localName === "lib-send");
-      const picker = send && deep(send.shadowRoot, (el) => el.localName === "af-frame-targets");
-      if (!picker) return false;
-      picker.dispatchEvent(new CustomEvent("af-change", { detail: picker.frames.map((f) => f.info.device_id) }));
+      const rows = send ? [...send.shadowRoot.querySelectorAll(".list af-list-item")] : [];
+      if (!rows.length) return false;
+      for (const row of rows) row.dispatchEvent(new CustomEvent("af-toggle", { detail: { checked: true } }));
       await send.updateComplete;
       return true;
     },

@@ -13,10 +13,10 @@ import { DOCK_EVENT, DOCK_HEIGHT_EVENT, MODAL_EVENT, sizeContext, sizeForWidth, 
 import { frameLook } from "./data/frame-specs";
 import { Store, storeContext } from "./data/store";
 import type { Transport } from "./data/transport";
-import { uploadErrorText } from "./data/upload-errors";
-import { createWsTransport } from "./data/ws";
-import { currentLanguage, formatPercent, LocalizeController, setLanguage, t } from "./i18n";
-import { classify, isEditorRoute, REAUTH_HREF, layerKey, navCurrent, neighbours, parseRoute, SECTIONS, sectionHref, type NavDirection, type ParsedRoute, type RouteId } from "./nav";
+import { uploadFiles } from "./data/upload-files";
+import { openTransport } from "./data/open-transport";
+import { countdownText, currentLanguage, formatPercent, LocalizeController, setLanguage, t } from "./i18n";
+import { classify, isEditorRoute, REAUTH_HREF, layerKey, navCurrent, neighbours, parseRoute, sameRoute, SECTIONS, sectionHref, type NavDirection, type ParsedRoute, type RouteId } from "./nav";
 import { baseStyles, tokenStyles } from "./styles/base";
 import { crossFade, isLowEnd, ReducedMotionController } from "./styles/motion";
 import { TOOLBAR_EVENT, type ToolbarSpec } from "./views/mobile/chrome";
@@ -40,35 +40,18 @@ import "./components/af-toolbar";
 import { hintAllowedOn } from "./components/af-theme-hint";
 import "./components/af-router-outlet";
 import type { AfRouterOutlet, OutletCommit } from "./components/af-router-outlet";
-import { CHROME_EVENT, FOCUS_EVENT } from "./events";
+import { CHROME_EVENT, FOCUS_EVENT, type NavigateEvent, type NavMode } from "./events";
+import { EntrySeq, stepBackTo, writeEntry } from "./panel-history";
+import { fromOf } from "./return-path";
 
 const DEFAULT_PREFIX = "/artframe-studio";
-/**
- * Pages that keep the delivery dock clear themselves and run their ground under it (see the main
- * styles): the wall and a frame's detail page. Every other page ends above the dock strip.
- */
-export const ownsDock = (route: ParsedRoute): boolean => route.section === "wall" || (route.section === "frames" && !!route.params[0]);
-
 export { REAUTH_HREF };
-
-const UPLOAD_PARALLEL = 3;
 
 interface PanelInfo {
   config?: { mock?: boolean };
 }
 
 /** Mock mode comes from `?mock=1` on the page URL or the panel config (never from the backend). */
-/** Hours and minutes until local midnight, spelled out ("9 Stunden und 28 Minuten"): when the request budget starts over. */
-export function countdownText(now: Date = new Date()): string {
-  const left = 1440 - (now.getHours() * 60 + now.getMinutes());
-  const hours = Math.floor(left / 60);
-  const minutes = left % 60;
-  const h = t("countdown.hours", { n: hours });
-  const m = t("countdown.minutes", { n: minutes });
-  if (!hours) return m;
-  return minutes ? t("countdown.and", { a: h, b: m }) : h;
-}
-
 function mockRequested(panel?: PanelInfo): string | null {
   // __LAB__ is false in the shipped build, so mock mode is not reachable there (see vite.config.ts).
   if (!__LAB__) return null;
@@ -79,11 +62,7 @@ function mockRequested(panel?: PanelInfo): string | null {
 
 @customElement("artframe-studio-panel")
 export class ArtframeStudioPanel extends LitElement {
-  static override styles = [
-    tokenStyles,
-    baseStyles,
-    shellStyles,
-  ];
+  static override styles = [tokenStyles, baseStyles, shellStyles];
 
   /* The four properties Home Assistant sets on a custom panel. */
   @property({ attribute: false }) hass?: HassLike;
@@ -116,6 +95,10 @@ export class ArtframeStudioPanel extends LitElement {
   private readonly motion = new ReducedMotionController(this);
   private resizeObserver?: ResizeObserver;
   private started = false;
+  /** Ends the store listener that repaints the panel (kept so a removed panel is not held by its store). */
+  private offStore: (() => void) | null = null;
+  /** Counts attaches and detaches, so a store start that waited for the lab files ends when the panel was removed meanwhile. */
+  private startRun = 0;
   private mockTransport: ReturnType<typeof createMockTransport> | null = null;
   /** The page the outlet committed last: the toolbar names it (never the requested one early). */
   @state() private committed: OutletCommit | null = null;
@@ -123,7 +106,7 @@ export class ArtframeStudioPanel extends LitElement {
   private shownRoute: ParsedRoute | null = null;
   private shownOutlet: AfRouterOutlet | null = null;
   /** History sequence: direction of back and forward, also across reloads. */
-  private seq = 0;
+  private seq = new EntrySeq();
   private currentSeq: number | null = null;
   private prefetched = new Map<string, number>();
   private idleLoaded = false;
@@ -158,7 +141,7 @@ export class ArtframeStudioPanel extends LitElement {
     this.addEventListener("af-prefetch", this.onPrefetch as EventListener);
     window.addEventListener("keydown", this.onKey);
     window.visualViewport?.addEventListener("resize", this.onViewport);
-    this.seedSeq();
+    this.currentSeq = this.seq.seed(this.basePath);
     this.updateSize(this.clientWidth || 1280);
     this.fitHost();
     this.applyTheme();
@@ -187,7 +170,12 @@ export class ArtframeStudioPanel extends LitElement {
     window.removeEventListener("keydown", this.onKey);
     window.visualViewport?.removeEventListener("resize", this.onViewport);
     this.store.stop();
+    this.offStore?.();
+    this.offStore = null;
     this.started = false;
+    this.startRun++;
+    // children disconnect after the listeners are gone: their lowering never arrives, a re-attached panel would count on top
+    this.hiddenNav = this.modals = this.focusMode = 0;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -211,7 +199,9 @@ export class ArtframeStudioPanel extends LitElement {
     this.sizeProvider.setValue(this.size);
     this.toggleAttribute("dark", this.isDark());
     this.setAttribute("size", this.size);
-    this.lang = currentLanguage();
+    // an assignment of the same value still counts as a change of `lang`: the browser restyles the whole panel
+    const lang = currentLanguage();
+    if (this.lang !== lang) this.lang = lang;
   }
 
   /** Right after setup the panel opens on the first run instead of the wall. */
@@ -237,19 +227,12 @@ export class ArtframeStudioPanel extends LitElement {
 
   private async startStore(): Promise<void> {
     this.started = true;
-    const wanted = mockRequested(this.panel);
-    let transport: Transport;
-    if (__LAB__ && wanted) {
-      // The mock and its fixtures are dev tooling: only the lab build (`npm run build:lab`) contains them.
-      const [{ createMockTransport }, { FIXTURE_NAMES }] = await Promise.all([import("./data/mock"), import("./data/fixtures")]);
-      const fixture = FIXTURE_NAMES.includes(wanted) ? wanted : "default";
-      this.mockTransport = createMockTransport({ fixture });
-      transport = this.mockTransport;
-      if (this.mockTransport.connectionLost) this.store.setConnected(false);
-    } else {
-      transport = createWsTransport(() => this.hass ?? {});
-    }
-    this.store.subscribe(() => this.requestUpdate());
+    const run = ++this.startRun;
+    const { transport, mock } = await openTransport(() => this.hass ?? {}, mockRequested(this.panel));
+    if (run !== this.startRun) return; // detached while the lab files loaded
+    this.mockTransport = mock;
+    if (mock?.connectionLost) this.store.setConnected(false);
+    this.offStore = this.store.subscribe(() => this.requestUpdate());
     void this.store.start(transport);
   }
 
@@ -271,11 +254,11 @@ export class ArtframeStudioPanel extends LitElement {
     const hour = this.hass?.locale?.time_format;
     if (this.lastLanguage && code !== this.lastLanguage && this.rootEl && !this.motion.reduced) {
       this.lastLanguage = code ?? "";
-      await crossFade(this.rootEl, () => setLanguage(code, hour));
+      await crossFade(this.rootEl, () => setLanguage(code, hour, this.hass?.locale));
       return;
     }
     this.lastLanguage = code ?? "";
-    setLanguage(code, hour);
+    setLanguage(code, hour, this.hass?.locale);
   }
 
   /* ------------------------------------------------------------ size, layers, chrome */
@@ -293,7 +276,7 @@ export class ArtframeStudioPanel extends LitElement {
     if (this.outlet) this.outlet.makeRoom(set);
     else set();
   };
-  /** The strip the wide dock covers at the bottom; main keeps it free (see the main styles). */
+  /** The strip the wide dock covers at the bottom; each page's layer keeps it free (see the main styles). */
   private onDockHeight = (e: CustomEvent<number>): void => {
     this.style.setProperty("--af-dock-reserve", `${e.detail}px`);
   };
@@ -326,32 +309,46 @@ export class ArtframeStudioPanel extends LitElement {
   /**
    * Navigate to an absolute path. Panel paths stay inside the panel, anything else goes to Home
    * Assistant. Each page scrolls in its own layer, so nothing scrolls here; choosing the page that
-   * is already shown scrolls it to the top instead (re-select).
+   * is already shown scrolls it to the top instead (re-select). `mode`: see NavMode (events.ts).
    */
-  navigate(href: string): void {
+  navigate(href: string, mode: NavMode = "push"): void {
+    // a step back arrives a moment later: a second Escape must not step twice, a link waits for it
+    if (this.stepping) {
+      if (mode === "push") void this.stepping.then(() => this.navigate(href, mode));
+      return;
+    }
     // The view's route guard (the studio with unsaved changes) may hold the navigation for its question.
     const guard = this.leaveGuard(href);
     if (guard) {
-      void guard.then((ok) => ok && this.navigate(href));
+      void guard.then((ok) => ok && this.navigate(href, mode));
       return;
     }
     const prefix = this.basePath;
     const inPanel = href === prefix || href.startsWith(`${prefix}/`);
+    // Only touch the browser history when this panel really lives under its URL (never in the standalone harness).
+    const live = !!globalThis.location?.pathname.startsWith(prefix);
     if (inPanel) {
       const next = href.slice(prefix.length) || "/wall";
-      if (parseRoute(next).path === this.parsed.path) {
+      // the same page with another query (a ticket's Details on this frame's log) is a new target
+      if (sameRoute(parseRoute(next), this.parsed)) {
         this.outlet?.scrollActiveToTop(true);
+        return;
+      }
+      const step = live && (mode === "back" || mode === "leave") ? stepBackTo(prefix, href) : null;
+      if (step) {
+        this.stepping = step.then((there) => {
+          this.stepping = null;
+          if (!there) this.navigate(href, "replace");
+        });
         return;
       }
       this.path = next;
     }
-    // Only touch the browser history when this panel really lives under its URL (never in the standalone harness).
-    if (!inPanel || globalThis.location?.pathname.startsWith(prefix)) {
-      const afSeq = this.nextSeq();
-      globalThis.history?.pushState({ ...(globalThis.history.state ?? {}), afSeq }, "", href);
-      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
-    }
+    if (!inPanel || live) writeEntry(href, mode === "replace" || mode === "leave", this.seq.next());
   }
+
+  /** A step back the browser has not finished yet. */
+  private stepping: Promise<void> | null = null;
 
   /** The shown view's leave question for `href` (the studio with unsaved changes), or null when it may go. */
   private leaveGuard(href: string): Promise<boolean> | null {
@@ -373,11 +370,10 @@ export class ArtframeStudioPanel extends LitElement {
     if (loc?.pathname.startsWith(this.basePath)) {
       wanted = loc.pathname + loc.search + loc.hash;
       const q = new URLSearchParams(this.shownRoute.query).toString();
-      const afSeq = this.nextSeq();
-      globalThis.history.pushState({ ...(globalThis.history.state ?? {}), afSeq }, "", `${this.basePath}${this.shownRoute.path}${q ? `?${q}` : ""}`);
-      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      writeEntry(`${this.basePath}${this.shownRoute.path}${q ? `?${q}` : ""}`, false, this.seq.next());
     }
-    void guard.then((ok) => ok && this.navigate(wanted));
+    // the wanted address is the entry right before the studio's again: going on is a step back
+    void guard.then((ok) => ok && this.navigate(wanted, "back"));
     return true;
   }
 
@@ -388,43 +384,10 @@ export class ArtframeStudioPanel extends LitElement {
     if (d) this.navigate(`${sectionHref(this.basePath, "activity")}/${encodeURIComponent(d.device_id)}?delivery=${encodeURIComponent(d.id)}`);
   };
 
-  private onNavigateEvent = (e: CustomEvent<string>): void => {
+  private onNavigateEvent = (e: CustomEvent<string> & Partial<NavigateEvent>): void => {
     e.stopPropagation();
-    this.navigate(e.detail);
+    this.navigate(e.detail, e.mode);
   };
-
-  /* The counter survives a reload with the history entries it stamped (sessionStorage per tab). */
-  private seedSeq(): void {
-    let stored: number;
-    try {
-      stored = Number(globalThis.sessionStorage?.getItem("af-nav-seq")) || 0;
-    } catch {
-      stored = 0;
-    }
-    const here = Number(globalThis.history?.state?.afSeq) || 0;
-    this.seq = Math.max(stored, here);
-    if (globalThis.location?.pathname.startsWith(this.basePath)) {
-      if (!here) {
-        const afSeq = this.nextSeq();
-        try {
-          globalThis.history?.replaceState({ ...(globalThis.history.state ?? {}), afSeq }, "");
-        } catch {
-          /* history not writable (sandbox): directions fall back to the nav order */
-        }
-        this.currentSeq = afSeq;
-      } else this.currentSeq = here;
-    }
-  }
-
-  private nextSeq(): number {
-    this.seq += 1;
-    try {
-      globalThis.sessionStorage?.setItem("af-nav-seq", String(this.seq));
-    } catch {
-      /* private mode: the in-memory counter still orders this session */
-    }
-    return this.seq;
-  }
 
   /**
    * Home Assistant gives a custom panel no definite height (LIVE1, OWN1): bound the host to the
@@ -460,6 +423,8 @@ export class ArtframeStudioPanel extends LitElement {
     this.shownOutlet = outlet;
     // the page on screen, the wall and the two pre-rendered neighbours
     outlet.keepAlive = isLowEnd() ? 2 : 4;
+    const from = fromOf(route);
+    outlet.origin = from ? layerKey(parseRoute(from)) : "";
     void outlet.show({ key: layerKey(route), def, route, basePath: this.basePath }, { direction, instant: fresh });
   }
 
@@ -505,7 +470,9 @@ export class ArtframeStudioPanel extends LitElement {
     if ((this.prefetched.get(href) ?? 0) > now - 10_000) return;
     this.prefetched.set(href, now);
     const route = parseRoute(href.slice(prefix.length));
-    void this.viewDef(route).load().catch(() => undefined);
+    void this.viewDef(route)
+      .load()
+      .catch(() => undefined);
   };
 
   /** After the first ready frame, idle time loads every section chunk, one per idle slot. */
@@ -516,7 +483,10 @@ export class ArtframeStudioPanel extends LitElement {
     const next = (): void => {
       const def = queue.shift();
       if (!def) return;
-      void def.load().catch(() => undefined).finally(() => whenIdle(next));
+      void def
+        .load()
+        .catch(() => undefined)
+        .finally(() => whenIdle(next));
     };
     whenIdle(next);
   }
@@ -526,9 +496,7 @@ export class ArtframeStudioPanel extends LitElement {
   private onKey = (e: KeyboardEvent): void => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const path = e.composedPath();
-    const typing = path.some(
-      (n) => n instanceof HTMLElement && (n.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(n.tagName)),
-    );
+    const typing = path.some((n) => n instanceof HTMLElement && (n.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(n.tagName)));
     if (typing || this.size === "narrow") return;
     if (e.key === "Escape") return; // owned by the top layer itself
     const digit = Number(e.key);
@@ -569,10 +537,7 @@ export class ArtframeStudioPanel extends LitElement {
     });
   }
 
-  /**
-   * The one upload action. Library runs its own queue (tiles with progress, into the open
-   * album), so there the view takes it; every other view uploads through the shell.
-   */
+  /** The one upload action: the library runs its own queue (tiles with progress, into the open album), every other view uploads through the shell. */
   private startUpload(): void {
     if (!this.store.state.isAdmin) return; // adding pictures is admin only
     const view = this.outlet?.activeView;
@@ -608,27 +573,9 @@ export class ArtframeStudioPanel extends LitElement {
     void this.uploadFiles([...(e.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name)));
   };
 
-  private async uploadFiles(files: File[]): Promise<void> {
-    if (!files.length) return;
+  private uploadFiles(files: File[]): Promise<void> {
     const route = this.parsed;
-    const album = route.section === "library" ? route.params[0] : undefined;
-    const albumId = album && !["all", "imports", "trash", "image"].includes(album) ? album : null;
-    let done = 0;
-    let failure = "";
-    const queue = [...files];
-    const worker = async (): Promise<void> => {
-      for (let file = queue.shift(); file; file = queue.shift()) {
-        try {
-          await this.store.actions.upload(file, { albumId });
-          done += 1;
-        } catch (err) {
-          failure = uploadErrorText(err);
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(UPLOAD_PARALLEL, files.length) }, worker));
-    if (done) this.store.toast(t("toast.uploaded", { n: done }), { tone: "green" });
-    if (failure) this.store.toast(t("toast.uploadFailed", { reason: failure }), { tone: "red" });
+    return uploadFiles(this.store, files, route.section === "library" ? route.params[0] : undefined);
   }
 
   /* ------------------------------------------------------------ render */
@@ -650,11 +597,13 @@ export class ArtframeStudioPanel extends LitElement {
           break;
         case "budget":
           text = t("banner.budget", { percent: formatPercent(banner.percent ?? 0) });
-          action = html`<af-button slot="action" variant="quiet" size="sm" @click=${() => this.navigate(sectionHref(this.basePath, "settings"))}>${t("banner.details")}</af-button><af-help slot="action" topic="help.budget.states" about=${t("term.budget")}></af-help>`;
+          action = html`<af-button slot="action" variant="quiet" size="sm" @click=${() => this.navigate(sectionHref(this.basePath, "settings"))}>${t("banner.details")}</af-button
+            ><af-help slot="action" topic="help.budget.states" about=${t("term.budget")}></af-help>`;
           break;
         case "appAuth":
           text = t("banner.appAuth");
-          action = html`<af-button slot="action" variant="quiet" size="sm" @click=${() => this.navigate(REAUTH_HREF)}>${t("banner.appAuthAction")}</af-button><af-help slot="action" topic="help.error.appLoginExpired"></af-help>`;
+          action = html`<af-button slot="action" variant="quiet" size="sm" @click=${() => this.navigate(REAUTH_HREF)}>${t("banner.appAuthAction")}</af-button
+            ><af-help slot="action" topic="help.error.appLoginExpired"></af-help>`;
           break;
       }
     }
@@ -677,41 +626,60 @@ export class ArtframeStudioPanel extends LitElement {
       // itself): words and one thin line, inside the gate (150 ms, then at least 300 ms).
       // shortcut: the gate unmounts the moment bootstrap data arrives, so its 300 ms minimum does not hold here; keep it mounted around the view if a boot flicker shows.
       const words = t(state.status === "starting" ? "load.starting" : "load.frames");
-      return html`<div class="boot"><div class="column fill centre"><af-skeleton-gate loading><af-progress-line slot="skeleton" class="loading" text=${words}></af-progress-line></af-skeleton-gate></div></div>`;
+      return html`<div class="boot">
+        <div class="column fill centre">
+          <af-skeleton-gate loading><af-progress-line slot="skeleton" class="loading" text=${words}></af-progress-line></af-skeleton-gate>
+        </div>
+      </div>`;
     }
     if (state.status === "failed") {
       this.logBootFailure(state.error);
       // the frames of an earlier bootstrap keep showing their last image: that is what the copy promises
       const shown = state.frames.filter((f) => f.current_url);
-      return html`<div class="boot"><div class="column fill">
-        <af-empty headline=${t("shell.failed.title")} text=${t("shell.failed.text")}>
-          ${shown.length
-            ? html`<div slot="object" class="objects">
-                ${shown.map((f) => {
-                  const look = frameLook(f.info);
-                  return html`<af-frame shadow orientation=${look.orientation} gen=${look.gen} size=${look.size} color=${look.color} src=${f.current_url ?? ""} avg-color=${f.avg_color ?? ""} alt=${f.current_title ?? ""} .mat=${f.info.mat_percent}></af-frame>`;
-                })}
-              </div>`
-            : nothing}
-          <af-button variant="primary" icon="rotate" @click=${() => void this.store.retry()}>${t("action.retry")}</af-button>
-          ${this.hass?.user?.is_admin
-            ? html`<af-button variant="quiet" @click=${() => this.navigate("/config/logs")}>${t("shell.failed.logs")}</af-button>`
-            : nothing}
-          <af-help slot="help" text topic="help.diagnostics"></af-help>
-        </af-empty>
-      </div></div>`;
+      return html`<div class="boot">
+        <div class="column fill">
+          <af-empty headline=${t("shell.failed.title")} text=${t("shell.failed.text")}>
+            ${
+              shown.length
+                ? html`<div slot="object" class="objects">
+                    ${shown.map((f) => {
+                      const look = frameLook(f.info);
+                      return html`<af-frame
+                        shadow
+                        orientation=${look.orientation}
+                        gen=${look.gen}
+                        size=${look.size}
+                        color=${look.color}
+                        src=${f.current_url ?? ""}
+                        avg-color=${f.avg_color ?? ""}
+                        alt=${f.current_title ?? ""}
+                        .mat=${f.info.mat_percent}
+                      ></af-frame>`;
+                    })}
+                  </div>`
+                : nothing
+            }
+            <af-button variant="primary" icon="rotate" @click=${() => void this.store.retry()}>${t("action.retry")}</af-button>
+            ${this.hass?.user?.is_admin ? html`<af-button variant="quiet" @click=${() => this.navigate("/config/logs")}>${t("shell.failed.logs")}</af-button>` : nothing}
+            <af-help slot="help" text topic="help.diagnostics"></af-help>
+          </af-empty>
+        </div>
+      </div>`;
     }
     if (state.status === "not-set-up") {
       const admin = this.hass?.user?.is_admin !== false;
-      return html`<div class="boot"><div class="column fill">
-        <af-empty headline=${t("shell.notSetUp.title")} text=${t(admin ? "shell.notSetUp.text" : "shell.notSetUp.nonAdmin.text")}>
-          ${admin
-            ? html`<af-button variant="primary" icon="plus" @click=${() => this.navigate("/config/integrations/dashboard/add?domain=artframe_studio")}
-                >${t("shell.notSetUp.add")}</af-button
-              ><af-help slot="help" text topic="help.setup.install"></af-help>`
-            : html`<af-help slot="help" text topic="help.roles"></af-help>`}
-        </af-empty>
-      </div></div>`;
+      return html`<div class="boot">
+        <div class="column fill">
+          <af-empty headline=${t("shell.notSetUp.title")} text=${t(admin ? "shell.notSetUp.text" : "shell.notSetUp.nonAdmin.text")}>
+            ${
+              admin
+                ? html`<af-button variant="primary" icon="plus" @click=${() => this.navigate("/config/integrations/dashboard/add?domain=artframe_studio")}>${t("shell.notSetUp.add")}</af-button
+                    ><af-help slot="help" text topic="help.setup.install"></af-help>`
+                : html`<af-help slot="help" text topic="help.roles"></af-help>`
+            }
+          </af-empty>
+        </div>
+      </div>`;
     }
     return html`<af-router-outlet
       ?locked=${this.modals > 0}
@@ -733,50 +701,67 @@ export class ArtframeStudioPanel extends LitElement {
     const focus = this.focusMode > 0 && isEditorRoute(route);
     const hideNav = this.modals > 0 || this.hiddenNav > 0 || this.keyboardOpen || focus;
     const hasDock = this.store.dockDeliveries().length > 0;
-    // Toasts clear the bottom navigation, the narrow dock bar and a view's bottom bar (--af-selbar-lift).
+    // Toasts clear the bottom navigation, the narrow dock bar, the strip the wide dock covers and a view's bottom bar (--af-selbar-lift).
     const toastBottom = narrow
       ? `calc(${hideNav ? "var(--af-space-2)" : "var(--af-bottom-nav-h) + var(--af-space-2)"} + var(--af-safe-bottom)${hasDock ? " + var(--af-dock-bar-narrow-h)" : ""} + var(--af-selbar-lift, 0px))`
-      : "calc(var(--af-space-6) + var(--af-selbar-lift, 0px))";
+      : "calc(max(var(--af-space-6), var(--af-dock-reserve, 0px)) + var(--af-selbar-lift, 0px))";
     const items = SECTIONS.map((s) => ({ id: s.id, icon: s.icon, label: t(s.labelKey), href: sectionHref(this.basePath, s.id) }));
     return html`<div class="root">
-        <a class="skip" href="#main" @click=${(e: Event) => { e.preventDefault(); (this.outlet?.activeScroller ?? this.mainEl)?.focus(); }}>${t("nav.main")}</a>
-        ${focus ? nothing : html`<af-toolbar
-          size=${this.size}
-          base-path=${this.basePath}
-          current=${route.section}
-          .pageTitle=${this.toolbarSpec?.title ?? t(shownDef.titleKey)}
-          ?ha-menu=${this.narrow}
-          .canUpload=${this.store.state.status === "ready" && this.store.state.isAdmin}
-          .budget=${this.store.state.status === "ready" ? this.store.usageFraction() : 0}
-          @af-upload=${() => this.startUpload()}
-          >${narrow ? this.toolbarSpec?.actions.map((a) =>
-            a.icon
-              ? html`<af-icon-button slot="actions" icon=${a.icon} label=${a.label} ?toggle=${a.pressed !== undefined} ?pressed=${a.pressed} ?disabled=${a.disabled} @click=${a.onSelect}></af-icon-button>`
-              : html`<af-button slot="actions" variant="quiet" ?disabled=${a.disabled} @click=${a.onSelect}>${a.label}</af-button>`,
-          ) : nothing}</af-toolbar
-        >`}
+        <a
+          class="skip"
+          href="#main"
+          @click=${(e: Event) => {
+            e.preventDefault();
+            (this.outlet?.activeScroller ?? this.mainEl)?.focus();
+          }}
+          >${t("nav.main")}</a
+        >
+        ${
+          focus
+            ? nothing
+            : html`<af-toolbar
+                size=${this.size}
+                base-path=${this.basePath}
+                current=${route.section}
+                .pageTitle=${this.toolbarSpec?.title ?? t(shownDef.titleKey)}
+                ?ha-menu=${this.narrow}
+                .canUpload=${this.store.state.status === "ready" && this.store.state.isAdmin}
+                .uploadLabel=${this.toolbarSpec?.uploadLabel ?? ""}
+                .budget=${this.store.state.status === "ready" ? this.store.usageFraction() : 0}
+                @af-upload=${() => this.startUpload()}
+                >${
+                  narrow
+                    ? this.toolbarSpec?.actions.map((a) =>
+                        a.icon
+                          ? html`<af-icon-button
+                              slot="actions"
+                              icon=${a.icon}
+                              label=${a.label}
+                              ?toggle=${a.pressed !== undefined}
+                              ?pressed=${a.pressed}
+                              ?disabled=${a.disabled}
+                              @click=${a.onSelect}
+                            ></af-icon-button>`
+                          : html`<af-button slot="actions" variant="quiet" ?disabled=${a.disabled} @click=${a.onSelect}>${a.label}</af-button>`,
+                      )
+                    : nothing
+                }</af-toolbar
+              >`
+        }
         ${this.renderBanner()}
-        <af-theme-hint
-          .hass=${this.hass}
-          ?mock=${mockRequested(this.panel) !== null}
-          ?suppressed=${focus || !hintAllowedOn(route, this.hiddenNav > 0)}
-          size=${this.size}
-        ></af-theme-hint>
-        <main id="main" tabindex="-1" class=${ownsDock(route) ? "own-dock" : ""}>${this.renderContent(route)}</main>
+        <af-theme-hint .hass=${this.hass} ?mock=${mockRequested(this.panel) !== null} ?suppressed=${focus || !hintAllowedOn(route, this.hiddenNav > 0)} size=${this.size}></af-theme-hint>
+        <main id="main" tabindex="-1">${this.renderContent(route)}</main>
         <div class="sr-only" aria-live="polite">${this.committed ? t(this.committed.def.titleKey) : ""}</div>
         ${(focus && narrow) || route.section === "kit" ? nothing : html`<af-dock></af-dock>`}
-        ${narrow
-          ? html`<af-bottom-nav
-              .items=${items}
-              current=${sectionId}
-              label=${t("nav.main")}
-              ?hidden=${hideNav}
-            ></af-bottom-nav>`
-          : nothing}
+        ${narrow ? html`<af-bottom-nav .items=${items} current=${sectionId} label=${t("nav.main")} ?hidden=${hideNav}></af-bottom-nav>` : nothing}
       </div>
-      ${this.dropping
-        ? html`<div class="drop" aria-hidden="true"><div class="drop-card"><af-icon name="upload" size="28"></af-icon><strong>${t("shell.drop.title")}</strong><span>${t("shell.drop.hint")}</span></div></div>`
-        : nothing}
+      ${
+        this.dropping
+          ? html`<div class="drop" aria-hidden="true">
+              <div class="drop-card"><af-icon name="upload" size="28"></af-icon><strong>${t("shell.drop.title")}</strong><span>${t("shell.drop.hint")}</span></div>
+            </div>`
+          : nothing
+      }
       <af-toast-host style="--af-toast-bottom:${toastBottom}"></af-toast-host>
       <af-dialog-shortcuts section=${route.section} ?open=${this.shortcutsOpen} @af-close=${() => (this.shortcutsOpen = false)}></af-dialog-shortcuts>
       <input

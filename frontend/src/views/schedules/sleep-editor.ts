@@ -1,32 +1,20 @@
-import { css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { customElement } from "../../define";
-import type { FrameEntry, FrameSleep, NeverRuns, Place, Rotation, SleepEntityIds, SleepHold, SleepPlan, SleepTargetType, SleepWindow } from "../../api/contract";
+import type { FrameEntry, FrameSleep, NeverRuns, Place, Rotation, SleepHold, SleepPlan, SleepTargetType, SleepWindow } from "../../api/contract";
 import "../../components/af-button";
-import "../../components/af-disclosure";
 import "../../components/af-fields";
 import "../../components/af-help";
 import "../../components/af-icon";
-import "../../components/af-icon-button";
 import "../../components/af-list-item";
 import "../../components/af-menu";
-import "../../components/af-progress-line";
 import "../../components/af-sheet";
 import "../../components/af-weekdays";
-import { currentLanguage, t } from "../../i18n";
-import { AfElement, baseStyles, emit } from "../../styles/base";
+import { dateLocale, listFormat, t } from "../../i18n";
+import { AfElement, emit } from "../../styles/base";
 import { sleepEditorStyles } from "./sleep-editor-styles";
 import { WEEK } from "./logic";
-import {
-  gapBefore,
-  neverWarning,
-  parseTime,
-  planName,
-  planSentence,
-  plannedBetween,
-  scopeText,
-  type Names,
-} from "./sleep-logic";
+import { clockOf, gapBefore, neverWarning, parseTime, planName, planSentence, scopeText, type Names } from "./sleep-logic";
 import "./strings";
 
 /** What the sheets need from the store. */
@@ -92,19 +80,43 @@ export class AfSleepEditor extends AfElement {
   @state() private share: number | null = null;
   @state() private previewFrames: FrameSleep[] | null = null;
   @state() private error = "";
+  @state() private busy = false;
   private opened = false;
   private timer = 0;
   private pending = false;
+  /** The plan the draft was begun from (null: a new one): the writes of the draft go to its id, whatever the page shows now. */
+  private base: SleepPlan | null = null;
+  /** Counts the drafts begun: a write of an earlier draft that resolves late must not touch the current one. */
+  private drafts = 0;
+  private deleting = false;
+  /** Everything the draft holds that the store lacks has failed once to close the sheet: the next close just closes. */
+  private closeFailed = false;
+  private inflight: Promise<boolean> = Promise.resolve(true);
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("open") && this.open && !this.opened) {
-      this.draft = draftOf(this.plan ?? this.seed ?? { name: null, windows: [win([...WEEK], "22:00", "07:00")], target_type: "home", target_id: null, enabled: true });
-      this.share = null;
-      this.previewFrames = null;
-      this.error = "";
-      this.queuePreview();
+    const fresh = changed.has("open") && this.open && !this.opened;
+    // another row (or a new plan) chosen while the sheet is open; the store dropping the plan under a delete is no switch
+    const switched = this.open && !fresh && changed.has("plan") && !(this.deleting && !this.plan) && (this.plan?.id ?? null) !== (this.base?.id ?? null);
+    if (switched && this.pending && this.base && this.valid()) {
+      void this.send(this.base, this.draft).then((ok) => ok || (this.error = t("sched.sleep.saveFailed")));
     }
+    if (fresh || switched) this.begin();
     if (changed.has("open")) this.opened = this.open;
+  }
+
+  private begin(): void {
+    window.clearTimeout(this.timer);
+    this.drafts += 1;
+    this.base = this.plan;
+    this.draft = draftOf(this.plan ?? this.seed ?? { name: null, windows: [win([...WEEK], "22:00", "07:00")], target_type: "home", target_id: null, enabled: true });
+    this.pending = false;
+    this.busy = false;
+    this.deleting = false;
+    this.closeFailed = false;
+    this.share = null;
+    this.previewFrames = null;
+    this.error = "";
+    this.queuePreview();
   }
 
   /* ------------------------------------------------------------ the draft as a plan */
@@ -113,12 +125,12 @@ export class AfSleepEditor extends AfElement {
     return d.windows.length > 0 && d.windows.every((w) => w.days.length > 0 && parseTime(w.rawStart) !== null && parseTime(w.rawEnd) !== null);
   }
 
-  private toPlan(d: Draft = this.draft, enabled = d.enabled): Omit<SleepPlan, "id"> & { id?: string } {
+  private toPlan(d: Draft = this.draft, enabled = d.enabled, base = this.base): Omit<SleepPlan, "id"> & { id?: string } {
     const [type, id] = d.target.split(":");
     return {
-      ...(this.plan ? { id: this.plan.id } : {}),
+      ...(base ? { id: base.id } : {}),
       name: d.name.trim() || null,
-      origin_rotation_id: this.plan?.origin_rotation_id ?? null,
+      origin_rotation_id: base?.origin_rotation_id ?? null,
       target_type: (type ?? "home") as SleepTargetType,
       target_id: type === "home" ? null : (id ?? null),
       windows: d.windows.map<SleepWindow>((w) => ({ days: [...w.days].sort((a, b) => a - b), start: parseTime(w.rawStart) ?? w.start, end: parseTime(w.rawEnd) ?? w.end })),
@@ -128,13 +140,13 @@ export class AfSleepEditor extends AfElement {
 
   /** A plan with an id the preview and the sentences can use before it is stored. */
   private asPlan(d: Draft = this.draft): SleepPlan {
-    return { id: this.plan?.id ?? "draft", ...this.toPlan(d) } as SleepPlan;
+    return { id: this.base?.id ?? "draft", ...this.toPlan(d) } as SleepPlan;
   }
 
   private patch(change: Partial<Draft>): void {
     this.draft = { ...this.draft, ...change };
     this.queuePreview();
-    if (this.plan) this.queueSave();
+    if (this.base && !this.deleting) this.queueSave();
   }
 
   private setWindow(i: number, change: Partial<WindowDraft>): void {
@@ -143,21 +155,47 @@ export class AfSleepEditor extends AfElement {
 
   private queueSave(): void {
     this.pending = true;
+    this.closeFailed = false;
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => void this.flush(), APPLY_MS);
   }
 
-  /** Writes the pending edit of an existing plan to the store; a draft that does not parse is left for the next edit. */
-  private async flush(): Promise<void> {
-    window.clearTimeout(this.timer);
-    if (!this.pending || !this.plan || !this.valid()) return;
-    this.pending = false;
+  private async send(base: SleepPlan, draft: Draft): Promise<boolean> {
     try {
-      await this.deps.save(this.toPlan());
-      this.error = "";
+      await this.deps.save(this.toPlan(draft, draft.enabled, base));
+      return true;
     } catch {
-      this.error = t("sched.sleep.saveFailed");
+      return false;
     }
+  }
+
+  /**
+   * Writes the pending edit of an existing plan to the store, after a write already on its way. Resolves true when
+   * nothing is left unstored: a draft that does not parse counts as nothing to store (it waits for the next edit),
+   * a failed write stays pending and says so.
+   */
+  private async flush(): Promise<boolean> {
+    window.clearTimeout(this.timer);
+    // two calls can wait for the same write: the first then starts the next one, which the second must wait for too
+    for (let seen: Promise<boolean> | null = null; seen !== this.inflight;) {
+      seen = this.inflight;
+      await seen;
+    }
+    const { base, draft } = this;
+    if (!base || !this.valid()) return true;
+    // a failed write of this draft has put pending back; what an earlier draft's write did is not this draft's to report
+    if (!this.pending) return true;
+    this.pending = false;
+    const drafts = this.drafts;
+    const run = this.send(base, draft).then((ok) => {
+      if (drafts === this.drafts) {
+        this.error = ok ? "" : t("sched.sleep.saveFailed");
+        if (!ok) this.pending = true;
+      }
+      return ok;
+    });
+    this.inflight = run;
+    return run;
   }
 
   private previewTimer = 0;
@@ -169,8 +207,10 @@ export class AfSleepEditor extends AfElement {
   /** The figures as if the plan were stored: its own share is the difference with the plan switched off. */
   private async runPreview(): Promise<void> {
     if (!this.open || !this.valid()) return;
+    const drafts = this.drafts;
     try {
       const [on, off] = await Promise.all([this.deps.preview(this.toPlan(this.draft, true)), this.deps.preview(this.toPlan(this.draft, false))]);
+      if (drafts !== this.drafts) return;
       this.previewFrames = on.frames;
       this.share = Math.max(0, skippedBy(on.frames) - skippedBy(off.frames));
     } catch {
@@ -180,31 +220,49 @@ export class AfSleepEditor extends AfElement {
 
   /* ------------------------------------------------------------ actions */
 
+  /** "Fertig": stores what is left and closes; a failed write keeps the sheet open with the reason, and Fertig tries again. */
   private async done(): Promise<void> {
-    if (this.plan) {
-      await this.flush();
-      emit(this, "af-close");
-      return;
-    }
-    if (!this.valid()) return;
+    if (this.busy) return;
+    this.busy = true;
+    const drafts = this.drafts;
     try {
-      const saved = await this.deps.save(this.toPlan());
-      emit(this, "af-saved", { id: saved.id });
-      emit(this, "af-close");
+      let stored = true;
+      if (this.base) stored = await this.flush();
+      else if (this.valid()) {
+        const saved = await this.deps.save(this.toPlan());
+        if (drafts === this.drafts) emit(this, "af-saved", { id: saved.id });
+      } else return;
+      if (drafts !== this.drafts) return;
+      this.closeFailed = !stored;
+      if (stored) emit(this, "af-close");
     } catch {
-      this.error = t("sched.sleep.saveFailed");
+      if (drafts === this.drafts) this.error = t("sched.sleep.saveFailed");
+    } finally {
+      if (drafts === this.drafts) this.busy = false;
     }
   }
 
+  /** The sheet's own close (cross, Escape, backdrop): the same as Fertig, but a second try after a failure just closes. */
+  private async close(): Promise<void> {
+    if (this.closeFailed || (await this.flush())) emit(this, "af-close");
+    else this.closeFailed = true;
+  }
+
   private async deletePlan(): Promise<void> {
-    if (!this.plan) return;
-    // the store drops the plan before remove() resolves, and with it this.plan: keep the id
-    const id = this.plan.id;
+    if (!this.base || this.deleting) return;
+    // the store drops the plan before remove() resolves, and with it this.plan: keep the id, and drop the pending edit,
+    // which would store the plan again
+    const id = this.base.id;
+    this.deleting = true;
+    window.clearTimeout(this.timer);
+    this.pending = false;
     try {
+      await this.inflight;
       await this.deps.remove(id);
       emit(this, "af-deleted", { id });
       emit(this, "af-close");
     } catch {
+      this.deleting = false;
       this.error = t("sched.sleep.deleteFailed");
     }
   }
@@ -230,11 +288,14 @@ export class AfSleepEditor extends AfElement {
     const badEnd = parseTime(w.rawEnd) === null;
     const crossing = !whole && !badStart && !badEnd && (parseTime(w.rawStart) ?? "") > (parseTime(w.rawEnd) ?? "");
     return html`<div class="win" role="group" aria-label=${t("sched.sleep.windowN", { n: i + 1 })}>
-      ${this.draft.windows.length > 1
-        ? html`<div class="win-head">${t("sched.sleep.windowN", { n: i + 1 })}
-            <af-button variant="quiet" size="sm" @click=${() => this.patch({ windows: this.draft.windows.filter((_, j) => j !== i) })}>${t("sched.sleep.removeWindow")}</af-button>
-          </div>`
-        : nothing}
+      ${
+        this.draft.windows.length > 1
+          ? html`<div class="win-head">
+              ${t("sched.sleep.windowN", { n: i + 1 })}
+              <af-button variant="quiet" size="sm" @click=${() => this.patch({ windows: this.draft.windows.filter((_, j) => j !== i) })}>${t("sched.sleep.removeWindow")}</af-button>
+            </div>`
+          : nothing
+      }
       <div>
         <div class="label">${t("sched.sleep.edDays")}</div>
         <af-weekdays label=${t("sched.sleep.edDays")} .days=${w.days} @af-change=${(e: CustomEvent<number[]>) => this.setDays(i, e.detail)}></af-weekdays>
@@ -245,11 +306,27 @@ export class AfSleepEditor extends AfElement {
         <af-button variant="quiet" size="sm" @click=${() => this.setDays(i, WEEKEND)}>${t("sched.sleep.edWeekend")}</af-button>
       </div>
       <div class="times" @focusout=${() => this.normalise(i)}>
-        <af-field label=${t("sched.sleep.edFrom")} placeholder="22:00" ?disabled=${whole} ?error=${badStart} .value=${w.rawStart} @af-input=${(e: CustomEvent<string>) => this.setWindow(i, { rawStart: e.detail })}></af-field>
-        <af-field label=${t("sched.sleep.edTo")} placeholder="7:00" ?disabled=${whole} ?error=${badEnd} .value=${w.rawEnd} @af-input=${(e: CustomEvent<string>) => this.setWindow(i, { rawEnd: e.detail })}></af-field>
+        <af-field
+          label=${t("sched.sleep.edFrom")}
+          placeholder="22:00"
+          ?disabled=${whole}
+          ?error=${badStart}
+          .value=${w.rawStart}
+          @af-input=${(e: CustomEvent<string>) => this.setWindow(i, { rawStart: e.detail })}
+        ></af-field>
+        <af-field
+          label=${t("sched.sleep.edTo")}
+          placeholder="7:00"
+          ?disabled=${whole}
+          ?error=${badEnd}
+          .value=${w.rawEnd}
+          @af-input=${(e: CustomEvent<string>) => this.setWindow(i, { rawEnd: e.detail })}
+        ></af-field>
       </div>
-      <af-switch .checked=${whole} @af-change=${(e: CustomEvent<boolean>) => this.setWhole(i, e.detail)}>${t("sched.sleep.edAllDay")}</af-switch>
-      <p class="help ${badStart || badEnd ? "err" : ""}">${badStart || badEnd ? t("sched.sleep.invalidTime") : crossing ? t("sched.sleep.edCross") : t("sched.sleep.edTimeHelp")}${crossing && !(badStart || badEnd) ? html` <af-help topic="help.sleep.midnight"></af-help>` : nothing}</p>
+      <af-checkbox .checked=${whole} @af-change=${(e: CustomEvent<boolean>) => this.setWhole(i, e.detail)}>${t("sched.sleep.edAllDay")}</af-checkbox>
+      <p class="help ${badStart || badEnd ? "err" : ""}">
+        ${badStart || badEnd ? t("sched.sleep.invalidTime") : crossing ? t("sched.sleep.edCross") : t("sched.sleep.edTimeHelp")}${crossing && !(badStart || badEnd) ? html` <af-help topic="help.sleep.midnight"></af-help>` : nothing}
+      </p>
     </div>`;
   }
 
@@ -273,7 +350,7 @@ export class AfSleepEditor extends AfElement {
   private renderResult(): TemplateResult | typeof nothing {
     if (!this.valid()) return nothing;
     const plan = this.asPlan();
-    const all = this.plan ? this.plans.map((p) => (p.id === plan.id ? plan : p)) : [...this.plans, plan];
+    const all = this.plans.some((p) => p.id === plan.id) ? this.plans.map((p) => (p.id === plan.id ? plan : p)) : [...this.plans, plan];
     const frameIds = this.frames.map((f) => f.info.device_id);
     const hypothetical = { plans: all, holds: [] as SleepHold[], frames: this.previewFrames ?? [] };
     const warn = neverWarning(hypothetical, this.rotations, this.places);
@@ -285,18 +362,27 @@ export class AfSleepEditor extends AfElement {
     });
     return html`<div class="result">
       <p class="sentence">${planSentence(plan, this.names)}</p>
-      ${mine
-        ? html`<div class="warn" role="alert"><af-icon name="alert" size="16"></af-icon><span>${t("sched.sleep.edNever", { name: rotation?.name || this.names.rotation(mine.rotationId) })}</span></div>
-            <p>${t("sched.sleep.edNeverHelp")}</p>
-            ${mine.fix
-              ? html`<af-button variant="quiet" size="sm" @click=${() => this.setWindow(mine.fix!.windowIndex, { end: mine.fix!.end, rawEnd: mine.fix!.end })}>${t("sched.sleep.edNeverFix", { time: mine.fix.end.replace(/^0/, "") })}</af-button>`
-              : nothing}`
-        : this.share === null
-          ? nothing
-          : html`<p>${this.share === 0 ? t("sched.sleep.edMarginalNone") : t("sched.sleep.edMarginal", { n: this.share })}</p>`}
+      ${
+        mine
+          ? html`<div class="warn" role="alert"><af-icon name="alert"></af-icon><span>${t("sched.sleep.edNever", { name: rotation?.name || this.names.rotation(mine.rotationId) })}</span></div>
+              <p>${t("sched.sleep.edNeverHelp")}</p>
+              ${
+                mine.fix
+                  ? html`<af-button variant="quiet" size="sm" @click=${() => this.setWindow(mine.fix!.windowIndex, { end: mine.fix!.end, rawEnd: mine.fix!.end })}
+                      >${t("sched.sleep.edNeverFix", { time: mine.fix.end.replace(/^0/, "") })}</af-button
+                    >`
+                  : nothing
+              }`
+          : this.share === null
+            ? nothing
+            : html`<p>${this.share === 0 ? t("sched.sleep.edMarginalNone") : t("sched.sleep.edMarginal", { n: this.share })}</p>`
+      }
       ${gaps.map(
-        ({ i, gap }) => html`<p>${t("sched.sleep.gapMany", { from: this.clock(gap.from), to: this.clock(gap.to), frames: this.joined(gap.deviceIds) })} ${t("sched.sleep.gapCost", { n: gap.cost })}</p>
-          <af-button variant="quiet" size="sm" @click=${() => this.setWindow(i, { start: this.clock24(gap.from), rawStart: this.clock24(gap.from) })}>${t("sched.sleep.gapFix", { time: this.clock(gap.from) })}</af-button>`,
+        ({ i, gap }) =>
+          html`<p>${t("sched.sleep.gapMany", { from: this.clock(gap.from), to: this.clock(gap.to), frames: this.joined(gap.deviceIds) })} ${t("sched.sleep.gapCost", { n: gap.cost })}</p>
+            <af-button variant="quiet" size="sm" @click=${() => this.setWindow(i, { start: this.clock24(gap.from), rawStart: this.clock24(gap.from) })}
+              >${t("sched.sleep.gapFix", { time: this.clock(gap.from) })}</af-button
+            >`,
       )}
     </div>`;
   }
@@ -306,338 +392,34 @@ export class AfSleepEditor extends AfElement {
   }
 
   private clock(minutes: number): string {
-    return this.clock24(minutes).replace(/^0/, "");
+    return clockOf(this.clock24(minutes));
   }
 
   private joined(ids: string[]): string {
-    return new Intl.ListFormat(currentLanguage(), { style: "long", type: "conjunction" }).format(ids.map((id) => this.names.frame(id)));
+    return listFormat(dateLocale(), { style: "long", type: "conjunction" }).format(ids.map((id) => this.names.frame(id)));
   }
 
   override render(): TemplateResult {
     const d = this.draft;
-    const heading = this.plan ? t("sched.sleep.editTitle") : t("sched.sleep.newTitle");
-    return html`<af-sheet ?open=${this.open} heading=${heading} @af-close=${() => void this.flush().then(() => emit(this, "af-close"))}>
+    const heading = this.base ? t("sched.sleep.editTitle") : t("sched.sleep.newTitle");
+    return html`<af-sheet ?open=${this.open} heading=${heading} @af-close=${() => void this.close()}>
       <af-help slot="header-actions" topic="help.sleep.new" about=${t("sched.sleep.newTitle")}></af-help>
       <div class="form">
-        <af-field label=${t("sched.sleep.edName")} helper=${t("sched.sleep.edNameHint")} placeholder=${planName(this.asPlan(), this.names, this.places)} .value=${d.name} @af-input=${(e: CustomEvent<string>) => this.patch({ name: e.detail })}></af-field>
+        <af-field
+          label=${t("sched.sleep.edName")}
+          helper=${t("sched.sleep.edNameHint")}
+          placeholder=${planName(this.asPlan(), this.names, this.places)}
+          .value=${d.name}
+          @af-input=${(e: CustomEvent<string>) => this.patch({ name: e.detail })}
+        ></af-field>
         ${d.windows.map((w, i) => this.renderWindow(w, i))}
         <af-button variant="quiet" size="sm" icon="plus" @click=${() => this.patch({ windows: [...d.windows, win([...WEEK], "12:00", "14:00")] })}>${t("sched.sleep.addWindow")}</af-button>
         ${this.renderScope()} ${this.renderResult()}
-        ${this.plan ? html`<af-button class="delete" variant="quiet" icon="trash" @click=${() => void this.deletePlan()}>${t("sched.sleep.del")}</af-button>` : nothing}
+        ${this.base ? html`<af-button class="delete" variant="quiet" icon="trash" @click=${() => void this.deletePlan()}>${t("sched.sleep.del")}</af-button>` : nothing}
         ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
       </div>
-      <div slot="footer">
-        ${this.plan ? nothing : html`<af-button @click=${() => emit(this, "af-close")}>${t("action.cancel")}</af-button>`}
-        <af-button variant=${this.plan ? "secondary" : "primary"} ?disabled=${!this.valid()} @click=${() => void this.done()}>${t("sched.sleep.done")}</af-button>
-      </div>
-    </af-sheet>`;
-  }
-}
-
-/* ======================================================================== away */
-
-const iso = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const dayMs = 86_400_000;
-
-/**
- * The away sheet (ruhezeiten v2 4.2): a return date from tomorrow to one year, what the chosen day skips, one
- * primary button. shortcut: the date field is the native date input (its text follows the browser locale), the day
- * in the page language stands under it as its helper, upgrade when a field component draws its own date.
- */
-@customElement("af-sleep-away")
-export class AfSleepAway extends AfElement {
-  static override styles = [
-    baseStyles,
-    css`
-      .form {
-        display: flex;
-        flex-direction: column;
-        gap: var(--af-space-4);
-      }
-      .help {
-        margin: 0;
-        font: var(--af-type-meta);
-        color: var(--af-text-2);
-      }
-      .result {
-        margin: 0;
-        padding-top: var(--af-space-4);
-        border-top: var(--af-border);
-        font: var(--af-type-ui-strong);
-      }
-      .skips-head {
-        margin: 0;
-        font: var(--af-type-ui-strong);
-      }
-      .skips {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-      .skips li {
-        display: flex;
-        justify-content: space-between;
-        gap: var(--af-space-2);
-        padding: var(--af-space-3) 0;
-        border-bottom: var(--af-border);
-        font: var(--af-type-ui);
-      }
-      .skips .n {
-        color: var(--af-text-2);
-      }
-      .error {
-        margin: 0;
-        font: var(--af-type-meta);
-        color: var(--af-accent-text);
-      }
-    `,
-  ];
-
-  @property({ type: Boolean }) open = false;
-  @property({ attribute: false }) names!: Names;
-  @property({ attribute: false }) frames: FrameEntry[] = [];
-  @property({ attribute: false }) places: Place[] = [];
-  @property({ attribute: false }) rotations: Rotation[] = [];
-  @property({ attribute: false }) now = new Date();
-  @property({ attribute: false }) save!: (until: string) => Promise<void>;
-  @state() private back = "";
-  @state() private busy = false;
-  @state() private error = "";
-  private opened = false;
-
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("open") && this.open && !this.opened) {
-      this.back = iso(new Date(this.now.getTime() + 7 * dayMs));
-      this.error = "";
-    }
-    if (changed.has("open")) this.opened = this.open;
-  }
-
-  /** Midnight of the chosen day in local time, as the moment the frames wake. */
-  private until(): Date | null {
-    const [y, m, d] = this.back.split("-").map(Number);
-    return y && m && d ? new Date(y, m - 1, d) : null;
-  }
-
-  private skipped(until: Date): number {
-    return this.frames.reduce((n, f) => n + plannedBetween(f.info.device_id, this.rotations, this.places, this.now, until), 0);
-  }
-
-  private async turnOn(): Promise<void> {
-    const until = this.until();
-    if (!until) return;
-    this.busy = true;
-    this.error = "";
-    try {
-      await this.save(until.toISOString());
-      emit(this, "af-close");
-    } catch {
-      this.error = t("sched.sleep.awayFailed");
-    } finally {
-      this.busy = false;
-    }
-  }
-
-  override render(): TemplateResult {
-    const until = this.until();
-    const tomorrow = new Date(this.now.getFullYear(), this.now.getMonth(), this.now.getDate() + 1);
-    const last = new Date(this.now.getFullYear() + 1, this.now.getMonth(), this.now.getDate());
-    const long = until ? new Intl.DateTimeFormat(currentLanguage(), { weekday: "long", day: "numeric", month: "long", ...(until.getFullYear() !== this.now.getFullYear() ? { year: "numeric" } : {}) }).format(until) : "";
-    const short = until ? new Intl.DateTimeFormat(currentLanguage(), { day: "numeric", month: "long" }).format(until) : "";
-    const ok = until !== null && until >= tomorrow && until <= last;
-    return html`<af-sheet ?open=${this.open} heading=${t("sched.sleep.away")} @af-close=${() => emit(this, "af-close")}>
-      <af-help slot="header-actions" topic="help.sleep.away" about=${t("sched.sleep.away")}></af-help>
-      <div class="form">
-        <af-field label=${t("sched.sleep.awayBack")} type="date" helper=${long} .value=${this.back} ?error=${!ok} @af-input=${(e: CustomEvent<string>) => (this.back = e.detail)}></af-field>
-        <p class="help">${t("sched.sleep.awayHelp")}</p>
-        ${ok ? html`<p class="result">${t("sched.sleep.totalAway", { date: short, n: this.skipped(until) })}</p>` : nothing}
-        ${ok
-          ? html`<h3 class="skips-head">${t("sched.sleep.awayPerFrame")}</h3>
-              <ul class="skips">
-                ${this.frames.map((f) => html`<li><span>${this.names.frame(f.info.device_id)}</span><span class="n">${t("sched.sleep.awayFrameN", { n: plannedBetween(f.info.device_id, this.rotations, this.places, this.now, until) })}</span></li>`)}
-              </ul>`
-          : nothing}
-        ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
-      </div>
-      <div slot="footer">
-        <af-button variant="quiet" @click=${() => emit(this, "af-close")}>${t("action.cancel")}</af-button>
-        <af-button variant="primary" ?disabled=${!ok} ?loading=${this.busy} @click=${() => void this.turnOn()}>${t("sched.sleep.awayOn")}</af-button>
-      </div>
-    </af-sheet>`;
-  }
-}
-
-/* ======================================================================== automation */
-
-const YAML = `triggers:
-  - trigger: state
-    entity_id: zone.home
-    to: "0"
-    for: "00:30:00"
-    id: leer
-  - trigger: state
-    entity_id: zone.home
-    from: "0"
-    not_to: ["unknown", "unavailable"]
-    id: da
-actions:
-  - action: "{{ 'switch.turn_on' if trigger.id == 'leer' else 'switch.turn_off' }}"
-    target:
-      entity_id: {home}`;
-
-interface IdRow {
-  id: string;
-  meta: string;
-}
-
-/**
- * The automation sheet (ruhezeiten v2 4.3): the switches and the sensor Home Assistant gets, the two services and
- * one example. The entity ids come from Home Assistant's registry, never from a name. Ids break only after the
- * domain's dot.
- */
-@customElement("af-sleep-automation")
-export class AfSleepAutomation extends AfElement {
-  static override styles = [
-    baseStyles,
-    css`
-      .form {
-        display: flex;
-        flex-direction: column;
-        gap: var(--af-space-5);
-      }
-      h3 {
-        margin: 0 0 var(--af-space-2);
-        font: var(--af-type-ui-strong);
-      }
-      p {
-        margin: 0;
-        font: var(--af-type-meta);
-        color: var(--af-text-2);
-      }
-      ul {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-      li {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: var(--af-space-2);
-        padding: var(--af-space-2) 0;
-        border-bottom: var(--af-border);
-      }
-      code {
-        font: var(--af-type-code);
-        color: var(--af-text);
-        overflow-wrap: normal;
-      }
-      .id {
-        min-width: 0;
-      }
-      .example {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: var(--af-space-2);
-      }
-      pre {
-        margin: 0;
-        padding: var(--af-space-3) 0;
-        border-top: var(--af-border);
-        border-bottom: var(--af-border);
-        font: var(--af-type-code);
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-      }
-    `,
-  ];
-
-  @property({ type: Boolean }) open = false;
-  @property({ attribute: false }) frames: FrameEntry[] = [];
-  @property({ attribute: false }) plans: SleepPlan[] = [];
-  @property({ attribute: false }) copy!: (text: string) => void;
-  /** Reads the entity ids Home Assistant registered (they follow the server's language, not the panel's). */
-  @property({ attribute: false }) load!: () => Promise<SleepEntityIds>;
-  @state() private ids: SleepEntityIds | null = null;
-  @state() private idsFailed = false;
-
-  private asked = 0;
-
-  /** Ask the registry once per opening: a plan made a moment ago has its switch by then. */
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (!changed.has("open") || !this.open) return;
-    this.ids = null;
-    this.idsFailed = false;
-    void this.fetchIds(++this.asked);
-  }
-
-  private async fetchIds(ask: number): Promise<void> {
-    try {
-      const ids = await this.load();
-      if (ask === this.asked) this.ids = ids;
-    } catch {
-      if (ask === this.asked) this.idsFailed = true;
-    }
-  }
-
-  private rows(ids: SleepEntityIds): IdRow[] {
-    const first = this.frames[0]?.info.device_id;
-    const frame = first ? ids.frames[first] : undefined;
-    const rows: (IdRow | null)[] = [
-      ids.home ? { id: ids.home, meta: t("sched.sleep.autoHome") } : null,
-      ...this.plans.map((p) => (ids.plans[p.id] ? { id: ids.plans[p.id]!, meta: t("sched.sleep.autoPlan", { name: p.name ?? p.id }) } : null)),
-      frame?.sleep ? { id: frame.sleep, meta: t("sched.sleep.autoFrame") } : null,
-      frame?.asleep ? { id: frame.asleep, meta: t("sched.sleep.autoSensor") } : null,
-    ];
-    return rows.filter((r): r is IdRow => r !== null);
-  }
-
-  private renderRows(rows: IdRow[]): TemplateResult {
-    return html`<ul>
-      ${rows.map(
-        (r) => html`<li>
-          <div class="id">
-            <code>${r.id.split(".")[0]}.<wbr />${r.id.split(".")[1]}</code>
-            <p>${r.meta}</p>
-          </div>
-          <af-icon-button icon="copy" size="sm" label=${t("sched.sleep.copyId", { id: r.id })} @click=${() => this.copy(r.id)}></af-icon-button>
-        </li>`,
-      )}
-    </ul>`;
-  }
-
-  override render(): TemplateResult {
-    const entities = this.ids ? this.rows(this.ids) : [];
-    const home = this.ids?.home ?? null;
-    const services: IdRow[] = [
-      { id: "artframe_studio.sleep", meta: t("sched.sleep.autoSleep") },
-      { id: "artframe_studio.wake", meta: t("sched.sleep.autoWake") },
-    ];
-    return html`<af-sheet ?open=${this.open} heading=${t("sched.sleep.autoTitle")} @af-close=${() => emit(this, "af-close")}>
-      <af-help slot="header-actions" topic="help.automation.sleep" about=${t("sched.sleep.autoTitle")}></af-help>
-      <div class="form">
-        <p>${t("sched.sleep.autoIntro")}</p>
-        <section>
-          <h3>${t("sched.sleep.entities")}</h3>
-          ${entities.length
-            ? this.renderRows(entities)
-            : this.ids || this.idsFailed
-              ? html`<p>${t("sched.sleep.idsMissing")}</p>`
-              : html`<af-progress-line text=${t("sched.sleep.idsLoading")}></af-progress-line>`}
-        </section>
-        <section>
-          <h3>${t("sched.sleep.services")}</h3>
-          ${this.renderRows(services)}
-        </section>
-        ${home
-          ? html`<section class="example">
-              <h3>${t("sched.sleep.autoExample")}</h3>
-              <af-button @click=${() => this.copy(YAML.replace("{home}", home))}>${t("sched.sleep.copyExample")}</af-button>
-              <af-disclosure variant="inline" heading=${t("sched.sleep.yamlShow")}><pre>${YAML.replace("{home}", home)}</pre></af-disclosure>
-            </section>`
-          : nothing}
-      </div>
+      ${this.base ? nothing : html`<af-button slot="footer" @click=${() => emit(this, "af-close")}>${t("action.cancel")}</af-button>`}
+      <af-button slot="footer" variant=${this.base ? "secondary" : "primary"} ?disabled=${!this.valid()} ?loading=${this.busy} @click=${() => void this.done()}>${t("sched.sleep.done")}</af-button>
     </af-sheet>`;
   }
 }
@@ -645,7 +427,5 @@ export class AfSleepAutomation extends AfElement {
 declare global {
   interface HTMLElementTagNameMap {
     "af-sleep-editor": AfSleepEditor;
-    "af-sleep-away": AfSleepAway;
-    "af-sleep-automation": AfSleepAutomation;
   }
 }

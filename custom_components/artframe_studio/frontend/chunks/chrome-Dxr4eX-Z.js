@@ -1,0 +1,1 @@
+var r="af-toolbar-set";function e(t){return t?JSON.stringify([t.title??"",t.uploadLabel??"",t.actions.map(a=>[a.id,a.icon,a.label,a.pressed??false,a.disabled??false,a.text??false])]):""}var l="af-toolbar-back";export{r as n,e as r,l as t};

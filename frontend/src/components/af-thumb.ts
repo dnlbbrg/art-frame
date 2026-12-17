@@ -33,12 +33,15 @@ export class AfThumb extends AfElement {
         transition: var(--af-state-transition);
         -webkit-tap-highlight-color: transparent;
       }
-      :host(:active:not([bare])) .media {
+      :host(:active:not([bare], [still])) .media {
         transform: scale(var(--af-press-scale));
       }
       :host([disabled]) {
         opacity: var(--af-disabled-opacity);
         cursor: not-allowed;
+      }
+      :host([still]) {
+        cursor: default;
       }
       :host([bare]) {
         border-radius: 0;
@@ -85,7 +88,7 @@ export class AfThumb extends AfElement {
         transition: opacity var(--af-dur-state) var(--af-ease-state);
       }
       @media (hover: hover) {
-        :host(:hover:not([disabled])) .media::after {
+        :host(:hover:not([disabled], [still])) .media::after {
           opacity: 1;
         }
       }
@@ -138,6 +141,11 @@ export class AfThumb extends AfElement {
       :host([selected]) .check {
         opacity: 1;
       }
+      /* choosing answers in the same frame; only letting go fades */
+      :host([selected]) .check,
+      :host([selected]:not([bare])) .frame::after {
+        transition: none;
+      }
       :host([selected]) .check {
         background: var(--af-picture-select);
         color: var(--af-surface-raised);
@@ -180,6 +188,8 @@ export class AfThumb extends AfElement {
   @property() label = "";
   /** CSS aspect ratio of the tile, "3/4". */
   @property() ratio = "1";
+  /** The width the picture is shown at, for the browser's choice between thumbnail and full picture. */
+  @property() sizes = "100vw";
   @property({ type: Boolean, reflect: true }) selectable = false;
   /** One choice of a radiogroup: `selected` is exposed as `aria-checked`, the arrow keys move and choose. */
   @property({ type: Boolean, reflect: true }) radio = false;
@@ -187,7 +197,11 @@ export class AfThumb extends AfElement {
   @property({ type: Boolean, reflect: true }) pressed = false;
   /** Only the interactive surface: no box, check or hover layer, the slotted content is the tile. */
   @property({ type: Boolean, reflect: true }) bare = false;
+  /** A picture to look at, never to press: no button role, no tab stop, no hover and no events of its own. */
+  @property({ type: Boolean, reflect: true }) still = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
+  /** Not a tab stop: its group (the library tray) keeps one stop and moves between its tiles with the arrow keys. */
+  @property({ type: Boolean, attribute: "no-tab" }) noTab = false;
   @property({ type: Boolean, reflect: true }) selected = false;
   /** Selection mode: a click toggles instead of activating. */
   @property({ type: Boolean, reflect: true }) selecting = false;
@@ -221,8 +235,10 @@ export class AfThumb extends AfElement {
     if (this.disabled) this.setAttribute("aria-disabled", "true");
     else this.removeAttribute("aria-disabled");
     if (this.label) this.setAttribute("aria-label", this.label);
-    if (this.radio) this.syncStops();
-    else this.tabIndex = this.disabled ? -1 : 0;
+    if (this.still)
+      for (const name of ["role", "tabindex", "aria-label"]) this.removeAttribute(name); // its caption is read as text
+    else if (this.radio) this.syncStops();
+    else this.tabIndex = this.disabled || this.noTab ? -1 : 0;
   }
 
   private readonly guard = (e: Event): void => {
@@ -245,6 +261,7 @@ export class AfThumb extends AfElement {
   }
 
   private readonly onClick = (): void => {
+    if (this.still) return;
     if (this.selectable && this.selecting) {
       this.selected = !this.selected;
       emit(this, "af-toggle", { selected: this.selected });
@@ -252,7 +269,7 @@ export class AfThumb extends AfElement {
   };
 
   private readonly onKey = (e: KeyboardEvent): void => {
-    if (this.disabled) return;
+    if (this.disabled || this.still) return;
     if (this.radio) {
       const radios = this.radios().filter((r) => !r.disabled);
       const next = rovingNext(e.key, radios.indexOf(this), radios.length);
@@ -270,22 +287,27 @@ export class AfThumb extends AfElement {
 
   override render(): TemplateResult {
     const img = this.image;
-    return html`<div class="frame"><div class="media" style="--_ratio:${this.ratio}">
-        ${img
-          ? html`<af-image
-              src=${img.image_url ?? ""}
-              thumb=${img.thumb_url ?? ""}
-              avg-color=${img.avg_color ?? ""}
-              .focal=${img.focal ?? [0.5, 0.5]}
-              ?edge-light=${img.edge_light ?? false}
-              ?eager=${this.eager}
-              alt=""
-            ></af-image>`
-          : nothing}
-        <slot name="media"></slot>
+    return html`<div class="frame">
+        <div class="media" style="--_ratio:${this.ratio}">
+          ${
+            img
+              ? html`<af-image
+                  src=${img.image_url ?? ""}
+                  thumb=${img.thumb_url ?? ""}
+                  sizes=${this.sizes}
+                  avg-color=${img.avg_color ?? ""}
+                  .focal=${img.focal ?? [0.5, 0.5]}
+                  ?edge-light=${img.edge_light ?? false}
+                  ?eager=${this.eager}
+                  alt=""
+                ></af-image>`
+              : nothing
+          }
+          <slot name="media"></slot>
+        </div>
+        ${this.selectable ? html`<span class="check" aria-hidden="true"><af-icon name="check"></af-icon></span>` : nothing}
+        <span class="overlay"><slot name="overlay"></slot></span>
       </div>
-      ${this.selectable ? html`<span class="check" aria-hidden="true"><af-icon name="check"></af-icon></span>` : nothing}
-      <span class="overlay"><slot name="overlay"></slot></span></div>
       <span class="caption"><slot name="caption"></slot></span>
       <span class="meta"><slot name="meta"></slot></span>`;
   }

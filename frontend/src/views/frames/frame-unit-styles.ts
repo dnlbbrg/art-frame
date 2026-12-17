@@ -58,9 +58,12 @@ export const unitFactStyles = css`
   .line.runtime.pending {
     visibility: hidden;
   }
+  /* a mark with a word beside it, not part of the word: the same gap as the caption's square in the battery overview */
   .line.runtime .sq {
     --swatch: var(--af-warning);
     outline: var(--af-line-w) solid var(--af-warning-edge);
+    margin-inline: var(--af-space-1);
+    vertical-align: baseline;
   }
   .fact.next {
     flex-wrap: nowrap;

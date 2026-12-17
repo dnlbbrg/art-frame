@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 from typing import Any
 
 from aiohttp import ClientError
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import pytest
 from pytest_homeassistant.test_util.aiohttp import (
     AiohttpClientMocker,
@@ -25,72 +25,19 @@ from custom_components.artframe_studio.api.errors import (
 from custom_components.artframe_studio.api.limiter import APP_BLOCK, RequestLimiter
 
 from ..conftest import load_fixture
-
-LOGIN = "https://account.api.switchbot.net/account/api/v1/user/login"
-USERINFO = "https://account.api.switchbot.net/account/api/v1/user/userinfo"
-TOKEN = "https://account.api.switchbot.net/merchant/v1/oauth/token"
-DEVICES = "https://wonderlabs.eu.api.switchbot.net/wonder/device/v3/getdevice"
-IMAGES = "https://wonderlabs.eu.api.switchbot.net/device/artframe/api/v1/images/list"
-
-
-class FakeLimiter:
-    """Counts calls like the real RequestLimiter."""
-
-    def __init__(self) -> None:
-        self.acquired: list[str] = []
-        self.rejected = 0
-        self.refused: list[int] = []
-
-    async def acquire(self, kind: str) -> None:
-        self.acquired.append(kind)
-
-    def record_401(self) -> None:
-        self.rejected += 1
-
-    def note_app_refusal(self, status: int) -> None:
-        self.refused.append(status)
-
-
-def _tokens(access: str = "acc1") -> dict[str, Any]:
-    return {
-        "statusCode": 100,
-        "body": {"access_token": access, "refresh_token": "ref1", "expires_in": 7200},
-    }
-
-
-@pytest.fixture
-async def session(hass, aioclient_mock):
-    return async_get_clientsession(hass)
-
-
-def _queue(mocker: AiohttpClientMocker, url: str, *replies: tuple[int, Any]) -> None:
-    """Answer successive calls to `url` with the given (status, json) replies."""
-    pending = list(replies)
-
-    async def answer(method: str, called: URL, data: Any) -> AiohttpClientMockResponse:
-        status, payload = pending.pop(0)
-        return AiohttpClientMockResponse(method, called, status=status, json=payload)
-
-    mocker.post(url, side_effect=answer)
-
-
-def _client(session, saved: list[dict], limiter: FakeLimiter | None = None) -> AppClient:
-    return AppClient(
-        session,
-        "me@example.com",
-        "pw",
-        limiter or FakeLimiter(),  # type: ignore[arg-type]
-        saved.append,
-    )
-
-
-def _mock_login(m: AiohttpClientMocker) -> None:
-    m.post(LOGIN, json=_tokens())
-    m.post(USERINFO, json={"statusCode": 100, "body": {"botRegion": "eu"}})
-
-
-def _calls(m: AiohttpClientMocker, suffix: str) -> list[Any]:
-    return [c for c in m.mock_calls if c[1].path.endswith(suffix)]
+from .app_support import (
+    DEVICES,
+    IMAGES,
+    LOGIN,
+    TOKEN,
+    USERINFO,
+    FakeLimiter,
+    _calls,
+    _client,
+    _mock_login,
+    _queue,
+    _tokens,
+)
 
 
 async def test_login_and_region(session, aioclient_mock: AiohttpClientMocker) -> None:
@@ -191,11 +138,8 @@ async def test_restart_uses_refresh_and_stored_region(
     assert saved[-1]["refresh_token"] == "ref1"
 
 
-async def test_refresh_failure_reports_auth_failed(
-    session, aioclient_mock: AiohttpClientMocker
-) -> None:
-    failed: list[bool] = []
-    client = AppClient(
+def _stored_client(session, failed: list[bool]) -> AppClient:
+    return AppClient(
         session,
         "me@example.com",
         None,
@@ -204,10 +148,126 @@ async def test_refresh_failure_reports_auth_failed(
         {"access_token": "old", "refresh_token": "ref1", "expires_at": 0, "region": "eu"},
         lambda: failed.append(True),
     )
-    aioclient_mock.post(TOKEN, status=401)
+
+
+@pytest.mark.parametrize("status", [400, 401, 403])
+async def test_refused_token_refresh_reports_auth_failed(
+    session, aioclient_mock: AiohttpClientMocker, status: int
+) -> None:
+    failed: list[bool] = []
+    client = _stored_client(session, failed)
+    aioclient_mock.post(TOKEN, status=status, json={"error": "invalid_grant"})
     with pytest.raises(ApiAuthError):
         await client.device_meta()
     assert failed == [True]
+
+
+@pytest.mark.parametrize("status", [404, 408, 429, 503])
+async def test_failed_token_refresh_without_a_refusal_does_not_ask_for_a_login(
+    session, aioclient_mock: AiohttpClientMocker, status: int
+) -> None:
+    failed: list[bool] = []
+    client = _stored_client(session, failed)
+    aioclient_mock.post(TOKEN, status=status)
+    with pytest.raises(ApiError) as err:
+        await client.device_meta()
+    assert not isinstance(err.value, ApiAuthError)
+    assert failed == []
+
+
+async def test_parallel_calls_with_the_same_stale_token_refresh_it_once(
+    session, aioclient_mock: AiohttpClientMocker
+) -> None:
+    client = AppClient(
+        session,
+        "me@example.com",
+        None,
+        FakeLimiter(),  # type: ignore[arg-type]
+        lambda _tokens: None,
+        {
+            "access_token": "old",
+            "refresh_token": "ref1",
+            "expires_at": 4_000_000_000,
+            "region": "eu",
+        },
+    )
+    fixture = load_fixture("app_getdevice.json")
+    both_sent = asyncio.Event()
+    retried = asyncio.Event()
+    count = 0
+
+    async def devices(method: str, url: URL, data: Any) -> AiohttpClientMockResponse:
+        nonlocal count
+        count += 1
+        number = count
+        if number == 1:
+            await both_sent.wait()
+        elif number == 2:
+            both_sent.set()
+            # The second 401 arrives after the first call finished its refresh.
+            await retried.wait()
+        elif number == 3:
+            retried.set()
+        if number <= 2:
+            return AiohttpClientMockResponse(method, url, status=401)
+        return AiohttpClientMockResponse(method, url, json=fixture)
+
+    aioclient_mock.post(DEVICES, side_effect=devices)
+    _queue(
+        aioclient_mock,
+        TOKEN,
+        (200, {"access_token": "acc2", "expires_in": 7200}),
+        (200, {"access_token": "acc3", "expires_in": 7200}),
+    )
+    first, second = await asyncio.gather(client.device_meta(), client.device_meta())
+    assert first == second
+    assert len(_calls(aioclient_mock, "oauth/token")) == 1
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"statusCode": 100, "body": {"images": [{"id": 1}]}},
+        {"statusCode": 100, "body": {"images": ["no record"]}},
+        {"statusCode": 100, "body": [1, 2]},
+    ],
+)
+async def test_an_album_reply_of_another_shape_is_an_api_error(
+    session, aioclient_mock: AiohttpClientMocker, reply: dict[str, Any]
+) -> None:
+    client = _client(session, [])
+    _mock_login(aioclient_mock)
+    aioclient_mock.post(DEVICES, json=load_fixture("app_getdevice.json"))
+    aioclient_mock.post(IMAGES, json=reply)
+    await client.login()
+    with pytest.raises(ApiError, match="unexpected reply"):
+        await client.list_album("aa0000000002")
+
+
+@pytest.mark.parametrize("body", [[1, 2], {"Items": ["no record"]}, {"Items": {"a": 1}}])
+async def test_a_device_list_reply_of_another_shape_is_an_api_error(
+    session, aioclient_mock: AiohttpClientMocker, body: Any
+) -> None:
+    client = _client(session, [])
+    _mock_login(aioclient_mock)
+    aioclient_mock.post(DEVICES, json={"statusCode": 100, "body": body})
+    await client.login()
+    with pytest.raises(ApiError, match="unexpected reply"):
+        await client.device_meta()
+    with pytest.raises(ApiError, match="unexpected reply"):
+        await client.list_album("aa0000000002")
+
+
+async def test_an_unknown_frame_error_does_not_name_the_serial(
+    session, aioclient_mock: AiohttpClientMocker
+) -> None:
+    client = _client(session, [])
+    _mock_login(aioclient_mock)
+    aioclient_mock.post(DEVICES, json={"statusCode": 100, "body": {"Items": []}})
+    await client.login()
+    with pytest.raises(ApiError) as err:
+        await client.list_album("aa0000000002")
+    assert "AA0000000002" not in str(err.value).upper()
 
 
 async def test_login_without_password_is_an_auth_error(session) -> None:

@@ -1,17 +1,24 @@
 import { css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
 import { customElement } from "../../define";
+import type { ConditionCandidate } from "../../api/contract";
 import { errorMessage, StoreController } from "../../data/store";
 import { formatPercent, t } from "../../i18n";
 import { orientationFor } from "../../data/delivery";
 import { AfElement, baseStyles, emit } from "../../styles/base";
+import "../../components/af-button";
+import "../../components/af-empty";
 import "../../components/af-fields";
 import "../../components/af-help";
 import "../../components/af-icon";
 import "../../components/af-list-item";
 import "../../components/af-segmented";
 import "../../components/af-sheet";
+import { whoText } from "./nobody-home-sheet";
+import "./nobody-home-strings";
 import "./strings";
+import { navClick } from "./ui";
 
 const SAVE_DELAY_MS = 450;
 const SAVED_SHOWN_MS = 2000;
@@ -107,9 +114,26 @@ export class AfFrameSettings extends AfElement {
   private timer = 0;
   private statusTimer = 0;
   private pending: Record<string, string | number | boolean | null> = {};
+  /** The frame the pending patch was typed for: a switch to another frame still sends it there. */
+  private pendingFor = "";
+  /** The persons Home Assistant offers, null until known (or when it could not say). */
+  @state() private persons: ConditionCandidate[] | null = null;
+  /** The pause switch: the value being saved (null while idle) and the failure of the last save. */
+  @state() private nobody: { wanted: boolean | null; failure: string } = { wanted: null, failure: "" };
+  @state() private whoOpen = false;
+  /** The choices whose save is running: a control shows them only until the save has answered, so a refusal puts it back. */
+  @state() private wanted: Record<string, string | number | boolean | null> = {};
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("open") && this.open) {
+    const switched = changed.has("deviceId") && changed.get("deviceId") !== undefined;
+    // the sheet stays open while the page switches frames: what was typed goes to its own frame, then the fields reload
+    if (switched) {
+      this.flushNow();
+      this.wanted = {};
+      this.nobody = { wanted: null, failure: "" };
+    }
+    if (changed.has("open") && this.open) void this.loadPersons();
+    if ((changed.has("open") && this.open) || switched) {
       const info = this.store.value.frame(this.deviceId)?.info;
       this.name = info?.name ?? "";
       this.mat = info?.mat_percent ?? 0;
@@ -119,37 +143,127 @@ export class AfFrameSettings extends AfElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    window.clearTimeout(this.timer);
+    this.flushNow();
     window.clearTimeout(this.statusTimer);
+  }
+
+  /** Send what waits now, without waiting for the timer. */
+  private flushNow(): void {
+    window.clearTimeout(this.timer);
+    this.timer = 0;
+    void this.flush();
   }
 
   private queue(patch: Record<string, string | number | boolean | null>, delay: number): void {
     this.pending = { ...this.pending, ...patch };
+    this.pendingFor = this.deviceId;
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => void this.flush(), delay);
   }
 
+  /** A choice of a control saves at once and stays shown until the save has answered. */
+  private choose(patch: Record<string, string | number | boolean | null>): void {
+    this.wanted = { ...this.wanted, ...patch };
+    this.queue(patch, 0);
+  }
+
+  /** An emptied field sends nothing: drop the earlier keystroke, and the timer when nothing else waits. */
+  private unqueue(field: string): void {
+    const { [field]: _dropped, ...rest } = this.pending;
+    this.pending = rest;
+    if (Object.keys(rest).length) return;
+    window.clearTimeout(this.timer);
+    this.timer = 0;
+  }
+
   private async flush(): Promise<void> {
     const patch = this.pending;
+    const id = this.pendingFor;
     this.pending = {};
     if (!Object.keys(patch).length) return;
+    const store = this.store.value;
+    let failure = "";
     try {
-      await this.store.value.actions.updateFrame(this.deviceId, patch);
-      this.status = "saved";
-      this.message = t("frames.settings.saved");
+      await store.actions.updateFrame(id, patch);
     } catch (err) {
-      this.status = "error";
-      this.message = t("frames.settings.failed", { reason: errorMessage(err) });
+      failure = t("frames.settings.failed", { reason: errorMessage(err) });
     }
+    // the sheet already shows another frame or is gone: a refusal still reaches the user, a success needs no word
+    if (id !== this.deviceId || !this.isConnected) {
+      if (failure) store.toast(failure, { tone: "red" });
+      return;
+    }
+    const next = { ...this.wanted };
+    for (const key of Object.keys(patch)) delete next[key];
+    this.wanted = next;
+    this.status = failure ? "error" : "saved";
+    this.message = failure || t("frames.settings.saved");
     window.clearTimeout(this.statusTimer);
     if (this.status === "saved") this.statusTimer = window.setTimeout(() => (this.status = "idle"), SAVED_SHOWN_MS);
   }
 
-  private close(): void {
-    if (this.timer) {
-      window.clearTimeout(this.timer);
-      void this.flush();
+  private async loadPersons(): Promise<void> {
+    try {
+      this.persons = (await this.store.value.actions.conditionCandidates([], true)).persons;
+    } catch {
+      this.persons = null;
     }
+  }
+
+  /** Add or remove this frame from the ones that pause while nobody is home; the switch shows the wish until the save answers. */
+  private async setNobody(on: boolean): Promise<void> {
+    const id = this.deviceId;
+    const store = this.store.value;
+    const others = (store.state.sleep.nobody_home?.device_ids ?? []).filter((d) => d !== id);
+    this.nobody = { wanted: on, failure: "" };
+    let failure = "";
+    try {
+      await store.actions.setNobodyHome({ device_ids: on ? [...others, id] : others });
+    } catch (err) {
+      failure = t("frames.settings.failed", { reason: errorMessage(err) });
+    }
+    if (id === this.deviceId) this.nobody = { wanted: null, failure };
+    else if (failure) store.toast(failure, { tone: "red" });
+  }
+
+  /** "Pausieren, wenn niemand zu Hause ist": the switch, who counts and what it saved. */
+  private renderNobodyHome(id: string): TemplateResult {
+    const record = this.store.value.state.sleep.nobody_home;
+    const stored = record?.device_ids.includes(id) ?? false;
+    const on = this.nobody.wanted ?? stored;
+    // a switch that is on can always be turned off; one that is off needs a person who can be away
+    const noTracker = !stored && this.persons !== null && !this.persons.some((p) => p.tracked);
+    const skipped = record?.skipped_30d[id] ?? 0;
+    return html`<div class="group">
+      <af-switch
+        label=${t("nobody.switch")}
+        description=${noTracker ? t("nobody.noTracker") : ""}
+        ?disabled=${noTracker}
+        ?busy=${this.nobody.wanted !== null}
+        ?error=${this.nobody.failure !== ""}
+        .checked=${live(on)}
+        @af-change=${(e: CustomEvent<boolean>) => void this.setNobody(e.detail)}
+      ></af-switch>
+      ${
+        noTracker
+          ? html`<af-button variant="link" trailing-icon="external" href="/config/person" @click=${(e: MouseEvent) => navClick(e, this, "/config/person")}>${t("nobody.personsLink")}</af-button>`
+          : nothing
+      }
+      <span class="helper">${t("nobody.helper")}</span>
+      ${this.nobody.failure ? html`<af-inline-error message=${this.nobody.failure} retry-label=""></af-inline-error>` : nothing}
+      ${
+        on
+          ? html`<span class="helper"
+              >${t("nobody.who", { who: whoText(record?.persons ?? [], this.persons ?? []) })} <af-button variant="link" @click=${() => (this.whoOpen = true)}>${t("nobody.change")}</af-button></span
+            >`
+          : nothing
+      }
+      ${skipped > 0 ? html`<span class="helper">${t("nobody.skipped", { n: skipped })}</span>` : nothing}
+    </div>`;
+  }
+
+  private close(): void {
+    this.flushNow();
     emit(this, "af-preview", null);
     emit(this, "af-close");
   }
@@ -168,8 +282,7 @@ export class AfFrameSettings extends AfElement {
     return html`<div class="group">
       <span class="label">${t("frames.settings.room")}</span>
       <div class="rooms" role="radiogroup" aria-label=${t("frames.settings.room")}>
-        ${row(null, t("frames.settings.noRoom"))}
-        ${groups.map((g) => html`${g.name ? html`<span class="floor">${g.name}</span>` : nothing}${g.areas.map((a) => row(a.area_id, a.name))}`)}
+        ${row(null, t("frames.settings.noRoom"))} ${groups.map((g) => html`${g.name ? html`<span class="floor">${g.name}</span>` : nothing}${g.areas.map((a) => row(a.area_id, a.name))}`)}
       </div>
     </div>`;
   }
@@ -177,10 +290,14 @@ export class AfFrameSettings extends AfElement {
   override render(): TemplateResult | typeof nothing {
     const info = this.store.value.frame(this.deviceId)?.info;
     if (!info) return nothing;
-    return html`<af-sheet ?open=${this.open} heading=${t("frames.settings.title")} @af-close=${(e: Event) => {
+    return html`<af-sheet
+      ?open=${this.open}
+      heading=${t("frames.settings.title")}
+      @af-close=${(e: Event) => {
         e.stopPropagation();
         this.close();
-      }}>
+      }}
+    >
       <af-help slot="header-actions" topic="help.frame.settings" about=${t("frames.settings.title")}></af-help>
       <div class="form">
         <af-field
@@ -191,6 +308,7 @@ export class AfFrameSettings extends AfElement {
           @af-input=${(e: CustomEvent<string>) => {
             this.name = e.detail;
             if (e.detail.trim()) this.queue({ name: e.detail.trim() }, SAVE_DELAY_MS);
+            else this.unqueue("name");
           }}
         ></af-field>
         ${this.renderRoomPicker(info.area_id ?? null)}
@@ -199,19 +317,20 @@ export class AfFrameSettings extends AfElement {
           <af-segmented
             label=${t("frames.orientation")}
             .options=${orientationOptions()}
-            value=${orientationFor(info.mounting)}
-            @af-change=${(e: CustomEvent<string>) => this.queue({ orientation: e.detail }, 0)}
+            .value=${live(String(this.wanted.orientation ?? orientationFor(info.mounting)))}
+            @af-change=${(e: CustomEvent<string>) => this.choose({ orientation: e.detail })}
           ></af-segmented>
           <span class="helper">${t("frames.orientation.helper")}</span>
         </div>
         <div class="group">
           <af-switch
             label=${t("frames.settings.flipped")}
-            ?checked=${info.mounting === 90 || info.mounting === 180}
-            @af-change=${() => this.queue({ mounting: flipped(info.mounting) }, 0)}
+            .checked=${live(this.wanted.mounting === undefined ? info.mounting === 90 || info.mounting === 180 : this.wanted.mounting === 90 || this.wanted.mounting === 180)}
+            @af-change=${() => this.choose({ mounting: flipped(info.mounting) })}
           ></af-switch>
           <span class="helper">${t("frames.settings.flippedHelper")} <af-help topic="help.frame.upsideDown" about=${t("frames.settings.flipped")}></af-help></span>
         </div>
+        ${this.renderNobodyHome(info.device_id)}
         <af-slider
           label=${t("frames.settings.mat")}
           min="0"
@@ -231,8 +350,8 @@ export class AfFrameSettings extends AfElement {
           <af-segmented
             label=${t("frames.settings.background")}
             .options=${BACKGROUNDS.map((b) => ({ id: b, label: t(`frames.settings.background.${b}`) }))}
-            value=${BACKGROUNDS.includes(info.contain_background) ? info.contain_background : "blur"}
-            @af-change=${(e: CustomEvent<string>) => this.queue({ contain_background: e.detail }, 0)}
+            .value=${live(String(this.wanted.contain_background ?? (BACKGROUNDS.includes(info.contain_background) ? info.contain_background : "blur")))}
+            @af-change=${(e: CustomEvent<string>) => this.choose({ contain_background: e.detail })}
           ></af-segmented>
           <span class="helper">${t("frames.settings.backgroundHelper")}</span>
         </div>
@@ -240,6 +359,7 @@ export class AfFrameSettings extends AfElement {
           ${this.status === "idle" ? nothing : html`<span class="swatch"></span><span>${this.message}</span>`}
         </div>
       </div>
+      <af-who-counts ?open=${this.whoOpen} @af-done=${() => (this.whoOpen = false)}></af-who-counts>
     </af-sheet>`;
   }
 }

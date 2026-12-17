@@ -56,15 +56,13 @@ export class AfMActions extends AfElement {
         rows.push(html`<div class="rule"></div>`);
         ruled = true;
       }
-      rows.push(html`<af-list-item
-        density="compact"
-        ?disabled=${item.disabled}
-        @af-activate=${() => emit(this, "af-action", { id: item.id })}
-      >
-        ${item.icon ? html`<af-icon slot="leading" class=${item.destructive ? "destructive" : ""} name=${item.icon}></af-icon>` : nothing}
-        <span class=${item.destructive ? "destructive" : ""}>${item.label}</span>
-        ${item.note ? html`<span slot="meta">${item.note}</span>` : nothing}
-      </af-list-item>`);
+      rows.push(
+        html`<af-list-item density="compact" ?disabled=${item.disabled} @af-activate=${() => emit(this, "af-action", { id: item.id })}>
+          ${item.icon ? html`<af-icon slot="leading" class=${item.destructive ? "destructive" : ""} name=${item.icon}></af-icon>` : nothing}
+          <span class=${item.destructive ? "destructive" : ""}>${item.label}</span>
+          ${item.note ? html`<span slot="meta">${item.note}</span>` : nothing}
+        </af-list-item>`,
+      );
     }
     return html`<af-sheet heading=${this.heading} ?open=${this.open} @af-close=${() => emit(this, "af-close")}>
       <div class="list">${rows}</div>

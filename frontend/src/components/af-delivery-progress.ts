@@ -246,8 +246,7 @@ export class AfDeliveryProgress extends AfElement {
     const press = seg.id === "preparing" && seg.state === "active";
     const color = seg.id === "uploading" ? "blue" : seg.id === "confirming" ? "yellow" : "";
     const { label, swatch } = this.labelOf(seg, index, lastLabelIndex);
-    const showLabel =
-      seg.state === "active" || seg.state === "red" || seg.state === "replaced" || index === lastLabelIndex ? "show-label" : "";
+    const showLabel = seg.state === "active" || seg.state === "red" || seg.state === "replaced" || index === lastLabelIndex ? "show-label" : "";
     return html`<div
       class="cell seg-${seg.id} state-${seg.state} ${color} ${live ? "live" : ""} ${seg.waiting ? "waiting" : ""} ${press ? "press" : ""} ${showLabel} ${index === lastLabelIndex ? "is-last-label" : ""}"
     >
@@ -266,17 +265,22 @@ export class AfDeliveryProgress extends AfElement {
     const at = finished ? segs.length - 1 : segs.findIndex((s) => s.state === "active" || s.state === "red");
     const seg = segs[at];
     const current = seg ? this.labelOf(seg, at, lastLabelIndex) : null;
-    const valuenow = Math.round(
-      (segs.reduce((n, s) => n + (s.state === "done" || s.state === "replaced" ? 1 : s.state === "active" ? (s.waiting ? 0 : s.fill) : 0), 0) / segs.length) * 100,
-    );
+    const valuenow = Math.round((segs.reduce((n, s) => n + (s.state === "done" || s.state === "replaced" ? 1 : s.state === "active" ? (s.waiting ? 0 : s.fill) : 0), 0) / segs.length) * 100);
     return html`<div
       role="progressbar"
+      aria-label=${t("delivery.progress.name")}
       aria-valuemin="0"
       aria-valuemax="100"
       aria-valuenow=${valuenow}
       aria-valuetext=${t("delivery.progress", { phase: phaseLabel(d), seconds })}
     >
-      <div class="row">${repeat(segs, (s) => s.id, (s, i) => this.cell(s, i, lastLabelIndex))}</div>
+      <div class="row">
+        ${repeat(
+          segs,
+          (s) => s.id,
+          (s, i) => this.cell(s, i, lastLabelIndex),
+        )}
+      </div>
       ${current ? html`<div class="current">${current.swatch ? html`<span class="swatch" style="--swatch:${current.swatch}"></span>` : nothing}<span>${current.label}</span></div>` : nothing}
       ${this.waitingNotice()}
     </div>`;

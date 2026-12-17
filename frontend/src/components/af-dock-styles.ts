@@ -241,8 +241,11 @@ export const dockStyles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* the timer is a quiet fact of the bar (meta, no "seit"): the picture's name stays the one strong text */
   .bar .time {
     min-width: var(--af-dock-time-w-bar);
+    color: var(--af-text-2);
+    font: var(--af-type-meta);
   }
   .sheet-list {
     display: flex;

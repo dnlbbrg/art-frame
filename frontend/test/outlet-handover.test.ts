@@ -82,10 +82,12 @@ async function mounted(narrow: boolean, store?: Partial<Store>): Promise<{ outle
   return { outlet, commits };
 }
 
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.body.replaceChildren();
+  // a page change publishes its phases after the next paint: let that run while there still is a window
+  await new Promise((ok) => setTimeout(ok, DUR.hold));
 });
 
 describe("the old page never comes back (it showed through the new page when its fade ended first)", () => {
@@ -137,7 +139,10 @@ describe("the old page never comes back (it showed through the new page when its
     const inc = anims.find((x) => x.el === layerOf(outlet, "b") && x.frames.some((k) => "opacity" in k))!;
     expect(inc.frames[0]!.opacity, "the new page shows readable in its first frame").toBe(CUT_IN.from.wide);
     const out = anims.filter((x) => x.el === layerOf(outlet, "a") && !x.cancelled);
-    expect(out.every((x) => x.frames.every((k) => k.opacity === 0)), "the old page is gone in that frame").toBe(true);
+    expect(
+      out.every((x) => x.frames.every((k) => k.opacity === 0)),
+      "the old page is gone in that frame",
+    ).toBe(true);
   });
 
   it("going back mid change hands the old page its own rest again and holds the new one at its first frame", async () => {
@@ -155,7 +160,10 @@ describe("the old page never comes back (it showed through the new page when its
     expect(layerOf(outlet, "b").style.opacity).toBe("");
     const layerAnims = anims.filter((x) => (x.el as HTMLElement).localName === "section" && !x.cancelled);
     expect(layerAnims.length).toBeGreaterThan(0);
-    expect(layerAnims.every((x) => x.reversed), "both pages play back").toBe(true);
+    expect(
+      layerAnims.every((x) => x.reversed),
+      "both pages play back",
+    ).toBe(true);
   });
 });
 
@@ -180,7 +188,11 @@ describe("taps in the commit frame", () => {
   });
 
   it("the shield is transparent, over every layer, and catches pointers only while on", () => {
-    const css = [customElements.get("af-router-outlet") as unknown as { styles: unknown }].map((c) => [c.styles].flat(Infinity)).flat().map((x) => (x as { cssText: string }).cssText).join("\n");
+    const css = [customElements.get("af-router-outlet") as unknown as { styles: unknown }]
+      .map((c) => [c.styles].flat(Infinity))
+      .flat()
+      .map((x) => (x as { cssText: string }).cssText)
+      .join("\n");
     const rest = css.match(/\.shield\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(rest).toMatch(/position:\s*absolute/);
     expect(rest).toMatch(/inset:\s*0/);

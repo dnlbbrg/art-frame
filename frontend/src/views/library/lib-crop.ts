@@ -17,6 +17,7 @@ export const cropStyles = css`
     position: absolute;
     max-width: none;
     user-select: none;
+    -webkit-user-select: none;
     -webkit-user-drag: none;
   }
   .crop img.fit {
@@ -29,11 +30,7 @@ export const cropStyles = css`
  * What a frame of this aspect (width / height) shows of the image: the cover crop around the focal
  * point, or the whole image when fitted. The box fills its parent's width; set `width` on it.
  */
-export function cropBox(
-  image: Source,
-  aspect: number,
-  options: { src?: string; focal?: readonly [number, number]; zoom?: number; fit?: "cover" | "contain"; label?: string } = {},
-): TemplateResult {
+export function cropBox(image: Source, aspect: number, options: { src?: string; focal?: readonly [number, number]; zoom?: number; fit?: "cover" | "contain"; label?: string } = {}): TemplateResult {
   const src = options.src ?? image.thumb_url;
   const style =
     options.fit === "contain"

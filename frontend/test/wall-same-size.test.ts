@@ -48,7 +48,11 @@ async function wall(fixture: string, size: PanelSize, admin = true): Promise<AfV
 }
 
 const cssOf = (styles: unknown): string =>
-  [styles].flat(Infinity).map((s) => (s as { cssText?: string }).cssText ?? "").join(" ").replace(/\s+/g, " ");
+  [styles]
+    .flat(Infinity)
+    .map((s) => (s as { cssText?: string }).cssText ?? "")
+    .join(" ")
+    .replace(/\s+/g, " ");
 
 describe("the wall photo keeps its size in every state", () => {
   for (const size of ["wide", "narrow"] as const) {

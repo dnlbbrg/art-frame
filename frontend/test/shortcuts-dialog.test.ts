@@ -67,7 +67,9 @@ describe("shortcuts dialog", () => {
 
   it("names the search by what it does on every page, not the library alone", () => {
     setLanguage("de");
-    const search = shortcutGroups().flatMap((g) => g.rows).find((r) => r.keys.includes("/"));
+    const search = shortcutGroups()
+      .flatMap((g) => g.rows)
+      .find((r) => r.keys.includes("/"));
     expect(search?.label).toBe("Suchen");
   });
 
@@ -98,6 +100,10 @@ describe("shortcuts dialog: the page group follows the page", () => {
 
   it("names the close key for a person, not for a developer", () => {
     setLanguage("de");
-    expect(shortcutGroups().flatMap((g) => g.rows).find((r) => r.keys.includes("esc"))?.label).toBe("Fenster schließen");
+    expect(
+      shortcutGroups()
+        .flatMap((g) => g.rows)
+        .find((r) => r.keys.includes("esc"))?.label,
+    ).toBe("Fenster schließen");
   });
 });

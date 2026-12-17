@@ -11,7 +11,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockUser
 
 from custom_components.artframe_studio.const import DOMAIN
-from custom_components.artframe_studio.models import SleepPlan
+from custom_components.artframe_studio.models_schedule import Rotation, SleepPlan
 from custom_components.artframe_studio.repairs import ISSUE_QUIET_DEPRECATED
 from tests.module_fakes import Spy
 from tests.services_support import (
@@ -107,6 +107,34 @@ async def test_start_rotation_after_migration_updates_same_plan_id(
     )
     [plan] = spy.scheduler.sleep.plans()
     assert (plan.id, plan.windows[0]["start"]) == (migrated.id, "22:00")
+
+
+async def test_start_rotation_quiet_hours_keep_the_plan_of_a_changed_rotation(
+    hass: HomeAssistant, entry, spy: Spy
+) -> None:
+    album = await entry.runtime_data.library.create_album("Loop")
+    await spy.scheduler.upsert(
+        Rotation("own", "frame", GEN2, "", 60, "shuffle", False, replaces_place=True)
+    )
+    await spy.scheduler.sleep.upsert_plan(
+        SleepPlan(f"quiet_frame:{GEN2}", None, "own", "frame", GEN2, [_every_day("21:00", "05:00")])
+    )
+    await _call(
+        hass,
+        "start_rotation",
+        {
+            "device_id": _device(hass, GEN2),
+            "album_id": album.id,
+            "quiet_hours_start": "22:00",
+            "quiet_hours_end": "07:00",
+        },
+    )
+    [plan] = spy.scheduler.sleep.plans()
+    assert (plan.id, plan.origin_rotation_id, plan.windows[0]["start"]) == (
+        f"quiet_frame:{GEN2}",
+        "own",
+        "22:00",
+    )
 
 
 async def test_start_rotation_equal_quiet_hours_creates_no_plan_and_removes_existing(

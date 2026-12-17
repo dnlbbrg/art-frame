@@ -26,7 +26,7 @@ describe("restWords", () => {
     expect(restWords({ until: null, hold: "open" })).toBe("Sleep until woken");
     expect(restWords({ until: "18:30", hold: "time" })).toBe("Rests until 18:30");
     expect(restWords({ until: null, hold: "date", on })).toBe("Sleep is on");
-    expect(restWords({ until: null, hold: "date", on, away: true })).toBe("Away until Thursday, January 8");
+    expect(restWords({ until: null, hold: "date", on, away: true })).toBe("Away until Thursday 8 January");
     setLanguage("de", "24");
   });
 

@@ -8,8 +8,7 @@ import { shownImageId } from "../../src/views/frames/logic";
 import { parseStudioQuery, studioHref } from "../../src/views/library/logic";
 import { parseRoute } from "../../src/nav";
 
-const frame = (id: string, mounting: number, mat = 0): FrameEntry =>
-  ({ info: { device_id: id, name: `Rahmen ${id}`, mounting, mat_percent: mat } }) as unknown as FrameEntry;
+const frame = (id: string, mounting: number, mat = 0): FrameEntry => ({ info: { device_id: id, name: `Rahmen ${id}`, mounting, mat_percent: mat } }) as unknown as FrameEntry;
 
 describe("editor targets", () => {
   it("lists both generic orientations and every frame, nothing ticked without a frame context", () => {
@@ -73,7 +72,22 @@ describe("editor copy", () => {
     const used = new Set([...src.matchAll(/\bL\(\s*"([\w.]+)"/g)].map((m) => m[1]!));
     // the shortcut overview names its groups, rows and hints by key
     for (const m of src.matchAll(/"(k\.\w+)"/g)) used.add(m[1]!);
-    for (const k of ["tool.crop", "tool.light", "tool.finish", "view.photo", "view.proof", "view.split", "viewSaid.photo", "viewSaid.proof", "viewSaid.split", "guide.thirds", "guide.golden", "guide.diag", "guide.off"]) used.add(k);
+    for (const k of [
+      "tool.crop",
+      "tool.light",
+      "tool.finish",
+      "view.photo",
+      "view.proof",
+      "view.split",
+      "viewSaid.photo",
+      "viewSaid.proof",
+      "viewSaid.split",
+      "guide.thirds",
+      "guide.golden",
+      "guide.diag",
+      "guide.off",
+    ])
+      used.add(k);
     for (const k of ["exposure", "contrast", "highlights", "shadows", "saturation", "warmth", "sharpness"]) used.add(`tone.${k}`).add(`toneTip.${k}`);
     for (const k of ["white", "black", "red", "yellow", "blue", "green"]) used.add(`mat.${k}`);
     for (const k of ["groupPortrait", "groupLandscape", "punchNote", "balanceNote", "helperNote", "hangs", "mountNote", "minusN", "plusN", "n", "viewProofTip", "viewTip"]) used.add(k);

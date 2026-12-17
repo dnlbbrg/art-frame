@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from homeassistant.core import HomeAssistant, callback
 
-from .models import Rotation
+from .models_schedule import Rotation
 from .repairs import (
     async_clear_never_runs,
     async_raise_never_runs,
@@ -12,10 +12,18 @@ from .repairs import (
 )
 from .runtime import ArtFrameConfigEntry, ArtFrameRuntime
 
+# What the repair text says for a slideshow that has no name and no album to borrow one from.
+SOURCE_LABELS = {"library": "Ganze Bibliothek", "frame": "Bilder auf dem Rahmen"}
+NO_ALBUM = "Kein Album"
+
 
 def _rotation_label(albums: dict[str, str], rotation: Rotation) -> str:
-    """Name a rotation like the panel does: its own name, else its album."""
-    return rotation.name or albums.get(rotation.album_id) or rotation.id
+    """Name a rotation like the panel does: its own name, else its album, never its id."""
+    return (
+        rotation.name
+        or albums.get(rotation.album_id)
+        or SOURCE_LABELS.get(rotation.source, NO_ALBUM)
+    )
 
 
 async def _start_sleep(
@@ -23,15 +31,15 @@ async def _start_sleep(
 ) -> None:
     """Keep the repairs about sleep current and raise the one about migrated quiet hours.
 
-    shortcut: album names in the repair text are read once at start, a rename shows after the
-    next change of a rotation or plan, upgrade if that confuses anyone.
+    The album names are read each time the repairs are synced, so a new, renamed or deleted
+    album shows in the text at the next change of a rotation or plan.
     """
     scheduler = runtime.scheduler
-    albums = {a.id: a.name for a in await runtime.library.albums()}
     raised: set[str] = set()
 
     @callback
     def sync_never_runs() -> None:
+        albums = runtime.library.album_names()
         dead: dict[str, tuple[str, list[str]]] = {}
         for rotation in scheduler.rotations():
             if not rotation.runs:
@@ -53,7 +61,7 @@ async def _start_sleep(
     entry.async_on_unload(scheduler.async_add_listener(sync_never_runs))
     entry.async_on_unload(scheduler.sleep.async_add_listener(sync_never_runs))
     sync_never_runs()
-    _raise_widened(hass, runtime, albums)
+    _raise_widened(hass, runtime, runtime.library.album_names())
 
 
 def _raise_widened(hass: HomeAssistant, runtime: ArtFrameRuntime, albums: dict[str, str]) -> None:

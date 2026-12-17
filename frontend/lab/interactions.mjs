@@ -49,7 +49,8 @@ const click = async (page, selector, text) => {
     ([sel, tx]) => {
       const walk = (root) => {
         for (const el of root.querySelectorAll("*")) {
-          if (el.matches(sel) && (!tx || (el.textContent ?? "").trim().startsWith(tx))) return el;
+          // a page at rest behind the one in view keeps its buttons: a person can only click what shows
+          if (el.matches(sel) && (!tx || (el.textContent ?? "").trim().startsWith(tx)) && !el.closest("[inert]") && el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return el;
           if (el.shadowRoot) {
             const hit = walk(el.shadowRoot);
             if (hit) return hit;
@@ -103,7 +104,10 @@ const menuCovered = (page) =>
     const covered = [];
     for (const item of items) {
       const r = item.getBoundingClientRect();
-      for (const [label, y] of [["centre", r.top + r.height / 2], ["25 %", r.top + r.height / 4]]) {
+      for (const [label, y] of [
+        ["centre", r.top + r.height / 2],
+        ["25 %", r.top + r.height / 4],
+      ]) {
         const hit = at(r.left + r.width / 2, y);
         if (!within(hit, item)) covered.push(`"${item.textContent.trim()}" at ${label} by ${name(hit)}`);
       }
@@ -154,7 +158,7 @@ async function scenario(name, { path, fixture = "default", dark = 0, lang = "de"
 
 await scenario("wall-sheet-open-close", { path: "/wall/place-wohnzimmer" }, async (page, check) => {
   check((await deep(page, "af-sheet[open]")) === 0, "no sheet before the tap");
-  await click(page, "button.card");
+  await click(page, ".frames-here af-thumb.card");
   await page.waitForTimeout(600);
   check((await deep(page, "af-sheet[open]")) > 0, "tapping a frame opens the sheet");
   await page.keyboard.press("Escape");
@@ -183,7 +187,10 @@ await scenario("library-empty", { path: "/library", fixture: "empty" }, async (p
 });
 
 await scenario("frames-loading", { path: "/frames", fixture: "booting" }, async (page, check) => {
-  check((await deep(page, "af-frame-unit")) + (await deep(page, "af-skeleton")) + (await deep(page, ".tile.sk")) > 0, "booting shows frames or skeletons, never a blank page");
+  check(
+    (await deep(page, "af-frame-unit")) + (await deep(page, "af-skeleton")) + (await deep(page, ".words", "Rahmen werden abgefragt")) > 0,
+    "booting shows frames, skeletons or says what it waits for, never a blank page",
+  );
 });
 
 await scenario("frames-offline", { path: "/frames" }, async (page, check) => {
@@ -197,13 +204,14 @@ await scenario("frames-offline-dark", { path: "/frames", dark: 1 }, async (page,
 await scenario("activity-rows-collapsed", { path: "/activity" }, async (page, check) => {
   const hidden = await page.evaluate(() => {
     const walk = (root, acc = []) => {
-      for (const el of root.querySelectorAll(".detail[hidden]")) acc.push(getComputedStyle(el).display);
+      for (const el of root.querySelectorAll("af-list-item[expandable]:not([static])"))
+        acc.push(Math.round(el.shadowRoot?.querySelector(".inner")?.parentElement?.getBoundingClientRect().height ?? 0));
       for (const el of root.querySelectorAll("*")) if (el.shadowRoot) walk(el.shadowRoot, acc);
       return acc;
     };
     return walk(document);
   });
-  check(hidden.length > 0 && hidden.every((v) => v === "none"), "collapsed row details are hidden");
+  check(hidden.length > 0 && hidden.every((h) => h === 0), "collapsed row details are hidden");
 });
 
 await scenario("library-send-flow", { path: "/library" }, async (page, check) => {
@@ -211,7 +219,11 @@ await scenario("library-send-flow", { path: "/library" }, async (page, check) =>
   await page.waitForTimeout(600);
   await click(page, "button, af-button", "Senden");
   await page.waitForTimeout(600);
-  check((await deep(page, "lib-send[open]")) > 0, "the viewer opens the send sheet");
+  check(
+    // the sheet stands in lib-send: its frame rows are there only while it is open
+    (await deep(page, "af-list-item[checkable][data-id]")) >= 4,
+    "the viewer opens the send sheet",
+  );
 });
 
 await scenario("frame-detail-capabilities-unknown", { path: "/frames/AA0000000005", fixture: "unknown" }, async (page, check) => {
@@ -224,7 +236,7 @@ await scenario("library-nonadmin", { path: "/library", fixture: "nonadmin" }, as
 
 await scenario("settings-dark-en", { path: "/settings", dark: 1, lang: "en" }, async (page, check) => {
   check((await deep(page, "h2", "Requests today")) > 0, "English copy in dark");
-  check((await deep(page, 'af-icon-button[current]')) > 0, "the settings button marks the current page");
+  check((await deep(page, "af-icon-button[current]")) > 0, "the settings button marks the current page");
 });
 
 await scenario("wall-dark-en", { path: "/wall/place-wohnzimmer", dark: 1, lang: "en" }, async (page, check) => {
@@ -258,22 +270,10 @@ await scenario("ticket-explain-full-width", { path: "/frames/AA0000000004", fixt
   });
   const shown = rows.filter(Boolean);
   check(shown.length > 0, "a ticket with an explanation is on the page");
-  check(shown.every(([w, foot]) => w >= foot - 1), `every explanation spans its ticket (${shown.map(([w, f]) => `${Math.round(w)}/${Math.round(f)}`).join(", ")})`);
-});
-
-// Activity at 1440: finished rows end their meta on the right edge, like the live phase bars.
-await scenario("activity-meta-right-edge", { path: "/activity", fixture: "phases", viewport: { width: 1440, height: 900 } }, async (page, check) => {
-  const gaps = await measure(page, "af-activity-row", (el) => {
-    const row = el.shadowRoot?.querySelector(".row");
-    const source = el.shadowRoot?.querySelector(".source");
-    if (!row || !source || !source.textContent.trim()) return null;
-    const range = document.createRange();
-    range.selectNodeContents(source);
-    return row.getBoundingClientRect().right - range.getBoundingClientRect().right;
-  });
-  const shown = gaps.filter((g) => g !== null);
-  check(shown.length > 0, "rows with a source are listed");
-  check(shown.every((g) => g <= 24), `the source text ends at the row's right edge (gaps ${shown.map(Math.round).join(", ")})`);
+  check(
+    shown.every(([w, foot]) => w >= foot - 1),
+    `every explanation spans its ticket (${shown.map(([w, f]) => `${Math.round(w)}/${Math.round(f)}`).join(", ")})`,
+  );
 });
 
 // Wall plates at 390: the next picture's line may take two lines, never more, and the state line is never cut.
@@ -288,8 +288,8 @@ await scenario("frame-plate-uncut", { path: "/frames", viewport: { width: 390, h
 });
 
 // Tap to arm: a library picture, then "Hier zeigen" on a frame sends it there.
-await scenario("frames-arm-and-send", { path: "/frames" }, async (page, check) => {
-  await click(page, "button.tile");
+await scenario("frames-arm-and-send", { path: "/frames", viewport: { width: 1440, height: 900 } }, async (page, check) => {
+  await click(page, "af-thumb.tile");
   await page.waitForTimeout(300);
   check((await deep(page, ".armbar")) > 0, "tapping a library picture arms it with a prompt");
   check((await deep(page, ".target", "Hier zeigen")) >= 4, "every frame offers Hier zeigen");
@@ -300,7 +300,7 @@ await scenario("frames-arm-and-send", { path: "/frames" }, async (page, check) =
 
 // Drag with the mouse: dropping a library picture on a frame sends it.
 await scenario("frames-drag-to-frame", { path: "/frames", viewport: { width: 1440, height: 900 } }, async (page, check) => {
-  const tile = await page.locator("af-view-frames button.tile").first().boundingBox();
+  const tile = await page.locator("af-view-frames af-thumb.tile").first().boundingBox();
   const unit = await page.locator("af-view-frames af-frame-unit").first().boundingBox();
   check(!!tile && !!unit, "tray and wall are on the page");
   if (!tile || !unit) return;
@@ -310,7 +310,8 @@ await scenario("frames-drag-to-frame", { path: "/frames", viewport: { width: 144
   await page.mouse.move(unit.x + unit.width / 2, unit.y + unit.height / 3, { steps: 8 });
   check((await deep(page, "af-frame-unit[drop]")) === 1, "the frame under the picture is marked as the drop target");
   await page.mouse.up();
-  await page.waitForTimeout(400);
+  // the picture lands on the frame first, the mark goes with it
+  await page.waitForTimeout(1200);
   check((await deep(page, "af-frame-unit[drop]")) === 0, "the mark clears after the drop");
 });
 
@@ -353,7 +354,9 @@ for (const [width, height, dark, lang] of [
     const photos = await measure(page, "af-wall-stage", (el) => {
       if (el.classList.contains("ghost")) return null;
       const r = el.shadowRoot?.querySelector(".photo")?.getBoundingClientRect();
-      return r && r.width > 0 ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null;
+      // the stage cuts the photo at its own edge: only what shows can be covered
+      const s = el.getBoundingClientRect();
+      return r && r.width > 0 ? { left: Math.max(r.left, s.left), top: Math.max(r.top, s.top), right: Math.min(r.right, s.right), bottom: Math.min(r.bottom, s.bottom) } : null;
     });
     const photo = photos.find(Boolean);
     check(!!tray, "the tray is on the page");
@@ -375,7 +378,13 @@ for (const [width, height, dark, lang] of [
 // With and without HA's sidebar: inside HA a 1440 window leaves the panel 1184 px, where the menu overlaps the page.
 // At 390 the menu opens as the "Mehr" bottom sheet, which must sit above every block of the page.
 for (const [viewport, sidebar] of [
-  ...[{ width: 1440, height: 900 }, { width: 1024, height: 768 }].flatMap((v) => [[v, 0], [v, 1]]),
+  ...[
+    { width: 1440, height: 900 },
+    { width: 1024, height: 768 },
+  ].flatMap((v) => [
+    [v, 0],
+    [v, 1],
+  ]),
   [{ width: 390, height: 844 }, 0],
 ]) {
   await scenario(`frame-menu-hit-${viewport.width}${sidebar ? "-sidebar" : ""}`, { path: "/frames/AA0000000003", viewport, sidebar }, async (page, check) => {

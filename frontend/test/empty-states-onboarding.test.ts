@@ -273,10 +273,10 @@ describe("empty states onboarding: no box around a state", () => {
   });
 });
 
-describe("empty states onboarding: medium statement height", () => {
-  it("af-empty at medium width does not stretch the statement (layout gate rule d at 768)", () => {
+describe("empty states onboarding: statement height", () => {
+  it("af-empty does not stretch the statement (layout gate rule d at 768)", () => {
     const rules = (customElements.get("af-empty") as unknown as { styles: { cssText: string }[] }).styles.map((x) => x.cssText).join("");
-    expect(rules.replace(/\s+/g, " ")).toMatch(/:host\(\[size="medium"\]\) \.statement \{ flex: 0 1 auto; \}/);
+    expect(rules.replace(/\s+/g, " ")).toMatch(/ \.statement \{ [^}]*flex: 0 1 auto;/);
   });
 });
 

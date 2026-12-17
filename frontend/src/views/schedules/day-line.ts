@@ -4,7 +4,7 @@ import { customElement } from "../../define";
 import "../../components/af-disclosure";
 import "../../components/af-help";
 import { SizeController } from "../../data/layout";
-import { currentLanguage, formatClock, t } from "../../i18n";
+import { dateFormat, dateLocale, formatClock, formatHour, t, uses12HourClock } from "../../i18n";
 import { AfElement } from "../../styles/base";
 import { translatePx } from "../../styles/motion";
 import { sleepDayLineStyles } from "./day-line-styles";
@@ -15,6 +15,9 @@ import "./strings";
 /** Hour labels of the axis. */
 const HOURS = [0, 6, 12, 18, 24];
 const pct = (minutes: number): string => `${(minutes / DAY_MIN) * 100}%`;
+
+/** "6 AM" on a 12 hour clock; on a 24 hour one the hour as every other time of the page writes it, with 24:00 at the end of the day. */
+const hourMark = (h: number): string => (uses12HourClock() ? formatHour(h % 24) : h === 24 ? "24:00" : formatClock(new Date(2000, 0, 1, h)));
 
 /**
  * The day line of the schedules page (ruhezeiten v2 section 3.1): one row per frame with one grammar. Rest is a
@@ -82,7 +85,9 @@ export class AfSleepDayLine extends AfElement {
     const gap = Number.parseFloat(getComputedStyle(this).fontSize) / 2;
     const touches = (a: DOMRect, b: DOMRect): boolean => a.left < b.right + gap && a.right + gap > b.left;
     const box = now.getBoundingClientRect();
-    const near = hours.filter((h) => touches(box, h.getBoundingClientRect())).sort((a, b) => Math.abs(a.getBoundingClientRect().left - box.left) - Math.abs(b.getBoundingClientRect().left - box.left))[0];
+    const near = hours
+      .filter((h) => touches(box, h.getBoundingClientRect()))
+      .sort((a, b) => Math.abs(a.getBoundingClientRect().left - box.left) - Math.abs(b.getBoundingClientRect().left - box.left))[0];
     if (near) near.hidden = true;
     const rest = hours.filter((h) => !h.hidden && touches(now.getBoundingClientRect(), h.getBoundingClientRect()));
     for (const other of rest) {
@@ -109,12 +114,17 @@ export class AfSleepDayLine extends AfElement {
   private renderTrack(row: DayLineRow, nowMin: number): TemplateResult {
     return html`<div class="track" data-device=${row.deviceId}>
       ${row.runs.map((r) => html`<i class="run" style="left:${pct(r.start)};width:${pct(r.end - r.start)}"></i>`)}
-      ${row.rests.map((r) => html`<i class="rest" style="left:${pct(r.start)};width:${pct(r.end - r.start)}"></i>`)}
-      ${row.ticks.map((at) => html`<i class="tick" style="left:${pct(at)}"></i>`)}
+      ${row.rests.map((r) => html`<i class="rest" style="left:${pct(r.start)};width:${pct(r.end - r.start)}"></i>`)} ${row.ticks.map((at) => html`<i class="tick" style="left:${pct(at)}"></i>`)}
       ${row.names.map((n) => {
         // a name never runs under the now line: where its stretch crosses now it stands over the part after now
         const from = n.start < nowMin && nowMin < n.end ? nowMin : n.start;
-        return html`<span class="rest-name ${from === n.start ? "" : "after-now"}" style="left:${pct(from)};width:${pct(n.end - from)}" data-frac=${(n.end - from) / DAY_MIN} data-long=${n.label} data-short=${n.short ?? ""}></span>`;
+        return html`<span
+          class="rest-name ${from === n.start ? "" : "after-now"}"
+          style="left:${pct(from)};width:${pct(n.end - from)}"
+          data-frac=${(n.end - from) / DAY_MIN}
+          data-long=${n.label}
+          data-short=${n.short ?? ""}
+        ></span>`;
       })}
       <i class="nowline" style="left:${pct(nowMin)}"></i>
     </div>`;
@@ -129,21 +139,23 @@ export class AfSleepDayLine extends AfElement {
   override render(): TemplateResult | typeof nothing {
     const fig = this.mode !== "empty";
     const nowMin = minutesOf(this.now);
-    const date = new Intl.DateTimeFormat(currentLanguage(), { weekday: "long", day: "numeric", month: "long" }).format(this.now);
+    const date = dateFormat(dateLocale(), { weekday: "long", day: "numeric", month: "long" }).format(this.now);
     const narrow = this.size.value === "narrow";
     // a day line with no rest, no run and no change draws nothing but empty rows: one sentence instead
     const marks = { rest: this.rows.some((r) => r.rests.length > 0), run: this.rows.some((r) => r.runs.length > 0), change: this.rows.some((r) => r.ticks.length > 0) };
     if (!marks.rest && !marks.run && !marks.change) {
       if (this.announced) return nothing;
-      return html`<div class="head"><h2>${t("sched.sleep.todayHead")}</h2><span class="date">${date}</span></div>
+      return html`<div class="head">
+          <h2>${t("sched.sleep.todayHead")}</h2>
+          <span class="date">${date}</span>
+        </div>
         <p class="empty">${t("sched.sleep.dayEmpty")}</p>`;
     }
     return html`<div class="head">
         <h2>${t("sched.sleep.todayHead")}</h2>
         <span class="date">${date}</span>
         <ul class="legend">
-          ${marks.rest ? html`<li><i class="key rest"></i>${t("sched.sleep.legendSleep")}</li>` : nothing}
-          ${marks.run ? html`<li><i class="key run"></i>${t("sched.sleep.legendRun")}</li>` : nothing}
+          ${marks.rest ? html`<li><i class="key rest"></i>${t("sched.sleep.legendSleep")}</li>` : nothing} ${marks.run ? html`<li><i class="key run"></i>${t("sched.sleep.legendRun")}</li>` : nothing}
           ${marks.change ? html`<li><i class="key change"></i>${t("sched.sleep.legendChange")}</li>` : nothing}
         </ul>
       </div>
@@ -151,30 +163,41 @@ export class AfSleepDayLine extends AfElement {
         <div class="row axis-row">
           ${narrow ? (fig ? html`<div class="figure axis-head">${this.head()}</div>` : nothing) : html`<span></span>`}
           <div class="axis" aria-hidden="true">
-            ${HOURS.map((h) => html`<span data-h=${h} style="left:${pct(h * 60)}">${h}:00</span>`)}
+            ${HOURS.map((h) => html`<span data-h=${h} style="left:${pct(h * 60)}">${hourMark(h)}</span>`)}
             <span class="now" style="left:${pct(nowMin)}">${t("sched.sleep.now", { time: formatClock(this.now) })}</span>
           </div>
           ${fig && !narrow ? html`<div class="figure axis-head">${this.head()}</div>` : nothing}
         </div>
         ${this.rows.map(
-          (row) => html`<div class="row">
-            <div class="name">${row.name}</div>
-            ${narrow ? nothing : this.renderTrack(row, nowMin)} ${fig ? this.renderFigure(row.figure) : nothing} ${narrow ? this.renderTrack(row, nowMin) : nothing}
-          </div>`,
+          (row) =>
+            html`<div class="row">
+              <div class="name">${row.name}</div>
+              ${narrow ? nothing : this.renderTrack(row, nowMin)} ${fig ? this.renderFigure(row.figure) : nothing} ${narrow ? this.renderTrack(row, nowMin) : nothing}
+            </div>`,
         )}
       </div>
       <div class="notes">
         ${this.summary ? html`<p class="summary">${this.summary}</p>` : nothing}
-        ${this.battery.length
-          ? html`<dl class="battery">${this.battery.map((b) => html`<dt>${b.name}</dt><dd>${b.text}</dd>`)}</dl>`
-          : nothing}
-        ${fig
-          ? html`<af-disclosure variant="inline" heading=${t("sched.sleep.notesTitle")}>
-              <p>${t("sched.sleep.note1")}</p>
-              <p>${t("sched.sleep.note2")}</p>
-              <p>${t("sched.sleep.note3")} <af-help text topic="help.sleep.savings"></af-help></p>
-            </af-disclosure>`
-          : nothing}
+        ${
+          this.battery.length
+            ? html`<dl class="battery">
+                ${this.battery.map(
+                  (b) =>
+                    html`<dt>${b.name}</dt>
+                      <dd>${b.text}</dd>`,
+                )}
+              </dl>`
+            : nothing
+        }
+        ${
+          fig
+            ? html`<af-disclosure variant="inline" heading=${t("sched.sleep.notesTitle")}>
+                <p>${t("sched.sleep.note1")}</p>
+                <p>${t("sched.sleep.note2")}</p>
+                <p>${t("sched.sleep.note3")} <af-help text topic="help.sleep.savings"></af-help></p>
+              </af-disclosure>`
+            : nothing
+        }
       </div>`;
   }
 }

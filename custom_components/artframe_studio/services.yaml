@@ -130,7 +130,7 @@ start_rotation:
       selector:
         number:
           min: 15
-          max: 1440
+          max: 10080
           step: 1
           mode: box
           unit_of_measurement: min
@@ -188,3 +188,15 @@ wake:
     place_id:
       selector:
         text:
+
+tidy_library:
+  fields:
+    action:
+      required: true
+      selector:
+        select:
+          translation_key: tidy_action
+          options:
+            - check
+            - apply
+            - stop

@@ -212,6 +212,8 @@ export const sheetStyles = css`
     overflow: auto;
     overscroll-behavior: contain;
     padding: var(--af-sheet-inset);
+    /* a view that scrolls something into view here says how far from the edges it stops (the body is the scroller, a slotted child cannot set it) */
+    scroll-padding-block: var(--af-sheet-scroll-pad-start, 0) var(--af-sheet-scroll-pad-end, 0);
     font: var(--af-type-body);
     /* the body pads: an empty state in a sheet adds no gutter of its own */
     --af-empty-inline: 0px;
@@ -290,6 +292,12 @@ export const sheetStyles = css`
   }
   .framed.mode-dialog .close {
     display: inline-flex;
+  }
+  /* a sized dialog keeps its guide mark, as the phone sheet does: on the close button's line */
+  .framed.mode-dialog ::slotted([slot="header-actions"]) {
+    display: inline-flex;
+    align-items: center;
+    height: var(--af-control-h);
   }
   .titles {
     flex: 1;

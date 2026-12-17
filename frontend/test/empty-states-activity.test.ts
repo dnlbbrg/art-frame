@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { ContextProvider } from "@lit/context";
 import type { LitElement } from "lit";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sizeContext } from "../src/data/layout";
 import { createMockTransport } from "../src/data/mock";
 import { Store, storeContext } from "../src/data/store";
@@ -16,7 +16,11 @@ beforeAll(() => {
   (HTMLElement.prototype as { animate?: unknown }).animate = undefined;
 });
 
+// the period filter counts back from the clock, the fixture is fixed
+beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: NOW }));
+
 afterEach(() => {
+  vi.useRealTimers();
   setLanguage("de", "24");
   document.body.innerHTML = "";
 });
