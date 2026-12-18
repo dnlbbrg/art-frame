@@ -4,6 +4,15 @@ All notable changes to Art Frame Studio. The format follows Keep a Changelog; ve
 
 ## [Unreleased]
 
+## [0.3.1] · 2026-12-18
+
+### Fixed
+
+- Frames: when a frame does not let go of a picture in time, the next hourly change asks it again instead of using the slower way.
+- Frames: a frame that lets go of a picture late counts as answered, so the next change makes room on it right away.
+- Frames: a cloud reply that nothing was deleted no longer counts as a free place, so no picture is sent to a full frame.
+- Frames: trying a failed copy again no longer counts an old album listing a second time.
+
 ## [0.3.0] · 2026-12-17
 
 ### Added

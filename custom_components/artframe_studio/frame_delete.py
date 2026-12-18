@@ -297,7 +297,7 @@ class FrameRemoval:
                 _LOGGER.debug("Storage of %s not read: %s", log_id(self._id), err)
             if gone:
                 break
-        await self._map.note_answer(answered=gone)
+        await self._map.note_answer(answered=gone, index=index)
         return gone
 
     def left_behind(self, album: list[AlbumEntry], storage: FrameStorage) -> dict[int, int]:

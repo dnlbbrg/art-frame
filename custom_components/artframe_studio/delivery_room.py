@@ -230,18 +230,19 @@ class RoomMixin:
         oldest = min(covered, key=lambda e: e.album_id)
         if oldest.image_index in shown or not await self._all_intact(covered, eviction):
             return await eviction.drop_from_cloud(covered, shown)
-        confirmed = True
+        # Whether the reply says one went; None when the reply was lost.
+        went: bool | None = None
         try:
             _index, remaining = await self._openapi.delete(self.frame.device_id, "oldest")
             if remaining == len(covered) - 1:
                 return [e for e in covered if e is not oldest]
+            went = remaining < len(covered)
         except ApiUnavailableError:
             _LOGGER.debug("Delete reply lost for %s, relisting", delivery.id)
-            confirmed = False
         try:
             return await self._list_album()
         except ApiError:
-            if not confirmed:
+            if not went:
                 raise
             return [e for e in covered if e is not oldest]
 

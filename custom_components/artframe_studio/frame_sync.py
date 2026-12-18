@@ -283,10 +283,11 @@ class FrameSync(StatusMixin, CopiesMixin):
 
     # ------------------------------------------------------------------ path 2
 
-    async def album_pass(self, album: list[AlbumEntry]) -> None:
-        """Note entries that left the album, then copy the new ones (paced, in background)."""
+    async def album_pass(self, album: list[AlbumEntry], *, listed: bool = True) -> None:
+        """Note what left a new listing (not a retry's cached one), then copy the new entries."""
         async with self._pass_lock:
-            async_notify_library(self._hass, "upsert", await self._map.mark_missing(album))
+            if listed:
+                async_notify_library(self._hass, "upsert", await self._map.mark_missing(album))
             self._failed = 0
             try:
                 await self.import_entries(album, strict=False)
@@ -408,7 +409,6 @@ class FrameSync(StatusMixin, CopiesMixin):
         if self._capped and not self._pacer.exhausted():
             self._capped = False
         await self.import_current()
-        album = self._coordinator.album
-        if album is not None:
-            await self.album_pass(album)
+        if (album := self._coordinator.album) is not None:
+            await self.album_pass(album, listed=False)
         self._notify(force=True)

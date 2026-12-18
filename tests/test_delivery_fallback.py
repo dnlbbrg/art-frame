@@ -223,3 +223,54 @@ async def test_a_silent_frame_goes_the_public_way_for_a_while(make, freezer) -> 
     freezer.tick(timedelta(hours=1))
     await send_one(env)
     assert "release" in env.frame.calls
+
+
+async def test_a_release_the_frame_carries_out_late_ends_the_silence(make) -> None:
+    """The frame let go after the last look: a later reading without the picture is its answer."""
+    env = await make(1)
+    env.frame.asleep = True
+    await send_one(env)
+    [index] = env.frame.released
+    assert env.queue.sync.map.quiet
+    env.frame.asleep = False
+    env.frame.stranded.discard(index)
+    if (entry := env.frame.entry(index)) is not None:
+        entry["dropped"] = True
+    sync = env.queue.sync
+    sync.map.see_storage(await env.queue._app.frame_storage(env.info.device_id))
+    assert not sync.map.quiet
+    env.frame.calls.clear()
+    await send_one(env)
+    assert "release" in env.frame.calls
+
+
+async def test_the_next_hourly_change_asks_a_silent_frame_again(make, freezer) -> None:
+    """One silence must not cost the next change of an hourly slideshow its targeted way."""
+    env = await make(1)
+    env.frame.asleep = True
+    await send_one(env)
+    env.frame.calls.clear()
+    freezer.tick(timedelta(minutes=59))
+    await send_one(env)
+    assert "release" in env.frame.calls
+
+
+async def test_a_public_delete_that_reports_nothing_gone_is_not_counted(make) -> None:
+    """The reply says the album kept its size and no listing tells more: nothing may be uploaded."""
+    env = await make(1)
+    env.queue._app.calls_to_spare = False
+    openapi = env.queue._openapi
+
+    async def keeps_all(device_id: str, which: str) -> tuple[int, int]:
+        env.frame.public_deletes += 1
+        return env.frame.album[-1]["id"], len(env.frame.album)
+
+    uploads = env.frame.upload_calls
+    with (
+        patch.object(openapi, "delete", keeps_all),
+        lists_fail_once(env, lambda: env.frame.public_deletes > 0),
+    ):
+        done = await send_one(env)
+    assert env.frame.public_deletes == 1
+    assert env.frame.upload_calls == uploads
+    assert done.phase is not DeliveryPhase.SHOWN

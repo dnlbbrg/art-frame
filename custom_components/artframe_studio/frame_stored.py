@@ -28,7 +28,8 @@ READING_LASTS = timedelta(hours=2)
 # The album can call a picture waiting a little longer than the frame holds it.
 UNKNOWN_AFTER = timedelta(hours=1)
 # A frame that did not answer a release is left alone this long, then twice as long each time.
-QUIET_FIRST = timedelta(hours=1)
+# Less than an hour, so one silence does not cost the next change of an hourly slideshow.
+QUIET_FIRST = timedelta(minutes=50)
 QUIET_MOST = timedelta(days=1)
 
 
@@ -64,6 +65,8 @@ class StoredMixin:
         # Releases in a row without an answer, and until when nothing is asked again.
         self.unanswered = 0
         self.quiet_until: datetime | None = None
+        # The index of the last release without an answer: once the frame drops it, it answered.
+        self.quiet_index: int | None = None
         self.was_offline = False
         self.swept_at: datetime | None = None
 
@@ -82,6 +85,7 @@ class StoredMixin:
         self.listed_at = _read_time(data.get("listed_at"))
         self.unanswered = int(data.get("unanswered", 0))
         self.quiet_until = _read_time(data.get("quiet_until"))
+        self.quiet_index = data.get("quiet_index")
         self.was_offline = bool(data.get("was_offline"))
 
     def _stored_data(self) -> dict[str, Any]:
@@ -99,6 +103,7 @@ class StoredMixin:
             "listed_at": self.listed_at and self.listed_at.isoformat(),
             "unanswered": self.unanswered,
             "quiet_until": self.quiet_until and self.quiet_until.isoformat(),
+            "quiet_index": self.quiet_index,
             "was_offline": self.was_offline,
         }
 
@@ -143,6 +148,10 @@ class StoredMixin:
             if index is not None and index not in storage.stored and self.left(album_id):
                 record["image_index"], changed = None, True
                 self.pending.discard(album_id)
+        if self.quiet_index is not None and self.quiet_index not in storage.stored:
+            # The frame carried the release out after the last look: that is its answer.
+            self.unanswered, self.quiet_until, self.quiet_index = 0, None, None
+            changed = True
         self.unknown &= storage.stored
         self.unclear = {i: since for i, since in self.unclear.items() if i in storage.stored}
         if storage.selected in storage.stored:
@@ -200,12 +209,13 @@ class StoredMixin:
             self.entries[album_id]["image_index"] = None
         await self.save()
 
-    async def note_answer(self, *, answered: bool) -> None:
+    async def note_answer(self, *, answered: bool, index: int | None = None) -> None:
         """Note whether the frame let go; one that did not is asked again later and later."""
         if answered and not self.unanswered:
             return
         self.unanswered = 0 if answered else self.unanswered + 1
         self.quiet_until = None
+        self.quiet_index = None if answered else index
         if not answered:
             wait = min(QUIET_FIRST * 2 ** min(self.unanswered - 1, 5), QUIET_MOST)
             self.quiet_until = dt_util.utcnow() + wait
@@ -217,7 +227,7 @@ class StoredMixin:
             return
         self.was_offline = not online
         if online:
-            self.unanswered, self.quiet_until = 0, None
+            self.unanswered, self.quiet_until, self.quiet_index = 0, None, None
         await self.save()
 
     @property

@@ -284,3 +284,27 @@ async def test_a_waiting_picture_is_not_taken_for_the_one_shown(gen1: Removal) -
     gen1.frame.selected, gen1.frame.displayed = gen1.index(4), None
     assert gen1.map.unknown == set()
     assert await gen1.refused(album_id=2) == "picture_on_display"
+
+
+async def test_a_number_given_to_another_picture_is_never_tied_to_the_entry_that_left(
+    gen1: Removal, freezer: FrozenDateTimeFactory
+) -> None:
+    """The waiting entry left the album and its number went to a new picture the frame took: the
+    reading that holds the number tells nothing about the entry that left."""
+    gen1.fill(3)
+    await gen1.know()
+    index = gen1.index(1)
+    gen1.item(1)["waiting"] = True
+    await sweep(gen1)
+    await sweep(gen1)
+    gen1.frame.album.remove(gen1.item(1))
+    gen1.frame.stranded = {index}
+    gen1.map.see_storage(await gen1.app.frame_storage(gen1.id))
+    assert not gen1.map.entries[1].get("on_frame")
+    await listings_pass(gen1, freezer)
+    for _ in range(2):
+        await sweep(gen1)
+        freezer.tick(timedelta(hours=1))
+    await sweep(gen1)
+    assert gen1.frame.released == []
+    assert gen1.map.unknown == {index}
