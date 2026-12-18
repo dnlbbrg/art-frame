@@ -7,6 +7,7 @@ from datetime import datetime
 from email.utils import parsedate_to_datetime
 import hashlib
 import hmac
+import re
 import time
 from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import urlsplit
@@ -23,6 +24,7 @@ from .errors import (
     ApiNotSentError,
     ApiPayloadTooLargeError,
     ApiUnavailableError,
+    ApiUploadFailedError,
     FrameFullError,
 )
 
@@ -35,6 +37,8 @@ STATUS_OK = 100
 STATUS_FRAME_FULL = 402
 STATUS_UPSTREAM_ERROR = 190
 IMAGE_COUNT_LIMIT_CODE = "7301"
+# 190 with this code: the cloud's own storage refused the upload ("S3 upload failed").
+UPLOAD_FAILED_PATTERN = re.compile(r"\bcode=7304\b")
 # A rejected signature with a clock this far off is reported as clock skew, not bad credentials.
 MAX_CLOCK_SKEW_SECONDS = 300
 
@@ -186,6 +190,8 @@ class OpenApiClient:
         ):
             # Gen 1 reports a full album as 190 "image count limit reached" (code 7301).
             raise FrameFullError(message or "frame full")
+        if code == STATUS_UPSTREAM_ERROR and UPLOAD_FAILED_PATTERN.search(message):
+            raise ApiUploadFailedError(code, message)
         if code != STATUS_OK:
             raise ApiCommandError(code if isinstance(code, int) else -1, message)
         body = data.get("body")

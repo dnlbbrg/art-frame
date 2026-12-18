@@ -130,6 +130,7 @@ class FakeFrame:
         self.lose_upload_reply = False
         self.lose_delete_reply = False
         self.upload_error: Exception | None = None
+        self.upload_errors: list[Exception] = []  # one per upload, before upload_error
         self.before_delete: Any = None
         self.uploaded: list[bytes] = []
         # The angle set for the frame in the SwitchBot app: the cloud turns uploads by it.
@@ -201,6 +202,8 @@ class FakeOpenApi:
         """Store the image on the frame unless an error is scripted."""
         f = self.f
         f.upload_calls += 1
+        if f.upload_errors:
+            raise f.upload_errors.pop(0)
         if f.upload_error is not None:
             raise f.upload_error
         if len(f.album) >= 10:

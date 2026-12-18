@@ -12,12 +12,14 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.core import CALLBACK_TYPE, callback
 from homeassistant.util import dt as dt_util
 
+from .api.errors import ApiUploadFailedError
 from .const import (
     CONFIRM_DEADLINE_SECONDS,
     CONFIRM_JITTER,
     CONFIRM_SCHEDULE,
     DOMAIN,
     REPLACED_POLLS,
+    UPLOAD_RETRY_PAUSES,
     WAKE_WAIT_CAP_SECONDS,
 )
 from .delivery_judging import JudgeMixin
@@ -28,6 +30,7 @@ from .models import Delivery, DeliveryPhase, FrameInfo
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
+    from .api.openapi import OpenApiClient
     from .coordinator import FrameCoordinator
     from .library import Library
 
@@ -84,6 +87,7 @@ class ConfirmMixin(JudgeMixin):
     _late_seen: tuple[str, str] | None
     _late_task: asyncio.Task[None] | None
     frame: FrameInfo
+    _openapi: OpenApiClient
 
     if TYPE_CHECKING:
 
@@ -109,6 +113,26 @@ class ConfirmMixin(JudgeMixin):
                 return kept
         _key, variant = await self._library.variant(image, self.frame, delivery.fit)
         return variant
+
+    async def _upload_with_retries(self, delivery: Delivery, variant: bytes) -> None:
+        """Upload, and upload again after a pause when the cloud reports the upload as failed.
+
+        Every try goes through the request limiter, so a budget error ends it like any other.
+        During a pause the stored ``upload_sent`` is False (the cloud said nothing landed, so a
+        restart there sends again), and True again right before the next try.
+        """
+        for pause in (*UPLOAD_RETRY_PAUSES, None):
+            try:
+                await self._openapi.upload(self.frame.device_id, variant)
+            except ApiUploadFailedError as err:
+                if pause is None:
+                    raise
+                _LOGGER.debug("Cloud upload failed (%s), trying again in %s s", err.message, pause)
+                await self._set(delivery, ctx={"upload_sent": False})
+                await _sleep(pause)
+                await self._set(delivery, ctx={"upload_sent": True})
+            else:
+                return
 
     async def _confirm_and_finish(self, delivery: Delivery, variant: bytes) -> None:
         t0 = dt_util.utcnow()

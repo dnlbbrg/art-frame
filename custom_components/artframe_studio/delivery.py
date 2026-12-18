@@ -460,7 +460,7 @@ class DeliveryQueue(CancelMixin, ExpiryMixin, RoomMixin, ConfirmMixin, RestoreMi
         )
         self._coordinator.expect(variant)
         try:
-            await self._openapi.upload(self.frame.device_id, variant)
+            await self._upload_with_retries(delivery, variant)
         except FrameFullError, ApiNotSentError:
             # Nothing reached the cloud (or it said no room): confirming could never succeed.
             self._ctx[delivery.id]["upload_sent"] = False

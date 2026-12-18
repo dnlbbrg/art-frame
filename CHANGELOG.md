@@ -4,6 +4,12 @@ All notable changes to Art Frame Studio. The format follows Keep a Changelog; ve
 
 ## [Unreleased]
 
+## [0.3.2] · 2026-12-18
+
+### Fixed
+
+- Frames: when the SwitchBot cloud reports that storing a picture failed, the picture is sent again after a short pause instead of waiting for the next change.
+
 ## [0.3.1] · 2026-12-18
 
 ### Fixed

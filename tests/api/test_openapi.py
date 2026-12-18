@@ -23,6 +23,7 @@ from custom_components.artframe_studio.api.errors import (
     ApiNotSentError,
     ApiPayloadTooLargeError,
     ApiUnavailableError,
+    ApiUploadFailedError,
     FrameFullError,
 )
 from custom_components.artframe_studio.api.openapi import (
@@ -35,6 +36,10 @@ from custom_components.artframe_studio.const import MAX_VARIANT_BYTES
 from tests.conftest import load_fixture
 
 OK = {"statusCode": 100, "body": {}, "message": "success"}
+UPLOAD_FAILED = (
+    "rpc error: code = Unknown desc = code=7304 message=S3 upload failed: dithering: "
+    "s3 status=503 body="
+)
 
 
 class FakeLimiter:
@@ -194,6 +199,45 @@ async def test_upload_190_7301_is_frame_full(
         await client.upload("AA1", b"x")
 
 
+async def test_upload_190_7304_is_a_failed_upload(
+    client: OpenApiClient, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """The cloud's own storage failing (S3 503) is reported as 190 with 7304."""
+    aioclient_mock.post(
+        f"{BASE_URL}/devices/AA1/commands",
+        json={"statusCode": 190, "message": UPLOAD_FAILED},
+    )
+    with pytest.raises(ApiUploadFailedError) as err:
+        await client.upload("AA1", b"x")
+    assert isinstance(err.value, ApiCommandError)
+    assert err.value.code == 190
+
+
+async def test_a_7304_inside_another_token_is_no_failed_upload(
+    client: OpenApiClient, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.post(
+        f"{BASE_URL}/devices/AA1/commands",
+        json={"statusCode": 190, "message": "request a8f7304b failed"},
+    )
+    with pytest.raises(ApiCommandError) as err:
+        await client.upload("AA1", b"x")
+    assert not isinstance(err.value, ApiUploadFailedError)
+
+
+@pytest.mark.parametrize("message", ["xcode=7304 failed", "code=73040 failed"])
+async def test_a_code_7304_glued_to_other_text_is_no_failed_upload(
+    client: OpenApiClient, aioclient_mock: AiohttpClientMocker, message: str
+) -> None:
+    aioclient_mock.post(
+        f"{BASE_URL}/devices/AA1/commands",
+        json={"statusCode": 190, "message": message},
+    )
+    with pytest.raises(ApiCommandError) as err:
+        await client.upload("AA1", b"x")
+    assert not isinstance(err.value, ApiUploadFailedError)
+
+
 async def test_other_190_stays_a_command_error(
     client: OpenApiClient, aioclient_mock: AiohttpClientMocker
 ) -> None:
@@ -201,8 +245,9 @@ async def test_other_190_stays_a_command_error(
         f"{BASE_URL}/devices/AA1/commands",
         json={"statusCode": 190, "message": "device offline"},
     )
-    with pytest.raises(ApiCommandError):
+    with pytest.raises(ApiCommandError) as err:
         await client.upload("AA1", b"x")
+    assert not isinstance(err.value, ApiUploadFailedError)
 
 
 async def test_upload_413_raises_payload_too_large(

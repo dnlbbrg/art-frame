@@ -76,3 +76,10 @@ class ApiCommandError(ApiError):
         super().__init__(f"{code}: {message}")
         self.code = code
         self.message = message
+
+
+class ApiUploadFailedError(ApiCommandError):
+    """The cloud reported the upload itself as failed (190 with code 7304).
+
+    Nothing landed on the frame, so the same upload is safe to try again.
+    """
