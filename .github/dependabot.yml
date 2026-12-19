@@ -30,6 +30,9 @@ updates:
       pip-minor-patch:
         update-types: [minor, patch]
     open-pull-requests-limit: 5
+    # pytest-homeassistant pins pytest-xdist exactly; a newer xdist cannot be installed next to it.
+    ignore:
+      - dependency-name: pytest-xdist
 
   # Keeps the SHA-pinned actions in .github/workflows current.
   - package-ecosystem: github-actions
