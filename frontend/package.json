@@ -46,7 +46,7 @@
     "@floating-ui/dom": "^1.8.0",
     "@lit/context": "^1.1.6",
     "lit": "^3.3.3",
-    "lucide": "^1.92.0"
+    "lucide": "^1.93.0"
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
